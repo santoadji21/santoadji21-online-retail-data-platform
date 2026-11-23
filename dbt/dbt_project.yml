@@ -6,6 +6,7 @@ profile: retail
 model-paths: ["models"]
 test-paths: ["tests"]
 macro-paths: ["macros"]
+seed-paths: ["seeds"]
 target-path: "target"
 clean-targets: ["target", "dbt_packages"]
 
@@ -17,3 +18,17 @@ models:
     marts:
       +materialized: table
       +schema: marts
+
+seeds:
+  retail:
+    +schema: staging
+
+vars:
+  # Fiscal year (PLAN 11.1): start_month 1-12, start_day 1-28. Default 1 April, bukan fakta dataset.
+  fiscal_settings:
+    start_month: 4
+    start_day: 1
+  # Retail calendar NRF (PLAN 11.2): pola 4-5-4 (default), 4-4-5, atau 5-4-4.
+  # Pola yang didukung tercatat di seeds/calendar_config.csv.
+  retail_calendar:
+    pattern: "4-5-4"

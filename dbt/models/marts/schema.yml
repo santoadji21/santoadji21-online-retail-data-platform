@@ -37,8 +37,17 @@ models:
         description: "Surrogate key deterministik (md5 8 kolom sumber + urutan dalam grup identik)."
         data_tests: [unique, not_null]
       - name: date_key
-        description: "Tanggal invoice (date). Relasi ke dim_date ditambahkan di fase 6."
-        data_tests: [not_null]
+        description: "Tanggal invoice (date)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+          - relationships:
+              arguments:
+                to: ref('dim_retail_calendar')
+                field: date_key
       - name: product_key
         data_tests:
           - not_null
@@ -70,4 +79,119 @@ models:
       - name: invoice_ts
         data_tests: [not_null]
       - name: invoice_month
+        data_tests: [not_null]
+
+  - name: dim_date
+    description: >
+      Satu baris per tanggal kalender, mencakup fiscal year utuh yang memuat rentang data.
+      Kolom fiscal_* mengikuti var fiscal_settings; FY diberi nama tahun saat berakhir.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "date_key between fiscal_year_start and fiscal_year_end"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "fiscal_year = extract(year from fiscal_year_end)"
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+      - name: calendar_year
+        data_tests: [not_null]
+      - name: calendar_quarter
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+                quote: false
+      - name: calendar_month
+        data_tests: [not_null]
+      - name: day_of_week
+        description: "ISO: 1 = Senin, 7 = Minggu."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7]
+                quote: false
+      - name: fiscal_year
+        description: "Nama FY = tahun saat FY berakhir (default FY2011 = 2010-04-01 s/d 2011-03-31)."
+        data_tests: [not_null]
+      - name: fiscal_quarter
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+                quote: false
+      - name: fiscal_month
+        description: "1-12; bulan 1 = bulan awal FY."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+                quote: false
+      - name: fiscal_year_start
+        data_tests: [not_null]
+      - name: fiscal_year_end
+        data_tests: [not_null]
+      - name: is_partial_fiscal_year
+        description: "true bila FY tidak tercakup penuh oleh rentang data."
+        data_tests: [not_null]
+
+  - name: dim_retail_calendar
+    description: >
+      Retail calendar NRF, satu baris per tanggal, mencakup tahun retail utuh yang memuat rentang data.
+      Minggu mulai hari Minggu; tahun diberi nama tahun saat dimulai; pola dari var retail_calendar.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "ly_date = date_key - 364"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "date_key between retail_week_start and retail_week_end"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "retail_week <= weeks_in_year and retail_week_of_period <= retail_weeks_in_period"
+    columns:
+      - name: date_key
+        data_tests: [unique, not_null]
+      - name: retail_year
+        data_tests: [not_null]
+      - name: retail_quarter
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4]
+                quote: false
+      - name: retail_period
+        description: "1-12; periode 1 = Februari."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+                quote: false
+      - name: retail_week
+        description: "Minggu ke-n dalam tahun retail (1-52/53)."
+        data_tests: [not_null]
+      - name: retail_week_of_period
+        data_tests: [not_null]
+      - name: retail_weeks_in_period
+        description: "4 atau 5; periode 12 bertambah satu minggu pada tahun 53 minggu."
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [4, 5, 6]
+                quote: false
+      - name: weeks_in_year
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [52, 53]
+                quote: false
+      - name: ly_date
+        description: "Tanggal pembanding tahun lalu = date_key - 364 hari (hari dalam minggu sejajar)."
+        data_tests: [not_null]
+      - name: is_partial
+        description: "true bila periode retail tidak tercakup penuh oleh rentang data."
+        data_tests: [not_null]
+      - name: is_partial_retail_year
+        description: "true bila tahun retail tidak tercakup penuh oleh rentang data."
         data_tests: [not_null]
