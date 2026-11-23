@@ -26,14 +26,14 @@ def _cleanup(run_id: str) -> None:
         conn.execute("DELETE FROM ops.contract_results WHERE run_id = %s", (run_id,))
 
 
-def _fixture_frame(quantity: int) -> pl.DataFrame:
+def _fixture_frame(quantity: int = 2, ts: datetime = datetime(2010, 12, 1, 8, 26)) -> pl.DataFrame:
     return pl.DataFrame(
         {
             "invoice": ["500001"],
             "stock_code": ["85123A"],
             "description": ["MUG"],
             "quantity": [quantity],
-            "invoice_ts": [datetime(2010, 12, 1, 8, 26)],
+            "invoice_ts": [ts],
             "price": [Decimal("2.55")],
             "customer_id": [12345],
             "country": ["United Kingdom"],
@@ -71,6 +71,27 @@ def test_validate_fails_on_negative_quantity(tmp_path):
         [(_, _, status, details)] = _results(run_id)
         assert status == "FAILED"
         assert any("quantity" in c["name"] for c in details["failed"])
+    finally:
+        storage.get_s3().delete_object(Bucket=Settings.from_env().minio_bucket, Key=key)
+        _cleanup(run_id)
+
+
+@pytest.mark.integration
+def test_validate_fails_on_invoice_ts_out_of_range(tmp_path):
+    """Fixture di prefix terpisah; invoice_ts 2008 di luar cakupan data 2009-12-01..2011-12-09."""
+    run_id = f"test-range-{uuid.uuid4().hex[:8]}"
+    prefix = f"_contract_test/{run_id}"
+    buf = io.BytesIO()
+    _fixture_frame(ts=datetime(2008, 1, 1, 10, 0)).write_parquet(buf)
+    key = f"{prefix}/year=2008/month=01/part.parquet"
+    storage.put_bytes(key, buf.getvalue())
+    contract = tmp_path / "processed_sales.odcs.yaml"
+    contract.write_text(CONTRACT.read_text().replace("/processed/*/*/*.parquet", f"/{prefix}/*/*/*.parquet"))
+    try:
+        assert contracts.validate(contract, run_id) is False
+        [(_, _, status, details)] = _results(run_id)
+        assert status == "FAILED"
+        assert any("invoice_ts" in (c["name"] or "") + (c["field"] or "") for c in details["failed"])
     finally:
         storage.get_s3().delete_object(Bucket=Settings.from_env().minio_bucket, Key=key)
         _cleanup(run_id)
