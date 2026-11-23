@@ -1,0 +1,27 @@
+version: 2
+
+sources:
+  - name: raw_lake
+    schema: raw_lake
+    tables:
+      - name: sales
+
+models:
+  - name: stg_sales
+    description: "Baris penjualan bersih dari raw_lake.sales (kolom bisnis saja) plus line_revenue."
+    columns:
+      - name: invoice
+        data_tests: [not_null]
+      - name: stock_code
+        data_tests: [not_null]
+      - name: quantity
+        data_tests: [not_null]
+      - name: invoice_ts
+        data_tests: [not_null]
+      - name: price
+        data_tests: [not_null]
+      - name: invoice_month
+        data_tests: [not_null]
+      - name: line_revenue
+        description: "quantity * price, NUMERIC(14,2)."
+        data_tests: [not_null]

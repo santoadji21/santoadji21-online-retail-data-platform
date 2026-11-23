@@ -1,0 +1,73 @@
+version: 2
+
+models:
+  - name: dim_product
+    description: "Satu baris per stock_code (kunci alami); deskripsi terbaru dipilih deterministik."
+    columns:
+      - name: product_key
+        data_tests: [unique, not_null]
+      - name: stock_code
+        data_tests: [unique, not_null]
+      - name: description
+
+  - name: dim_customer
+    description: "Satu baris per customer_id."
+    columns:
+      - name: customer_key
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests: [unique, not_null]
+
+  - name: dim_country
+    description: "Satu baris per negara."
+    columns:
+      - name: country_key
+        data_tests: [unique, not_null]
+      - name: country
+        data_tests: [unique, not_null]
+
+  - name: fact_sales
+    description: "Grain: 1 baris per invoice line. Incremental delete+insert per invoice_month."
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "revenue >= 0"
+    columns:
+      - name: sales_key
+        description: "Surrogate key deterministik (md5 8 kolom sumber + urutan dalam grup identik)."
+        data_tests: [unique, not_null]
+      - name: date_key
+        description: "Tanggal invoice (date). Relasi ke dim_date ditambahkan di fase 6."
+        data_tests: [not_null]
+      - name: product_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: product_key
+      - name: customer_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: country_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_key
+      - name: quantity
+        data_tests: [not_null]
+      - name: revenue
+        description: "NUMERIC(14,2)."
+        data_tests: [not_null]
+      - name: invoice
+        data_tests: [not_null]
+      - name: invoice_ts
+        data_tests: [not_null]
+      - name: invoice_month
+        data_tests: [not_null]

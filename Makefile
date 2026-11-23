@@ -2,7 +2,7 @@ SHELL := /bin/bash
 include .env
 export
 
-.PHONY: up down db-init test test-integration
+.PHONY: up down db-init test test-integration dbt-build
 
 up:
 	docker compose up -d --wait postgres
@@ -25,3 +25,8 @@ test:
 
 test-integration:
 	cd pipeline && uv run pytest -m integration -v
+
+# dbt build (run + test). Tambahkan ARGS=--full-refresh bila perlu.
+dbt-build:
+	uv run --project pipeline dbt deps --project-dir dbt --profiles-dir dbt
+	uv run --project pipeline dbt build --project-dir dbt --profiles-dir dbt $(ARGS)
