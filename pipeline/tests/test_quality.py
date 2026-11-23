@@ -37,6 +37,21 @@ def test_reconcile_all_pass_on_real_run():
 
 
 @pytest.mark.integration
+def test_reconcile_twice_same_run_id_keeps_one_set():
+    run_id = f"test-recon2-{uuid.uuid4().hex[:8]}"
+    dsn = Settings.from_env().postgres_dsn
+    try:
+        quality.reconcile(run_id)
+        results = quality.reconcile(run_id)
+        with psycopg.connect(dsn) as conn:
+            n = conn.execute("SELECT count(*) FROM ops.dq_results WHERE run_id = %s", (run_id,)).fetchone()[0]
+        assert n == len(results)
+    finally:
+        with psycopg.connect(dsn) as conn:
+            conn.execute("DELETE FROM ops.dq_results WHERE run_id = %s", (run_id,))
+
+
+@pytest.mark.integration
 def test_reconcile_detects_tampered_revenue():
     run_id = f"test-tamper-{uuid.uuid4().hex[:8]}"
     dsn = Settings.from_env().postgres_dsn

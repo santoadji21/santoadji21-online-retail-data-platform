@@ -5,6 +5,7 @@ run FAILED, dan melewati tahap berikutnya. Detail log hanya berisi angka agregat
 """
 
 import json
+import logging
 import os
 import re
 import subprocess
@@ -18,6 +19,7 @@ import psycopg
 from retail_pipeline import clean, contracts, extract, load, quality, run_log, storage
 from retail_pipeline.config import DEFAULT_INGEST_DATE, Settings
 
+log = logging.getLogger(__name__)
 REPO_ROOT = Path(os.environ.get("PROJECT_ROOT") or Path(__file__).resolve().parents[3])
 REQUIRED_DBT_TESTS = ("recon_curated", "recon_yearly", "recon_staging_to_fact")
 PROCESSED_KEY_RE = re.compile(r"/year=(\d{4})/month=(\d{2})/part\.parquet$")
@@ -91,21 +93,24 @@ def stage_dbt_build(ingest_date: str, run_id: str) -> dict:
     # --no-partial-parse: cache parse basi pernah melewatkan tes rekonsiliasi tanpa suara.
     proc = _dbt("--no-partial-parse", "build")
     if not results_path.exists():
-        raise StageFailed(f"dbt build tidak menghasilkan run_results.json (exit {proc.returncode})")
+        raise StageFailed(f"dbt build gagal (exit {proc.returncode}): run_results.json tidak ada")
     results = json.loads(results_path.read_text())["results"]
     by_name = {r["unique_id"].rsplit(".", 1)[-1]: r["status"] for r in results}
     counts: dict[str, int] = {}
     for r in results:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
-    missing = [t for t in REQUIRED_DBT_TESTS if t not in by_name]
+    tests = sum(r["unique_id"].startswith("test.") for r in results)
+    summary = {"nodes": len(results), "tests": tests, "statuses": counts}
     not_passed = [t for t in REQUIRED_DBT_TESTS if t in by_name and by_name[t] != "pass"]
+    if proc.returncode != 0:  # exit code dulu: compile error tidak boleh terbaca "tes tidak dijalankan"
+        extra = f"; tes rekonsiliasi tidak lulus: {', '.join(not_passed)}" if not_passed else ""
+        raise StageFailed(f"dbt build gagal (exit {proc.returncode}): {counts}{extra}")
+    missing = [t for t in REQUIRED_DBT_TESTS if t not in by_name]
     if missing:
         raise StageFailed(f"tes rekonsiliasi dbt tidak dijalankan: {', '.join(missing)}")
     if not_passed:
         raise StageFailed(f"tes rekonsiliasi dbt tidak lulus: {', '.join(not_passed)}")
-    if proc.returncode != 0:
-        raise StageFailed(f"dbt build gagal (exit {proc.returncode}): {counts}")
-    return {"nodes": len(results), "statuses": counts}
+    return summary
 
 
 def stage_validate_marts(ingest_date: str, run_id: str) -> dict:
@@ -146,7 +151,11 @@ def run_all(ingest_date: str, run_id: str) -> str:
         try:
             details = stage(ingest_date, run_id)
         except Exception as exc:  # noqa: BLE001 - dicatat ke log lalu run dihentikan, tidak ditelan
-            run_log.finish(run_id, name, "FAILED", {"error": f"{type(exc).__name__}: {str(exc)[:200]}"})
+            # Pesan hanya dicatat untuk StageFailed (agregat by construction); pesan lain bisa memuat
+            # data baris, jadi ke DB hanya nama kelas, traceback penuh ke logger proses (stderr).
+            error = f"{type(exc).__name__}: {str(exc)[:200]}" if isinstance(exc, StageFailed) else type(exc).__name__
+            log.exception("tahap %s gagal", name)
+            run_log.finish(run_id, name, "FAILED", {"error": error})
             status, summary = "FAILED", {"failed_stage": name}
             break
         run_log.finish(run_id, name, "SUCCESS", json.loads(json.dumps(details, default=str)))

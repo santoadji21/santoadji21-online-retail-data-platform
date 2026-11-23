@@ -116,6 +116,8 @@ def reconcile(
     try:
         results = _compute(c, ingest_date)
         with c.cursor() as cur:
+            # Idempotent per run_id: retry Airflow memakai run_id sama, hasil lama diganti, bukan ditambah.
+            cur.execute("DELETE FROM ops.dq_results WHERE run_id = %s", (run_id,))
             cur.executemany(
                 "INSERT INTO ops.dq_results (run_id, check_name, status, expected, actual) VALUES (%s, %s, %s, %s, %s)",
                 [(run_id, r.check_name, r.status, r.expected, r.actual) for r in results],
