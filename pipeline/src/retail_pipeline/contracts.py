@@ -9,6 +9,7 @@ from pathlib import Path
 import psycopg
 import yaml
 from datacontract.data_contract import DataContract
+from psycopg.conninfo import conninfo_to_dict
 from psycopg.types.json import Jsonb
 
 from retail_pipeline.config import Settings
@@ -74,6 +75,15 @@ def validate(contract_path: Path, run_id: str) -> bool:
         "DATACONTRACT_S3_SECRET_ACCESS_KEY": settings.minio_secret_key,
         "MINIO_ENDPOINT": settings.minio_endpoint,
         "MINIO_BUCKET": settings.minio_bucket,
+    }
+    # Server Postgres: CLI membaca DATACONTRACT_POSTGRES_* (menimpa host/port/database di kontrak).
+    pg = conninfo_to_dict(settings.postgres_dsn)
+    env |= {
+        "DATACONTRACT_POSTGRES_USERNAME": pg.get("user", ""),
+        "DATACONTRACT_POSTGRES_PASSWORD": pg.get("password", ""),
+        "DATACONTRACT_POSTGRES_HOST": pg.get("host", "localhost"),
+        "DATACONTRACT_POSTGRES_PORT": str(pg.get("port", 5432)),
+        "DATACONTRACT_POSTGRES_DATABASE": pg.get("dbname", ""),
     }
     try:
         with _temp_env(env):

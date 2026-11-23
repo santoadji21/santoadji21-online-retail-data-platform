@@ -1,0 +1,159 @@
+# Kontrak data: marts.dim_retail_calendar (Postgres), retail calendar NRF 4-5-4, keluaran dbt untuk API BI.
+# Contract-first: ditulis sebelum model curated. Prefix kolom retail_*; kolom fiscal_* ada di dim_date, tidak dicampur.
+# Dibuat dengan: datacontract-cli 1.2.11, ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+# Catatan ekspor dbt dan SLA freshness: lihat contracts/mart_fact_sales.odcs.yaml.
+apiVersion: v3.2.0
+kind: DataContract
+id: mart_dim_retail_calendar
+name: mart_dim_retail_calendar
+version: 1.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: Dimensi retail calendar NRF (minggu mulai Minggu, pola 4-5-4 configurable), satu baris per tanggal.
+  usage: Dibaca fact_sales, tabel curated, dan API BI.
+  limitations: >-
+    Mencakup tahun retail utuh yang memuat rentang data 2009-12-01 s/d 2011-12-09; periode dan tahun yang tidak
+    tercakup penuh ditandai is_partial dan is_partial_retail_year.
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: marts
+
+slaProperties:
+  - property: freshness
+    value: 7300
+    unit: d
+    element: dim_retail_calendar.date_key
+    description: >-
+      Ambang longgar 7300 hari (20 tahun): kalender mencakup rentang data historis statis dan CLI mengukur
+      terhadap waktu sekarang. Bukan SLA operasional; lihat mart_fact_sales untuk penjelasan.
+
+schema:
+  - name: dim_retail_calendar
+    physicalName: dim_retail_calendar
+    physicalType: table
+    description: Satu baris per tanggal kalender.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: weeks_in_year_is_52_or_53
+        query: >-
+          SELECT COUNT(*) FROM marts.dim_retail_calendar WHERE weeks_in_year NOT IN (52, 53)
+        mustBe: 0
+        description: "Aturan 52/53 minggu: tiap tahun retail 52 atau 53 minggu."
+      - type: sql
+        name: year_length_matches_weeks_in_year
+        query: >-
+          SELECT COUNT(*) FROM marts.dim_retail_calendar WHERE (retail_year_end - retail_year_start + 1) <> weeks_in_year * 7
+        mustBe: 0
+        description: Panjang tahun retail dalam hari = weeks_in_year * 7 (364 atau 371).
+      - type: sql
+        name: is_53_week_year_consistent
+        query: >-
+          SELECT COUNT(*) FROM marts.dim_retail_calendar WHERE is_53_week_year <> (weeks_in_year = 53)
+        mustBe: 0
+        description: Penanda is_53_week_year konsisten dengan weeks_in_year.
+      - type: sql
+        name: retail_week_within_year
+        query: >-
+          SELECT COUNT(*) FROM marts.dim_retail_calendar WHERE retail_week < 1 OR retail_week > weeks_in_year
+        mustBe: 0
+        description: retail_week berada di 1..weeks_in_year.
+    properties:
+      - name: date_key
+        logicalType: date
+        physicalType: date
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        unique: true
+        description: Tanggal; satu baris per tanggal.
+      - name: retail_year
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Tahun retail, diberi nama tahun saat dimulai.
+      - name: retail_quarter
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Kuartal retail 1-4.
+      - name: retail_period
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Periode retail 1-12 (periode 1 = Februari).
+      - name: retail_week
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Minggu ke-n dalam tahun retail (1-52/53).
+      - name: retail_week_of_period
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Minggu ke-n dalam periode.
+      - name: retail_weeks_in_period
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "Jumlah minggu periode: 4 atau 5, periode 12 bertambah satu pada tahun 53 minggu."
+      - name: weeks_in_year
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: 52 atau 53.
+      - name: is_53_week_year
+        logicalType: boolean
+        physicalType: boolean
+        required: true
+        description: true bila tahun retail berisi 53 minggu.
+      - name: retail_year_start
+        logicalType: date
+        physicalType: date
+        required: true
+        description: Hari pertama tahun retail.
+      - name: retail_year_end
+        logicalType: date
+        physicalType: date
+        required: true
+        description: Hari terakhir tahun retail.
+      - name: retail_week_start
+        logicalType: date
+        physicalType: date
+        required: true
+        description: Hari pertama (Minggu) minggu retail.
+      - name: retail_week_end
+        logicalType: date
+        physicalType: date
+        required: true
+        description: Hari terakhir minggu retail.
+      - name: ly_date
+        logicalType: date
+        physicalType: date
+        required: true
+        description: Tanggal pembanding tahun lalu = date_key - 364.
+      - name: is_partial
+        logicalType: boolean
+        physicalType: boolean
+        required: true
+        description: true bila periode retail tidak tercakup penuh oleh data.
+      - name: is_partial_retail_year
+        logicalType: boolean
+        physicalType: boolean
+        required: true
+        description: true bila tahun retail tidak tercakup penuh oleh data.
