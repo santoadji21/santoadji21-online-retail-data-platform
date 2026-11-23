@@ -2,7 +2,7 @@ SHELL := /bin/bash
 include .env
 export
 
-.PHONY: up down db-init test test-integration dbt-build run
+.PHONY: up down db-init test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test
 
 up:
 	docker compose up -d --wait postgres
@@ -35,3 +35,20 @@ dbt-build:
 # INGEST_DATE opsional (default 2011-12-09).
 run:
 	uv run --project pipeline python -m retail_pipeline.run $(INGEST_DATE)
+
+# --- Airflow lokal (fase 9). Service memakai profile "airflow" agar `make up` tetap ringan. ---
+AIRFLOW := docker compose --profile airflow
+
+airflow-build:
+	$(AIRFLOW) build airflow
+
+# UI di http://localhost:$${AIRFLOW_PORT:-8080}; password admin ada di airflow/standalone_admin_password.txt di container.
+airflow-up: up
+	$(AIRFLOW) up -d airflow
+
+airflow-test:
+	$(AIRFLOW) run --rm --no-deps --entrypoint bash airflow -c "airflow db migrate >/dev/null && pytest -q -p no:cacheprovider /opt/airflow/tests"
+
+# Satu DAG run penuh di dalam container (tanpa scheduler). Contoh tanpa alert: make airflow-dag-test ALERT_CHANNEL=none
+airflow-dag-test:
+	$(AIRFLOW) run --rm --no-deps -e ALERT_CHANNEL=$(ALERT_CHANNEL) --entrypoint bash airflow -c "airflow db migrate >/dev/null && airflow dags test online_retail $(or $(INGEST_DATE),2011-12-09)"

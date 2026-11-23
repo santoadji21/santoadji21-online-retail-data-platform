@@ -273,3 +273,29 @@ def test_error_dedupe_against_postgres_alert_log(monkeypatch, http):
         ("reconcile", "ERROR", "none", "SKIPPED"),
     ]
     assert http.requests == []
+
+
+def test_error_text_from_run_log_is_used_verbatim():
+    # Teks dari ops.pipeline_run_log sudah disaring run_stage (StageFailed agregat atau nama kelas).
+    msg = notifier.format_error("dbt_build", "2011-12-09", "StageFailed: dbt build gagal (exit 1)")
+    assert "Error: StageFailed: dbt build gagal (exit 1)" in msg
+
+
+@pytest.mark.integration
+def test_load_stage_error_reads_latest_failed_row():
+    from psycopg.types.json import Jsonb
+
+    rid = f"test-stage-err-{uuid.uuid4().hex[:8]}"
+    dsn = Settings.from_env().postgres_dsn
+    with psycopg.connect(dsn) as conn:
+        conn.execute(
+            "INSERT INTO ops.pipeline_run_log (run_id, task, status, finished_at, details) VALUES "
+            "(%s, 'dbt_build', 'FAILED', now() - interval '1 minute', %s), (%s, 'dbt_build', 'FAILED', now(), %s)",
+            (rid, Jsonb({"error": "ValueError"}), rid, Jsonb({"error": "StageFailed: dbt build gagal (exit 1)"})),
+        )
+    try:
+        assert notifier.load_stage_error(rid, "dbt_build") == "StageFailed: dbt build gagal (exit 1)"
+        assert notifier.load_stage_error(rid, "reconcile") is None
+    finally:
+        with psycopg.connect(dsn) as conn:
+            conn.execute("DELETE FROM ops.pipeline_run_log WHERE run_id = %s", (rid,))

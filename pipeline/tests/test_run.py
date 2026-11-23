@@ -89,3 +89,67 @@ def test_dbt_stage_success_returns_aggregate_summary(monkeypatch, tmp_path):
     _fake_dbt(monkeypatch, tmp_path, ALL_PASS)
     details = run.stage_dbt_build("d", "r")
     assert details == {"nodes": 4, "tests": 3, "statuses": {"pass": 3, "success": 1}}
+
+
+# --- run_stage (dipakai run_all dan task Airflow) dan stage_notify ---
+def test_run_stage_logs_success_and_reraises_failure(monkeypatch):
+    logs = []
+    monkeypatch.setattr(run.run_log, "start", lambda rid, task: logs.append((task, "RUNNING")))
+    monkeypatch.setattr(run.run_log, "finish", lambda rid, task, status, details: logs.append((task, status, details)))
+    from decimal import Decimal
+
+    assert run.run_stage("a", lambda d, r: {"rev": Decimal("1.50")}, "2011-12-09", "rid") == {"rev": "1.50"}
+    with pytest.raises(ValueError):
+        run.run_stage("b", lambda d, r: (_ for _ in ()).throw(ValueError("customer 12345")), "2011-12-09", "rid")
+    assert logs == [
+        ("a", "RUNNING"),
+        ("a", "SUCCESS", {"rev": "1.50"}),
+        ("b", "RUNNING"),
+        ("b", "FAILED", {"error": "ValueError"}),
+    ]
+
+
+def test_stage_notify_sends_info_summary(monkeypatch):
+    from decimal import Decimal
+
+    sent = []
+    monkeypatch.setattr(
+        run,
+        "run_summary",
+        lambda rid: {"raw": 10, "processed": 8, "rejected": 2, "revenue": Decimal("5.00"), "duration_s": 61.0},
+    )
+    monkeypatch.setattr(run.notifier, "send", lambda *a: sent.append(a) or False)
+    assert run.stage_notify("2011-12-09", "rid") == {"sent": False}
+    ((level, rid, kind, msg),) = sent
+    assert (level, rid, kind) == ("INFO", "rid", "run_success")
+    assert "10 / 8 / 2" in msg and "5.00" in msg and "1m 01s" in msg
+
+
+@pytest.mark.integration
+def test_run_summary_reads_ops_tables():
+    import uuid
+
+    import psycopg
+    from psycopg.types.json import Jsonb
+
+    from retail_pipeline.config import Settings
+
+    rid = f"test-summary-{uuid.uuid4().hex[:8]}"
+    dsn = Settings.from_env().postgres_dsn
+    with psycopg.connect(dsn) as conn:
+        conn.execute(
+            "INSERT INTO ops.pipeline_run_log (run_id, task, status, started_at, finished_at, details) VALUES "
+            "(%s, 'extract_to_raw', 'SUCCESS', now() - interval '90 seconds', now(), '{}'), "
+            "(%s, 'clean_to_processed', 'SUCCESS', now() - interval '60 seconds', now(), %s)",
+            (rid, rid, Jsonb({"raw": 10, "processed": 8, "rejected": 2})),
+        )
+    try:
+        s = run.run_summary(rid)
+        with psycopg.connect(dsn) as conn:
+            (fact_rev,) = conn.execute("SELECT coalesce(sum(revenue), 0) FROM marts.fact_sales").fetchone()
+    finally:
+        with psycopg.connect(dsn) as conn:
+            conn.execute("DELETE FROM ops.pipeline_run_log WHERE run_id = %s", (rid,))
+    assert (s["raw"], s["processed"], s["rejected"]) == (10, 8, 2)
+    assert s["revenue"] == fact_rev
+    assert 89 <= s["duration_s"] < 120

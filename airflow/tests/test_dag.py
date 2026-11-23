@@ -1,0 +1,57 @@
+"""Tes struktur DAG. Butuh Airflow: jalankan di container (`make airflow-test`)."""
+
+from datetime import timedelta
+from pathlib import Path
+
+import pytest
+
+pytest.importorskip("airflow")
+from airflow.models import DagBag  # noqa: E402
+
+DAGS = Path(__file__).resolve().parents[1] / "dags"
+ORDER = [
+    "extract_to_raw",
+    "clean_to_processed",
+    "validate_contract_processed",
+    "load_raw_lake",
+    "dbt_build",
+    "validate_contract_marts",
+    "reconcile",
+    "notify",
+]
+
+
+@pytest.fixture(scope="module")
+def dag():
+    bag = DagBag(dag_folder=str(DAGS), include_examples=False)
+    assert bag.import_errors == {}
+    return bag.get_dag("online_retail")
+
+
+def test_dag_task_order(dag):
+    assert dag.dag_id == "online_retail"
+    assert sorted(dag.task_ids) == sorted(ORDER)
+    for upstream, downstream in zip(ORDER, ORDER[1:]):
+        assert dag.get_task(upstream).downstream_task_ids == {downstream}
+    assert dag.get_task(ORDER[0]).upstream_task_ids == set()
+    for task in dag.tasks:
+        assert task.retries == 2
+        assert task.retry_delay == timedelta(minutes=5)
+        assert task.on_failure_callback
+
+
+def test_dag_schedule_and_params(dag):
+    assert dag.schedule_interval == "@daily"
+    assert dag.catchup is False
+    assert dag.params["ingest_date"] == "2011-12-09"
+
+
+def test_pipeline_run_id_is_stable_per_dag_run():
+    import sys
+
+    sys.path.insert(0, str(DAGS))
+    from online_retail_dag import pipeline_run_id
+
+    rid = pipeline_run_id("manual__2011-12-09T00:00:00+00:00")
+    assert rid == pipeline_run_id("manual__2011-12-09T00:00:00+00:00")
+    assert rid.startswith("airflow-") and ":" not in rid and "+" not in rid

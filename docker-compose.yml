@@ -51,6 +51,47 @@ services:
       timeout: 5s
       retries: 12
 
+  # Airflow lokal (fase 9): `airflow standalone` = webserver + scheduler + SequentialExecutor,
+  # metadata di SQLite (volume airflow_db). Cukup untuk satu DAG demo; bukan setup produksi.
+  # Tahap pipeline jalan di /opt/airflow/pipeline-venv (lihat airflow/Dockerfile).
+  airflow:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    image: retail-capstone-airflow:2.10.5
+    command: standalone
+    profiles: ["airflow"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    env_file: .env
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/db/airflow.db
+      AIRFLOW__WEBSERVER__BASE_URL: http://localhost:${AIRFLOW_PORT:-8080}
+      PROJECT_ROOT: /opt/project
+      PYTHONPATH: /opt/project/pipeline/src
+      PIPELINE_PYTHON: /opt/airflow/pipeline-venv/bin/python
+      # Di dalam jaringan compose: nama service dan port container, bukan port host dari .env.
+      MINIO_ENDPOINT: http://minio:9000
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DSN: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports:
+      - "${AIRFLOW_PORT:-8080}:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/tests:/opt/airflow/tests:ro
+      - ./airflow/logs:/opt/airflow/logs
+      - airflow_db:/opt/airflow/db
+      - ./pipeline/src:/opt/project/pipeline/src:ro
+      - ./contracts:/opt/project/contracts:ro
+      - ./dbt:/opt/project/dbt
+      - ./data:/opt/project/data:ro
+
 volumes:
   minio_data:
   postgres_data:
+  airflow_db:

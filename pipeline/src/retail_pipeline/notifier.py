@@ -160,10 +160,26 @@ def load_failed_checks(run_id: str) -> list[FailedCheck]:
     return [FailedCheck(*r) for r in rows]
 
 
-def safe_error(exc: BaseException | None) -> str:
-    """StageFailed berisi agregat by construction; exception lain hanya nama kelasnya (bisa memuat data baris)."""
+def load_stage_error(run_id: str, task: str) -> str | None:
+    """Error terakhir tahap ini dari ops.pipeline_run_log; teksnya sudah disaring oleh run.run_stage."""
+    with psycopg.connect(os.environ["POSTGRES_DSN"], connect_timeout=5) as conn:
+        row = conn.execute(
+            "SELECT details->>'error' FROM ops.pipeline_run_log WHERE run_id = %s AND task = %s "
+            "AND status = 'FAILED' ORDER BY finished_at DESC NULLS LAST LIMIT 1",
+            (run_id, task),
+        ).fetchone()
+    return row[0] if row else None
+
+
+def safe_error(exc: BaseException | str | None) -> str:
+    """StageFailed berisi agregat by construction; exception lain hanya nama kelasnya (bisa memuat data baris).
+
+    String dianggap sudah aman (berasal dari load_stage_error).
+    """
     if exc is None:
         return "tidak diketahui"
+    if isinstance(exc, str):
+        return exc[:300]
     if type(exc).__name__ == "StageFailed":
         return f"StageFailed: {str(exc)[:200]}"
     return type(exc).__name__
@@ -172,7 +188,7 @@ def safe_error(exc: BaseException | None) -> str:
 def format_error(
     task: str,
     ds: str,
-    error: BaseException | None,
+    error: BaseException | str | None,
     log_url: str | None = None,
     checks: Iterable = (),
 ) -> str:

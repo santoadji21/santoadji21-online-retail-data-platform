@@ -16,7 +16,7 @@ from pathlib import Path
 
 import psycopg
 
-from retail_pipeline import clean, contracts, extract, load, quality, run_log, storage
+from retail_pipeline import clean, contracts, extract, load, notifier, quality, run_log, storage
 from retail_pipeline.config import DEFAULT_INGEST_DATE, Settings
 
 log = logging.getLogger(__name__)
@@ -142,25 +142,66 @@ STAGES = (
 )
 
 
+def run_stage(name: str, stage, ingest_date: str, run_id: str) -> dict:
+    """Jalankan satu tahap dengan catatan di ops.pipeline_run_log; exception diteruskan setelah dicatat.
+
+    Dipakai `run_all` dan task Airflow, sehingga logika pencatatan hanya ada di satu tempat.
+    """
+    run_log.start(run_id, name)
+    try:
+        details = stage(ingest_date, run_id)
+    except Exception as exc:
+        # Pesan hanya dicatat untuk StageFailed (agregat by construction); pesan lain bisa memuat
+        # data baris, jadi ke DB hanya nama kelas, traceback penuh ke logger proses (stderr).
+        error = f"{type(exc).__name__}: {str(exc)[:200]}" if isinstance(exc, StageFailed) else type(exc).__name__
+        log.exception("tahap %s gagal", name)
+        run_log.finish(run_id, name, "FAILED", {"error": error})
+        raise
+    details = json.loads(json.dumps(details, default=str))
+    run_log.finish(run_id, name, "SUCCESS", details)
+    return details
+
+
 def run_all(ingest_date: str, run_id: str) -> str:
     """Jalankan semua tahap berurutan; mengembalikan "SUCCESS" atau "FAILED"."""
     run_log.start(run_id, "run_all")
     status, summary = "SUCCESS", {}
     for name, stage in STAGES:
-        run_log.start(run_id, name)
         try:
-            details = stage(ingest_date, run_id)
-        except Exception as exc:  # noqa: BLE001 - dicatat ke log lalu run dihentikan, tidak ditelan
-            # Pesan hanya dicatat untuk StageFailed (agregat by construction); pesan lain bisa memuat
-            # data baris, jadi ke DB hanya nama kelas, traceback penuh ke logger proses (stderr).
-            error = f"{type(exc).__name__}: {str(exc)[:200]}" if isinstance(exc, StageFailed) else type(exc).__name__
-            log.exception("tahap %s gagal", name)
-            run_log.finish(run_id, name, "FAILED", {"error": error})
+            run_stage(name, stage, ingest_date, run_id)
+        except Exception:  # noqa: BLE001 - sudah dicatat oleh run_stage; run dihentikan, tidak ditelan
             status, summary = "FAILED", {"failed_stage": name}
             break
-        run_log.finish(run_id, name, "SUCCESS", json.loads(json.dumps(details, default=str)))
     run_log.finish(run_id, "run_all", status, summary)
     return status
+
+
+def run_summary(run_id: str) -> dict:
+    """Angka agregat untuk alert INFO: baris dari tahap clean run ini, revenue fact_sales, durasi run."""
+    with psycopg.connect(Settings.from_env().postgres_dsn) as conn:
+        clean_details = conn.execute(
+            "SELECT details FROM ops.pipeline_run_log WHERE run_id = %s AND task = 'clean_to_processed' "
+            "AND status = 'SUCCESS' ORDER BY finished_at DESC LIMIT 1",
+            (run_id,),
+        ).fetchone()
+        (revenue,) = conn.execute("SELECT coalesce(sum(revenue), 0) FROM marts.fact_sales").fetchone()
+        (duration_s,) = conn.execute(
+            "SELECT coalesce(extract(epoch FROM now() - min(started_at)), 0) FROM ops.pipeline_run_log WHERE run_id = %s",
+            (run_id,),
+        ).fetchone()
+    d = clean_details[0] if clean_details else {}
+    return {
+        "raw": int(d.get("raw", 0)),
+        "processed": int(d.get("processed", 0)),
+        "rejected": int(d.get("rejected", 0)),
+        "revenue": revenue,
+        "duration_s": float(duration_s),
+    }
+
+
+def stage_notify(ingest_date: str, run_id: str) -> dict:
+    """Kirim ringkasan INFO. Gagal kirim tidak menggagalkan tahap (notifier tidak pernah melempar)."""
+    return {"sent": notifier.send("INFO", run_id, "run_success", notifier.format_success(**run_summary(run_id)))}
 
 
 def main() -> None:
