@@ -6,9 +6,12 @@ sebelum mengubah arsitektur atau urutan fase.
 
 ## Status
 
-Baru tahap perencanaan. Sudah ada: `PLAN.md`, `diagrams/`, `data/online-retail-ii.zip`. Kode pipeline, dbt,
-API Go, dan frontend React **belum dibuat**. Jangan menulis seolah-olah perintah di bagian "Perintah"
-sudah bisa dijalankan sebelum fasenya selesai.
+Fase 0–9 selesai dan terbukti pada data asli (pipeline Python, dbt, kontrak ODCS, DQ dan rekonsiliasi, Airflow,
+alert Telegram/Slack). Satu hal belum terbukti: pesan Telegram sungguhan (butuh token bot). API Go dan frontend
+React (fase 10–13) **belum dibuat**. Jangan menulis seolah-olah perintah API/web sudah bisa dijalankan.
+
+Port lokal khusus proyek ini (semua di 127.0.0.1, bisa diubah di `.env`): Postgres 15432, MinIO 19000/19001,
+Airflow 28088.
 
 ## Stack
 
@@ -28,11 +31,11 @@ airflow/    DAG
 diagrams/   diagram Archify (architecture, dataflow, workflow)
 ```
 
-## Perintah (target, belum tersedia)
+## Perintah
 
-`make data` · `make up` · `make run` · `dbt build` · `datacontract test` · `pytest` · `go test ./...` · `npm test`
+Sudah tersedia: `make data` (unduh zip UCI, ekstrak xlsx, konversi ke CSV; langkah yang keluarannya ada dilewati) · `make up` · `make run` · `make dbt-build` · `make airflow-up` · `make test` / `cd pipeline && uv run pytest -q`.
 
-`make data` sudah tersedia (unduh zip UCI, ekstrak xlsx, konversi ke CSV; langkah yang keluarannya ada dilewati).
+Belum tersedia (fase 10–13): `go test ./...` · `npm test`.
 
 ## Aturan data (penting)
 

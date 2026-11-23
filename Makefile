@@ -49,7 +49,7 @@ AIRFLOW := docker compose --profile airflow
 airflow-build:
 	$(AIRFLOW) build airflow
 
-# UI di http://localhost:$${AIRFLOW_PORT:-8080}; password admin ada di airflow/standalone_admin_password.txt di container.
+# UI di http://localhost:$${AIRFLOW_PORT:-28088}; password admin ada di airflow/standalone_admin_password.txt di container.
 airflow-up: up
 	$(AIRFLOW) up -d airflow
 
