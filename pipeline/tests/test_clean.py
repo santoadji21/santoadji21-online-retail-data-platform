@@ -1,0 +1,171 @@
+from datetime import datetime
+from decimal import Decimal
+
+import polars as pl
+import pytest
+
+from retail_pipeline import clean, storage
+
+COLS = ["Invoice", "StockCode", "Description", "Quantity", "InvoiceDate", "Price", "Customer ID", "Country"]
+
+
+def row(invoice="500001", stock="85123A", desc="MUG", qty="2", ts="2010-12-01 08:26:00", price="2.55",
+        cust="12345.0", country="United Kingdom"):
+    return [invoice, stock, desc, qty, ts, price, cust, country]
+
+
+def frame(*rows):
+    return pl.DataFrame(list(rows), schema=COLS, orient="row")
+
+
+def reasons(*rows):
+    _, rej = clean.clean_frame(frame(*rows))
+    return rej["reject_reason"].to_list()
+
+
+def test_cancelled_invoice_C():
+    assert reasons(row(invoice="C500002", qty="-1")) == ["cancelled_invoice"]
+
+
+def test_quantity_zero_and_negative():
+    assert reasons(row(qty="0"), row(invoice="500002", qty="-3")) == ["non_positive_quantity"] * 2
+
+
+def test_missing_customer_id():
+    assert reasons(row(cust=""), row(invoice="500002", cust=None)) == ["missing_customer_id"] * 2
+
+
+def test_exact_duplicate_keeps_one():
+    proc, rej = clean.clean_frame(frame(row(), row(), row()))
+    assert proc.height == 1
+    assert rej["reject_reason"].to_list() == ["duplicate_row"] * 2
+
+
+def test_non_positive_price():
+    assert reasons(row(price="0"), row(invoice="500002", price="-1.5")) == ["non_positive_price"] * 2
+
+
+@pytest.mark.parametrize("code", ["POST", "D", "M", "BANK CHARGES", "dot", " post "])
+def test_non_product_codes(code):
+    assert reasons(row(stock=code)) == ["non_product_code"]
+
+
+def test_first_matching_reason_only():
+    assert reasons(row(invoice="C500003", qty="-2", cust="", price="0", stock="POST")) == ["cancelled_invoice"]
+
+
+def test_duplicate_precedes_price_and_product_rules():
+    _, rej = clean.clean_frame(frame(row(price="0"), row(price="0")))
+    assert sorted(rej["reject_reason"].to_list()) == ["duplicate_row", "non_positive_price"]
+
+
+def test_unparseable_values_rejected_not_crash():
+    assert reasons(row(qty="abc"), row(invoice="500002", ts="garbage"), row(invoice="500003", price="x")) == [
+        "unparseable_row"
+    ] * 3
+
+
+def test_stock_code_normalized_before_dedup():
+    proc, rej = clean.clean_frame(frame(row(stock=" 85123a "), row(stock="85123A")))
+    assert proc["stock_code"].to_list() == ["85123A"]
+    assert rej["reject_reason"].to_list() == ["duplicate_row"]
+
+
+def test_description_trimmed():
+    proc, _ = clean.clean_frame(frame(row(desc="  MUG  ")))
+    assert proc["description"].to_list() == ["MUG"]
+
+
+def test_customer_id_float_string():
+    proc, _ = clean.clean_frame(frame(row(cust="12345.0"), row(invoice="500002", cust="777")))
+    assert proc["customer_id"].to_list() == [12345, 777]
+    assert proc.schema["customer_id"] == pl.Int64
+
+
+def test_processed_schema_and_types():
+    proc, _ = clean.clean_frame(frame(row()))
+    assert proc.columns == ["invoice", "stock_code", "description", "quantity", "invoice_ts", "price",
+                            "customer_id", "country", "invoice_month"]
+    assert proc.schema["price"] == pl.Decimal(10, 2)
+    assert proc["price"].to_list() == [Decimal("2.55")]
+    assert proc["invoice_ts"].to_list() == [datetime(2010, 12, 1, 8, 26)]
+    assert proc.schema["invoice_ts"].time_zone is None
+
+
+def test_month_boundary():
+    proc, _ = clean.clean_frame(
+        frame(row(ts="2010-12-31 23:59:00"), row(invoice="500002", ts="2011-01-01 00:00:00"))
+    )
+    assert proc["invoice_month"].to_list() == ["2010-12", "2011-01"]
+
+
+def test_rejected_keeps_original_columns_plus_reason():
+    _, rej = clean.clean_frame(frame(row(qty="0")))
+    assert rej.columns == COLS + ["reject_reason"]
+    assert rej["Quantity"].to_list() == ["0"]
+
+
+def test_reconcile_rows_quantity_revenue():
+    raw = frame(
+        row(), row(),  # dup
+        row(invoice="C500002", qty="-1"),
+        row(invoice="500003", qty="0"),
+        row(invoice="500004", cust=""),
+        row(invoice="500005", price="0"),
+        row(invoice="500006", stock="POST", price="18.00"),
+        row(invoice="500007", qty="5", price="1.10"),
+    )
+    proc, rej = clean.clean_frame(raw)
+    assert raw.height == proc.height + rej.height
+    q = pl.col("Quantity").cast(pl.Int64)
+    p = pl.col("Price").cast(pl.Decimal(18, 6))
+    raw_q = raw.select(q.sum()).item()
+    rej_q = rej.select(q.sum()).item()
+    assert raw_q == proc["quantity"].sum() + rej_q
+    raw_r = raw.select((q.cast(pl.Decimal(18, 6)) * p).sum()).item()
+    rej_r = rej.select((q.cast(pl.Decimal(18, 6)) * p).sum()).item()
+    proc_r = (proc["quantity"].cast(pl.Decimal(18, 6)) * proc["price"].cast(pl.Decimal(18, 6))).sum()
+    assert raw_r == proc_r + rej_r
+
+
+class FakeStore:
+    def __init__(self):
+        self.objects = {}
+
+    def put_bytes(self, key, data):
+        self.objects[key] = data
+
+    def get_bytes(self, key):
+        return self.objects[key]
+
+    def exists(self, key):
+        return key in self.objects
+
+
+def test_run_clean_writes_deterministic_partitions_and_is_idempotent(monkeypatch):
+    f = FakeStore()
+    monkeypatch.setattr(storage, "put_bytes", f.put_bytes)
+    monkeypatch.setattr(storage, "get_bytes", f.get_bytes)
+    monkeypatch.setattr(storage, "exists", f.exists)
+    raw = frame(
+        row(ts="2010-12-31 23:59:00"),
+        row(invoice="500002", ts="2011-01-01 00:00:00"),
+        row(invoice="C500003", qty="-1", ts="2011-01-02 10:00:00"),
+        row(invoice="500004", ts="bad"),
+    )
+    f.objects["raw/online_retail_ii/ingest_date=2011-12-09/online_retail_ii.csv"] = raw.write_csv().encode()
+
+    res = clean.run_clean("2011-12-09")
+    assert (res["raw"], res["processed"], res["rejected"]) == (4, 2, 2)
+    assert res["by_reason"] == {"cancelled_invoice": 1, "unparseable_row": 1}
+    assert res["reconciled"] is True
+    keys = {k for k in f.objects if not k.startswith("raw/")}
+    assert keys == {
+        "processed/year=2010/month=12/part.parquet",
+        "processed/year=2011/month=01/part.parquet",
+        "rejected/year=2011/month=01/part.parquet",
+        "rejected/year=0000/month=00/part.parquet",
+    }
+    before = {k: f.objects[k] for k in keys}
+    assert clean.run_clean("2011-12-09") == res
+    assert {k: f.objects[k] for k in keys} == before

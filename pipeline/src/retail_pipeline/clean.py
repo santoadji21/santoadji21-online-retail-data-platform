@@ -1,0 +1,155 @@
+"""Fase 2: raw CSV (semua teks) -> processed + rejected Parquet, dengan rekonsiliasi."""
+
+import io
+from decimal import Decimal
+
+import polars as pl
+
+from retail_pipeline import storage
+from retail_pipeline.extract import RAW_PREFIX
+
+PROCESSED_PREFIX = "processed"
+REJECTED_PREFIX = "rejected"
+
+# StockCode non-produk (biaya/ongkir/penyesuaian/uji), dicocokkan persis setelah UPPER(TRIM).
+NON_PRODUCT_CODES = frozenset(
+    {
+        "POST",  # ongkos kirim
+        "DOT",  # dotcom postage
+        "D",  # discount
+        "M",  # manual
+        "S",  # samples
+        "B",  # adjust bad debt
+        "C2",  # carriage
+        "CRUK",  # CRUK commission
+        "BANK CHARGES",
+        "ADJUST",
+        "ADJUST2",
+        "AMAZONFEE",
+        "PADS",  # pads to match all cushions (price 0.001)
+        "TEST001",
+        "TEST002",
+    }
+)
+
+REASONS = (
+    "unparseable_row",
+    "cancelled_invoice",
+    "non_positive_quantity",
+    "missing_customer_id",
+    "duplicate_row",
+    "non_positive_price",
+    "non_product_code",
+)
+
+RAW_COLUMNS = ["Invoice", "StockCode", "Description", "Quantity", "InvoiceDate", "Price", "Customer ID", "Country"]
+PRICE_PARSE = pl.Decimal(18, 6)
+TS_FORMAT = "%Y-%m-%d %H:%M:%S"
+
+
+def clean_frame(df: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """df: kolom teks seperti CSV mentah. Mengembalikan (processed, rejected)."""
+    s = pl.col
+    norm = df.select(
+        s("Invoice").str.strip_chars().alias("invoice"),
+        s("StockCode").str.strip_chars().str.to_uppercase().alias("stock_code"),
+        s("Description").str.strip_chars().alias("description"),
+        s("Quantity").str.strip_chars().alias("qty_txt"),
+        s("InvoiceDate").str.strip_chars().alias("ts_txt"),
+        s("Price").str.strip_chars().alias("price_txt"),
+        s("Customer ID").str.strip_chars().alias("cust_txt"),
+        s("Country").str.strip_chars().alias("country"),
+    )
+    text_cols = norm.columns
+    typed = norm.with_columns(
+        s("qty_txt").cast(pl.Int64, strict=False).alias("quantity"),
+        s("ts_txt").str.to_datetime(TS_FORMAT, strict=False).alias("invoice_ts"),
+        s("price_txt").cast(PRICE_PARSE, strict=False).alias("price_exact"),
+        s("cust_txt")
+        .replace("", None)
+        .cast(pl.Float64, strict=False)
+        .cast(pl.Int64, strict=False)
+        .alias("customer_id"),
+        (pl.int_range(pl.len()).over(text_cols) > 0).alias("is_dup"),
+    )
+    reason = pl.coalesce(
+        pl.when(s("quantity").is_null() | s("invoice_ts").is_null() | s("price_exact").is_null()).then(
+            pl.lit("unparseable_row")
+        ),
+        pl.when(s("invoice").str.starts_with("C")).then(pl.lit("cancelled_invoice")),
+        pl.when(s("quantity") <= 0).then(pl.lit("non_positive_quantity")),
+        pl.when(s("customer_id").is_null()).then(pl.lit("missing_customer_id")),
+        pl.when(s("is_dup")).then(pl.lit("duplicate_row")),
+        pl.when(s("price_exact") <= 0).then(pl.lit("non_positive_price")),
+        pl.when(s("stock_code").is_in(list(NON_PRODUCT_CODES))).then(pl.lit("non_product_code")),
+    ).alias("reject_reason")
+    typed = typed.with_columns(reason)
+
+    processed = typed.filter(s("reject_reason").is_null()).select(
+        "invoice",
+        "stock_code",
+        "description",
+        "quantity",
+        "invoice_ts",
+        s("price_exact").cast(pl.Decimal(10, 2)).alias("price"),
+        "customer_id",
+        "country",
+        s("invoice_ts").dt.strftime("%Y-%m").alias("invoice_month"),
+    )
+    rejected = df.with_columns(typed["reject_reason"]).filter(s("reject_reason").is_not_null())
+    return processed, rejected
+
+
+def _read_raw(ingest_date: str) -> pl.DataFrame:
+    key = f"{RAW_PREFIX}/ingest_date={ingest_date}/online_retail_ii.csv"
+    return pl.read_csv(io.BytesIO(storage.get_bytes(key)), infer_schema=False)
+
+
+def _revenue(qty: pl.Expr, price: pl.Expr) -> pl.Expr:
+    return (qty.cast(pl.Decimal(18, 6)) * price.cast(PRICE_PARSE)).sum()
+
+
+def _totals(df: pl.DataFrame, qty: str, price: str) -> tuple[int, Decimal]:
+    """(SUM quantity, SUM quantity*price) dari kolom teks/angka; baris tak terparse dilewati."""
+    q = pl.col(qty).cast(pl.Int64, strict=False)
+    p = pl.col(price).cast(PRICE_PARSE, strict=False)
+    r = df.select(q.sum().alias("q"), _revenue(q, p).alias("r"))
+    return int(r["q"][0] or 0), r["r"][0] or Decimal(0)
+
+
+def _write_partitions(df: pl.DataFrame, prefix: str, year_month: pl.Expr) -> None:
+    df = df.with_columns(year_month.alias("_ym")).sort(df.columns)  # urutan baris deterministik
+    for (ym,), part in df.group_by("_ym", maintain_order=True):
+        year, month = (ym or "0000-00").split("-")
+        buf = io.BytesIO()
+        part.drop("_ym").write_parquet(buf, compression="zstd", statistics=False)
+        storage.put_bytes(f"{prefix}/year={year}/month={month}/part.parquet", buf.getvalue())
+
+
+def run_clean(ingest_date: str) -> dict:
+    raw = _read_raw(ingest_date)
+    processed, rejected = clean_frame(raw)
+
+    _write_partitions(processed, PROCESSED_PREFIX, pl.col("invoice_month"))
+    _write_partitions(
+        rejected,
+        REJECTED_PREFIX,
+        pl.col("InvoiceDate").str.strip_chars().str.to_datetime(TS_FORMAT, strict=False).dt.strftime("%Y-%m"),
+    )
+
+    raw_q, raw_r = _totals(raw, "Quantity", "Price")
+    p_q = int(processed["quantity"].sum() or 0)
+    p_r = (processed["quantity"].cast(pl.Decimal(18, 6)) * processed["price"].cast(PRICE_PARSE)).sum() or Decimal(0)
+    j_q, j_r = _totals(rejected, "Quantity", "Price")
+    by_reason = {r["reject_reason"]: r["n"] for r in rejected.group_by("reject_reason").len("n").to_dicts()}
+    return {
+        "raw": raw.height,
+        "processed": processed.height,
+        "rejected": rejected.height,
+        "by_reason": dict(sorted(by_reason.items())),
+        "quantity": {"raw": raw_q, "processed": p_q, "rejected": j_q},
+        "revenue": {"raw": raw_r, "processed": p_r, "rejected": j_r},
+        "reconciled": raw.height == processed.height + rejected.height
+        and raw_q == p_q + j_q
+        and raw_r == p_r + j_r,
+    }
