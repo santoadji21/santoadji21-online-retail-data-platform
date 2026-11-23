@@ -30,7 +30,9 @@ diagrams/   diagram Archify (architecture, dataflow, workflow)
 
 ## Perintah (target, belum tersedia)
 
-`make up` · `make run` · `dbt build` · `datacontract test` · `pytest` · `go test ./...` · `npm test`
+`make data` · `make up` · `make run` · `dbt build` · `datacontract test` · `pytest` · `go test ./...` · `npm test`
+
+`make data` sudah tersedia (unduh zip UCI, ekstrak xlsx, konversi ke CSV; langkah yang keluarannya ada dilewati).
 
 ## Aturan data (penting)
 

@@ -57,7 +57,7 @@ def load_month(month: str, run_id: str, processed_prefix: str = PROCESSED_PREFIX
     bulan itu tidak ada (tidak ada baris lolos clean), partisi dikosongkan. Mengembalikan jumlah baris.
     `processed_prefix` hanya untuk tes (data uji di prefix terpisah); produksi memakai default.
     """
-    if not MONTH_RE.match(month):
+    if not MONTH_RE.fullmatch(month):
         raise ValueError(f"format bulan harus YYYY-MM: {month!r}")
     df = _read_partition(month, processed_prefix)
 

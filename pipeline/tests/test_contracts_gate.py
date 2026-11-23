@@ -87,7 +87,16 @@ def test_crash_writes_failed_row_with_error(rows):
     fake(exc=RuntimeError("boom"))
     assert contracts.validate(CONTRACT, "r") is False
     passed, details = captured[0]
-    assert passed is False and details["error"].startswith("RuntimeError: boom")
+    assert passed is False and details["error"] == "RuntimeError"
+
+
+def test_exception_text_never_reaches_details(rows):
+    captured, fake = rows
+    fake(exc=RuntimeError("customer 12345 price 9.99"))
+    assert contracts.validate(CONTRACT, "r") is False
+    text = str(captured[0][1])
+    assert "12345" not in text and "9.99" not in text and "customer" not in text
+    assert captured[0][1]["error"] == "RuntimeError"
 
 
 def test_timeout_writes_failed_row(rows, monkeypatch):

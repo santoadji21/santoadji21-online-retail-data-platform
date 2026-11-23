@@ -61,15 +61,13 @@ def clean_frame(df: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
         s("Country").str.strip_chars().alias("country"),
     )
     text_cols = norm.columns
+    cust_f = s("cust_txt").replace("", None).cast(pl.Float64, strict=False)
     typed = norm.with_columns(
         s("qty_txt").cast(pl.Int64, strict=False).alias("quantity"),
         s("ts_txt").str.to_datetime(TS_FORMAT, strict=False).alias("invoice_ts"),
         s("price_txt").cast(PRICE_PARSE, strict=False).alias("price_exact"),
-        s("cust_txt")
-        .replace("", None)
-        .cast(pl.Float64, strict=False)
-        .cast(pl.Int64, strict=False)
-        .alias("customer_id"),
+        # "12345.0" -> 12345; nilai non-integral ("12345.5") jadi null (ditolak missing_customer_id).
+        pl.when(cust_f == cust_f.floor()).then(cust_f.cast(pl.Int64, strict=False)).alias("customer_id"),
         (pl.int_range(pl.len()).over(text_cols) > 0).alias("is_dup"),
     )
     reason = pl.coalesce(

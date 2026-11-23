@@ -43,8 +43,8 @@ def _record(dsn: str, run_id: str, meta: dict, passed: bool, details: dict) -> N
 
 
 def _error(exc: BaseException) -> str:
-    """Nama kelas + pesan pendek; pesan dipotong agar tidak memuat data baris."""
-    return f"{type(exc).__name__}: {str(exc)[:120]}"
+    """Hanya nama kelas exception; pesan tidak disimpan karena bisa memuat nilai baris."""
+    return type(exc).__name__
 
 
 def _run_with_timeout(path: Path, timeout: float):

@@ -2,7 +2,14 @@ SHELL := /bin/bash
 include .env
 export
 
-.PHONY: up down db-init test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test
+.PHONY: data up down db-init test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test
+
+# Siapkan data/online_retail_II.csv dari nol (idempotent: langkah yang keluarannya sudah ada dilewati).
+data:
+	@mkdir -p data/xlsx
+	@test -f data/online-retail-ii.zip || curl -fL -o data/online-retail-ii.zip "https://archive.ics.uci.edu/static/public/502/online+retail+ii.zip"
+	@test -f data/xlsx/online_retail_II.xlsx || unzip -o -j data/online-retail-ii.zip online_retail_II.xlsx -d data/xlsx
+	@test -f data/online_retail_II.csv || uv run --project pipeline python scripts/convert_xlsx.py
 
 up:
 	docker compose up -d --wait postgres

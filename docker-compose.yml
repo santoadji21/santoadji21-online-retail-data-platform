@@ -2,20 +2,22 @@ name: retail-capstone
 
 services:
   minio:
+    # TODO(pin digest): tag :latest tidak immutable; pin ke digest (`docker image inspect --format '{{index .RepoDigests 0}}'`) setelah Docker aktif.
     image: cgr.dev/chainguard/minio:latest
     command: server /data --console-address ":9001"
     environment:
       MINIO_ROOT_USER: ${MINIO_ROOT_USER}
       MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
     ports:
-      - "${MINIO_PORT:-9000}:9000"
-      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
     volumes:
       - minio_data:/data
 
   # Image minio (distroless) tidak punya shell untuk healthcheck; kesiapan
   # dicek lewat retry di minio-init.
   minio-init:
+    # TODO(pin digest): repo bitnamilegacy tidak lagi dirawat; ganti ke image mc resmi + pin digest bila akses registry tersedia.
     image: bitnamilegacy/minio:2025.7.23-debian-12-r5
     depends_on:
       - minio
@@ -40,7 +42,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       - ./sql/001_schemas.sql:/docker-entrypoint-initdb.d/001_schemas.sql:ro
@@ -80,7 +82,7 @@ services:
       POSTGRES_PORT: "5432"
       POSTGRES_DSN: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
     ports:
-      - "${AIRFLOW_PORT:-8080}:8080"
+      - "127.0.0.1:${AIRFLOW_PORT:-8080}:8080"
     volumes:
       - ./airflow/dags:/opt/airflow/dags
       - ./airflow/tests:/opt/airflow/tests:ro
