@@ -55,3 +55,41 @@ def test_pipeline_run_id_is_stable_per_dag_run():
     rid = pipeline_run_id("manual__2011-12-09T00:00:00+00:00")
     assert rid == pipeline_run_id("manual__2011-12-09T00:00:00+00:00")
     assert rid.startswith("airflow-") and ":" not in rid and "+" not in rid
+
+
+def test_heavy_tasks_have_sla_and_dag_has_sla_callback(dag):
+    assert dag.sla_miss_callback is not None
+    for task in dag.tasks:
+        assert task.sla == timedelta(minutes=30)
+
+
+def test_sla_miss_callback_sends_warn_with_task_names_only(monkeypatch):
+    import sys
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+
+    sys.path.insert(0, str(DAGS))
+    import online_retail_dag as mod
+
+    calls = []
+    monkeypatch.setattr(mod.notifier, "send", lambda *a: calls.append(a) or True)
+    when = datetime(2011, 12, 9, tzinfo=timezone.utc)
+    slas = [SimpleNamespace(task_id="dbt_build", execution_date=when), SimpleNamespace(task_id="load_raw_lake", execution_date=when)]
+    mod.on_sla_miss(dag=None, task_list="dbt_build\nload_raw_lake", blocking_task_list="", slas=slas, blocking_tis=[])
+    ((level, run_id, kind, msg),) = calls
+    assert (level, kind) == ("WARN", "sla_miss")
+    assert run_id == mod.pipeline_run_id("scheduled__2011-12-09T00:00:00+00:00")
+    assert "dbt_build" in msg and "load_raw_lake" in msg and "SLA" in msg
+
+
+def test_sla_miss_callback_never_raises(monkeypatch):
+    import sys
+
+    sys.path.insert(0, str(DAGS))
+    import online_retail_dag as mod
+
+    def boom(*a):
+        raise RuntimeError("x")
+
+    monkeypatch.setattr(mod.notifier, "send", boom)
+    mod.on_sla_miss(dag=None, task_list="", blocking_task_list="", slas=[object()], blocking_tis=[])

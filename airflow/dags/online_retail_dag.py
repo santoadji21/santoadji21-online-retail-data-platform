@@ -15,13 +15,16 @@ from datetime import timedelta
 
 import pendulum
 from airflow import DAG
+from airflow.models.dagrun import DagRun
 from airflow.models.param import Param
 from airflow.operators.python import ExternalPythonOperator
+from airflow.utils.types import DagRunType
 
 from retail_pipeline import notifier
 
 log = logging.getLogger(__name__)
 PIPELINE_PYTHON = os.environ.get("PIPELINE_PYTHON", "/opt/airflow/pipeline-venv/bin/python")
+SLA = timedelta(minutes=30)  # run normal ~2 menit, dengan 2 retry ~12 menit
 DEFAULT_INGEST_DATE = "2011-12-09"  # dataset statis: snapshot terakhir UCI Online Retail II
 TASKS = (
     "extract_to_raw",
@@ -63,6 +66,20 @@ def on_task_failure(context) -> None:
     notifier.send("ERROR", run_id, task_id, message)
 
 
+def on_sla_miss(dag, task_list, blocking_task_list, slas, blocking_tis) -> None:
+    """Alert WARN untuk task yang melewati SLA. Hanya nama task; tidak pernah melempar.
+
+    SLA di Airflow 2 hanya dicek untuk run terjadwal, jadi run_id Airflow-nya berbentuk scheduled__<tanggal>.
+    """
+    try:
+        airflow_run_id = DagRun.generate_run_id(DagRunType.SCHEDULED, slas[0].execution_date)
+        tasks = ", ".join(sorted({s.task_id for s in slas}))
+        message = notifier.format_warn(tasks, f"melewati SLA {int(SLA.total_seconds() // 60)} menit")
+        notifier.send("WARN", pipeline_run_id(airflow_run_id), "sla_miss", message)
+    except Exception as exc:  # noqa: BLE001 - callback alert tidak boleh melempar
+        log.warning("alert SLA gagal: %s", type(exc).__name__)
+
+
 with DAG(
     dag_id="online_retail",
     description="UCI Online Retail II: raw -> processed -> raw_lake -> dbt marts -> rekonsiliasi -> alert",
@@ -74,7 +91,9 @@ with DAG(
         "retries": 2,
         "retry_delay": timedelta(minutes=5),
         "on_failure_callback": on_task_failure,
+        "sla": SLA,
     },
+    sla_miss_callback=on_sla_miss,
     params={"ingest_date": Param(DEFAULT_INGEST_DATE, type="string", format="date")},
     user_defined_filters={"pipeline_run_id": pipeline_run_id},
     tags=["capstone", "retail"],

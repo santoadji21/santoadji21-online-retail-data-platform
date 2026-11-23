@@ -8,6 +8,17 @@ import pytest
 from retail_pipeline import run
 
 
+@pytest.fixture(autouse=True)
+def sent(monkeypatch):
+    """Notifier dan ringkasan DB distub: tes unit tidak boleh menyentuh HTTP atau Postgres."""
+    calls = []
+    monkeypatch.setattr(run.notifier, "send", lambda *a: calls.append(a) or True)
+    monkeypatch.setattr(
+        run, "run_summary", lambda rid: {"raw": 3, "processed": 2, "rejected": 1, "revenue": 0, "duration_s": 1.0}
+    )
+    return calls
+
+
 def test_run_all_stops_at_first_failed_stage(monkeypatch):
     calls, logs = [], []
     monkeypatch.setattr(run.run_log, "start", lambda rid, task: None)
@@ -153,3 +164,53 @@ def test_run_summary_reads_ops_tables():
     assert (s["raw"], s["processed"], s["rejected"]) == (10, 8, 2)
     assert s["revenue"] == fact_rev
     assert 89 <= s["duration_s"] < 120
+
+
+def test_stage_notify_falls_back_when_summary_fails(monkeypatch, sent):
+    def broken(rid):
+        raise run.psycopg.OperationalError("connection refused")
+
+    monkeypatch.setattr(run, "run_summary", broken)
+    assert run.stage_notify("2011-12-09", "rid") == {"sent": True}
+    ((level, rid, kind, msg),) = sent
+    assert (level, rid, kind) == ("INFO", "rid", "run_success")
+    assert "Run sukses" in msg and "OperationalError" in msg and "connection refused" not in msg
+
+
+def _quiet_run_log(monkeypatch):
+    monkeypatch.setattr(run.run_log, "start", lambda rid, task: None)
+    monkeypatch.setattr(run.run_log, "finish", lambda rid, task, status, details: None)
+
+
+def test_run_all_sends_error_alert_with_failed_stage(monkeypatch, sent):
+    _quiet_run_log(monkeypatch)
+
+    def leak(d, r):
+        raise ValueError("customer 12345 price 9.99")
+
+    monkeypatch.setattr(run, "STAGES", (("a", lambda d, r: {}), ("load_raw_lake", leak)))
+    assert run.run_all("2011-12-09", "rid") == "FAILED"
+    ((level, rid, kind, msg),) = sent
+    assert (level, rid, kind) == ("ERROR", "rid", "load_raw_lake")
+    assert "load_raw_lake" in msg and "ValueError" in msg
+    assert "12345" not in msg and "9.99" not in msg
+
+
+def test_run_all_sends_info_summary_on_success(monkeypatch, sent):
+    _quiet_run_log(monkeypatch)
+    monkeypatch.setattr(run, "STAGES", (("a", lambda d, r: {}),))
+    assert run.run_all("2011-12-09", "rid") == "SUCCESS"
+    ((level, rid, kind, msg),) = sent
+    assert (level, rid, kind) == ("INFO", "rid", "run_success")
+    assert "3 / 2 / 1" in msg
+
+
+def test_run_all_alert_failure_does_not_change_status(monkeypatch):
+    _quiet_run_log(monkeypatch)
+
+    def boom(*a):
+        raise RuntimeError("notifier rusak")
+
+    monkeypatch.setattr(run.notifier, "send", boom)
+    monkeypatch.setattr(run, "STAGES", (("a", lambda d, r: {}),))
+    assert run.run_all("2011-12-09", "rid") == "SUCCESS"

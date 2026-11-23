@@ -126,7 +126,8 @@ def test_missing_slack_webhook_returns_false(monkeypatch, alert_log, http):
     assert http.requests == []
 
 
-def test_db_error_returns_false_without_raising(telegram_env, http, monkeypatch):
+def test_db_down_still_delivers_error_once_without_raising(telegram_env, http, monkeypatch, caplog):
+    # Fail-open: Postgres mati adalah kegagalan yang paling perlu dikabari; duplikat lebih ringan daripada senyap.
     class BrokenLog:
         def seen(self, *a):
             raise psycopg.OperationalError("connection refused")
@@ -135,7 +136,20 @@ def test_db_error_returns_false_without_raising(telegram_env, http, monkeypatch)
             raise psycopg.OperationalError("connection refused")
 
     monkeypatch.setattr(notifier, "alert_log", BrokenLog())
-    assert notifier.send("ERROR", "run-1", "dbt_build", "x") is False
+    assert notifier.send("ERROR", "run-1", "dbt_build", "x") is True
+    assert len(http.requests) == 1
+    assert "OperationalError" in caplog.text
+
+
+def test_record_failure_after_delivery_still_returns_true(telegram_env, http, monkeypatch):
+    class RecordBroken(MemoryAlertLog):
+        def record(self, *a):
+            raise psycopg.OperationalError("connection lost")
+
+    monkeypatch.setattr(notifier, "alert_log", RecordBroken())
+    assert notifier.send("ERROR", "run-1", "dbt_build", "x") is True
+    assert notifier.send("INFO", "run-1", "run_success", "x") is True
+    assert len(http.requests) == 2
 
 
 def test_channel_none_sends_nothing(monkeypatch, alert_log, http):

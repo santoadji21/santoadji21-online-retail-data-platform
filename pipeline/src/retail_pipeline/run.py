@@ -163,16 +163,29 @@ def run_stage(name: str, stage, ingest_date: str, run_id: str) -> dict:
 
 
 def run_all(ingest_date: str, run_id: str) -> str:
-    """Jalankan semua tahap berurutan; mengembalikan "SUCCESS" atau "FAILED"."""
+    """Jalankan semua tahap berurutan; mengembalikan "SUCCESS" atau "FAILED".
+
+    Seperti DAG: ERROR (kind = nama tahap gagal) bila FAILED, ringkasan INFO bila SUCCESS. Alert tidak
+    pernah mengubah status run. run_id `make run` berbeda dari run_id DAG, dan ERROR di-dedupe per
+    (run_id, kind), jadi tidak ada alert ganda.
+    """
     run_log.start(run_id, "run_all")
-    status, summary = "SUCCESS", {}
+    status, summary, error = "SUCCESS", {}, None
     for name, stage in STAGES:
         try:
             run_stage(name, stage, ingest_date, run_id)
-        except Exception:  # noqa: BLE001 - sudah dicatat oleh run_stage; run dihentikan, tidak ditelan
-            status, summary = "FAILED", {"failed_stage": name}
+        except Exception as exc:  # noqa: BLE001 - sudah dicatat oleh run_stage; run dihentikan, tidak ditelan
+            status, summary, error = "FAILED", {"failed_stage": name}, exc
             break
     run_log.finish(run_id, "run_all", status, summary)
+    try:
+        if status == "FAILED":
+            stage = summary["failed_stage"]
+            notifier.send("ERROR", run_id, stage, notifier.format_error(stage, ingest_date, error))
+        else:
+            stage_notify(ingest_date, run_id)
+    except Exception:  # noqa: BLE001 - alert tidak boleh mengubah hasil run
+        log.warning("alert run_all gagal dikirim")
     return status
 
 
@@ -200,8 +213,16 @@ def run_summary(run_id: str) -> dict:
 
 
 def stage_notify(ingest_date: str, run_id: str) -> dict:
-    """Kirim ringkasan INFO. Gagal kirim tidak menggagalkan tahap (notifier tidak pernah melempar)."""
-    return {"sent": notifier.send("INFO", run_id, "run_success", notifier.format_success(**run_summary(run_id)))}
+    """Kirim ringkasan INFO. Gagal kirim tidak menggagalkan tahap (notifier tidak pernah melempar).
+
+    Bila ringkasan tidak bisa dibaca (mis. DB mati), kirim versi singkat tanpa angka.
+    """
+    try:
+        message = notifier.format_success(**run_summary(run_id))
+    except Exception as exc:  # noqa: BLE001
+        log.warning("ringkasan run tidak tersedia: %s", type(exc).__name__)
+        message = f"Run sukses\nRingkasan angka tidak tersedia ({type(exc).__name__})"
+    return {"sent": notifier.send("INFO", run_id, "run_success", message)}
 
 
 def main() -> None:

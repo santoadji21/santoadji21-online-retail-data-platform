@@ -15,3 +15,6 @@ def _load_dotenv() -> None:
 
 
 _load_dotenv()
+# Tes tidak boleh mengirim alert sungguhan walau .env berisi token (run_all kini mengirim alert).
+# Tes yang butuh kanal tertentu menimpanya lewat monkeypatch.setenv.
+os.environ["ALERT_CHANNEL"] = "none"

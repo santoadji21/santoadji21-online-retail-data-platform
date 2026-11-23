@@ -1,8 +1,8 @@
 """Fase 9: alert Telegram / Slack (PLAN bagian 14.1).
 
-`send` tidak pernah melempar: kegagalan kirim, timeout, konfigurasi kosong, atau error DB hanya
-dicatat di log dan mengembalikan False. Setiap percobaan ditulis ke ops.alert_log. Alert ERROR
-dikirim sekali per (run_id, kind). Pesan hanya memuat angka agregat dan nama task/cek/kontrak.
+`send` tidak pernah melempar: kegagalan kirim, timeout, atau konfigurasi kosong hanya dicatat di
+log dan mengembalikan False. Setiap percobaan ditulis ke ops.alert_log (best-effort). Alert ERROR
+dikirim sekali per (run_id, kind); bila ops.alert_log tak terbaca, alert tetap dikirim (fail-open). Pesan hanya memuat angka agregat dan nama task/cek/kontrak.
 
 Modul ini sengaja hanya bergantung pada httpx + psycopg (tanpa polars/datacontract) supaya bisa
 diimpor langsung oleh callback Airflow di interpreter Airflow.
@@ -114,18 +114,38 @@ class PostgresAlertLog:
 alert_log: AlertLog = PostgresAlertLog()
 
 
+def _seen(run_id: str, kind: str) -> bool:
+    """Fail-open: bila ops.alert_log tak terbaca (mis. Postgres mati), anggap belum pernah dikirim.
+
+    Duplikat saat DB mati lebih ringan daripada tidak ada alert sama sekali.
+    """
+    try:
+        return alert_log.seen(run_id, kind)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("cek dedupe alert gagal (%s); alert tetap dikirim", type(exc).__name__)
+        return False
+
+
+def _record(level: str, run_id: str, kind: str, channel: str, status: str) -> None:
+    """Best-effort: gagal menulis ops.alert_log hanya dicatat di log."""
+    try:
+        alert_log.record(level, run_id, kind, channel, status)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("alert %s %s (%s) tidak tercatat di ops.alert_log: %s", level, kind, status, type(exc).__name__)
+
+
 def send(level: Level, run_id: str, kind: str, message: str) -> bool:
     """Kirim alert ke kanal ALERT_CHANNEL. True hanya bila pesan benar-benar terkirim."""
     try:
         channel = os.environ.get("ALERT_CHANNEL", "telegram").strip().lower()
-        if level == "ERROR" and alert_log.seen(run_id, kind):
-            alert_log.record(level, run_id, kind, channel, "DEDUPED")
+        if level == "ERROR" and _seen(run_id, kind):
+            _record(level, run_id, kind, channel, "DEDUPED")
             log.info("alert ERROR %s untuk run %s sudah pernah dikirim, dilewati", kind, run_id)
             return False
         if channel not in ("telegram", "slack"):
             if channel != "none":
                 log.warning("ALERT_CHANNEL tidak dikenal (%s), alert tidak dikirim", channel)
-            alert_log.record(level, run_id, kind, channel, "SKIPPED")
+            _record(level, run_id, kind, channel, "SKIPPED")
             return False
         status = "SENT"
         try:
@@ -134,10 +154,10 @@ def send(level: Level, run_id: str, kind: str, message: str) -> bool:
         except NotifierError as exc:
             log.warning("alert %s %s via %s gagal: %s", level, kind, channel, exc)
             status = "FAILED"
-        alert_log.record(level, run_id, kind, channel, status)
+        _record(level, run_id, kind, channel, status)
         return status == "SENT"
     except Exception as exc:  # noqa: BLE001 - alert tidak boleh menjatuhkan pipeline
-        log.warning("notifier gagal (%s); alert %s %s tidak tercatat", type(exc).__name__, level, kind)
+        log.warning("notifier gagal (%s); alert %s %s", type(exc).__name__, level, kind)
         return False
 
 
