@@ -22,3 +22,6 @@ class Settings:
             postgres_dsn=env["POSTGRES_DSN"],
             alert_channel=env.get("ALERT_CHANNEL", "telegram"),
         )
+
+
+DEFAULT_INGEST_DATE = "2011-12-09"

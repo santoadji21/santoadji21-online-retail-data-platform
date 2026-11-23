@@ -2,7 +2,7 @@ SHELL := /bin/bash
 include .env
 export
 
-.PHONY: up down db-init test test-integration dbt-build
+.PHONY: up down db-init test test-integration dbt-build run
 
 up:
 	docker compose up -d --wait postgres
@@ -30,3 +30,8 @@ test-integration:
 dbt-build:
 	uv run --project pipeline dbt deps --project-dir dbt --profiles-dir dbt
 	uv run --project pipeline dbt build --project-dir dbt --profiles-dir dbt $(ARGS)
+
+# Pipeline end-to-end: extract -> clean -> kontrak -> load -> dbt -> kontrak marts -> rekonsiliasi.
+# INGEST_DATE opsional (default 2011-12-09).
+run:
+	uv run --project pipeline python -m retail_pipeline.run $(INGEST_DATE)

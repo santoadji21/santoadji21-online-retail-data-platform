@@ -34,3 +34,12 @@ def exists(key: str) -> bool:
         if e.response["Error"]["Code"] in ("404", "NoSuchKey", "NotFound"):
             return False
         raise
+
+
+def list_keys(prefix: str) -> list[str]:
+    """Semua key di bawah prefix, terurut (deterministik)."""
+    paginator = get_s3().get_paginator("list_objects_v2")
+    keys: list[str] = []
+    for page in paginator.paginate(Bucket=Settings.from_env().minio_bucket, Prefix=prefix):
+        keys.extend(o["Key"] for o in page.get("Contents", []))
+    return sorted(keys)
