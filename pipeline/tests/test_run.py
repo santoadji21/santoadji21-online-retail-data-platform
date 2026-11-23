@@ -7,6 +7,7 @@ import pytest
 
 from retail_pipeline import run
 
+REAL_RUN_SUMMARY = run.run_summary  # fixture autouse menstub run_summary; tes integrasi memakai aslinya
 
 @pytest.fixture(autouse=True)
 def sent(monkeypatch):
@@ -155,7 +156,7 @@ def test_run_summary_reads_ops_tables():
             (rid, rid, Jsonb({"raw": 10, "processed": 8, "rejected": 2})),
         )
     try:
-        s = run.run_summary(rid)
+        s = REAL_RUN_SUMMARY(rid)
         with psycopg.connect(dsn) as conn:
             (fact_rev,) = conn.execute("SELECT coalesce(sum(revenue), 0) FROM marts.fact_sales").fetchone()
     finally:
