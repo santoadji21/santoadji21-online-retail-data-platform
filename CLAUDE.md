@@ -1,0 +1,82 @@
+# CLAUDE.md
+
+Capstone Advanced Data Engineering, **Group 1 DE Advanced**. Pipeline data lake penjualan ritel online
+dari dataset UCI Online Retail II. Rencana lengkap ada di [`PLAN.md`](PLAN.md); baca itu dulu
+sebelum mengubah arsitektur atau urutan fase.
+
+## Status
+
+Baru tahap perencanaan. Sudah ada: `PLAN.md`, `diagrams/`, `data/online-retail-ii.zip`. Kode pipeline, dbt,
+API Go, dan frontend React **belum dibuat**. Jangan menulis seolah-olah perintah di bagian "Perintah"
+sudah bisa dijalankan sebelum fasenya selesai.
+
+## Stack
+
+Python 3.12 + `uv` (extract, clean, load) · MinIO · PostgreSQL 16 · dbt-postgres · ODCS +
+`datacontract-cli` · Airflow 2.x · Go + gqlgen (GraphQL) · React + TypeScript + Vite · Docker Compose ·
+alerting Telegram (Slack opsional).
+
+## Struktur (target, lihat PLAN.md bagian 4)
+
+```
+pipeline/   Python: extract, clean, load, quality, notifier
+contracts/  kontrak ODCS (*.odcs.yaml)
+dbt/        staging, intermediate, marts, retail calendar
+api/        Go GraphQL
+web/        React BI
+airflow/    DAG
+diagrams/   diagram Archify (architecture, dataflow, workflow)
+```
+
+## Perintah (target, belum tersedia)
+
+`make up` · `make run` · `dbt build` · `datacontract test` · `pytest` · `go test ./...` · `npm test`
+
+## Aturan data (penting)
+
+- **Pipeline tidak membaca xlsx.** Xlsx dikonversi sekali ke CSV (semua kolom sebagai teks), pipeline hanya memakai CSV.
+- Zona `raw/` **immutable**: tidak pernah diubah atau ditimpa dengan isi berbeda. Simpan SHA-256.
+- Satu baris ditolak hanya dengan **satu** `reject_reason` (alasan pertama yang cocok), supaya rekonsiliasi tidak menghitung ganda.
+- Normalisasi `StockCode` (`UPPER(TRIM(...))`) **sebelum** dedup dan agregasi.
+- Revenue memakai `NUMERIC(14,2)`, bukan float.
+- Semua tahap harus **idempotent**: path deterministik, `DELETE` + `INSERT` per partisi bulan dalam satu transaksi. Menjalankan dua kali harus menghasilkan data identik.
+- Setiap tahap harus bisa direkonsiliasi: `raw = processed + rejected`, dan total revenue cocok antar tahap.
+- Kontrak ODCS ditulis **lebih dulu** (contract-first). Perubahan yang menghapus kolom atau mengubah tipe adalah breaking change dan menaikkan versi mayor.
+- Pemodelan analitik (dimensi, fakta, curated, retail calendar) dikerjakan **dbt**, bukan Python.
+- Dua konsep waktu terpisah: **fiscal year** berbasis bulan di `dim_date` (prefix `fiscal_*`, dikonfigurasi lewat objek var dbt `fiscal_settings: {start_month, start_day}`, default 1 April) dan **retail calendar** NRF 4-5-4 di `dim_retail_calendar` (prefix `retail_*`). Jangan mencampur nama kolomnya.
+- Retail calendar: pola configurable. Tahun 53 minggu harus punya unit test walau tidak ada di data.
+- Data hanya 2009-12-01 s/d 2011-12-09: tandai periode parsial, jangan disembunyikan.
+
+## Keamanan
+
+- Token dan kredensial (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SLACK_WEBHOOK_URL`, password Postgres/MinIO) hanya di `.env` atau Airflow Connection. `.env.example` hanya berisi nama variabel.
+- API BI memakai role Postgres **read-only** pada schema `marts` dan `ops`.
+- Pesan alert tidak boleh memuat Customer ID atau data baris; hanya angka agregat.
+- `data/` dan `.env` jangan pernah di-commit.
+
+## Konvensi
+
+- Dokumen dan teks diagram berbahasa **Indonesia**; kode, nama kolom, dan identifier berbahasa Inggris (`snake_case`).
+- Jangan menambah fitur di luar `PLAN.md` tanpa mengubah rencananya lebih dulu.
+- Setiap fase selesai hanya bila kriteria di tabel roadmap `PLAN.md` terpenuhi dan terbukti (tes atau output), bukan karena kodenya sudah ditulis.
+
+## Diagram
+
+Dibuat dengan skill **archify** dari spec JSON di `diagrams/<tipe>/<tipe>.json`.
+
+1. `archify validate <tipe> <spec> --quality showcase` lalu `archify deliver ...`
+2. `archify visual-check <html>`, lalu **hapus** berkas `*.visual-check.*` yang dihasilkannya. Di `diagrams/<tipe>/` hanya disimpan `<tipe>.json` dan `<tipe>.html`.
+
+## Git
+
+- Commit atau push **hanya jika diminta**.
+- Setiap commit **wajib** diakhiri trailer co-author ini, persis:
+
+  ```
+  Co-Authored-By: Group 1 DE Advanced <kelompok-1>
+  ```
+
+  Bagian dalam `<...>` sengaja hanya username grup (`kelompok-1`), bukan alamat email lengkap.
+- Pesan commit singkat dan menjelaskan alasan perubahan. Trailer co-author ada di baris paling akhir, dipisah satu baris kosong dari isi pesan.
+- Jangan commit file dari `data/` atau `.env`.
+- Deskripsi pull request tidak memakai atribusi lain kecuali diminta.

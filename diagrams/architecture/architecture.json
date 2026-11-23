@@ -1,0 +1,312 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Arsitektur Data Platform Ritel Online",
+    "output": "architecture.html",
+    "quality_profile": "showcase",
+    "viewBox": [
+      1262,
+      600
+    ]
+  },
+  "components": [
+    {
+      "id": "uci",
+      "type": "external",
+      "label": "UCI Retail II",
+      "sublabel": "CSV, ±1,06 juta baris",
+      "pos": [
+        30,
+        210
+      ],
+      "size": [
+        124,
+        60
+      ]
+    },
+    {
+      "id": "py",
+      "type": "backend",
+      "label": "Python Pipeline",
+      "sublabel": "extract, clean, load",
+      "pos": [
+        208,
+        210
+      ],
+      "size": [
+        124,
+        60
+      ]
+    },
+    {
+      "id": "minio",
+      "type": "cloud",
+      "label": "MinIO Data Lake",
+      "sublabel": "3 zona, Parquet",
+      "pos": [
+        208,
+        70
+      ],
+      "size": [
+        124,
+        60
+      ]
+    },
+    {
+      "id": "pgraw",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "schema raw_lake",
+      "pos": [
+        386,
+        210
+      ],
+      "size": [
+        124,
+        60
+      ]
+    },
+    {
+      "id": "dbt",
+      "type": "backend",
+      "label": "dbt",
+      "sublabel": "staging, marts, tes",
+      "pos": [
+        564,
+        210
+      ],
+      "size": [
+        124,
+        60
+      ],
+      "tag": "retail calendar"
+    },
+    {
+      "id": "contracts",
+      "type": "security",
+      "label": "Kontrak ODCS",
+      "sublabel": "datacontract-cli",
+      "pos": [
+        564,
+        70
+      ],
+      "size": [
+        124,
+        60
+      ]
+    },
+    {
+      "id": "pgmarts",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "schema marts + ops",
+      "pos": [
+        742,
+        210
+      ],
+      "size": [
+        124,
+        60
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "Go GraphQL API",
+      "sublabel": "gqlgen, read-only",
+      "pos": [
+        920,
+        210
+      ],
+      "size": [
+        124,
+        60
+      ]
+    },
+    {
+      "id": "web",
+      "type": "frontend",
+      "label": "React BI",
+      "sublabel": "dashboard",
+      "pos": [
+        1098,
+        210
+      ],
+      "size": [
+        124,
+        60
+      ]
+    },
+    {
+      "id": "airflow",
+      "type": "backend",
+      "label": "Airflow",
+      "sublabel": "orkestrasi harian",
+      "pos": [
+        386,
+        350
+      ],
+      "size": [
+        124,
+        60
+      ]
+    },
+    {
+      "id": "alert",
+      "type": "external",
+      "label": "Telegram / Slack",
+      "sublabel": "alert gagal + ringkasan",
+      "pos": [
+        386,
+        470
+      ],
+      "size": [
+        124,
+        60
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Docker Compose (lokal)",
+      "wraps": [
+        "py",
+        "minio",
+        "pgraw",
+        "dbt",
+        "contracts",
+        "pgmarts",
+        "api",
+        "web",
+        "airflow"
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "uci-to-py",
+      "from": "uci",
+      "to": "py",
+      "label": "CSV",
+      "variant": "emphasis"
+    },
+    {
+      "id": "py-to-minio",
+      "from": "py",
+      "to": "minio",
+      "label": "raw + processed",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "py-to-pgraw",
+      "from": "py",
+      "to": "pgraw",
+      "label": "load"
+    },
+    {
+      "id": "pgraw-to-dbt",
+      "from": "pgraw",
+      "to": "dbt",
+      "label": "staging"
+    },
+    {
+      "id": "dbt-to-marts",
+      "from": "dbt",
+      "to": "pgmarts",
+      "label": "marts",
+      "variant": "emphasis"
+    },
+    {
+      "id": "marts-to-api",
+      "from": "pgmarts",
+      "to": "api",
+      "label": "SQL"
+    },
+    {
+      "id": "api-to-web",
+      "from": "api",
+      "to": "web",
+      "label": "GraphQL",
+      "variant": "emphasis"
+    },
+    {
+      "id": "contracts-to-minio",
+      "from": "contracts",
+      "to": "minio",
+      "label": "validasi processed",
+      "variant": "security",
+      "fromSide": "left",
+      "toSide": "right"
+    },
+    {
+      "id": "contracts-to-dbt",
+      "from": "contracts",
+      "to": "dbt",
+      "label": "validasi marts",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDy": 24
+    },
+    {
+      "id": "airflow-to-py",
+      "from": "airflow",
+      "to": "py",
+      "label": "jadwal",
+      "variant": "dashed",
+      "fromSide": "left",
+      "toSide": "bottom"
+    },
+    {
+      "id": "airflow-to-dbt",
+      "from": "airflow",
+      "to": "dbt",
+      "label": "dbt build",
+      "variant": "dashed",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "id": "airflow-to-alert",
+      "from": "airflow",
+      "to": "alert",
+      "label": "alert",
+      "variant": "security",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "labelDy": 24
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Data Lake",
+      "items": [
+        "CSV sumber tersimpan tidak berubah di raw",
+        "Parquet bersih per bulan di processed",
+        "Baris ditolak di rejected, lengkap dengan alasan"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Transformasi",
+      "items": [
+        "dbt membangun star schema dan 6 tabel curated",
+        "Retail calendar NRF 4-5-4 sebagai dimensi tanggal",
+        "Aman dijalankan ulang (idempotent)"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Kontrak dan Kualitas",
+      "items": [
+        "Kontrak ODCS menjaga data processed dan marts",
+        "Pipeline gagal jika kontrak atau rekonsiliasi dilanggar",
+        "Alert gagal dan ringkasan sukses dikirim ke Telegram atau Slack"
+      ]
+    }
+  ]
+}

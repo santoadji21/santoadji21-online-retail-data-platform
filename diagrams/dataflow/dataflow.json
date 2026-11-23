@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "Aliran Data Penjualan Ritel Online",
+    "output": "dataflow.html",
+    "quality_profile": "showcase",
+    "viewBox": [1080, 640]
+  },
+  "stages": [
+    { "label": "Sumber" },
+    { "label": "Data Lake" },
+    { "label": "Warehouse" },
+    { "label": "Model dbt" },
+    { "label": "Konsumsi" }
+  ],
+  "nodes": [
+    { "id": "uci", "type": "external", "label": "Online Retail II", "sublabel": "CSV dari UCI", "stage": 0, "row": 1, "tag": "sumber" },
+    { "id": "raw", "type": "cloud", "label": "raw/", "sublabel": "CSV + SHA-256", "stage": 1, "row": 1, "tag": "immutable" },
+    { "id": "processed", "type": "cloud", "label": "processed/", "sublabel": "Parquet per bulan", "stage": 1, "row": 0, "tag": "bersih" },
+    { "id": "rejected", "type": "cloud", "label": "rejected/", "sublabel": "baris ditolak", "stage": 1, "row": 2, "tag": "alasan" },
+    { "id": "rawlake", "type": "database", "label": "raw_lake", "sublabel": "PostgreSQL", "stage": 2, "row": 1, "tag": "apa adanya" },
+    { "id": "marts", "type": "database", "label": "marts", "sublabel": "star schema + curated", "stage": 3, "row": 1, "tag": "dbt" },
+    { "id": "ops", "type": "database", "label": "ops", "sublabel": "DQ + hasil kontrak", "stage": 3, "row": 3, "tag": "log" },
+    { "id": "bi", "type": "frontend", "label": "BI Dashboard", "sublabel": "Go GraphQL + React", "stage": 4, "row": 1, "tag": "read-only" }
+  ],
+  "flows": [
+    { "id": "ingest", "from": "uci", "to": "raw", "label": "ingest", "classification": "CSV sumber", "variant": "emphasis" },
+    { "id": "clean-good", "from": "raw", "to": "processed", "label": "clean", "classification": "lolos aturan", "variant": "emphasis", "labelDy": -10 },
+    { "id": "clean-bad", "from": "raw", "to": "rejected", "label": "tolak", "classification": "tidak lolos aturan", "variant": "dashed", "labelDy": 24 },
+    { "id": "load", "from": "processed", "to": "rawlake", "label": "load per bulan", "classification": "idempotent" },
+    { "id": "build", "from": "rawlake", "to": "marts", "label": "dbt build", "classification": "staging ke marts", "variant": "emphasis" },
+    { "id": "serve", "from": "marts", "to": "bi", "label": "GraphQL", "classification": "read-only", "variant": "emphasis", "route": "straight", "labelDy": -24 },
+    { "id": "quality", "from": "marts", "to": "ops", "label": "tes + kontrak", "classification": "ODCS, rekonsiliasi", "variant": "security", "fromSide": "bottom", "toSide": "top", "route": "straight", "labelDy": 24 },
+    { "id": "status", "from": "ops", "to": "bi", "label": "status pipeline", "classification": "kualitas data", "variant": "dashed" }
+  ],
+  "cards": [
+    { "dot": "emerald", "title": "Jalur Utama", "items": ["CSV sumber, bersih, lalu model analitik", "Setiap tahap dapat dicocokkan dengan tahap sebelumnya"] },
+    { "dot": "rose", "title": "Kualitas", "items": ["Baris ditolak disimpan, tidak dibuang diam-diam", "Hasil tes dan kontrak tercatat di ops"] },
+    { "dot": "orange", "title": "Konsumsi", "items": ["BI hanya membaca schema marts dan ops", "Tabel curated: harian, produk, negara, pelanggan"] }
+  ]
+}

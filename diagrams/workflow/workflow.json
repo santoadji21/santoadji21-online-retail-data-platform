@@ -1,0 +1,177 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "Workflow DAG Airflow Pipeline Ritel",
+    "output": "workflow.html",
+    "quality_profile": "showcase",
+    "viewBox": [
+      1000,
+      534
+    ],
+    "legend": {
+      "entries": {
+        "frontend": {
+          "label": "BI"
+        },
+        "backend": {
+          "label": "Python"
+        },
+        "database": {
+          "label": "dbt"
+        },
+        "security": {
+          "label": "Gerbang kontrak"
+        }
+      }
+    }
+  },
+  "lanes": [
+    {
+      "id": "pipeline",
+      "label": "Pipeline (Python, dbt, BI)"
+    },
+    {
+      "id": "contract",
+      "label": "Kontrak dan Kualitas"
+    },
+    {
+      "id": "exceptions",
+      "label": "Gagal",
+      "variant": "exception"
+    }
+  ],
+  "mainPath": [
+    "extract",
+    "clean",
+    "validate_p",
+    "load",
+    "dbt",
+    "validate_m",
+    "publish"
+  ],
+  "nodes": [
+    {
+      "id": "extract",
+      "lane": "pipeline",
+      "col": 0,
+      "type": "backend",
+      "label": "Extract",
+      "sublabel": "CSV ke raw/",
+      "tag": "SHA-256"
+    },
+    {
+      "id": "clean",
+      "lane": "pipeline",
+      "col": 1,
+      "type": "backend",
+      "label": "Clean",
+      "sublabel": "Parquet per bulan"
+    },
+    {
+      "id": "validate_p",
+      "lane": "contract",
+      "col": 2,
+      "type": "security",
+      "label": "Validasi",
+      "sublabel": "ODCS processed",
+      "tag": "gerbang"
+    },
+    {
+      "id": "load",
+      "lane": "pipeline",
+      "col": 3,
+      "type": "backend",
+      "label": "Load",
+      "sublabel": "raw_lake per bulan"
+    },
+    {
+      "id": "dbt",
+      "lane": "pipeline",
+      "col": 4,
+      "type": "database",
+      "label": "dbt build",
+      "sublabel": "models + tes"
+    },
+    {
+      "id": "validate_m",
+      "lane": "contract",
+      "col": 5,
+      "type": "security",
+      "label": "Rekonsiliasi",
+      "sublabel": "ODCS marts",
+      "tag": "gerbang"
+    },
+    {
+      "id": "publish",
+      "lane": "pipeline",
+      "col": 5,
+      "type": "frontend",
+      "label": "Publish",
+      "sublabel": "API + notif sukses"
+    },
+    {
+      "id": "stop_p",
+      "lane": "exceptions",
+      "col": 2,
+      "type": "security",
+      "label": "Stop + Alert",
+      "sublabel": "FAILED + Telegram"
+    },
+    {
+      "id": "stop_m",
+      "lane": "exceptions",
+      "col": 5,
+      "type": "security",
+      "label": "Stop + Alert",
+      "sublabel": "FAILED + Telegram"
+    }
+  ],
+  "edges": [
+    {
+      "from": "extract",
+      "to": "clean"
+    },
+    {
+      "from": "clean",
+      "to": "validate_p",
+      "label": "Parquet",
+      "variant": "emphasis"
+    },
+    {
+      "from": "validate_p",
+      "to": "load",
+      "label": "lolos",
+      "variant": "emphasis"
+    },
+    {
+      "from": "load",
+      "to": "dbt",
+      "variant": "emphasis"
+    },
+    {
+      "from": "dbt",
+      "to": "validate_m"
+    },
+    {
+      "from": "validate_m",
+      "to": "publish",
+      "label": "cocok",
+      "variant": "emphasis"
+    },
+    {
+      "from": "validate_p",
+      "to": "stop_p",
+      "label": "gagal",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "from": "validate_m",
+      "to": "stop_m",
+      "label": "tidak cocok",
+      "variant": "security",
+      "role": "error"
+    }
+  ]
+}

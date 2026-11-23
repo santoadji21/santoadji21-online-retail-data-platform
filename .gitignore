@@ -1,0 +1,29 @@
+# Data dan rahasia
+data/
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# dbt
+dbt/target/
+dbt/dbt_packages/
+dbt/logs/
+
+# Node / Go
+node_modules/
+web/dist/
+api/bin/
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
+
+# Airflow
+airflow/logs/
