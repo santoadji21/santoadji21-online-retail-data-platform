@@ -3,7 +3,8 @@
         materialized='incremental',
         incremental_strategy='delete+insert',
         unique_key='invoice_month',
-        on_schema_change='fail'
+        on_schema_change='fail',
+        post_hook="delete from {{ this }} f where not exists (select 1 from {{ ref('stg_sales') }} s where s.invoice_month = f.invoice_month)"
     )
 }}
 
