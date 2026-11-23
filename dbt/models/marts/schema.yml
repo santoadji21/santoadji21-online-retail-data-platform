@@ -195,3 +195,250 @@ models:
       - name: is_partial_retail_year
         description: "true bila tahun retail tidak tercakup penuh oleh rentang data."
         data_tests: [not_null]
+
+  - name: daily_sales
+    description: "Curated: 1 baris per tanggal transaksi."
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "revenue >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "orders >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "units >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "customers >= 0"
+    columns:
+      - name: sales_date
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_date')
+                field: date_key
+      - name: fiscal_year
+        data_tests: [not_null]
+      - name: fiscal_quarter
+        data_tests: [not_null]
+      - name: retail_year
+        data_tests: [not_null]
+      - name: retail_period
+        data_tests: [not_null]
+      - name: retail_week
+        data_tests: [not_null]
+      - name: orders
+        data_tests: [not_null]
+      - name: units
+        data_tests: [not_null]
+      - name: revenue
+        description: "NUMERIC(14,2), tidak negatif."
+        data_tests: [not_null]
+      - name: customers
+        description: "COUNT(DISTINCT customer_key) pada grain ini; non-aditif, tidak dijumlahkan antar baris."
+        data_tests: [not_null]
+
+  - name: monthly_sales
+    description: "Curated: 1 baris per bulan kalender. is_partial_month diturunkan dari min/max data."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [year, month]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "revenue >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "orders >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "units >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "customers >= 0"
+    columns:
+      - name: year
+        data_tests: [not_null]
+      - name: month
+        data_tests: [not_null]
+      - name: month_start
+        data_tests: [unique, not_null]
+      - name: fiscal_year
+        data_tests: [not_null]
+      - name: fiscal_month
+        data_tests: [not_null]
+      - name: orders
+        data_tests: [not_null]
+      - name: units
+        data_tests: [not_null]
+      - name: revenue
+        description: "NUMERIC(14,2), tidak negatif."
+        data_tests: [not_null]
+      - name: customers
+        description: "COUNT(DISTINCT customer_key) pada grain ini; non-aditif, tidak dijumlahkan antar baris."
+        data_tests: [not_null]
+      - name: is_partial_month
+        description: "true bila bulan tidak tercakup penuh oleh rentang data."
+        data_tests: [not_null]
+
+  - name: yearly_sales
+    description: "Curated: 1 baris per (year_type, year); year_type calendar | fiscal | retail."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [year_type, year]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "revenue >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "orders >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "units >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "customers >= 0"
+    columns:
+      - name: year_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [calendar, fiscal, retail]
+      - name: year
+        data_tests: [not_null]
+      - name: period_start
+        data_tests: [not_null]
+      - name: period_end
+        data_tests: [not_null]
+      - name: orders
+        data_tests: [not_null]
+      - name: units
+        data_tests: [not_null]
+      - name: revenue
+        description: "NUMERIC(14,2), tidak negatif."
+        data_tests: [not_null]
+      - name: customers
+        description: "COUNT(DISTINCT customer_key) pada grain ini; non-aditif, tidak dijumlahkan antar baris."
+        data_tests: [not_null]
+      - name: is_partial
+        description: "true bila tahun tidak tercakup penuh oleh rentang data."
+        data_tests: [not_null]
+
+  - name: top_products
+    description: "Curated: produk x periode retail dengan rank revenue (1 = tertinggi)."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [retail_year, retail_period, stock_code]
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [retail_year, retail_period, rank]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "revenue >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "units_sold >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: '"rank" >= 1'
+    columns:
+      - name: retail_year
+        data_tests: [not_null]
+      - name: retail_period
+        data_tests: [not_null]
+      - name: period_end
+        data_tests: [not_null]
+      - name: stock_code
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_product')
+                field: stock_code
+      - name: description
+      - name: units_sold
+        data_tests: [not_null]
+      - name: revenue
+        data_tests: [not_null]
+      - name: rank
+        data_tests: [not_null]
+
+  - name: country_summary
+    description: "Curated: 1 baris per negara."
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "revenue >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "orders >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "customers >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "avg_order_value >= 0"
+    columns:
+      - name: country_key
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_country')
+                field: country_key
+      - name: country
+        data_tests: [unique, not_null]
+      - name: orders
+        data_tests: [not_null]
+      - name: customers
+        description: "COUNT(DISTINCT customer_key) per negara; non-aditif."
+        data_tests: [not_null]
+      - name: revenue
+        data_tests: [not_null]
+      - name: last_order
+        data_tests: [not_null]
+      - name: avg_order_value
+        description: "revenue / orders."
+        data_tests: [not_null]
+
+  - name: customer_summary
+    description: "Curated: 1 baris per pelanggan (basis RFM)."
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "revenue >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "orders >= 0"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "avg_order_value >= 0"
+    columns:
+      - name: customer_key
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_customer')
+                field: customer_key
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: first_order
+        data_tests: [not_null]
+      - name: last_order
+        data_tests: [not_null]
+      - name: orders
+        data_tests: [not_null]
+      - name: revenue
+        data_tests: [not_null]
+      - name: avg_order_value
+        description: "revenue / orders."
+        data_tests: [not_null]
