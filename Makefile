@@ -2,7 +2,7 @@ SHELL := /bin/bash
 include .env
 export
 
-.PHONY: data up down db-init test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test
+.PHONY: data up down db-init db-bi-role test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test
 
 # Siapkan data/online_retail_II.csv dari nol (idempotent: langkah yang keluarannya sudah ada dilewati).
 data:
@@ -16,16 +16,22 @@ up:
 	docker compose up -d minio
 	docker compose run --rm minio-init
 	$(MAKE) db-init
+	$(MAKE) db-bi-role
 
 down:
 	docker compose down
 
 # Idempotent: terapkan semua sql/*.sql ke Postgres yang sudah berjalan.
 db-init:
-	@for f in sql/*.sql; do \
+	@for f in $$(ls sql/*.sql | grep -v 005_bi_readonly.sql); do \
 		echo "apply $$f"; \
 		docker compose exec -T -e PGOPTIONS="-c client_min_messages=warning" postgres psql -v ON_ERROR_STOP=1 -q -U $(POSTGRES_USER) -d $(POSTGRES_DB) < $$f || exit 1; \
 	done
+
+# Role read-only untuk API BI (butuh BI_DB_PASSWORD di .env). Idempotent.
+db-bi-role:
+	@test -n "$(BI_DB_PASSWORD)" || { echo "BI_DB_PASSWORD kosong: isi di .env"; exit 1; }
+	@docker compose exec -T -e PGOPTIONS="-c client_min_messages=warning" postgres psql -v ON_ERROR_STOP=1 -q -v bi_password="$(BI_DB_PASSWORD)" -U $(POSTGRES_USER) -d $(POSTGRES_DB) < sql/005_bi_readonly.sql
 
 test:
 	cd pipeline && uv run pytest -m "not integration"; test $$? -eq 0 -o $$? -eq 5
