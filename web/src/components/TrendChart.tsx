@@ -94,7 +94,9 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
         </Suspense>
       </ErrorBoundary>
       ) : (
-      <Box data-testid="trend-table-scroll" flex="1" minH="480px" overflow="auto" tabIndex={0} role="region" aria-label={t('trend.tableLabel')} borderRadius="chip" _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '2px' }}>
+      <Box data-testid="trend-table-box" position="relative" flex="1" minH="480px">
+      {/* Area gulir diletakkan absolut: isinya tidak ikut menentukan tinggi kartu; tinggi = sisa ruang kartu (minimal 480 px). */}
+      <Box data-testid="trend-table-scroll" position="absolute" inset="0" overflow="auto" tabIndex={0} role="region" aria-label={t('trend.tableLabel')} borderRadius="chip" _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '2px' }}>
         <Table.Root size="sm" aria-label={t('trend.tableLabel')} data-striped bg="transparent" css={{ '& thead tr, & tbody tr': { background: 'transparent' }, '& tbody tr:nth-of-type(even) > td': { background: 'var(--chakra-colors-bg-subtle)' } }}>
           <Table.Header css={{ '& th': { position: 'sticky', top: 0, zIndex: 1, background: 'var(--chakra-colors-bg-panel)' } }}>
             <Table.Row>
@@ -123,6 +125,7 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
             ))}
           </Table.Body>
         </Table.Root>
+      </Box>
       </Box>
       )}
     </Flex>

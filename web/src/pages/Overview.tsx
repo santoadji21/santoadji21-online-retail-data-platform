@@ -7,6 +7,7 @@ import { CountryList } from '../components/overview/CountryList'
 import { FilterBarV4 } from '../components/overview/FilterBarV4'
 import { HexMap } from '../components/overview/HexMap'
 import { RfmMenu } from '../components/overview/RfmMenu'
+import { PartialNote } from '../components/PartialNote'
 import { KpiCardsV4 } from '../components/overview/KpiCardsV4'
 import { RfmDonut } from '../components/overview/RfmDonut'
 import { RfmSummaryPanel, RfmSummaryTotals } from '../components/overview/RfmSummaryPanel'
@@ -130,9 +131,12 @@ export function Overview() {
               )}
             </QueryState>
             {/* Catatan parsial menempel pada kartu tren, tempat legenda "Parsial" berada. */}
-            <Text data-testid="partial-note" fontSize="sm" color="fg.muted">
-              {t('overview.partialNote', { from: dataFrom, to: dataTo })}
-            </Text>
+            <PartialNote
+              from={dataFrom}
+              to={dataTo}
+              partialPeriods={(trend.data?.salesTrend ?? []).filter((p) => p.isPartial).map((p) => p.period)}
+              compareLastYear={compareLastYear}
+            />
           </Card>
           <Card flex="1 1 300px">
             <Flex align="flex-start" justify="space-between" gap="3" wrap="wrap">
