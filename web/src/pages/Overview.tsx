@@ -34,6 +34,9 @@ export function Overview() {
       <QueryState isLoading={kpis.isPending} error={kpis.error} isEmpty={kpis.data?.kpis.orders === 0} onRetry={() => void kpis.refetch()}>
         {kpis.data && <KpiCards kpis={kpis.data.kpis} />}
       </QueryState>
+      <Text fontSize="sm" color="fg.muted">
+        Periode parsial: periode belum seluruhnya tercakup oleh data (data 2009-12-01 s/d 2011-12-09) atau terpotong filter.
+      </Text>
       <QueryState
         isLoading={trend.isPending}
         error={trend.error}

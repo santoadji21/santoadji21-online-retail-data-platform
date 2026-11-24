@@ -43,11 +43,14 @@ export function FilterBar({ min = DATA_FROM, max = DATA_TO }: Props) {
             ))}
           </Flex>
         </Stack>
-        <Switch.Root checked={compareLastYear} onCheckedChange={(e) => set({ compareLastYear: e.checked })}>
-          <Switch.HiddenInput />
-          <Switch.Control />
-          <Switch.Label>Bandingkan tahun lalu</Switch.Label>
-        </Switch.Root>
+        <Stack gap="1">
+          <Switch.Root checked={compareLastYear} onCheckedChange={(e) => set({ compareLastYear: e.checked })}>
+            <Switch.HiddenInput />
+            <Switch.Control />
+            <Switch.Label>Bandingkan tahun lalu</Switch.Label>
+          </Switch.Root>
+          <Text fontSize="xs" color="fg.muted">Perbandingan tahun lalu memakai geseran 364 hari (kalender retail).</Text>
+        </Stack>
       </Flex>
 
       <DateRangePicker key={resetCount} value={{ from, to }} onChange={(r) => set({ from: r.from, to: r.to })} min={min} max={max} />

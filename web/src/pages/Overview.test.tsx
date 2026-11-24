@@ -34,6 +34,18 @@ afterEach(() => {
 })
 
 describe('Overview', () => {
+  it('menjelaskan arti periode parsial dan geseran 364 hari perbandingan tahun lalu', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    await screen.findByTestId('chart')
+    expect(
+      screen.getByText(
+        'Periode parsial: periode belum seluruhnya tercakup oleh data (data 2009-12-01 s/d 2011-12-09) atau terpotong filter.',
+      ),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Perbandingan tahun lalu memakai geseran 364 hari (kalender retail).')).toBeInTheDocument()
+  })
+
   it('menampilkan KPI dan grafik dari API (hook sungguhan, fetch dimock)', async () => {
     mockGraphql(ok)
     renderWithProviders(<Overview />)

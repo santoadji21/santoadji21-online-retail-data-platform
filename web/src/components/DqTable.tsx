@@ -10,7 +10,23 @@ export interface DqRow {
   actual?: string | null
 }
 
-const val = (v?: string | null) => (v == null || v === '' ? 'tidak tersedia' : formatDecimal(v, { decimals: v.includes('.') ? 2 : 0 }))
+const MAX_DECIMALS = 6
+
+/** Jumlah desimal bermakna dari string Decimal (nol di belakang dibuang; tanpa Number()). */
+const fracLen = (v?: string | null) => {
+  if (v == null) return 0
+  const m = /\.(\d*?)0*$/.exec(v.trim())
+  return m ? m[1].length : 0
+}
+
+/**
+ * expected dan actual satu baris memakai jumlah desimal yang sama (desimal bermakna terbanyak,
+ * maksimum 6), supaya selisih kecil (mis. di desimal ke-3) tetap terlihat dan kolomnya sejajar.
+ */
+const rowDecimals = (r: DqRow) => Math.min(MAX_DECIMALS, Math.max(fracLen(r.expected), fracLen(r.actual)))
+
+const val = (v: string | null | undefined, decimals: number) =>
+  v == null || v === '' ? 'tidak tersedia' : formatDecimal(v, { decimals })
 
 export function DqTable({ rows }: { rows: DqRow[] }) {
   return (
@@ -28,8 +44,8 @@ export function DqTable({ rows }: { rows: DqRow[] }) {
           <Table.Row key={`${r.checkName}-${i}`}>
             <Table.Cell wordBreak="break-word">{r.checkName}</Table.Cell>
             <Table.Cell><StatusBadge status={r.status} /></Table.Cell>
-            <Table.Cell textAlign="end">{val(r.expected)}</Table.Cell>
-            <Table.Cell textAlign="end">{val(r.actual)}</Table.Cell>
+            <Table.Cell textAlign="end">{val(r.expected, rowDecimals(r))}</Table.Cell>
+            <Table.Cell textAlign="end">{val(r.actual, rowDecimals(r))}</Table.Cell>
           </Table.Row>
         ))}
       </Table.Body>
