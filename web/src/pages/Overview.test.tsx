@@ -1,4 +1,4 @@
-import { act, cleanup, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useFiltersStore } from '../state/filters'
@@ -297,5 +297,26 @@ describe('Overview', () => {
     expect(screen.getByText('Wawasan pelanggan, kinerja penjualan, dan analitik revenue.')).toBeInTheDocument()
     expect(await screen.findByText('Peta Revenue per Negara')).toBeInTheDocument()
     expect(screen.getByText('Warna heksagon lebih gelap = revenue lebih tinggi')).toBeInTheDocument()
+  })
+
+  it('judul dan subjudul kartu mengikuti prototipe desain', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    expect(await screen.findByRole('heading', { name: 'Pelanggan per Segmen RFM' })).toBeInTheDocument()
+    expect(screen.queryByText('Segmen Pelanggan (RFM)')).toBeNull()
+    expect(screen.getByText('Delapan negara teratas')).toBeInTheDocument()
+    expect(screen.getByText('8 produk dengan revenue tertinggi')).toBeInTheDocument()
+    expect(screen.getByText('Revenue dan pelanggan per segmen RFM')).toBeInTheDocument()
+  })
+
+  it('total produk di kanan header kartu Produk Teratas', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    const total = await screen.findByText('total 1 produk')
+    const header = total.closest('[data-testid="products-header"]') as HTMLElement
+    expect(header).toBeTruthy()
+    expect(within(header).getByRole('heading', { name: 'Produk Teratas' })).toBeInTheDocument()
+    expect(header).toHaveTextContent('£1K')
+    expect(header).toHaveTextContent('total 1 produk')
   })
 })

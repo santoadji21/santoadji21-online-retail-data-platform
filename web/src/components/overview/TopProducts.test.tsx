@@ -1,7 +1,7 @@
 import { cleanup } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { renderWithProviders } from '../../test/helpers'
-import { TopProducts } from './TopProducts'
+import { summarizeProducts, TopProducts } from './TopProducts'
 import type { ProductRow } from './overviewTypes'
 
 afterEach(cleanup)
@@ -32,9 +32,8 @@ describe('TopProducts', () => {
   })
   it('total 8 produk dari string desimal tepat dengan BigInt', () => {
     const rows = [prod(1, '310000.10'), prod(2, '305000.20')]
-    const { container } = renderWithProviders(<TopProducts rows={rows} />)
-    expect(container.textContent).toContain('total 2 produk')
-    expect(container.textContent).toContain('£615K')
+    expect(summarizeProducts(rows)).toEqual({ totalText: '£615K', count: 2 })
+    expect(summarizeProducts([])).toBeNull()
   })
   it('bilah proporsional terhadap peringkat 1 (persen bulat)', () => {
     const { container } = renderWithProviders(<TopProducts rows={eight()} />)

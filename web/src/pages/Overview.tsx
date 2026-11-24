@@ -9,7 +9,7 @@ import { HexMap } from '../components/overview/HexMap'
 import { KpiCardsV4 } from '../components/overview/KpiCardsV4'
 import { RfmDonut } from '../components/overview/RfmDonut'
 import { RfmSummaryPanel } from '../components/overview/RfmSummaryPanel'
-import { TopProducts } from '../components/overview/TopProducts'
+import { summarizeProducts, TopProducts } from '../components/overview/TopProducts'
 import { useCountrySummaryQuery, useKpisQuery, useRfmSegmentsQuery, useSalesTrendQuery, useTopProductsQuery } from '../gql/hooks'
 import { formatCompactDecimal } from '../lib/format'
 import { toCents } from '../lib/money'
@@ -31,8 +31,8 @@ function Card({ children, ...rest }: { children: ReactNode } & FlexProps) {
 function CardTitle({ children, sub }: { children: ReactNode; sub?: string }) {
   return (
     <Box>
-      <Heading as="h2" size="md" color="fg.default">{children}</Heading>
-      {sub && <Text fontSize="sm" color="fg.muted">{sub}</Text>}
+      <Heading as="h2" fontSize="lg" fontWeight="semibold" color="fg.default">{children}</Heading>
+      {sub && <Text fontSize="13px" color="fg.muted">{sub}</Text>}
     </Box>
   )
 }
@@ -69,6 +69,8 @@ export function Overview() {
   const championsShare = championsRow ? { pct: championsRow.revenueSharePct } : null
   const totalCents = countryRows.reduce((sum, r) => sum + toCents(r.revenue), 0n)
   const mapTotal = formatCompactDecimal(`${totalCents / 100n}.${(totalCents % 100n).toString().padStart(2, '0')}`, { prefix: '£' })
+
+  const productsSummary = summarizeProducts(products.data?.topProducts ?? [])
 
   const retry = (q: { refetch: () => Promise<unknown> }) => () => void q.refetch()
 
@@ -110,7 +112,7 @@ export function Overview() {
             </QueryState>
           </Card>
           <Card flex="1 1 280px">
-            <CardTitle>Segmen Pelanggan (RFM)</CardTitle>
+            <CardTitle>Pelanggan per Segmen RFM</CardTitle>
             <QueryState isLoading={rfm.isPending} error={rfm.error} isEmpty={rfm.data?.rfmSegments.segments.length === 0} onRetry={retry(rfm)}>
               {rfm.data && <RfmDonut rfm={rfm.data.rfmSegments} active={activeSegments} />}
             </QueryState>
@@ -122,13 +124,21 @@ export function Overview() {
 
         <Flex gap="6" wrap="wrap" align="stretch">
           <Card flex="1 1 320px">
-            <CardTitle>Revenue per Negara</CardTitle>
+            <CardTitle sub="Delapan negara teratas">Revenue per Negara</CardTitle>
             <QueryState isLoading={countryQ.isPending} error={countryQ.error} isEmpty={countryRows.length === 0 && !!countryQ.data} onRetry={retry(countryQ)}>
               {countryQ.data && <CountryList rows={countryRows} selected={countries} />}
             </QueryState>
           </Card>
           <Card flex="1 1 320px">
-            <CardTitle>Produk Teratas</CardTitle>
+            <Flex data-testid="products-header" justify="space-between" align="flex-end" gap="2" wrap="wrap">
+              <CardTitle sub="8 produk dengan revenue tertinggi">Produk Teratas</CardTitle>
+              {productsSummary && (
+                <Box textAlign="right">
+                  <Text fontSize="xl" fontWeight="semibold">{productsSummary.totalText}</Text>
+                  <Text fontSize="xs" color="fg.muted">total {productsSummary.count} produk</Text>
+                </Box>
+              )}
+            </Flex>
             <QueryState isLoading={products.isPending} error={products.error} isEmpty={products.data?.topProducts.length === 0} onRetry={retry(products)}>
               {products.data && <TopProducts rows={products.data.topProducts} />}
             </QueryState>
@@ -137,7 +147,7 @@ export function Overview() {
 
         <Flex gap="6" wrap="wrap" align="stretch">
           <Card flex="1 1 320px">
-            <CardTitle>Ringkasan Segmen</CardTitle>
+            <CardTitle sub="Revenue dan pelanggan per segmen RFM">Ringkasan Segmen</CardTitle>
             <QueryState isLoading={rfm.isPending} error={rfm.error} isEmpty={rfm.data?.rfmSegments.segments.length === 0} onRetry={retry(rfm)}>
               {rfm.data && <RfmSummaryPanel rfm={rfm.data.rfmSegments} active={activeSegments} />}
             </QueryState>
@@ -145,7 +155,7 @@ export function Overview() {
           <Card flex="2 1 420px">
             <Flex justify="space-between" align="baseline" gap="3" wrap="wrap">
               <CardTitle sub="Warna heksagon lebih gelap = revenue lebih tinggi">Peta Revenue per Negara</CardTitle>
-              {countryQ.data && countryRows.length > 0 && <Text fontSize="2xl" fontWeight="bold">{mapTotal}</Text>}
+              {countryQ.data && countryRows.length > 0 && <Text fontSize="2xl" fontWeight="semibold">{mapTotal}</Text>}
             </Flex>
             <QueryState isLoading={countryQ.isPending} error={countryQ.error} isEmpty={countryRows.length === 0 && !!countryQ.data} onRetry={retry(countryQ)}>
               {countryQ.data && <HexMap rows={countryRows.map((r) => ({ country: r.country, revenue: r.revenue }))} />}

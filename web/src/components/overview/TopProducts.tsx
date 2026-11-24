@@ -23,6 +23,14 @@ function barPct(cents: bigint, ref: bigint): number {
   return Math.min(100, p)
 }
 
+/** Total (BigInt, tepat) dari paling banyak 8 produk teratas; null bila kosong. Dipakai header kartu. */
+export function summarizeProducts(rows: readonly ProductRow[]): { totalText: string; count: number } | null {
+  const shown = rows.slice(0, MAX_ROWS)
+  if (shown.length === 0) return null
+  const total = shown.reduce((s, r) => s + toCents(r.revenue), 0n)
+  return { totalText: formatCompactDecimal(`${total / 100n}.${(total % 100n).toString().padStart(2, '0')}`, { prefix: '£' }), count: shown.length }
+}
+
 export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {
   if (rows.length === 0) {
     return (
@@ -32,8 +40,6 @@ export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {
     )
   }
   const shown = rows.slice(0, MAX_ROWS)
-  const total = shown.reduce((s, r) => s + toCents(r.revenue), 0n)
-  const totalText = formatCompactDecimal(`${total / 100n}.${(total % 100n).toString().padStart(2, '0')}`, { prefix: '£' })
   const top1 = toCents(shown[0].revenue)
   const podium = shown.slice(0, 3).map((p, i) => ({ p, rank: i + 1 }))
   // Urutan tampil 2-1-3: peringkat 1 di tengah.
@@ -43,11 +49,6 @@ export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {
 
   return (
     <Flex direction="column" gap="4">
-      <Flex justify="space-between" align="baseline" wrap="wrap" gap="2">
-        <Text fontSize="xl" fontWeight="bold">{totalText}</Text>
-        <Text fontSize="sm" color="fg.muted">total {shown.length} produk</Text>
-      </Flex>
-
       <Flex gap="3" align="flex-end">
         {display.map(({ p, rank }) => {
           const first = rank === 1
