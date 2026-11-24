@@ -2,7 +2,7 @@ SHELL := /bin/bash
 include .env
 export
 
-.PHONY: data up down db-init db-bi-role test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test web-test
+.PHONY: data up down db-init db-bi-role test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test web-test bi-up bi-down web-dev
 
 # Siapkan data/online_retail_II.csv dari nol (idempotent: langkah yang keluarannya sudah ada dilewati).
 data:
@@ -72,3 +72,14 @@ api-test:
 
 web-test:
 	cd web && npm test
+
+# API BI di container (profile "bi"). Web dev server jalan di host: make web-dev (http://localhost:$(BI_WEB_PORT)).
+bi-up: up
+	docker compose --profile bi up -d --build --wait bi-api
+
+bi-down:
+	docker compose --profile bi stop bi-api
+	docker compose --profile bi rm -f bi-api
+
+web-dev:
+	cd web && npm run dev

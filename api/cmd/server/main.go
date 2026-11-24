@@ -1,4 +1,4 @@
-// Command server menjalankan API GraphQL BI (read-only) di 127.0.0.1:$BI_API_PORT.
+// Command server menjalankan API GraphQL BI (read-only) di $BI_API_HOST:$BI_API_PORT (default 127.0.0.1).
 package main
 
 import (
@@ -6,9 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"syscall"
 	"time"
 
@@ -43,7 +45,7 @@ func run() error {
 		func(ctx context.Context) error { return pool.Ping(ctx) })
 
 	srv := &http.Server{
-		Addr:              fmt.Sprintf("127.0.0.1:%d", cfg.APIPort),
+		Addr:              net.JoinHostPort(cfg.APIHost, strconv.Itoa(cfg.APIPort)),
 		Handler:           h,
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       10 * time.Second,

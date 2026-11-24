@@ -7,10 +7,12 @@ sebelum mengubah arsitektur atau urutan fase.
 ## Status
 
 Fase 0–9 selesai dan terbukti pada data asli (pipeline Python, dbt, kontrak ODCS, DQ dan rekonsiliasi, Airflow,
-alert Telegram/Slack). Satu hal belum terbukti: pesan Telegram sungguhan (butuh token bot). API Go dan frontend
-React (fase 10–13) **belum dibuat**. Jangan menulis seolah-olah perintah API/web sudah bisa dijalankan.
+alert Telegram/Slack). Satu hal belum terbukti: pesan Telegram sungguhan (butuh token bot). BI irisan 1 (API Go
+GraphQL read-only + web React: halaman Overview dan Pipeline & DQ) selesai dan terbukti pada data asli (revenue API
+= `sum(revenue)` di `marts.fact_sales` = 17068582.72, tes Go dan web lulus, dicek di browser). Irisan 2–4 BI **belum
+dibuat**; jangan menulis seolah-olah fiturnya ada.
 
-Port lokal khusus proyek ini (semua di 127.0.0.1, bisa diubah di `.env`): Postgres 15432, MinIO 19000/19001,
+Port lokal khusus proyek ini (semua di 127.0.0.1, bisa diubah di `.env`): Postgres 15432, MinIO 19000/19001, API BI 28090, web dev 25173,
 Airflow 28088.
 
 ## Stack
@@ -33,9 +35,9 @@ diagrams/   diagram Archify (architecture, dataflow, workflow)
 
 ## Perintah
 
-Sudah tersedia: `make data` (unduh zip UCI, ekstrak xlsx, konversi ke CSV; langkah yang keluarannya ada dilewati) · `make up` · `make run` · `make dbt-build` · `make airflow-up` · `make test` / `cd pipeline && uv run pytest -q`.
+Sudah tersedia: `make data` (unduh zip UCI, ekstrak xlsx, konversi ke CSV; langkah yang keluarannya ada dilewati) · `make up` · `make run` · `make dbt-build` · `make airflow-up` · `make test` / `cd pipeline && uv run pytest -q` · `make bi-up` (API BI di container, profile `bi`, http://127.0.0.1:28090) · `make bi-down` · `make api-test` · `make web-dev` (Vite di http://localhost:25173) · `make web-test`.
 
-Belum tersedia (fase 10–13): `go test ./...` · `npm test`.
+Belum tersedia: fitur BI irisan 2–4.
 
 ## Aturan data (penting)
 

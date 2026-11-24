@@ -93,6 +93,37 @@ services:
       - ./dbt:/opt/project/dbt
       - ./data:/opt/project/data:ro
 
+  # API BI (irisan 1): `make bi-up`. Profile "bi" agar `make up` tetap ringan.
+  # Container mendengarkan 0.0.0.0 (BI_API_HOST) tetapi port host hanya dipublikasikan ke 127.0.0.1.
+  bi-api:
+    build:
+      context: ./api
+    image: retail-capstone-bi-api:slice1
+    profiles: ["bi"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BI_API_HOST: 0.0.0.0
+      BI_API_PORT: ${BI_API_PORT:-28090}
+      BI_WEB_PORT: ${BI_WEB_PORT:-25173}
+      # Di dalam jaringan compose: nama service dan port container.
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      BI_DB_PASSWORD: ${BI_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:${BI_API_PORT:-28090}:${BI_API_PORT:-28090}"
+    volumes:
+      # Irisan 1 belum membaca contracts/; disiapkan untuk irisan 3 (katalog kontrak). Read-only.
+      - ./contracts:/contracts:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:${BI_API_PORT:-28090}/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: "no"
+
 volumes:
   minio_data:
   postgres_data:

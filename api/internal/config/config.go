@@ -16,6 +16,7 @@ type Config struct {
 	DBPort     int
 	DBName     string
 	DBPassword string
+	APIHost    string
 	APIPort    int
 	WebPort    int
 }
@@ -41,6 +42,8 @@ func FromLookup(get func(string) (string, bool)) (Config, error) {
 	var c Config
 	var err error
 	c.DBHost = str("POSTGRES_HOST", "127.0.0.1")
+	// Default loopback; di container diset 0.0.0.0 (port host tetap hanya dipublikasikan ke 127.0.0.1).
+	c.APIHost = str("BI_API_HOST", "127.0.0.1")
 	c.DBName = str("POSTGRES_DB", "")
 	c.DBPassword = str("BI_DB_PASSWORD", "")
 	if c.DBName == "" {
