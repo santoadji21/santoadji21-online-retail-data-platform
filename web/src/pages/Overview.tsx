@@ -27,11 +27,9 @@ export function Overview() {
       <Heading size="lg">Overview</Heading>
       <FilterBar min={kpis.data?.kpis.dataFrom} max={kpis.data?.kpis.dataTo} />
       <Box h="1">{busy && <Progress.Root value={null} size="xs" aria-label="Memuat pembaruan"><Progress.Track><Progress.Range /></Progress.Track></Progress.Root>}</Box>
-      {stale && (
-        <Text role="status" fontSize="sm" color="fg.muted">
-          Memuat data untuk filter baru {'\u2014'} angka di bawah masih untuk filter sebelumnya
-        </Text>
-      )}
+      <Text role="status" data-testid="stale-status" fontSize="sm" color="fg.muted">
+        {stale ? 'Memuat data untuk filter baru \u2014 angka di bawah masih untuk filter sebelumnya' : ''}
+      </Text>
       <Stack gap="6" data-testid="overview-content" aria-busy={busy} opacity={stale ? 0.6 : 1} transition="opacity 0.15s">
       <QueryState isLoading={kpis.isPending} error={kpis.error} isEmpty={kpis.data?.kpis.orders === 0} onRetry={() => void kpis.refetch()}>
         {kpis.data && <KpiCards kpis={kpis.data.kpis} />}

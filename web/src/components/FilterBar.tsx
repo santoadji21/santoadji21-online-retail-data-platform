@@ -26,7 +26,7 @@ export function FilterBar({ min = DATA_FROM, max = DATA_TO }: Props) {
   const commit = (text: string) => {
     setDraft('')
     const { list: next, tooLong } = addCountriesDetailed(countries, text)
-    setNotice(tooLong ? 'Nama negara lebih dari 60 karakter diabaikan.' : null)
+    if (tooLong) setNotice('Nama negara lebih dari 60 karakter diabaikan.') // dibersihkan pada edit berikutnya
     if (next.length !== countries.length) set({ countries: next })
   }
 
@@ -59,7 +59,10 @@ export function FilterBar({ min = DATA_FROM, max = DATA_TO }: Props) {
             size="sm"
             value={draft}
             placeholder="Ketik nama negara (mis. France), tekan Enter"
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => {
+              setNotice(null)
+              setDraft(e.target.value)
+            }}
             onBlur={() => commit(draft)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) {

@@ -26,13 +26,13 @@ export const useKpisQuery = (variables: KpisQueryVariables = {}) =>
  * supaya label/tabel/tooltip tidak memakai nilai store yang bisa lebih baru dari data
  * (placeholderData menahan data lama selama permintaan baru berjalan).
  */
-export const useSalesTrendQuery = (variables: SalesTrendQueryVariables) =>
+export const useSalesTrendQuery = (variables: Omit<SalesTrendQueryVariables, 'grain'> & { grain: Grain }) =>
   useQuery({
     queryKey: ['SalesTrend', variables],
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
       const data = await graphqlClient.request({ document: SalesTrendDocument, variables, signal })
-      return { ...data, request: { grain: variables.grain as Grain /* UI hanya mengirim grain terimplementasi */, compareLastYear: variables.compareLastYear ?? false } }
+      return { ...data, request: { grain: variables.grain, compareLastYear: variables.compareLastYear ?? false } }
     },
   })
 

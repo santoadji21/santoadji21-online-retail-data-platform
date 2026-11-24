@@ -83,6 +83,15 @@ describe('Overview', () => {
     expect(fn.mock.calls.length).toBeGreaterThan(before)
   })
 
+  it('node status data lama selalu ada (live region) dan kosong saat tidak basi', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    await screen.findByTestId('chart')
+    const node = screen.getByTestId('stale-status')
+    expect(node).toHaveAttribute('role', 'status')
+    expect(node).toBeEmptyDOMElement()
+  })
+
   it('tren kosong menampilkan pesan kosong', async () => {
     mockGraphql((b) => (b.query.includes('salesTrend') ? { salesTrend: [] } : { kpis: KPIS }))
     renderWithProviders(<Overview />)
@@ -120,7 +129,7 @@ describe('Overview', () => {
     await waitFor(() => expect(screen.getByTestId('overview-content')).toHaveAttribute('aria-busy', 'true'))
     expect(screen.getByText('£17.068.582,72')).toBeInTheDocument()
     expect(screen.getByTestId('chart')).toBe(chart)
-    expect(screen.getByRole('status')).toHaveTextContent('Memuat data untuk filter baru')
+    expect(screen.getByText(/Memuat data untuk filter baru/)).toBeInTheDocument()
     expect(screen.queryByText('Memuat data…')).not.toBeInTheDocument()
     release()
     await waitFor(() => expect(screen.getByTestId('overview-content')).toHaveAttribute('aria-busy', 'false'))
@@ -149,7 +158,7 @@ describe('Overview', () => {
 
     const release = gated()
     act(() => useFiltersStore.getState().set({ grain: 'DAY' }))
-    const cue = await screen.findByRole('status')
+    const cue = await screen.findByText(/Memuat data untuk filter baru/)
     expect(cue).toHaveTextContent('Memuat data untuk filter baru \u2014 angka di bawah masih untuk filter sebelumnya')
     expect(screen.getByTestId('chart').getAttribute('aria-label')).toContain('Bulanan')
     expect(screen.getByTestId('chart').getAttribute('aria-label')).not.toContain('Harian')
@@ -167,7 +176,7 @@ describe('Overview', () => {
 
     const release = gated()
     act(() => useFiltersStore.getState().set({ compareLastYear: true }))
-    await screen.findByRole('status')
+    await screen.findByText(/Memuat data untuk filter baru/)
     expect(screen.queryByRole('columnheader', { name: 'Tahun lalu' })).not.toBeInTheDocument()
     expect(screen.getByTestId('chart')).toHaveTextContent('seri:1')
 

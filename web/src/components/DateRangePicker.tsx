@@ -1,7 +1,7 @@
 import { Button, Field, Flex, Input, Text } from '@chakra-ui/react'
 import dayjs from 'dayjs'
 import customParseFormat from 'dayjs/plugin/customParseFormat'
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 
 dayjs.extend(customParseFormat)
 
@@ -17,70 +17,94 @@ export interface DateRangePickerProps {
   max: string
 }
 
-const isIsoDate = (v: string) => dayjs(v, 'YYYY-MM-DD', true).isValid()
+type Key = 'from' | 'to'
+type Drafts = Record<Key, string>
+const LABEL: Record<Key, string> = { from: 'Dari tanggal', to: 'Sampai tanggal' }
+
+/** Galat satu draft saja (bentuk, rentang [min,max], tanggal kalender); null bila kosong atau valid. */
+function fieldError(key: Key, v: string, min: string, max: string): string | null {
+  if (v === '') return null
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) return `${LABEL[key]}: format tanggal tidak valid`
+  if (v < min || v > max) return `${LABEL[key]}: tanggal ${v} di luar rentang data (${min} s/d ${max})`
+  if (!dayjs(v, 'YYYY-MM-DD', true).isValid()) return `${LABEL[key]}: format tanggal tidak valid`
+  return null
+}
+
+/**
+ * Validasi diturunkan penuh dari draft (tidak disimpan): galat per input dan apakah ada konflik from > to.
+ * Konflik dilaporkan pada input yang terakhir diedit (`last`).
+ */
+function validate(d: Drafts, last: Key, min: string, max: string) {
+  const errors: Partial<Record<Key, string>> = {}
+  for (const k of ['from', 'to'] as const) {
+    const e = fieldError(k, d[k], min, max)
+    if (e) errors[k] = e
+  }
+  const conflict = !errors.from && !errors.to && d.from !== '' && d.to !== '' && d.from > d.to
+  if (conflict) {
+    errors[last] =
+      last === 'from'
+        ? `${LABEL.from}: tanggal mulai tidak boleh setelah tanggal akhir`
+        : `${LABEL.to}: tanggal akhir tidak boleh sebelum tanggal mulai`
+  }
+  return { errors, conflict }
+}
 
 /**
  * Pemilih rentang tanggal sementara berbasis <input type="date"> bawaan browser.
  * Sengaja terisolasi dengan antarmuka sempit supaya bisa diganti desain pemilik nanti.
- * Tiap input punya draft lokal: nilai antara saat mengetik tidak dikembalikan; onChange
- * hanya dipanggil bila draft lengkap, valid, dalam [min, max], dan from <= to.
+ *
+ * Aturan: tiap input punya draft lokal (nilai antara saat mengetik tidak dikembalikan). Setelah
+ * setiap edit KEDUA draft divalidasi ulang; galat dihitung ulang dari nol. Draft yang valid (atau
+ * kosong) dikomit ke onChange, termasuk draft input lain yang tertunda dan kini valid; draft tidak
+ * valid tidak mengubah nilai terkomit input itu. Bila ada konflik from > to, tidak ada yang dikomit.
  */
 export function DateRangePicker({ value, onChange, min, max }: DateRangePickerProps) {
-  const [draft, setDraft] = useState({ from: value.from ?? '', to: value.to ?? '' })
-  type Key = 'from' | 'to'
-  const [errors, setErrors] = useState<Partial<Record<Key, string>>>({})
-  const setError = (key: Key, msg: string | null) => setErrors((e) => ({ ...e, [key]: msg ?? undefined }))
+  const id = useId()
+  const [draft, setDraft] = useState<Drafts>({ from: value.from ?? '', to: value.to ?? '' })
+  const [last, setLast] = useState<Key>('from')
 
   // Sinkron dari luar (URL, back/forward, reset).
   useEffect(() => setDraft((d) => ({ ...d, from: value.from ?? '' })), [value.from])
   useEffect(() => setDraft((d) => ({ ...d, to: value.to ?? '' })), [value.to])
 
-  const label = { from: 'Dari tanggal', to: 'Sampai tanggal' }
+  const { errors } = validate(draft, last, min, max)
+
   const handle = (key: Key, el: HTMLInputElement) => {
     if (el.validity?.badInput) return // sedang mengetik, belum lengkap
-    const v = el.value
-    setDraft((d) => ({ ...d, [key]: v }))
-    if (v === '') {
-      setError(key, null)
-      onChange({ ...value, [key]: undefined })
-      return
-    }
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) {
-      setError(key, `${label[key]}: format tanggal tidak valid`)
-      return
-    }
-    if (v < min || v > max) {
-      setError(key, `${label[key]}: tanggal ${v} di luar rentang data (${min} s/d ${max})`)
-      return
-    }
-    if (!isIsoDate(v)) {
-      setError(key, `${label[key]}: format tanggal tidak valid`)
-      return
-    }
-    const next = { ...value, [key]: v }
-    if (next.from && next.to && next.from > next.to) {
-      setError(key, key === 'from' ? `${label.from}: tanggal mulai tidak boleh setelah tanggal akhir` : `${label.to}: tanggal akhir tidak boleh sebelum tanggal mulai`)
-      return
-    }
-    setError(key, null)
-    onChange(next)
+    const next = { ...draft, [key]: el.value }
+    setDraft(next)
+    setLast(key)
+    const { errors: errs, conflict } = validate(next, key, min, max)
+    if (conflict) return
+    const pick = (k: Key): string | undefined => (errs[k] ? value[k] : next[k] === '' ? undefined : next[k])
+    const committed = { from: pick('from'), to: pick('to') }
+    if (committed.from !== value.from || committed.to !== value.to) onChange(committed)
   }
+
+  const errId = (k: Key) => `${id}-${k}-error`
 
   return (
     <Flex gap="3" align="flex-end" wrap="wrap">
-      <Field.Root w="auto">
-        <Field.Label>Dari tanggal</Field.Label>
-        <Input type="date" size="sm" min={min} max={value.to ?? max} value={draft.from} aria-invalid={errors.from ? true : undefined} onChange={(e) => handle('from', e.target)} />
-      </Field.Root>
-      <Field.Root w="auto">
-        <Field.Label>Sampai tanggal</Field.Label>
-        <Input type="date" size="sm" min={value.from ?? min} max={max} value={draft.to} aria-invalid={errors.to ? true : undefined} onChange={(e) => handle('to', e.target)} />
-      </Field.Root>
+      {(['from', 'to'] as const).map((k) => (
+        <Field.Root key={k} w="auto">
+          <Field.Label>{LABEL[k]}</Field.Label>
+          <Input
+            type="date"
+            size="sm"
+            min={k === 'from' ? min : (value.from ?? min)}
+            max={k === 'from' ? (value.to ?? max) : max}
+            value={draft[k]}
+            aria-invalid={errors[k] ? true : undefined}
+            aria-describedby={errors[k] ? errId(k) : undefined}
+            onChange={(e) => handle(k, e.target)}
+          />
+        </Field.Root>
+      ))}
       <Button
         size="sm"
         variant="outline"
         onClick={() => {
-          setErrors({})
           setDraft({ from: '', to: '' })
           onChange({})
         }}
@@ -90,7 +114,7 @@ export function DateRangePicker({ value, onChange, min, max }: DateRangePickerPr
       {(['from', 'to'] as const).map(
         (k) =>
           errors[k] && (
-            <Text key={k} role="alert" color="fg.error" fontSize="sm" w="full">
+            <Text key={k} id={errId(k)} role="alert" color="fg.error" fontSize="sm" w="full">
               {errors[k]}
             </Text>
           ),

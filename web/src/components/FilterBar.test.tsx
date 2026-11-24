@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -87,6 +88,20 @@ describe('FilterBar tambahan', () => {
   })
 })
 
+describe('FilterBar notice', () => {
+  it('catatan >60 karakter bertahan saat blur dan hilang pada edit berikutnya', () => {
+    renderWithProviders(<FilterBar />)
+    const input = screen.getByLabelText('Negara')
+    fireEvent.change(input, { target: { value: 'x'.repeat(61) } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(screen.getByText(/lebih dari 60 karakter/)).toBeInTheDocument()
+    fireEvent.blur(input)
+    expect(screen.getByText(/lebih dari 60 karakter/)).toBeInTheDocument()
+    fireEvent.change(input, { target: { value: 'F' } })
+    expect(screen.queryByText(/lebih dari 60 karakter/)).not.toBeInTheDocument()
+  })
+})
+
 describe('FilterBar minor', () => {
   it('koma saat mengetik tidak langsung membuat tag; nama >60 karakter memberi umpan balik', async () => {
     renderWithProviders(<FilterBar />)
@@ -103,18 +118,62 @@ describe('FilterBar minor', () => {
 })
 
 describe('DateRangePicker', () => {
-  it('from > to: input yang diedit ditandai aria-invalid dan disebut; mengedit input lain tidak menghapus galat', () => {
-    const onChange = vi.fn()
-    renderWithProviders(<DateRangePicker value={{ to: '2010-01-01' }} onChange={onChange} min="2009-12-01" max="2011-12-09" />)
+  const Controlled = ({ initial, spy }: { initial: { from?: string; to?: string }; spy: (r: unknown) => void }) => {
+    const [v, setV] = useState(initial)
+    return (
+      <DateRangePicker
+        value={v}
+        onChange={(r) => {
+          spy(r)
+          setV(r)
+        }}
+        min="2009-12-01"
+        max="2011-12-09"
+      />
+    )
+  }
+
+  it('(a) from>to lalu to diperlebar: galat from hilang dan kedua nilai dikomit', () => {
+    const spy = vi.fn()
+    renderWithProviders(<Controlled initial={{ to: '2010-01-01' }} spy={spy} />)
     const from = screen.getByLabelText('Dari tanggal')
     const to = screen.getByLabelText('Sampai tanggal')
     fireEvent.change(from, { target: { value: '2010-02-01' } })
     expect(from).toHaveAttribute('aria-invalid', 'true')
-    expect(to).not.toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByRole('alert')).toHaveTextContent('Dari tanggal: tanggal mulai tidak boleh setelah tanggal akhir')
+    expect(spy).not.toHaveBeenCalled()
     fireEvent.change(to, { target: { value: '2011-01-01' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(from).not.toHaveAttribute('aria-invalid')
+    expect(spy).toHaveBeenLastCalledWith({ from: '2010-02-01', to: '2011-01-01' })
+    expect((from as HTMLInputElement).value).toBe('2010-02-01')
+  })
+
+  it('(b) edit yang tidak menyelesaikan konflik: galat tetap ada dan menyebut input yang terakhir diedit', () => {
+    const spy = vi.fn()
+    renderWithProviders(<Controlled initial={{ to: '2010-01-01' }} spy={spy} />)
+    const from = screen.getByLabelText('Dari tanggal')
+    const to = screen.getByLabelText('Sampai tanggal')
+    fireEvent.change(from, { target: { value: '2010-02-01' } })
+    fireEvent.change(to, { target: { value: '2010-01-15' } })
+    expect(screen.getAllByRole('alert')).toHaveLength(1)
+    expect(screen.getByRole('alert')).toHaveTextContent('Sampai tanggal: tanggal akhir tidak boleh sebelum tanggal mulai')
+    expect(to).toHaveAttribute('aria-invalid', 'true')
+    expect(from).not.toHaveAttribute('aria-invalid')
+    expect(to.getAttribute('aria-describedby')).toBe(screen.getByRole('alert').id)
+    expect(spy).not.toHaveBeenCalled()
+  })
+
+  it('(c) galat di input lain tidak terhapus oleh edit valid pada input ini', () => {
+    const spy = vi.fn()
+    renderWithProviders(<Controlled initial={{}} spy={spy} />)
+    const from = screen.getByLabelText('Dari tanggal')
+    const to = screen.getByLabelText('Sampai tanggal')
+    fireEvent.change(from, { target: { value: '2008-01-01' } })
+    fireEvent.change(to, { target: { value: '2010-01-01' } })
     expect(from).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent('Dari tanggal')
+    expect(spy).toHaveBeenLastCalledWith({ to: '2010-01-01' })
   })
   const setup = (value = {}) => {
     const onChange = vi.fn()
