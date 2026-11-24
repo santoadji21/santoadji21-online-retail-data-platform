@@ -74,7 +74,7 @@ Zona `curated/` di MinIO bersifat **opsional (stretch)**: ekspor tabel marts ke 
 | Orkestrasi | Apache Airflow 2.x | `BashOperator` untuk dbt; Cosmos sebagai stretch |
 | Alerting | **Telegram Bot API** (utama), Slack incoming webhook (opsional) | modul `notifier` tipis lewat `httpx`; rahasia di env / Airflow Connection |
 | API BI | **Go 1.22+**, `gqlgen`, `pgx`, `sqlc` | GraphQL schema-first |
-| Frontend | **React + TypeScript + Vite** | Apollo Client / urql, GraphQL Codegen, ECharts atau Recharts |
+| Frontend | **React + TypeScript + Vite** | React Query + graphql-request, GraphQL Codegen, ECharts atau Recharts |
 | Infra | Docker Compose | `make up` |
 | Test | pytest, dbt test, `go test` (+ testcontainers), Vitest | |
 
@@ -320,7 +320,7 @@ Cek dijalankan lewat tes singular dbt dan skrip Python (`quality.py`). Hasil dbt
 **Sketsa skema GraphQL:**
 
 ```graphql
-enum TimeGrain { DAY WEEK_RETAIL PERIOD_RETAIL MONTH FISCAL_QUARTER YEAR FISCAL_YEAR RETAIL_YEAR }
+enum TimeGrain { DAY WEEK_RETAIL PERIOD_RETAIL MONTH QUARTER FISCAL_QUARTER YEAR FISCAL_YEAR RETAIL_YEAR }
 
 input SalesFilter { from: Date, to: Date, countries: [String!], fiscalYear: Int, retailYear: Int }
 
@@ -342,7 +342,7 @@ type Query {
 
 ### 13.2 Frontend (React + TypeScript)
 
-- Vite, Apollo Client/urql, **GraphQL Code Generator** (tipe dari skema), ECharts/Recharts, router sederhana.
+- Vite, TanStack React Query + `graphql-request` (bukan Apollo/urql), **GraphQL Code Generator** (tipe dari skema), ECharts/Recharts, router sederhana.
 - **Halaman:**
   1. *Overview*: KPI (revenue, order, pelanggan, AOV), tren penjualan dengan toggle grain (hari / minggu retail / periode retail) dan overlay tahun lalu.
   2. *Produk*: 10 produk terlaris, filter periode fiskal.
@@ -445,7 +445,7 @@ pipeline/src/retail_pipeline/notifier.py
 3. **StockCode non-produk**: dibuang atau dipertahankan? Rekomendasi: dibuang (`non_product_code`).
 4. **Retail calendar**: NRF 4-5-4 dengan akhir tahun Sabtu terdekat 31 Januari (rekomendasi, standar industri), atau akhir tahun lain karena retailer ini di UK? Rekomendasi: NRF 4-5-4, pola dibuat configurable.
 5. **Chart library**: ECharts (kaya fitur) atau Recharts (lebih sederhana)? Rekomendasi: ECharts.
-6. **Klien GraphQL**: Apollo Client atau urql? Rekomendasi: urql (ringan) bila tidak perlu cache normalisasi.
+6. **Klien GraphQL**: Apollo Client atau urql? Keputusan: React Query + `graphql-request` (tanpa cache normalisasi).
 7. **Kanal alert**: Telegram saja, Slack saja, atau keduanya? Rekomendasi: Telegram sebagai default, Slack ditambahkan hanya bila ada workspace yang memang dipakai.
 8. **Nilai `fiscal_settings`** (`start_month`, `start_day`): default sementara 1 April (gaya UK, retailer dalam data berbasis di UK), tahun diberi nama sesuai tahun berakhir. Dataset tidak mencantumkan kalender fiskal perusahaan, jadi ini asumsi yang dicatat di README. Diubah lewat `fiscal_settings` tanpa mengubah model.
 

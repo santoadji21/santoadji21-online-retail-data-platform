@@ -1,6 +1,8 @@
 # BI Irisan 2: Overview v4 (desain pemilik) — Desain
 
-Status: disetujui sebagian oleh pemilik. Pemilik mengirim desain `Retail BI Overview v4` (proyek Claude Design "Dashboard redesign update"), meminta tema Chakra tanpa warna hardcode, dan menyuruh lanjut di branch `aji/data-platform-build` ("use this branch"). Tiga keputusan yang saya tanyakan (dependensi peta, definisi RFM, urutan kerja) tidak dijawab satu per satu, jadi dipakai usulan saya dan ditandai **[keputusan saya]** di bawah. Melengkapi `2026-11-24-bi-go-react-design.md` (irisan 1) dan mengubah `PLAN.md`: segmentasi RFM naik dari stretch menjadi bagian irisan ini.
+Status: **dibangun**; bukti pada data asli di browser menyusul setelah verifikasi. <!-- TODO-14c -->
+
+Riwayat: disetujui sebagian oleh pemilik. Pemilik mengirim desain `Retail BI Overview v4` (proyek Claude Design "Dashboard redesign update"), meminta tema Chakra tanpa warna hardcode, dan menyuruh lanjut di branch `aji/data-platform-build` ("use this branch"). Tiga keputusan yang saya tanyakan (dependensi peta, definisi RFM, urutan kerja) tidak dijawab satu per satu, jadi dipakai usulan saya dan ditandai **[keputusan saya]** di bawah. Melengkapi `2026-11-24-bi-go-react-design.md` (irisan 1) dan mengubah `PLAN.md`: segmentasi RFM naik dari stretch menjadi bagian irisan ini.
 
 ## Maksud dan alasan
 
@@ -86,7 +88,7 @@ Aturan yang sudah berlaku tetap: tanpa mutation, batas kompleksitas/kedalaman, r
 
 ## Tema Chakra
 
-Satu berkas tema (`web/src/theme/`) membuat sistem lewat `createSystem(defaultConfig, defineConfig({...}))` dengan token mentah (palet, font Instrument Sans, radius, bayangan) dan token semantik bermode terang/gelap: `bg.canvas`, `bg.panel`, `fg.default`, `fg.muted`, `border.subtle`, `accent.solid/subtle/fg`, `delta.up.*`, `delta.down.*`, `partial.*`, `avgline`, `heat.1…heat.5`, dan `rfm.champions|loyal|new|attention|atRisk|lost`. Tes mengecek tidak ada literal warna di `web/src` di luar berkas tema (grep terhadap `#hex`, `rgb(`, `hsl(`).
+Satu berkas tema (`web/src/theme/`) membuat sistem lewat `createSystem(defaultConfig, defineConfig({...}))` dengan token mentah (palet, font Instrument Sans, radius, bayangan) dan token semantik bermode terang/gelap: `bg.canvas`, `bg.panel`, `fg.default`, `fg.muted`, `border.subtle`, `accent.solid/subtle/fg`, `delta.up.*`, `delta.down.*`, `partial.*`, `avgline`, `heat.low`/`heat.high` (lihat "Perubahan selama pembangunan"), dan `rfm.champions|loyal|new|attention|atRisk|lost`. Tes mengecek tidak ada literal warna di `web/src` di luar berkas tema (grep terhadap `#hex`, `rgb(`, `hsl(`).
 
 ## Yang diserahkan ke pembangun
 
@@ -95,3 +97,28 @@ Detail model dbt dan nama kolom, SQL Go, struktur komponen, urutan callout peta,
 ## Tidak terbukti pada saat penulisan
 
 Skor RFM atas data asli, tampilan peta dengan data asli, dan kecepatan query `countrySummary`/`topProducts` (diukur saat implementasi; batas `statement_timeout` 8 detik).
+
+## Perubahan selama pembangunan
+
+Keputusan yang berubah atau dibuat saat implementasi (sumber: ledger SDD irisan 2):
+
+- **Token peta**: `heat.low` dan `heat.high` menggantikan `heat.1…heat.5`; warna antara diinterpolasi dari dua ujung. Ditambah `map.land`.
+- **`ProductStat.sharePct`** = porsi atas revenue **seluruh jendela** (bukan atas 8 produk teratas).
+- **`kpis.yoy`**: terisi hanya bila jendela [`ly_date(From)`, `ly_date(To)`] seluruhnya di dalam data dan revenue tahun lalu > 0. Akibatnya tampilan rentang penuh bawaan menampilkan "–" untuk semua delta (bukan 0%).
+- **`topProducts`**: `first` di luar 1..50 ditolak dengan kelas error input salah yang sama seperti `ResolveFilter` (bukan di-clamp).
+- **Kode layanan**: mart nyata tidak memuat kode layanan karena `pipeline/clean.py` sudah menolaknya. Daftar di Go hanyalah penjaga tambahan dan berbeda dari `clean.py` (Go: `PADS`/`TEST001`/`TEST002`; `clean.py`: `GIFT_*`/`DCGS*`/`ADJUST*`). Keputusan 4 di atas tetap berlaku untuk daftar Go; daftar belum diselaraskan.
+- **`rfmSegments`** selalu mengembalikan keenam segmen (yang kosong bernilai 0 dan "0.00") dan mengembalikan error bila ada segmen di luar enam yang dikenal (drift).
+- **Peta**: setiap poligon negara mendapat minimal satu sel heksagon (negara kecil seperti Irlandia dan Belanda mendapat sel yang di-snap); satu warna per negara, tanpa jitter. Negara tanpa poligon (Unspecified, European Community, Channel Islands, Hong Kong, Singapore, Malta, Bahrain) tercantum di daftar tetapi tidak digambar.
+- **Bendera** dimuat dari `flagcdn.com`.
+- **Helper `tokenVar`** (`web/src/lib/tokenVar.ts`) mengubah nama token menjadi variabel CSS Chakra, dipakai grafik dan peta.
+- **Tipe prop lokal** di komponen meniru tipe GraphQL, dijaga tes kompatibilitas saat kompilasi (`web/src/gql/typeCompat.test.ts`).
+- `FilterBar` dan `KpiCards` lama dihapus; Overview dirakit dari komponen v4.
+
+## Belum dibuktikan / terbuka
+
+- Bukti pada data asli di browser (angka RFM, peta, kecepatan query): menunggu verifikasi.
+- Mode gelap hanya lewat token semantik; tombol pengalih tidak dibangun.
+- Keputusan bisnis revenue voucher `GIFT_*`/`DCGS*` belum ada.
+- Date picker masih `<input type="date">` bawaan, menunggu desain pemilik.
+- Usulan lanjutan: preset rentang waktu (mis. "2011", "12 bulan terakhir") agar delta YoY tampil pada pemuatan pertama.
+- Offset callout peta disetel tanpa melihat prototipe `hexmap.html`; mungkin perlu penyesuaian visual.
