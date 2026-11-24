@@ -1,0 +1,92 @@
+import { Button, Field, Flex, Input, Stack, Switch, Tag, Text } from '@chakra-ui/react'
+import { useState } from 'react'
+import { GRAINS, type Grain } from '../lib/url'
+import { useFiltersStore } from '../state/filters'
+import { DateRangePicker } from './DateRangePicker'
+
+export const DATA_FROM = '2009-12-01'
+export const DATA_TO = '2011-12-09'
+
+const GRAIN_LABEL: Record<Grain, string> = {
+  DAY: 'Harian',
+  WEEK_RETAIL: 'Pekan retail',
+  PERIOD_RETAIL: 'Periode retail',
+  MONTH: 'Bulanan',
+  YEAR: 'Tahunan',
+  RETAIL_YEAR: 'Tahun retail',
+}
+
+interface Props {
+  /** Batas rentang data; jatuh ke konstanta bila KPI belum dimuat. */
+  min?: string
+  max?: string
+}
+
+export function FilterBar({ min = DATA_FROM, max = DATA_TO }: Props) {
+  const { from, to, grain, countries, compareLastYear, set, reset } = useFiltersStore()
+  const [draft, setDraft] = useState('')
+
+  const addCountry = () => {
+    const name = draft.trim()
+    setDraft('')
+    if (!name || countries.includes(name)) return
+    set({ countries: [...countries, name] })
+  }
+
+  return (
+    <Stack gap="4" p="4" borderWidth="1px" borderRadius="md">
+      <Flex gap="6" wrap="wrap" align="flex-end">
+        <Stack gap="1">
+          <Text fontSize="sm" fontWeight="medium" id="grain-label">Granularitas</Text>
+          <Flex role="group" aria-labelledby="grain-label" gap="1" wrap="wrap">
+            {GRAINS.map((g) => (
+              <Button key={g} size="sm" variant={g === grain ? 'solid' : 'outline'} aria-pressed={g === grain} onClick={() => set({ grain: g })}>
+                {GRAIN_LABEL[g]}
+              </Button>
+            ))}
+          </Flex>
+        </Stack>
+        <Switch.Root checked={compareLastYear} onCheckedChange={(e) => set({ compareLastYear: e.checked })}>
+          <Switch.HiddenInput />
+          <Switch.Control />
+          <Switch.Label>Bandingkan tahun lalu</Switch.Label>
+        </Switch.Root>
+      </Flex>
+
+      <DateRangePicker value={{ from, to }} onChange={(r) => set({ from: r.from, to: r.to })} min={min} max={max} />
+
+      <Stack gap="2">
+        <Field.Root maxW="sm">
+          <Field.Label>Negara</Field.Label>
+          <Input
+            size="sm"
+            value={draft}
+            placeholder="Ketik nama negara (mis. France), tekan Enter"
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault()
+                addCountry()
+              }
+            }}
+          />
+          <Field.HelperText>Nama harus sama dengan data; negara tak dikenal menghasilkan data kosong.</Field.HelperText>
+        </Field.Root>
+        <Flex gap="2" wrap="wrap">
+          {countries.map((c) => (
+            <Tag.Root key={c}>
+              <Tag.Label>{c}</Tag.Label>
+              <Tag.EndElement>
+                <Tag.CloseTrigger aria-label={`Hapus ${c}`} onClick={() => set({ countries: countries.filter((x) => x !== c) })} />
+              </Tag.EndElement>
+            </Tag.Root>
+          ))}
+        </Flex>
+      </Stack>
+
+      <Button size="sm" variant="ghost" alignSelf="flex-start" onClick={reset}>
+        Atur ulang filter
+      </Button>
+    </Stack>
+  )
+}

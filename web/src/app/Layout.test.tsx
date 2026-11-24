@@ -1,27 +1,35 @@
 import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BrowserRouter } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useFiltersStore } from '../state/filters'
 import { App } from './App'
 
 function mount() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <ChakraProvider value={defaultSystem}>
-      <BrowserRouter>
-        <App />
-      </BrowserRouter>
+      <QueryClientProvider client={client}>
+        <BrowserRouter>
+          <App />
+        </BrowserRouter>
+      </QueryClientProvider>
     </ChakraProvider>,
   )
 }
 
 describe('shell', () => {
   beforeEach(() => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     window.history.replaceState(null, '', '/')
     useFiltersStore.getState().reset()
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+  })
 
   it('menampilkan hanya navigasi Overview dan Pipeline & DQ di landmark nav', () => {
     mount()
