@@ -68,17 +68,19 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
               data-view={v}
               size="xs"
               h="7"
-              px="3"
-              fontSize="13px"
-              fontWeight="normal"
+              w="9"
+              minW="9"
+              px="0"
               borderRadius="chip"
               variant="ghost"
               aria-pressed={view === v}
+              aria-label={t(v === 'chart' ? 'trend.viewChart' : 'trend.viewTable')}
+              title={t(v === 'chart' ? 'trend.viewChart' : 'trend.viewTable')}
               bg={view === v ? 'accent.subtle' : 'transparent'}
               color={view === v ? 'accent.fg' : 'fg.muted'}
               onClick={() => setView(v)}
             >
-              {t(v === 'chart' ? 'trend.viewChart' : 'trend.viewTable')}
+              <ViewIcon kind={v} />
             </Button>
           ))}
         </Flex>
@@ -91,11 +93,11 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
       </ErrorBoundary>
       ) : (
       <Box overflowX="auto">
-        <Table.Root size="sm" aria-label={t('trend.tableLabel')}>
+        <Table.Root size="sm" aria-label={t('trend.tableLabel')} data-striped bg="transparent" css={{ '& thead tr, & tbody tr': { background: 'transparent' }, '& tbody tr:nth-of-type(even) > td': { background: 'var(--chakra-colors-bg-subtle)' } }}>
           <Table.Header>
             <Table.Row>
               <Table.ColumnHeader>{t('trend.colPeriod')}</Table.ColumnHeader>
-              <Table.ColumnHeader>{t('trend.revenue')}</Table.ColumnHeader>
+              <Table.ColumnHeader fontWeight="bold">{t('trend.revenue')}</Table.ColumnHeader>
               <Table.ColumnHeader>{t('trend.colOrders')}</Table.ColumnHeader>
               <Table.ColumnHeader>{t('trend.colCustomers')}</Table.ColumnHeader>
               <Table.ColumnHeader>{t('trend.partial')}</Table.ColumnHeader>
@@ -107,7 +109,7 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
             {points.map((p) => (
               <Table.Row key={p.period}>
                 <Table.Cell>{p.period}</Table.Cell>
-                <Table.Cell>{formatDecimal(p.revenue, { prefix: '£' })}</Table.Cell>
+                <Table.Cell data-col="revenue" fontWeight="bold">{formatDecimal(p.revenue, { prefix: '£' })}</Table.Cell>
                 <Table.Cell>{formatDecimal(String(p.orders), { decimals: 0 })}</Table.Cell>
                 <Table.Cell>{formatDecimal(String(p.customers), { decimals: 0 })}</Table.Cell>
                 <Table.Cell>{p.isPartial ? t('trend.yes') : t('trend.no')}</Table.Cell>
@@ -122,6 +124,22 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
       </Box>
       )}
     </Box>
+  )
+}
+
+/** Ikon SVG inline (tanpa pustaka ikon): batang untuk grafik, kisi untuk tabel; mengikuti warna teks tombol. */
+function ViewIcon({ kind }: { kind: 'chart' | 'table' }) {
+  return (
+    <svg aria-hidden width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+      {kind === 'chart' ? (
+        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+      ) : (
+        <>
+          <rect x="3" y="4" width="18" height="16" rx="2" />
+          <path d="M3 10h18M3 15h18M9 4v16" />
+        </>
+      )}
+    </svg>
   )
 }
 

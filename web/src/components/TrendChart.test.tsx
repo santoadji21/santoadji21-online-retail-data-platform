@@ -106,6 +106,19 @@ describe('TrendChart', () => {
     expect(screen.queryByRole('table')).toBeNull()
   })
 
+  it('tabel: baris selang-seling (belang) dan kolom Revenue tebal', async () => {
+    renderWithProviders(<TrendChart points={[full, partial, { ...full, period: '2012-01' }]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
+    await screen.findByTestId('canvas')
+    await userEvent.click(screen.getByRole('button', { name: 'Tabel' }))
+    const table = screen.getByRole('table')
+    expect(table).toHaveAttribute('data-striped')
+    const cells = [...table.querySelectorAll<HTMLElement>('td[data-col="revenue"]')]
+    expect(cells).toHaveLength(3)
+    for (const c of cells) expect(Number(getComputedStyle(c).fontWeight)).toBeGreaterThanOrEqual(600)
+    const rows = [...table.querySelectorAll('tbody tr')]
+    expect(getComputedStyle(rows[1].querySelector('td')!).backgroundColor).not.toBe(getComputedStyle(rows[0].querySelector('td')!).backgroundColor)
+  })
+
   it('legenda Revenue, Rata-rata, dan Tahun lalu hanya saat toggle aktif', async () => {
     const { unmount } = renderWithProviders(<TrendChart points={[full]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
     await screen.findByTestId('canvas')
