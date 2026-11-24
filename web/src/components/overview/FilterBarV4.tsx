@@ -1,0 +1,64 @@
+import { Box, Button, Flex, Stack, Switch, Text } from '@chakra-ui/react'
+import { useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import { colorVar } from '../../lib/tokenVar'
+import { RFM_SEGMENTS } from '../../lib/rfm'
+import { GRAIN_LABEL, GRAINS } from '../../lib/url'
+import { useFiltersStore } from '../../state/filters'
+import { DateRangePicker } from '../DateRangePicker'
+import { CountryMenu } from './CountryMenu'
+
+interface Props {
+  min: string
+  max: string
+  countryOptions: readonly string[]
+  activeSegments: ReadonlySet<string>
+  onToggleSegment: (name: string) => void
+  onResetSegments: () => void
+}
+
+export function FilterBarV4({ min, max, countryOptions, activeSegments, onToggleSegment, onResetSegments }: Props) {
+  const { from, to, grain, countries, compareLastYear, set, reset } = useFiltersStore(
+    useShallow((s) => ({ from: s.from, to: s.to, grain: s.grain, countries: s.countries, compareLastYear: s.compareLastYear, set: s.set, reset: s.reset })),
+  )
+  const [resetCount, setResetCount] = useState(0)
+  const helper = 'Perbandingan tahun lalu memakai geseran 364 hari (kalender retail)'
+
+  return (
+    <Stack gap="4" p="4" bg="bg.panel" borderRadius="card" boxShadow="card">
+      <Flex gap="4" wrap="wrap" align="center">
+        <Flex role="group" aria-label="Granularitas" gap="1" p="1" bg="bg.subtle" borderRadius="pill">
+          {GRAINS.map((g) => (
+            <Button key={g} size="sm" borderRadius="pill" variant="ghost" aria-pressed={g === grain} bg={g === grain ? 'accent.subtle' : 'transparent'} color={g === grain ? 'accent.fg' : 'fg.muted'} onClick={() => set({ grain: g })}>
+              {GRAIN_LABEL[g]}
+            </Button>
+          ))}
+        </Flex>
+        <DateRangePicker key={resetCount} value={{ from, to }} onChange={(r) => set({ from: r.from, to: r.to })} min={min} max={max} />
+        <CountryMenu options={countryOptions} selected={countries} onChange={(next) => set({ countries: next })} />
+        <Stack gap="0" title={helper}>
+          <Switch.Root checked={compareLastYear} onCheckedChange={(e) => set({ compareLastYear: e.checked })}>
+            <Switch.HiddenInput />
+            <Switch.Control />
+            <Switch.Label>Bandingkan tahun lalu</Switch.Label>
+          </Switch.Root>
+          <Text fontSize="xs" color="fg.muted">{helper}.</Text>
+        </Stack>
+        <Button size="sm" variant="ghost" onClick={() => { reset(); onResetSegments(); setResetCount((n) => n + 1) }}>
+          Atur ulang
+        </Button>
+      </Flex>
+      <Flex gap="2" wrap="wrap" role="group" aria-label="Segmen RFM">
+        {RFM_SEGMENTS.map((s) => {
+          const on = activeSegments.has(s.name)
+          return (
+            <Flex as="button" key={s.name} aria-pressed={on} onClick={() => onToggleSegment(s.name)} align="center" gap="2" px="3" py="1" borderRadius="pill" fontSize="sm" borderWidth="1px" borderColor="border.subtle" bg={on ? 'bg.panel' : 'bg.subtle'} opacity={on ? 1 : 0.55} cursor="pointer">
+              <Box as="span" w="2.5" h="2.5" borderRadius="full" style={{ background: colorVar(s.token) }} />
+              {s.label}
+            </Flex>
+          )
+        })}
+      </Flex>
+    </Stack>
+  )
+}

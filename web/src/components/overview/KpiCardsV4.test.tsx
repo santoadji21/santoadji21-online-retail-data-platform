@@ -1,0 +1,42 @@
+import { cleanup, screen } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { renderWithProviders } from '../../test/helpers'
+import { KpiCardsV4 } from './KpiCardsV4'
+import type { KpisData } from './overviewTypes'
+
+const kpis: KpisData = {
+  revenue: '17068582.72', orders: 1000, units: 5000, customers: 5878, avgOrderValue: '425.50',
+  dataFrom: '2009-12-01', dataTo: '2011-12-09', isPartial: true,
+  yoy: { revenuePct: 12.5, ordersPct: 1, customersPct: -3.2, avgOrderValuePct: null },
+}
+afterEach(cleanup)
+
+describe('KpiCardsV4', () => {
+  it('empat kartu dengan nilai terformat', () => {
+    renderWithProviders(<KpiCardsV4 kpis={kpis} championsShare={{ pct: 69 }} />)
+    expect(screen.getByText('Total Pelanggan')).toBeInTheDocument()
+    expect(screen.getByText('5.878')).toBeInTheDocument()
+    expect(screen.getByText('£17,07M')).toBeInTheDocument()
+    expect(screen.getByText('£425,50')).toBeInTheDocument()
+    expect(screen.getByText('69,0%')).toBeInTheDocument()
+    expect(screen.getByText('pelanggan teridentifikasi')).toBeInTheDocument()
+  })
+  it('delta naik, turun, dan null', () => {
+    renderWithProviders(<KpiCardsV4 kpis={kpis} championsShare={{ pct: 69 }} />)
+    const up = screen.getByLabelText('naik 12,5% dibanding tahun lalu')
+    expect(up).toHaveTextContent('▲ 12,5%')
+    const down = screen.getByLabelText('turun 3,2% dibanding tahun lalu')
+    expect(down).toHaveTextContent('▼ 3,2%')
+    const none = screen.getByLabelText('tidak tersedia dibanding tahun lalu')
+    expect(none).toHaveTextContent('–')
+    expect(none.textContent).not.toMatch(/NaN|0,0/)
+    expect(screen.getAllByText('vs tahun lalu')).toHaveLength(3)
+  })
+  it('Champions null -> "–" tanpa delta; avg null -> tidak tersedia', () => {
+    renderWithProviders(<KpiCardsV4 kpis={{ ...kpis, avgOrderValue: null }} championsShare={null} />)
+    expect(screen.getByText('tidak tersedia')).toBeInTheDocument()
+    expect(screen.getAllByText('vs tahun lalu')).toHaveLength(3)
+    expect(screen.getByTestId('kpi-champions')).toHaveTextContent('–')
+    expect(screen.getByTestId('kpi-champions')).not.toHaveTextContent('vs tahun lalu')
+  })
+})
