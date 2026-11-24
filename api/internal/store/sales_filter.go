@@ -18,10 +18,8 @@ type ResolvedFilter struct {
 	Countries        []string  // nil = semua negara
 	Filtered         bool      // false hanya bila tidak ada filter sama sekali
 	Empty            bool
-	DataFrom, DataTo time.Time // MIN/MAX(date_key) fakta
-	yearBounds       bool      // fiscalYear/retailYear diberikan
-	yearFrom, yearTo time.Time // batas tahun penuh (hanya bila yearBounds)
-	explicitCutsYear bool
+	DataFrom, DataTo time.Time      // MIN/MAX(date_key) fakta
+	years            [][2]time.Time // batas tahun penuh tiap fiscalYear/retailYear yang diberikan
 }
 
 func badInput(msg string) error {
@@ -68,24 +66,21 @@ func (s *Store) ResolveFilter(ctx context.Context, f *model.SalesFilter) (Resolv
 	if f.To != nil {
 		r.To, r.Filtered = *f.To, true
 	}
-	cut := f.From != nil || f.To != nil
+	// Batas filter = irisan semua yang diberikan: From = maks batas bawah, To = min batas atas.
+	// Rentang data hanya jadi default bila tidak ada batas lain.
+	lo, hi := f.From, f.To
 	intersect := func(yf, yt *time.Time) {
-		r.Filtered, r.yearBounds = true, true
+		r.Filtered = true
 		if yf == nil || yt == nil {
 			r.Empty = true
 			return
 		}
-		if r.yearFrom.IsZero() || yf.After(r.yearFrom) { // dua tahun sekaligus: irisan keduanya
-			r.yearFrom = *yf
+		r.years = append(r.years, [2]time.Time{*yf, *yt})
+		if lo == nil || yf.After(*lo) {
+			lo = yf
 		}
-		if r.yearTo.IsZero() || yt.Before(r.yearTo) {
-			r.yearTo = *yt
-		}
-		if yf.After(r.From) || f.From == nil {
-			r.From = *yf
-		}
-		if yt.Before(r.To) || f.To == nil {
-			r.To = *yt
+		if hi == nil || yt.Before(*hi) {
+			hi = yt
 		}
 	}
 	if f.FiscalYear != nil {
@@ -102,10 +97,15 @@ func (s *Store) ResolveFilter(ctx context.Context, f *model.SalesFilter) (Resolv
 		}
 		intersect(yf, yt)
 	}
+	if lo != nil {
+		r.From = *lo
+	}
+	if hi != nil {
+		r.To = *hi
+	}
 	if r.From.After(r.To) {
 		r.Empty = true
 	}
-	r.explicitCutsYear = r.yearBounds && cut
 	return r, nil
 }
 
@@ -114,14 +114,19 @@ func (s *Store) ResolveFilter(ctx context.Context, f *model.SalesFilter) (Resolv
 //   - tanpa filter tahun: benar bila From bukan tanggal 1 atau To bukan hari terakhir bulan
 //     (rentang penuh data -> true karena data berakhir 9 Des; satu bulan penuh di tengah -> false);
 //   - dengan filter tahun (batas tahun fiskal/retail tidak berimpit bulan kalender): benar bila
-//     from/to eksplisit memotong tahun itu, selain itu salah selama tahun penuh ada di dalam data.
+//     rentang efektif tidak persis sama dengan batas penuh tiap tahun yang diberikan (dipotong
+//     from/to atau oleh tahun lain), selain itu salah selama masih di dalam data.
 func (r ResolvedFilter) IsPartial() bool {
 	if r.From.Before(r.DataFrom) || r.To.After(r.DataTo) {
 		return true
 	}
-	if r.yearBounds {
-		return r.explicitCutsYear && (!r.From.Equal(r.yearFrom) || !r.To.Equal(r.yearTo)) ||
-			r.yearFrom.Before(r.DataFrom) || r.yearTo.After(r.DataTo)
+	if len(r.years) > 0 {
+		for _, y := range r.years {
+			if !y[0].Equal(r.From) || !y[1].Equal(r.To) {
+				return true
+			}
+		}
+		return false
 	}
 	return r.From.Day() != 1 || r.To.AddDate(0, 0, 1).Day() != 1
 }

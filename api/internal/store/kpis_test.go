@@ -210,12 +210,69 @@ func TestKpisFiscalYearIntersectsRange(t *testing.T) {
 	var rs, re time.Time
 	if err := pool.QueryRow(ctx, `SELECT retail_year, MIN(retail_year_start), MAX(retail_year_end) FROM marts.dim_retail_calendar
 	  WHERE retail_year_start >= (SELECT MIN(date_key) FROM marts.fact_sales) AND retail_year_end <= (SELECT MAX(date_key) FROM marts.fact_sales)
-	  GROUP BY retail_year ORDER BY retail_year LIMIT 1`).Scan(&ry, &rs, &re); err == nil {
-		w = directQuery(t, pool, "f.date_key BETWEEN $1 AND $2", rs, re)
-		k, err = s.Kpis(ctx, &model.SalesFilter{RetailYear: &ry})
-		if err != nil || k.Revenue != w.Revenue || k.IsPartial {
-			t.Fatalf("retail: %+v %v want %+v", k, err, w)
+	  GROUP BY retail_year ORDER BY retail_year LIMIT 1`).Scan(&ry, &rs, &re); err != nil {
+		t.Fatalf("tahun retail penuh di dalam data harus ada: %v", err)
+	}
+	w = directQuery(t, pool, "f.date_key BETWEEN $1 AND $2", rs, re)
+	k, err = s.Kpis(ctx, &model.SalesFilter{RetailYear: &ry})
+	if err != nil || k.Revenue != w.Revenue || k.IsPartial {
+		t.Fatalf("retail: %+v %v want %+v", k, err, w)
+	}
+}
+
+// fiscalYear dan retailYear sekaligus: batas = irisan keduanya (max awal, min akhir), dibandingkan dengan SQL independen.
+func TestKpisFiscalAndRetailYearIntersect(t *testing.T) {
+	s, pool := setup(t)
+	ctx := context.Background()
+	span := func(q string, y int) (a, b time.Time) {
+		if err := pool.QueryRow(ctx, q, y).Scan(&a, &b); err != nil {
+			t.Fatal(err)
 		}
+		return
+	}
+	const fq = `SELECT MIN(fiscal_year_start), MAX(fiscal_year_end) FROM marts.dim_date WHERE fiscal_year = $1`
+	const rq = `SELECT MIN(retail_year_start), MAX(retail_year_end) FROM marts.dim_retail_calendar WHERE retail_year = $1`
+	fy, ry := 2011, 2011 // fiskal 2010-04-01..2011-03-31, retail 2011-01-30..2012-01-28
+	fa, fb := span(fq, fy)
+	ra, rb := span(rq, ry)
+	lo, hi := fa, fb
+	if ra.After(lo) {
+		lo = ra
+	}
+	if rb.Before(hi) {
+		hi = rb
+	}
+	if !lo.Before(hi) || lo.Equal(fa) || hi.Equal(rb) {
+		t.Fatalf("fixture tahun tidak membentuk irisan sejati: %v..%v", lo, hi)
+	}
+	w := directQuery(t, pool, "f.date_key BETWEEN $1 AND $2", lo, hi)
+	k, err := s.Kpis(ctx, &model.SalesFilter{FiscalYear: &fy, RetailYear: &ry})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k.Revenue != w.Revenue || k.Orders != w.Orders || k.Units != w.Units || k.Customers != w.Customers {
+		t.Fatalf("irisan dua tahun: %+v want %+v (rentang %v..%v)", k, w, lo, hi)
+	}
+	r, err := s.ResolveFilter(ctx, &model.SalesFilter{FiscalYear: &fy, RetailYear: &ry})
+	if err != nil || !r.From.Equal(lo) || !r.To.Equal(hi) || r.Empty {
+		t.Fatalf("resolved %v..%v empty=%v err=%v want %v..%v", r.From, r.To, r.Empty, err, lo, hi)
+	}
+	// Irisan tahun yang tidak sama dengan tahun penuh manapun -> parsial (dipotong tahun lain).
+	if !k.IsPartial {
+		t.Fatal("irisan yang memotong kedua tahun harus parsial")
+	}
+	// Urutan tidak berpengaruh dan from/to eksplisit mengiris lebih jauh.
+	to := lo.AddDate(0, 0, 9)
+	w = directQuery(t, pool, "f.date_key BETWEEN $1 AND $2", lo, to)
+	k, err = s.Kpis(ctx, &model.SalesFilter{FiscalYear: &fy, RetailYear: &ry, To: &to})
+	if err != nil || k.Revenue != w.Revenue || !k.IsPartial {
+		t.Fatalf("irisan + to: %+v %v want %+v", k, err, w)
+	}
+	// Terpisah: fiskal 2010 (berakhir 2010-03-31) vs retail 2011 (mulai 2011-01-30) -> kosong, bukan error.
+	fy2 := 2010
+	k, err = s.Kpis(ctx, &model.SalesFilter{FiscalYear: &fy2, RetailYear: &ry})
+	if err != nil || k.Orders != 0 || k.Revenue != "0.00" || k.AvgOrderValue != nil {
+		t.Fatalf("terpisah harus kosong: %+v %v", k, err)
 	}
 }
 
