@@ -9,7 +9,7 @@ sebelum mengubah arsitektur atau urutan fase.
 Fase 0–9 selesai dan terbukti pada data asli (pipeline Python, dbt, kontrak ODCS, DQ dan rekonsiliasi, Airflow,
 alert Telegram/Slack). Satu hal belum terbukti: pesan Telegram sungguhan (butuh token bot). BI irisan 1 (API Go
 GraphQL read-only + web React: halaman Overview dan Pipeline & DQ) selesai dan terbukti pada data asli (revenue API
-= `sum(revenue)` di `marts.fact_sales` = 17068582.72, tes Go dan web lulus, dicek di browser). BI irisan 2 (Overview v4: header + filter bar, KPI dengan delta tahun lalu, tren dengan grain Bulanan/Kuartal/Tahunan, segmentasi RFM, revenue per negara, produk teratas, peta heksagon; tema Chakra tanpa warna hardcode) dibangun dan lulus tes unit/integrasi; bukti pada data asli di browser dicatat setelah verifikasi. <!-- TODO-14c -->
+= `sum(revenue)` di `marts.fact_sales` = 17068582.72, tes Go dan web lulus, dicek di browser). BI irisan 2 (Overview v4: header + filter bar, KPI dengan delta tahun lalu, tren dengan grain Bulanan/Kuartal/Tahunan, segmentasi RFM, revenue per negara, produk teratas, peta heksagon; tema Chakra tanpa warna hardcode) dibangun dan diuji dengan tes Go (store/graph) dan tes web (Vitest); bukti pada data asli di browser dicatat setelah verifikasi. <!-- TODO-14c -->
 Irisan 3–4 BI **belum dibuat** (halaman Produk/Negara/Pelanggan terpisah, Calendar, Data Catalog); date picker masih `<input type="date">` bawaan menunggu desain pemilik; jangan menulis seolah-olah fiturnya ada.
 
 Port lokal khusus proyek ini (semua di 127.0.0.1, bisa diubah di `.env`): Postgres 15432, MinIO 19000/19001, API BI 28090, web dev 25173,
@@ -43,7 +43,7 @@ Belum tersedia: fitur BI irisan 3–4.
 
 ## Catatan operasional
 
-- **PENTING:** `make test` hanya menjalankan tes tanpa marker `integration`. Tes integrasi Python (`make test-integration`, atau `pytest` penuh tanpa filter) memuat bulan **fiktif** (2098/2099, di `test_load.py` dan `test_idempotency.py`) ke `raw_lake.sales` yang **hidup** dan membangun ulang marts. Teramati di irisan 2: `marts.dim_retail_calendar` memanjang sampai 2099 dan tes tren API gagal. Setelah menjalankannya, jalankan `make dbt-build` untuk memulihkan marts, lalu `make api-test`.
+- **PENTING:** `make test` hanya menjalankan tes tanpa marker `integration`. Tes integrasi Python (`make test-integration`, atau `pytest` penuh tanpa filter) memuat bulan **fiktif** (2098/2099, di `test_load.py` dan `test_idempotency.py`) ke `raw_lake.sales` yang **hidup**; fixture menghapus baris fiktif itu saat teardown. Teramati (irisan 2): setelah `pytest` penuh (termasuk tes integrasi), `marts.dim_retail_calendar` memanjang sampai 2099 dan tes tren API gagal; `make dbt-build` memulihkannya. Dugaan penyebab (belum direproduksi): marts terbangun saat bulan fiktif masih ada di `raw_lake.sales`, dan tidak dibangun ulang setelah barisnya dihapus. Setelah menjalankan tes integrasi, jalankan `make dbt-build`, lalu `make api-test`.
 
 ## Aturan data (penting)
 
