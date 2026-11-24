@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Stack, Switch, Text } from '@chakra-ui/react'
+import { Box, Button, chakra, Flex, Stack, Switch, Text } from '@chakra-ui/react'
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { colorVar } from '../../lib/tokenVar'
@@ -52,10 +52,10 @@ export function FilterBarV4({ min, max, countryOptions, activeSegments, onToggle
         {RFM_SEGMENTS.map((s) => {
           const on = activeSegments.has(s.name)
           return (
-            <Flex as="button" key={s.name} aria-pressed={on} onClick={() => onToggleSegment(s.name)} align="center" gap="2" px="3" py="1" borderRadius="pill" fontSize="sm" borderWidth="1px" borderColor="border.subtle" bg={on ? 'bg.panel' : 'bg.subtle'} opacity={on ? 1 : 0.55} cursor="pointer">
+            <chakra.button type="button" key={s.name} display="flex" alignItems="center" aria-pressed={on} onClick={() => onToggleSegment(s.name)} gap="2" px="3" py="1" borderRadius="pill" fontSize="sm" borderWidth="1px" borderColor="border.subtle" bg={on ? 'bg.panel' : 'bg.subtle'} opacity={on ? 1 : 0.55} cursor="pointer">
               <Box as="span" w="2.5" h="2.5" borderRadius="full" style={{ background: colorVar(s.token) }} />
               {s.label}
-            </Flex>
+            </chakra.button>
           )
         })}
       </Flex>

@@ -1,4 +1,4 @@
-import { Box, Flex, Input, Text } from '@chakra-ui/react'
+import { Box, chakra, Flex, Input, Text } from '@chakra-ui/react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { Flag } from '../Flag'
 
@@ -13,7 +13,13 @@ export function CountryMenu({ options, selected, onChange }: Props) {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
   const panelId = useId()
+
+  const close = (refocus: boolean) => {
+    setOpen(false)
+    if (refocus) trigger.current?.focus()
+  }
 
   useEffect(() => {
     if (!open) return
@@ -21,7 +27,10 @@ export function CountryMenu({ options, selected, onChange }: Props) {
       if (root.current && !root.current.contains(e.target as Node)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') {
+        setOpen(false)
+        trigger.current?.focus()
+      }
     }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('keydown', onKey)
@@ -31,26 +40,36 @@ export function CountryMenu({ options, selected, onChange }: Props) {
     }
   }, [open])
 
+  // Pembandingan tanpa peduli huruf besar/kecil (URL bisa berisi "france"); ejaan opsi tetap kanonik.
+  const lc = (c: string) => c.toLowerCase()
+  const selectedKeys = useMemo(() => new Set(selected.map(lc)), [selected])
   // Pilihan yang tidak ada di opsi tetap tampil supaya tidak hilang diam-diam.
   const all = useMemo(() => {
-    const seen = new Set(options)
-    return [...options, ...selected.filter((c) => !seen.has(c))]
+    const seen = new Set(options.map(lc))
+    const extra: string[] = []
+    for (const c of selected) {
+      if (!seen.has(lc(c))) {
+        seen.add(lc(c))
+        extra.push(c)
+      }
+    }
+    return [...options, ...extra]
   }, [options, selected])
   const q = query.trim().toLowerCase()
-  const shown = q ? all.filter((c) => c.toLowerCase().includes(q)) : all
+  const shown = q ? all.filter((c) => lc(c).includes(q)) : all
 
-  const toggle = (c: string) => onChange(selected.includes(c) ? selected.filter((x) => x !== c) : [...selected, c])
+  const toggle = (c: string) => onChange(selectedKeys.has(lc(c)) ? selected.filter((x) => lc(x) !== lc(c)) : [...selected, c])
 
   return (
     <Box ref={root} position="relative">
-      <Flex
-        as="button"
-        // @ts-expect-error atribut tombol native pada Flex
+      <chakra.button
+        ref={trigger}
         type="button"
+        display="flex"
+        alignItems="center"
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((v) => !v)}
-        align="center"
         gap="2"
         px="3"
         h="9"
@@ -64,7 +83,7 @@ export function CountryMenu({ options, selected, onChange }: Props) {
         <Box as="span" px="2" borderRadius="pill" bg="accent.subtle" color="accent.fg" fontSize="xs" fontWeight="semibold">
           {selected.length === 0 ? 'Semua' : selected.length}
         </Box>
-      </Flex>
+      </chakra.button>
       {open && (
         <Box id={panelId} position="absolute" zIndex="dropdown" mt="2" w="64" p="3" bg="bg.panel" borderRadius="chip" boxShadow="pop">
           <Input size="sm" placeholder="Cari negara…" aria-label="Cari negara" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
@@ -74,7 +93,7 @@ export function CountryMenu({ options, selected, onChange }: Props) {
             ) : (
               shown.map((c) => (
                 <Flex as="label" key={c} align="center" gap="2" py="1" px="1" fontSize="sm" cursor="pointer" borderRadius="chip" _hover={{ bg: 'bg.subtle' }}>
-                  <input type="checkbox" checked={selected.includes(c)} onChange={() => toggle(c)} />
+                  <input type="checkbox" checked={selectedKeys.has(lc(c))} onChange={() => toggle(c)} />
                   <Flag country={c} />
                   <span>{c}</span>
                 </Flex>
@@ -82,9 +101,9 @@ export function CountryMenu({ options, selected, onChange }: Props) {
             )}
           </Box>
           <Flex justify="flex-end" mt="2">
-            <Box as="button" onClick={() => setOpen(false)} px="3" py="1" borderRadius="pill" bg="accent.subtle" color="accent.fg" fontSize="sm" fontWeight="medium">
+            <chakra.button type="button" onClick={() => close(true)} px="3" py="1" borderRadius="pill" bg="accent.subtle" color="accent.fg" fontSize="sm" fontWeight="medium">
               Selesai
-            </Box>
+            </chakra.button>
           </Flex>
         </Box>
       )}
