@@ -86,4 +86,20 @@ describe('TopProducts', () => {
     const grid = container.querySelector('[data-podium="1"]')!.parentElement as HTMLElement
     expect(grid.style.gridTemplateColumns).toBe('1fr 1.12fr 1fr')
   })
+  it('baris 4-8 satu baris: peringkat | nama | bilah 70x5 | nilai 60px, dengan garis atas', () => {
+    const { container } = renderWithProviders(<TopProducts rows={eight()} />)
+    const row = container.querySelector('[data-prow="4"]') as HTMLElement
+    const kids = [...row.children] as HTMLElement[]
+    expect(kids).toHaveLength(4)
+    expect(kids[0].textContent).toBe('4')
+    expect(kids[1].getAttribute('title')).toBe('PRODUCT NUMBER 4')
+    const track = kids[2]
+    expect(track.querySelector('[data-bar]')).toBeTruthy()
+    expect(getComputedStyle(track).width).toBe('70px')
+    expect(getComputedStyle(track).height).toBe('5px')
+    expect(getComputedStyle(kids[3]).width).toBe('60px')
+    expect(kids[3].textContent).toMatch(/^£/)
+    expect(getComputedStyle(row).borderTopWidth).toBe('1px')
+    expect(getComputedStyle(row).minHeight).toBe('44px')
+  })
 })

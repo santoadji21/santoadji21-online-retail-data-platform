@@ -97,26 +97,26 @@ export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {
       </Box>
 
       {rest.length > 0 && (
-        <Flex direction="column" gap="2">
+        <Flex direction="column">
           {rest.map((p, i) => (
-            <Flex key={p.stockCode} data-prow={i + 4} align="center" gap="3" p="2" bg="bg.subtle" borderRadius="chip">
-              <Text w="20px" fontWeight="bold" color="fg.muted" flexShrink={0}>{i + 4}</Text>
-              <Box flex="1" minW="0">
-                <Text
-                  title={p.description}
-                  fontSize="sm"
-                  fontWeight="medium"
-                  whiteSpace="nowrap"
-                  overflow="hidden"
-                  textOverflow="ellipsis"
-                >
-                  {titleCase(p.description)}
-                </Text>
-                <Box h="6px" mt="1" borderRadius="pill" bg="bg.panel" overflow="hidden">
-                  <Box data-bar h="100%" borderRadius="pill" bg="accent.solid" style={{ width: `${barPct(toCents(p.revenue), top1)}%` }} />
-                </Box>
+            <Flex key={p.stockCode} data-prow={i + 4} align="center" gap="3.5" px="1" py="2" minH="44px" borderTopWidth="1px" borderColor="border.subtle">
+              <Text w="28px" fontSize="15px" fontWeight="semibold" color="fg.muted" flexShrink={0} style={{ fontVariantNumeric: 'tabular-nums' }}>{i + 4}</Text>
+              <Text
+                flex="1"
+                minW="0"
+                title={p.description}
+                fontSize="sm"
+                fontWeight="medium"
+                whiteSpace="nowrap"
+                overflow="hidden"
+                textOverflow="ellipsis"
+              >
+                {titleCase(p.description)}
+              </Text>
+              <Box w="70px" h="5px" borderRadius="pill" bg="bar.track" flexShrink={0}>
+                <Box data-bar h="100%" borderRadius="pill" bg="accent.solid" style={{ width: `${barPct(toCents(p.revenue), top1)}%` }} />
               </Box>
-              <Text fontSize="sm" fontWeight="bold" flexShrink={0}>{formatCompactDecimal(p.revenue, { prefix: '£' })}</Text>
+              <Text w="60px" textAlign="right" fontSize="sm" fontWeight="semibold" flexShrink={0} style={{ fontVariantNumeric: 'tabular-nums' }}>{formatCompactDecimal(p.revenue, { prefix: '£' })}</Text>
             </Flex>
           ))}
         </Flex>

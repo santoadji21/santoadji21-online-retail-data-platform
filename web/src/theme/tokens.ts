@@ -58,6 +58,7 @@ export const semanticColors = {
   bar: {
     from: v('#60a5fa', '#7aa2ff'),
     to: v('#1d4ed8', '#3b6cf0'),
+    track: v('#eef1f8', '#2a3048'),
   },
   podium: {
     gold: {
