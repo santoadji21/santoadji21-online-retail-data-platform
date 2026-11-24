@@ -119,6 +119,14 @@ describe('fiscalYearsOverlapping dan monthIndexFor', () => {
   });
 });
 
+describe('tahun < 100', () => {
+  it('ditolak dengan RangeError jelas (Date.UTC akan memetakan 0-99 ke 19xx secara diam-diam)', () => {
+    expect(() => R.monthIndexFor('0050-06-01')).toThrow(RangeError);
+    expect(() => R.monthIndexFor('0050-06-01')).toThrow(/tahun harus >= 100/);
+    expect(() => R.getFiscalYearForDate('0099-12-31')).toThrow(RangeError);
+  });
+});
+
 describe('ketahanan', () => {
   it('pola tak dikenal melempar error', () => {
     expect(() => R.getFiscalYear(2026, { pattern: '3-3-3' as R.Pattern })).toThrow('Unknown pattern');

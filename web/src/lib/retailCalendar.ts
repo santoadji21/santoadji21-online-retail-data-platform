@@ -81,6 +81,8 @@ const DAY = 86400000;
 const pad = (n: number): string => String(n).padStart(2, '0');
 const p = (s: string): number => {
   const [y, m, d] = s.split('-').map(Number);
+  // Date.UTC memetakan tahun 0-99 ke 1900-1999 secara diam-diam: tolak, jangan hitung salah.
+  if (y < 100) throw new RangeError(`Tanggal tidak didukung (tahun harus >= 100): ${s}`);
   return Date.UTC(y, m - 1, d) / DAY;
 };
 const t = (n: number): string => new Date(n * DAY).toISOString().slice(0, 10);
