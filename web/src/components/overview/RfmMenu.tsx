@@ -9,7 +9,7 @@ interface Props {
   onToggle: (name: string) => void
 }
 
-const WIDTH = 280
+const WIDTH = 328
 const PANEL_WIDTH = `min(calc(100vw - 32px), ${WIDTH}px)`
 const EDGE = 16
 const ring = { outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '2px' } as const
@@ -117,7 +117,7 @@ export function RfmMenu({ active, onToggle }: Props) {
           css={{ '--slide-from-top-distance': '4px' }}
           _motionReduce={{ animation: 'none' }}
         >
-          <Box role="group" aria-label={t('filters.rfmGroup')} p="1.5">
+          <Flex role="group" aria-label={t('filters.rfmGroup')} direction="column" gap="1" p="2">
             {RFM_SEGMENTS.map((s) => {
               const on = active.has(s.name)
               return (
@@ -170,11 +170,35 @@ export function RfmMenu({ active, onToggle }: Props) {
                 </Flex>
               )
             })}
-          </Box>
+          </Flex>
           <Flex align="center" gap="2" px="3" py="2.5" borderTopWidth="1px" borderColor="border.subtle">
             <Text aria-live="polite" fontSize="13px" color="fg.muted" mr="auto" fontVariantNumeric="tabular-nums" whiteSpace="nowrap">
               {count === total ? t('filters.rfmAllFooter') : t('filters.rfmCount', { count, total })}
             </Text>
+            {count > 0 && (
+              <chakra.button
+                type="button"
+                data-testid="rfm-clear"
+                onClick={() => RFM_SEGMENTS.forEach((s) => active.has(s.name) && onToggle(s.name))}
+                h="9"
+                px="3"
+                borderRadius="chip"
+                bg="transparent"
+                color="accent.fg"
+                fontSize="13px"
+                fontWeight="semibold"
+                cursor="pointer"
+                whiteSpace="nowrap"
+                transitionProperty="background-color"
+                transitionDuration="faster"
+                _hover={{ bg: 'accent.subtle' }}
+                _focusVisible={ring}
+                _active={{ transform: 'translateY(1px)' }}
+                _motionReduce={{ transition: 'none', _active: { transform: 'none' } }}
+              >
+                {t('filters.clearSelection')}
+              </chakra.button>
+            )}
             <chakra.button
               type="button"
               onClick={() => { setOpen(false); trigger.current?.focus() }}
