@@ -106,7 +106,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
   }
   const goTo = (v: number) => setRawYm(v)
   /**
-   * Klik chip tahun fiskal: selalu berpindah ke TF itu. Tanpa jangkar tertunda, TF (terpotong ke data)
+   * Klik chip tahun retail: selalu berpindah ke TR itu. Tanpa jangkar tertunda, TR (terpotong ke data)
    * menjadi pilihan LENGKAP (jangkar null, Terapkan aktif); dengan jangkar tertunda, klik melengkapi
    * rentang sebagai hull. Klik hari/kartu sesudah pilihan lengkap memulai pilihan BARU yang menggantikan.
    */
@@ -256,11 +256,11 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
     <Flex align="center" gap="2" px={narrow ? '3' : '5'} pt="3.5" minH="9" wrap="wrap">
       <chakra.button {...chip(weekMode)} aria-pressed={weekMode} onClick={() => setWeekMode((v) => !v)}>{t('datepicker.week')}</chakra.button>
       {view === 'monthly' ? (
-        <chakra.select aria-label={t('datepicker.fiscalYear')} value={fy} onChange={(e) => goTo(Number(e.target.value) * 12)} h="36px" px="2.5" borderWidth="1px" borderColor="border.subtle" borderRadius="lg" bg="bg.panel" color="fg.default" fontSize="13px" fontWeight="medium" cursor="pointer" _focusVisible={focusRing}>
+        <chakra.select aria-label={t('datepicker.fiscalYear')} aria-description={t('datepicker.retailYearHint')} title={t('datepicker.retailYearHint')} value={fy} onChange={(e) => goTo(Number(e.target.value) * 12)} h="36px" px="2.5" borderWidth="1px" borderColor="border.subtle" borderRadius="lg" bg="bg.panel" color="fg.default" fontSize="13px" fontWeight="medium" cursor="pointer" _focusVisible={focusRing}>
           {years.map((y) => <option key={y} value={y}>{t('datepicker.fyOption', { y })}</option>)}
         </chakra.select>
       ) : (
-        <Flex gap="1.5" wrap="wrap">
+        <Flex gap="1.5" wrap="wrap" role="group" aria-label={t('datepicker.fiscalYear')} aria-description={t('datepicker.retailYearHint')} title={t('datepicker.retailYearHint')}>
           {years.map((y) => {
             const F = getFiscalYear(y, o)
             return (

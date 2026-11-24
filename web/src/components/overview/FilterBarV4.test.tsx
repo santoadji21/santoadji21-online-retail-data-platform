@@ -122,10 +122,10 @@ describe('FilterBarV4', () => {
     expect(useFiltersStore.getState().to).toBe('2009-12-20')
     await userEvent.click(screen.getByRole('button', { name: /Rentang tanggal/ }))
     await userEvent.click(screen.getByRole('button', { name: 'Tahunan' }))
-    // klik chip TF tanpa jangkar = pilihan lengkap; mulai jangkar dari kartu bulan lalu lengkapi dengan chip TF 2011
-    await userEvent.click(screen.getByRole('button', { name: 'Pilih tahun fiskal 2009' }))
+    // klik chip TR tanpa jangkar = pilihan lengkap; mulai jangkar dari kartu bulan lalu lengkapi dengan chip TR 2011
+    await userEvent.click(screen.getByRole('button', { name: 'Pilih tahun retail 2009' }))
     await userEvent.click(screen.getByRole('button', { name: 'Pilih bulan Desember' }))
-    await userEvent.click(screen.getByRole('button', { name: 'Pilih tahun fiskal 2011' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Pilih tahun retail 2011' }))
     await userEvent.click(screen.getByRole('button', { name: 'Terapkan' }))
     expect(useFiltersStore.getState().from).toBeUndefined()
     expect(useFiltersStore.getState().to).toBeUndefined()
