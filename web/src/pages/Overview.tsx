@@ -1,50 +1,157 @@
-import { Box, Heading, Progress, Stack, Text } from '@chakra-ui/react'
-import { FilterBar } from '../components/FilterBar'
-import { KpiCards } from '../components/KpiCards'
+import { Box, Flex, Heading, Progress, Stack, Text, type FlexProps } from '@chakra-ui/react'
+import { useState, type ReactNode } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { QueryState } from '../components/QueryState'
 import { TrendChart } from '../components/TrendChart'
-import { useKpisQuery, useSalesTrendQuery } from '../gql/hooks'
-import { useShallow } from 'zustand/react/shallow'
+import { CountryList } from '../components/overview/CountryList'
+import { FilterBarV4 } from '../components/overview/FilterBarV4'
+import { HexMap } from '../components/overview/HexMap'
+import { KpiCardsV4 } from '../components/overview/KpiCardsV4'
+import { RfmDonut } from '../components/overview/RfmDonut'
+import { RfmSummaryPanel } from '../components/overview/RfmSummaryPanel'
+import { TopProducts } from '../components/overview/TopProducts'
+import { useCountrySummaryQuery, useKpisQuery, useRfmSegmentsQuery, useSalesTrendQuery, useTopProductsQuery } from '../gql/hooks'
+import { formatCompactDecimal } from '../lib/format'
+import { toCents } from '../lib/money'
+import { RFM_SEGMENTS } from '../lib/rfm'
 import { useFiltersStore } from '../state/filters'
+
+// Batas data dokumentasi (CLAUDE.md); dipakai sebelum KPI pertama tiba agar filter bar tetap bisa dirender.
+const DATA_FROM = '2009-12-01'
+const DATA_TO = '2011-12-09'
+
+function Card({ children, ...rest }: { children: ReactNode } & FlexProps) {
+  return (
+    <Flex direction="column" gap="3" p="5" bg="bg.panel" borderRadius="card" boxShadow="card" minW="0" {...rest}>
+      {children}
+    </Flex>
+  )
+}
+
+function CardTitle({ children, sub }: { children: ReactNode; sub?: string }) {
+  return (
+    <Box>
+      <Heading as="h2" size="md" color="fg.default">{children}</Heading>
+      {sub && <Text fontSize="sm" color="fg.muted">{sub}</Text>}
+    </Box>
+  )
+}
 
 export function Overview() {
   const { from, to, grain, countries, compareLastYear } = useFiltersStore(
     useShallow((s) => ({ from: s.from, to: s.to, grain: s.grain, countries: s.countries, compareLastYear: s.compareLastYear })),
   )
-  const filter = {
-    ...(from ? { from } : {}),
-    ...(to ? { to } : {}),
-    ...(countries.length ? { countries } : {}),
-  }
+  const [activeSegments, setActiveSegments] = useState<ReadonlySet<string>>(() => new Set(RFM_SEGMENTS.map((s) => s.name)))
+  const toggleSegment = (name: string) =>
+    setActiveSegments((prev) => {
+      const next = new Set(prev)
+      if (!next.delete(name)) next.add(name)
+      return next
+    })
+  const resetSegments = () => setActiveSegments(new Set(RFM_SEGMENTS.map((s) => s.name)))
+
+  const range = { ...(from ? { from } : {}), ...(to ? { to } : {}) }
+  const filter = { ...range, ...(countries.length ? { countries } : {}) }
   const kpis = useKpisQuery({ filter })
   const trend = useSalesTrendQuery({ filter, grain, compareLastYear })
+  // countrySummary mengabaikan negara terpilih: hanya rentang tanggal; negara hanya disorot di daftar.
+  const countryQ = useCountrySummaryQuery({ filter: range })
+  const products = useTopProductsQuery({ filter, first: 8 })
+  const rfm = useRfmSegmentsQuery()
 
-  const busy = kpis.isFetching || trend.isFetching
-  const stale = kpis.isPlaceholderData || trend.isPlaceholderData
+  const all = [kpis, trend, countryQ, products]
+  const busy = all.some((q) => q.isFetching)
+  const stale = all.some((q) => q.isPlaceholderData)
+
+  const countryRows = countryQ.data?.countrySummary ?? []
+  const countryOptions = countryRows.map((r) => r.country)
+  const championsRow = rfm.data?.rfmSegments.segments.find((s) => s.segment === 'Champions')
+  const championsShare = championsRow ? { pct: championsRow.revenueSharePct } : null
+  const totalCents = countryRows.reduce((sum, r) => sum + toCents(r.revenue), 0n)
+  const mapTotal = formatCompactDecimal(`${totalCents / 100n}.${(totalCents % 100n).toString().padStart(2, '0')}`, { prefix: '£' })
+
+  const retry = (q: { refetch: () => Promise<unknown> }) => () => void q.refetch()
 
   return (
     <Stack gap="6">
-      <Heading size="lg">Overview</Heading>
-      <FilterBar min={kpis.data?.kpis.dataFrom} max={kpis.data?.kpis.dataTo} />
+      <Box>
+        <Heading as="h1" size="lg">Overview</Heading>
+        <Text color="fg.muted">Wawasan pelanggan, kinerja penjualan, dan analitik revenue.</Text>
+      </Box>
+      <FilterBarV4
+        min={kpis.data?.kpis.dataFrom ?? DATA_FROM}
+        max={kpis.data?.kpis.dataTo ?? DATA_TO}
+        countryOptions={countryOptions}
+        activeSegments={activeSegments}
+        onToggleSegment={toggleSegment}
+        onResetSegments={resetSegments}
+      />
       <Box h="1">{busy && <Progress.Root value={null} size="xs" aria-label="Memuat pembaruan"><Progress.Track><Progress.Range /></Progress.Track></Progress.Root>}</Box>
       <Text role="status" data-testid="stale-status" fontSize="sm" color="fg.muted">
-        {stale ? 'Memuat data untuk filter baru \u2014 angka di bawah masih untuk filter sebelumnya' : ''}
+        {stale ? 'Memuat data untuk filter baru — angka di bawah masih untuk filter sebelumnya' : ''}
       </Text>
       <Stack gap="6" data-testid="overview-content" aria-busy={busy} opacity={stale ? 0.6 : 1} transition="opacity 0.15s">
-      <QueryState isLoading={kpis.isPending} error={kpis.error} isEmpty={kpis.data?.kpis.orders === 0} onRetry={() => void kpis.refetch()}>
-        {kpis.data && <KpiCards kpis={kpis.data.kpis} />}
-      </QueryState>
-      <Text fontSize="sm" color="fg.muted">
-        Periode parsial: periode belum seluruhnya tercakup oleh data (data 2009-12-01 s/d 2011-12-09) atau terpotong filter.
-      </Text>
-      <QueryState
-        isLoading={trend.isPending}
-        error={trend.error}
-        isEmpty={trend.data?.salesTrend.length === 0}
-        onRetry={() => void trend.refetch()}
-      >
-        {trend.data && <TrendChart points={trend.data.salesTrend} grain={trend.data.request.grain} compareLastYear={trend.data.request.compareLastYear} />}
-      </QueryState>
+        <Flex gap="6" wrap="wrap" align="stretch">
+          <Box flex="1 1 280px" minW="0">
+            <QueryState isLoading={kpis.isPending} error={kpis.error} isEmpty={kpis.data?.kpis.orders === 0} onRetry={retry(kpis)}>
+              {kpis.data && <KpiCardsV4 kpis={kpis.data.kpis} championsShare={championsShare} />}
+            </QueryState>
+          </Box>
+          <Card flex="2 1 360px">
+            <QueryState isLoading={trend.isPending} error={trend.error} isEmpty={trend.data?.salesTrend.length === 0} onRetry={retry(trend)}>
+              {trend.data && (
+                <TrendChart
+                  points={trend.data.salesTrend}
+                  grain={trend.data.request.grain}
+                  compareLastYear={trend.data.request.compareLastYear}
+                  total={kpis.data ? formatCompactDecimal(kpis.data.kpis.revenue, { prefix: '£' }) : undefined}
+                />
+              )}
+            </QueryState>
+          </Card>
+          <Card flex="1 1 280px">
+            <CardTitle>Segmen Pelanggan (RFM)</CardTitle>
+            <QueryState isLoading={rfm.isPending} error={rfm.error} isEmpty={rfm.data?.rfmSegments.segments.length === 0} onRetry={retry(rfm)}>
+              {rfm.data && <RfmDonut rfm={rfm.data.rfmSegments} active={activeSegments} />}
+            </QueryState>
+          </Card>
+        </Flex>
+        <Text fontSize="sm" color="fg.muted">
+          Periode parsial: periode belum seluruhnya tercakup oleh data (data 2009-12-01 s/d 2011-12-09) atau terpotong filter.
+        </Text>
+
+        <Flex gap="6" wrap="wrap" align="stretch">
+          <Card flex="1 1 320px">
+            <CardTitle>Revenue per Negara</CardTitle>
+            <QueryState isLoading={countryQ.isPending} error={countryQ.error} isEmpty={countryRows.length === 0 && !!countryQ.data} onRetry={retry(countryQ)}>
+              {countryQ.data && <CountryList rows={countryRows} selected={countries} />}
+            </QueryState>
+          </Card>
+          <Card flex="1 1 320px">
+            <CardTitle>Produk Teratas</CardTitle>
+            <QueryState isLoading={products.isPending} error={products.error} isEmpty={products.data?.topProducts.length === 0} onRetry={retry(products)}>
+              {products.data && <TopProducts rows={products.data.topProducts} />}
+            </QueryState>
+          </Card>
+        </Flex>
+
+        <Flex gap="6" wrap="wrap" align="stretch">
+          <Card flex="1 1 320px">
+            <CardTitle>Ringkasan Segmen</CardTitle>
+            <QueryState isLoading={rfm.isPending} error={rfm.error} isEmpty={rfm.data?.rfmSegments.segments.length === 0} onRetry={retry(rfm)}>
+              {rfm.data && <RfmSummaryPanel rfm={rfm.data.rfmSegments} active={activeSegments} />}
+            </QueryState>
+          </Card>
+          <Card flex="2 1 420px">
+            <Flex justify="space-between" align="baseline" gap="3" wrap="wrap">
+              <CardTitle sub="Warna heksagon lebih gelap = revenue lebih tinggi">Peta Revenue per Negara</CardTitle>
+              {countryQ.data && countryRows.length > 0 && <Text fontSize="2xl" fontWeight="bold">{mapTotal}</Text>}
+            </Flex>
+            <QueryState isLoading={countryQ.isPending} error={countryQ.error} isEmpty={countryRows.length === 0 && !!countryQ.data} onRetry={retry(countryQ)}>
+              {countryQ.data && <HexMap rows={countryRows.map((r) => ({ country: r.country, revenue: r.revenue }))} />}
+            </QueryState>
+          </Card>
+        </Flex>
       </Stack>
     </Stack>
   )

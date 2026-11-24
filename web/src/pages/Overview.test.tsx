@@ -13,10 +13,34 @@ vi.mock('../components/TrendChartCanvas', () => ({
   ),
 }))
 
+vi.mock('../components/overview/HexMap', () => ({
+  HexMap: ({ rows }: { rows: readonly unknown[] }) => <div data-testid="hexmap">negara:{rows.length}</div>,
+}))
+
 const TREND = [
   { period: '2011-12', periodStart: '2011-12-01', periodEnd: '2011-12-31', revenue: '500.00', orders: 1, units: 1, customers: 1, lastYearRevenue: null, yoyPct: null, isPartial: true },
 ]
-const ok = (b: { query: string }) => (b.query.includes('salesTrend') ? { salesTrend: TREND } : { kpis: KPIS })
+const COUNTRIES = [
+  { country: 'United Kingdom', revenue: '15000000.00', orders: 30000, customers: 5000, sharePct: 87.9, yoyPct: null },
+  { country: 'France', revenue: '500000.00', orders: 900, customers: 90, sharePct: 2.9, yoyPct: null },
+]
+const PRODUCTS = [{ stockCode: '85123A', description: 'WHITE HANGING HEART', units: 100, revenue: '1000.00', sharePct: 1.5 }]
+const RFM = {
+  asOf: '2011-12-09',
+  totalCustomers: 1000,
+  totalRevenue: '1000000.00',
+  segments: [
+    { segment: 'Champions', customers: 200, revenue: '600000.00', revenueSharePct: 60, revenuePerCustomer: '3000.00' },
+    { segment: 'Lost', customers: 800, revenue: '400000.00', revenueSharePct: 40, revenuePerCustomer: '500.00' },
+  ],
+}
+const ok = (b: { query: string }) => {
+  if (b.query.includes('salesTrend')) return { salesTrend: TREND }
+  if (b.query.includes('countrySummary')) return { countrySummary: COUNTRIES }
+  if (b.query.includes('topProducts')) return { topProducts: PRODUCTS }
+  if (b.query.includes('rfmSegments')) return { rfmSegments: RFM }
+  return { kpis: KPIS }
+}
 
 type Call = [unknown, { body: string }]
 const requests = (fn: ReturnType<typeof mockGraphql>) =>
@@ -49,7 +73,7 @@ describe('Overview', () => {
   it('menampilkan KPI dan grafik dari API (hook sungguhan, fetch dimock)', async () => {
     mockGraphql(ok)
     renderWithProviders(<Overview />)
-    expect(await screen.findByText('£17.068.582,72')).toBeInTheDocument()
+    expect((await screen.findAllByText('£17,07M')).length).toBeGreaterThan(0)
     expect(await screen.findByTestId('chart')).toHaveTextContent('seri:1')
   })
 
@@ -91,7 +115,7 @@ describe('Overview', () => {
     down = false
     const before = fn.mock.calls.length
     await userEvent.click(screen.getAllByRole('button', { name: 'Coba lagi' })[0])
-    expect(await screen.findByText('£17.068.582,72')).toBeInTheDocument()
+    expect((await screen.findAllByText('£17,07M')).length).toBeGreaterThan(0)
     expect(fn.mock.calls.length).toBeGreaterThan(before)
   })
 
@@ -105,7 +129,7 @@ describe('Overview', () => {
   })
 
   it('tren kosong menampilkan pesan kosong', async () => {
-    mockGraphql((b) => (b.query.includes('salesTrend') ? { salesTrend: [] } : { kpis: KPIS }))
+    mockGraphql((b) => (b.query.includes('salesTrend') ? { salesTrend: [] } : ok(b)))
     renderWithProviders(<Overview />)
     expect(await screen.findByText('Tidak ada data untuk filter ini.')).toBeInTheDocument()
   })
@@ -114,10 +138,13 @@ describe('Overview', () => {
     mockGraphql((b) =>
       b.query.includes('salesTrend')
         ? { salesTrend: [] }
+        : !b.query.includes('kpis')
+        ? ok(b)
         : { kpis: { ...KPIS, revenue: '0.00', orders: 0, units: 0, customers: 0, avgOrderValue: null, isPartial: false } },
     )
     renderWithProviders(<Overview />)
     await waitFor(() => expect(screen.getAllByText('Tidak ada data untuk filter ini.')).toHaveLength(2))
+    expect(screen.queryByText('Total Revenue')).not.toBeInTheDocument()
     expect(screen.queryByText('£0,00')).not.toBeInTheDocument()
     expect(screen.queryByText('tidak tersedia')).not.toBeInTheDocument()
   })
@@ -126,7 +153,7 @@ describe('Overview', () => {
     mockGraphql(ok)
     renderWithProviders(<Overview />)
     const chart = await screen.findByTestId('chart')
-    await screen.findByText('£17.068.582,72')
+    await screen.findAllByText('£17,07M')
 
     let release!: () => void
     const gate = new Promise<void>((r) => (release = r))
@@ -139,7 +166,7 @@ describe('Overview', () => {
     )
     act(() => useFiltersStore.getState().set({ grain: 'QUARTER' }))
     await waitFor(() => expect(screen.getByTestId('overview-content')).toHaveAttribute('aria-busy', 'true'))
-    expect(screen.getByText('£17.068.582,72')).toBeInTheDocument()
+    expect(screen.getAllByText('£17,07M').length).toBeGreaterThan(0)
     expect(screen.getByTestId('chart')).toBe(chart)
     expect(screen.getByText(/Memuat data untuk filter baru/)).toBeInTheDocument()
     expect(screen.queryByText('Memuat data…')).not.toBeInTheDocument()
@@ -195,5 +222,80 @@ describe('Overview', () => {
     release()
     expect(await screen.findByRole('columnheader', { name: 'Tahun lalu' })).toBeInTheDocument()
     expect(screen.getByTestId('chart')).toHaveTextContent('seri:2')
+  })
+
+  it('kelima hook dipanggil dengan variabel benar: countrySummary tanpa countries, rfmSegments tanpa variabel', async () => {
+    const f = mockGraphql(ok)
+    act(() => useFiltersStore.getState().set({ from: '2010-01-01', to: '2010-06-30', countries: ['France'] }))
+    renderWithProviders(<Overview />)
+    await screen.findByTestId('hexmap')
+    await screen.findByText('Produk Teratas')
+    const filter = { from: '2010-01-01', to: '2010-06-30', countries: ['France'] }
+    expect(lastOf(f, 'Kpis').variables).toEqual({ filter })
+    expect(lastOf(f, 'SalesTrend').variables).toEqual({ filter, grain: 'MONTH', compareLastYear: false })
+    expect(lastOf(f, 'TopProducts').variables).toEqual({ filter, first: 8 })
+    expect(lastOf(f, 'CountrySummary').variables).toEqual({ filter: { from: '2010-01-01', to: '2010-06-30' } })
+    const rfm = lastOf(f, 'RfmSegments').variables
+    expect(rfm === undefined || Object.keys(rfm).length === 0).toBe(true)
+  })
+
+  it('countrySummary gagal: blok negara dan peta menampilkan galat + Coba lagi, KPI dan tren tetap tampil', async () => {
+    const fn = vi.fn(async (_u: unknown, init?: { body?: string }) => {
+      const body = JSON.parse(init?.body ?? '{}') as { query: string }
+      if (body.query.includes('countrySummary')) throw new TypeError('Failed to fetch')
+      return new Response(JSON.stringify({ data: ok(body) }), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+    vi.stubGlobal('fetch', fn)
+    renderWithProviders(<Overview />)
+    expect((await screen.findAllByText('£17,07M')).length).toBeGreaterThan(0)
+    expect(await screen.findByTestId('chart')).toBeInTheDocument()
+    await waitFor(() => expect(screen.getAllByRole('alert')).toHaveLength(2))
+    expect(screen.getAllByRole('button', { name: 'Coba lagi' })).toHaveLength(2)
+    expect(screen.queryByTestId('hexmap')).not.toBeInTheDocument()
+  })
+
+  it('yoy null: tampil "–", tanpa NaN atau delta 0%', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    await screen.findByTestId('chart')
+    expect(screen.getAllByText('–').length).toBeGreaterThan(0)
+    const body = document.body.textContent ?? ''
+    expect(body).not.toContain('NaN')
+    expect(body).not.toMatch(/(^|[^\d,])0%/)
+  })
+
+  it('chip segmen mengubah total donat tanpa permintaan jaringan baru', async () => {
+    const f = mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    await screen.findByTestId('hexmap')
+    await screen.findByText('1.000')
+    const before = f.mock.calls.length
+    await userEvent.click(screen.getByRole('button', { name: 'Hilang' }))
+    expect(await screen.findByText('200')).toBeInTheDocument()
+    expect(screen.queryByText('1.000')).not.toBeInTheDocument()
+    expect(f.mock.calls.length).toBe(before)
+  })
+
+  it('ganti grain lewat filter bar memanggil tren dengan grain baru', async () => {
+    const f = mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    await screen.findByTestId('chart')
+    await userEvent.click(screen.getByRole('button', { name: 'Kuartal' }))
+    await waitFor(() => expect(lastOf(f, 'SalesTrend').variables.grain).toBe('QUARTER'))
+  })
+
+  it('catatan RFM statis terlihat', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    expect(await screen.findByText(/tidak mengikuti filter tanggal\/negara/)).toBeInTheDocument()
+  })
+
+  it('header dan judul kartu peta', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
+    expect(screen.getByText('Wawasan pelanggan, kinerja penjualan, dan analitik revenue.')).toBeInTheDocument()
+    expect(await screen.findByText('Peta Revenue per Negara')).toBeInTheDocument()
+    expect(screen.getByText('Warna heksagon lebih gelap = revenue lebih tinggi')).toBeInTheDocument()
   })
 })
