@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithLang, renderWithProviders } from '../../test/helpers'
 import { useLangStore } from '../../i18n'
 import { buildHexCells } from '../../lib/hex'
-import { anchorOf, CALLOUTS, CALLOUT_Y_MAX, CALLOUT_Y_MIN, CARD_H, CARD_W, HexMap, layoutCallouts, MAP_FRAME_H, segmentsCross } from './HexMap'
+import { anchorOf, CALLOUTS, CALLOUT_Y_MAX, CALLOUT_Y_MIN, CARD_H, CARD_W, HexMap, compatible, layoutCallouts, MAP_FRAME_H, segmentsCross } from './HexMap'
 
 vi.mock('world-atlas/countries-110m.json', async () => {
   const { ATLAS_FIXTURE: f } = await import('../../test/atlasFixture')
@@ -76,7 +76,7 @@ describe('HexMap', () => {
     expect(cards).toEqual(['United Kingdom', 'Ireland', 'Netherlands', 'Germany', 'Australia'])
   })
 
-  const TOP8 = ['United Kingdom', 'Netherlands', 'Ireland', 'Germany', 'France', 'Spain', 'Switzerland', 'Australia']
+  const TOP8 = ['United Kingdom', 'Ireland', 'Netherlands', 'Germany', 'France', 'Australia', 'Spain', 'Switzerland']
   const realLayout = async () => {
     const { readFileSync } = await import('node:fs')
     const real = JSON.parse(readFileSync('node_modules/world-atlas/countries-110m.json', 'utf8'))
@@ -100,6 +100,25 @@ describe('HexMap', () => {
     for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) {
       const apart = Math.abs(placed[i].cx - placed[j].cx) >= CARD_W || Math.abs(placed[i].cy - placed[j].cy) >= CARD_H
       expect(apart, `${placed[i].name} vs ${placed[j].name}`).toBe(true)
+    }
+  })
+  it('penempatan deterministik dan kartu dekat negaranya tanpa menutupi penanda', async () => {
+    const { placed } = await realLayout()
+    const again = (await realLayout()).placed
+    expect(again).toEqual(placed)
+    for (const p of placed) {
+      expect(Math.hypot(p.lx - p.ax, p.ly - p.ay), `${p.name} garis pendek`).toBeLessThan(260)
+      for (const o of placed) expect(Math.abs(o.ax - p.cx) < CARD_W / 2 && Math.abs(o.ay - p.cy) < CARD_H / 2, `${p.name} menutupi penanda ${o.name}`).toBe(false)
+    }
+  })
+  it('urutan peringkat berbeda tetap menghasilkan tata letak sah (tanpa tumpang tindih/persilangan)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const grid = buildHexCells(JSON.parse(readFileSync('node_modules/world-atlas/countries-110m.json', 'utf8')))
+    const mk = (names: string[]) => names.map((n) => { const a = anchorOf(grid.byCountry.get(n)!); return { name: n, ax: a.x, ay: a.y } })
+    const orders = [TOP8, [...TOP8].reverse(), ['Netherlands', 'Spain', 'United Kingdom', 'Switzerland', 'Germany', 'Ireland', 'Australia', 'France']]
+    for (const o of orders) {
+      const pl = layoutCallouts(mk(o))
+      for (let i = 0; i < pl.length; i++) for (let j = i + 1; j < pl.length; j++) expect(compatible(pl[i], pl[j]), `${o.join()} ${pl[i].name} vs ${pl[j].name}`).toBe(true)
     }
   })
   it('8 garis callout tidak saling berpotongan dan tidak menembus kartu lain', async () => {

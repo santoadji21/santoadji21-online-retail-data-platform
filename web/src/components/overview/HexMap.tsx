@@ -40,62 +40,95 @@ export const CARD_H = 44
 export const CARD_GAP = 8
 /** Di bawah lebar ini (px) kartu callout tidak muat: tampilkan daftar peringkat di bawah peta. */
 export const NARROW_PX = 900
-/** Pusat horizontal kolom kartu di tepi kiri dan kanan bingkai. */
-export const COL_X = { left: CARD_W / 2 + 6, right: MAP_W - CARD_W / 2 - 6 }
+/** Radius penanda yang tidak boleh tertutup kartu mana pun (satuan viewBox). */
+const MARKER_CLEAR = HEX_R + 3
 
 export interface CalloutAnchor { name: string; ax: number; ay: number }
-export interface CalloutPlacement extends CalloutAnchor { side: 'left' | 'right'; cx: number; cy: number; lx: number; ly: number }
+export interface CalloutPlacement extends CalloutAnchor { cx: number; cy: number; lx: number; ly: number }
 
 type Seg = { x1: number; y1: number; x2: number; y2: number }
+type Rect = { l: number; r: number; t: number; b: number }
 const orient = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax))
 export const segmentsCross = (p: Seg, q: Seg) =>
   orient(p.x1, p.y1, p.x2, p.y2, q.x1, q.y1) !== orient(p.x1, p.y1, p.x2, p.y2, q.x2, q.y2) &&
   orient(q.x1, q.y1, q.x2, q.y2, p.x1, p.y1) !== orient(q.x1, q.y1, q.x2, q.y2, p.x2, p.y2)
 
-function permutations<T>(xs: T[]): T[][] {
-  if (xs.length <= 1) return [xs]
-  return xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((r) => [x, ...r]))
+const rectOf = (cx: number, cy: number, pad = 0): Rect => ({ l: cx - CARD_W / 2 - pad, r: cx + CARD_W / 2 + pad, t: cy - CARD_H / 2 - pad, b: cy + CARD_H / 2 + pad })
+const inRect = (x: number, y: number, k: Rect) => x >= k.l && x <= k.r && y >= k.t && y <= k.b
+const segHitsRect = (s: Seg, k: Rect) =>
+  inRect(s.x1, s.y1, k) || inRect(s.x2, s.y2, k) ||
+  [[k.l, k.t, k.r, k.t], [k.r, k.t, k.r, k.b], [k.r, k.b, k.l, k.b], [k.l, k.b, k.l, k.t]].some(([x1, y1, x2, y2]) => segmentsCross(s, { x1, y1, x2, y2 }))
+const rectsOverlap = (a: Rect, b: Rect) => a.l < b.r && b.l < a.r && a.t < b.b && b.t < a.b
+
+/** Titik di tepi kartu yang dilewati garis dari jangkar ke pusat kartu. */
+function edgePoint(ax: number, ay: number, cx: number, cy: number) {
+  const dx = ax - cx, dy = ay - cy
+  const k = Math.min(dx ? CARD_W / 2 / Math.abs(dx) : Infinity, dy ? CARD_H / 2 / Math.abs(dy) : Infinity)
+  return { lx: cx + dx * Math.min(1, k), ly: cy + dy * Math.min(1, k) }
 }
 
+/** Hash deterministik (FNV-1a) agar sudut awal tiap negara stabil antar render. */
+const hashAngle = (name: string) => {
+  let h = 2166136261
+  for (let i = 0; i < name.length; i++) h = Math.imul(h ^ name.charCodeAt(i), 16777619)
+  return ((h >>> 0) % 360) * (Math.PI / 180)
+}
+
+export const compatible = (p: CalloutPlacement, q: CalloutPlacement) =>
+  !rectsOverlap(rectOf(p.cx, p.cy, 4), rectOf(q.cx, q.cy, 4)) &&
+  !segHitsRect({ x1: p.ax, y1: p.ay, x2: p.lx, y2: p.ly }, rectOf(q.cx, q.cy)) &&
+  !segHitsRect({ x1: q.ax, y1: q.ay, x2: q.lx, y2: q.ly }, rectOf(p.cx, p.cy)) &&
+  !segmentsCross({ x1: p.ax, y1: p.ay, x2: p.lx, y2: p.ly }, { x1: q.ax, y1: q.ay, x2: q.lx, y2: q.ly })
+
 /**
- * Tata letak otomatis: setengah jangkar paling kiri ke kolom kiri, sisanya ke kolom kanan.
- * Dalam kolom, slot y dibuat rata (jarak minimum antar kartu) dekat y jangkar, lalu urutan
- * penempatan dipilih dari semua permutasi: tanpa garis berpotongan, dengan total jarak terpendek.
+ * Tata letak tersebar: tiap kartu ditaruh dekat negaranya, di sudut yang dipilih dari hash nama
+ * (stabil antar render, tampak acak). Untuk tiap negara dibuat kandidat yang sah sendiri (di dalam
+ * bingkai, tidak menutupi penanda mana pun, garis tidak melewati penanda lain), diurutkan dari yang
+ * terdekat dengan sedikit gangguan hash. Pencarian runut-balik (peringkat teratas dulu) memilih
+ * kombinasi yang tidak saling menimpa/menyilang; bila tak ada, jatuh ke kandidat terdekat.
  */
 export function layoutCallouts(anchors: readonly CalloutAnchor[]): CalloutPlacement[] {
-  const byX = [...anchors].sort((a, b) => a.ax - b.ax)
-  const half = Math.ceil(byX.length / 2)
-  const out: CalloutPlacement[] = []
-  for (const side of ['left', 'right'] as const) {
-    const group = side === 'left' ? byX.slice(0, half) : byX.slice(half)
-    if (!group.length) continue
-    const step = CARD_H + CARD_GAP
-    const sorted = [...group].sort((a, b) => a.ay - b.ay)
-    // Slot y: dekati y jangkar terurut, dorong agar berjarak >= step, lalu geser ke dalam batas.
-    const ys: number[] = []
-    sorted.forEach((a, i) => ys.push(Math.max(clamp(a.ay, CALLOUT_Y_MIN, CALLOUT_Y_MAX), i ? ys[i - 1] + step : -Infinity)))
-    const over = ys[ys.length - 1] - CALLOUT_Y_MAX
-    if (over > 0) for (let i = 0; i < ys.length; i++) ys[i] -= over
-    const cx = COL_X[side]
-    const lx = side === 'left' ? cx + CARD_W / 2 : cx - CARD_W / 2
-    const place = (order: CalloutAnchor[]) => order.map((a, i): CalloutPlacement => ({ ...a, side, cx, cy: ys[i], lx, ly: ys[i] }))
-    let best: CalloutPlacement[] | null = null
-    let bestCost = Infinity
-    let bestAny: CalloutPlacement[] = place(sorted)
-    let bestAnyCost = Infinity
-    for (const perm of permutations(sorted)) {
-      const pl = place(perm)
-      const cost = pl.reduce((c, p) => c + Math.abs(p.cy - p.ay), 0)
-      let crosses = false
-      for (let i = 0; i < pl.length && !crosses; i++) for (let j = i + 1; j < pl.length; j++) {
-        if (segmentsCross({ x1: pl[i].ax, y1: pl[i].ay, x2: pl[i].lx, y2: pl[i].ly }, { x1: pl[j].ax, y1: pl[j].ay, x2: pl[j].lx, y2: pl[j].ly })) { crosses = true; break }
+  const mx = anchors.reduce((t, o) => t + o.ax, 0) / (anchors.length || 1)
+  const my = anchors.reduce((t, o) => t + o.ay, 0) / (anchors.length || 1)
+  const cands = anchors.map((a) => {
+    // Arah dasar menjauhi pusat gugus jangkar (menjaga urutan sudut), simpangan dari hash nama.
+    const base = Math.hypot(a.ax - mx, a.ay - my) < 1 ? hashAngle(a.name) : Math.atan2((a.ay - my) / 0.6, (a.ax - mx) / 1.5)
+    const bias = Math.sin(hashAngle(a.name)) * 0.5
+    const list: { p: CalloutPlacement; cost: number }[] = []
+    for (let radius = 60; radius <= 420; radius += 12) {
+      for (let k = 0; k < 25; k++) {
+        const ang = base + bias + ((k - 12) * Math.PI) / 18
+        const cx = a.ax + Math.cos(ang) * radius * 1.5
+        const cy = a.ay + Math.sin(ang) * radius * 0.6
+        if (cx < CARD_W / 2 + 4 || cx > MAP_W - CARD_W / 2 - 4 || cy < CALLOUT_Y_MIN || cy > CALLOUT_Y_MAX) continue
+        if (anchors.some((o) => inRect(o.ax, o.ay, rectOf(cx, cy, MARKER_CLEAR)))) continue
+        const e = edgePoint(a.ax, a.ay, cx, cy)
+        const L = Math.hypot(e.lx - a.ax, e.ly - a.ay)
+        if (anchors.some((o) => o.name !== a.name && Math.hypot(o.ax - e.lx, o.ay - e.ly) + Math.hypot(o.ax - a.ax, o.ay - a.ay) - L < 1.5)) continue
+        list.push({ p: { ...a, cx, cy, ...e }, cost: radius + Math.abs(k - 12) * 4 + ((k * 37 + radius) % 11) * 6 })
       }
-      if (cost < bestAnyCost) { bestAny = pl; bestAnyCost = cost }
-      if (!crosses && cost < bestCost) { best = pl; bestCost = cost }
     }
-    out.push(...(best ?? bestAny))
+    return list.sort((x, y) => x.cost - y.cost).slice(0, 300).map((c) => c.p)
+  })
+  // Runut-balik dengan MRV + forward checking: variabel dengan domain tersempit dipilih dulu.
+  const result: (CalloutPlacement | undefined)[] = anchors.map(() => undefined)
+  let nodes = 0
+  const dfs = (domains: CalloutPlacement[][]): boolean => {
+    let pick = -1
+    for (let i = 0; i < domains.length; i++) if (!result[i] && (pick < 0 || domains[i].length < domains[pick].length)) pick = i
+    if (pick < 0) return true
+    for (const c of domains[pick]) {
+      if (++nodes > 20000) return false
+      const next = domains.map((d, i) => (i === pick || result[i] ? d : d.filter((q) => compatible(c, q))))
+      if (next.some((d, i) => i !== pick && !result[i] && d.length === 0)) continue
+      result[pick] = c
+      if (dfs(next)) return true
+      result[pick] = undefined
+    }
+    return false
   }
-  return out
+  if (dfs(cands)) return result as CalloutPlacement[]
+  return anchors.map((a, i) => cands[i][0] ?? { ...a, cx: a.ax, cy: a.ay, lx: a.ax, ly: a.ay })
 }
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
