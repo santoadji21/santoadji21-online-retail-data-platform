@@ -71,6 +71,7 @@ const (
 	TimeGrainWeekRetail    TimeGrain = "WEEK_RETAIL"
 	TimeGrainPeriodRetail  TimeGrain = "PERIOD_RETAIL"
 	TimeGrainMonth         TimeGrain = "MONTH"
+	TimeGrainQuarter       TimeGrain = "QUARTER"
 	TimeGrainFiscalQuarter TimeGrain = "FISCAL_QUARTER"
 	TimeGrainYear          TimeGrain = "YEAR"
 	TimeGrainFiscalYear    TimeGrain = "FISCAL_YEAR"
@@ -82,6 +83,7 @@ var AllTimeGrain = []TimeGrain{
 	TimeGrainWeekRetail,
 	TimeGrainPeriodRetail,
 	TimeGrainMonth,
+	TimeGrainQuarter,
 	TimeGrainFiscalQuarter,
 	TimeGrainYear,
 	TimeGrainFiscalYear,
@@ -90,7 +92,7 @@ var AllTimeGrain = []TimeGrain{
 
 func (e TimeGrain) IsValid() bool {
 	switch e {
-	case TimeGrainDay, TimeGrainWeekRetail, TimeGrainPeriodRetail, TimeGrainMonth, TimeGrainFiscalQuarter, TimeGrainYear, TimeGrainFiscalYear, TimeGrainRetailYear:
+	case TimeGrainDay, TimeGrainWeekRetail, TimeGrainPeriodRetail, TimeGrainMonth, TimeGrainQuarter, TimeGrainFiscalQuarter, TimeGrainYear, TimeGrainFiscalYear, TimeGrainRetailYear:
 		return true
 	}
 	return false

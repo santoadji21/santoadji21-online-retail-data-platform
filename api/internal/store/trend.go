@@ -51,6 +51,10 @@ var factSQL = map[model.TimeGrain]string{
 	model.TimeGrainMonth: factPoints(
 		`to_char(f.date_key, 'YYYY-MM') AS period, date_trunc('month', f.date_key)::date AS ps,
          (date_trunc('month', f.date_key) + interval '1 month - 1 day')::date AS pe`, ""),
+	model.TimeGrainQuarter: factPoints(
+		`extract(year FROM f.date_key)::int || '-Q' || extract(quarter FROM f.date_key)::int AS period,
+         date_trunc('quarter', f.date_key)::date AS ps,
+         (date_trunc('quarter', f.date_key) + interval '3 months - 1 day')::date AS pe`, ""),
 	model.TimeGrainYear: factPoints(
 		`extract(year FROM f.date_key)::int::text AS period, make_date(extract(year FROM f.date_key)::int, 1, 1) AS ps,
          make_date(extract(year FROM f.date_key)::int, 12, 31) AS pe`, ""),

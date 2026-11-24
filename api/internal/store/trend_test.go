@@ -18,7 +18,7 @@ import (
 
 var implGrains = []model.TimeGrain{
 	model.TimeGrainDay, model.TimeGrainWeekRetail, model.TimeGrainPeriodRetail,
-	model.TimeGrainMonth, model.TimeGrainYear, model.TimeGrainRetailYear,
+	model.TimeGrainMonth, model.TimeGrainQuarter, model.TimeGrainYear, model.TimeGrainRetailYear,
 }
 
 func rat(t *testing.T, s string) *big.Rat {
@@ -392,6 +392,7 @@ var labelRe = map[model.TimeGrain]*regexp.Regexp{
 	model.TimeGrainWeekRetail:   regexp.MustCompile(`^\d{4}-W\d{1,2}$`),
 	model.TimeGrainPeriodRetail: regexp.MustCompile(`^\d{4}-P\d{1,2}$`),
 	model.TimeGrainMonth:        regexp.MustCompile(`^\d{4}-\d{2}$`),
+	model.TimeGrainQuarter:      regexp.MustCompile(`^\d{4}-Q[1-4]$`),
 	model.TimeGrainYear:         regexp.MustCompile(`^\d{4}$`),
 	model.TimeGrainRetailYear:   regexp.MustCompile(`^\d{4}$`),
 }
@@ -428,5 +429,84 @@ func TestTrendOrderedAscending(t *testing.T) {
 	}
 	if !found[wl] || !found[pl] {
 		t.Errorf("label %s/%s tidak ditemukan: %v", wl, pl, found)
+	}
+}
+
+func factSum(t *testing.T, pool *pgxpool.Pool, from, to time.Time) string {
+	t.Helper()
+	var v string
+	if err := pool.QueryRow(context.Background(),
+		`SELECT COALESCE(SUM(revenue), 0)::numeric(14,2)::text FROM marts.fact_sales WHERE date_key BETWEEN $1 AND $2`, from, to).Scan(&v); err != nil {
+		t.Fatal(err)
+	}
+	return v
+}
+
+func TestTrendQuarterMatchesFact(t *testing.T) {
+	s, pool := setup(t)
+	pts := trend(t, s, nil, model.TimeGrainQuarter, false)
+	if len(pts) < 8 {
+		t.Fatalf("hanya %d kuartal", len(pts))
+	}
+	re := regexp.MustCompile(`^\d{4}-Q[1-4]$`)
+	sum := new(big.Rat)
+	for _, p := range pts {
+		if !re.MatchString(p.Period) {
+			t.Errorf("format period %q", p.Period)
+		}
+		if p.PeriodStart.Day() != 1 || (p.PeriodStart.Month()-1)%3 != 0 || ymd(p.PeriodEnd) != ymd(p.PeriodStart.AddDate(0, 3, -1)) {
+			t.Errorf("%s: batas %s..%s bukan kuartal", p.Period, ymd(p.PeriodStart), ymd(p.PeriodEnd))
+		}
+		if want := factSum(t, pool, p.PeriodStart, p.PeriodEnd); p.Revenue != want {
+			t.Errorf("%s: revenue %s, fakta %s", p.Period, p.Revenue, want)
+		}
+		sum.Add(sum, rat(t, p.Revenue))
+	}
+	var total string
+	if err := pool.QueryRow(context.Background(), `SELECT SUM(revenue)::numeric(14,2)::text FROM marts.fact_sales`).Scan(&total); err != nil {
+		t.Fatal(err)
+	}
+	if sum.Cmp(rat(t, total)) != 0 {
+		t.Errorf("jumlah %s, fakta %s", sum.FloatString(2), total)
+	}
+}
+
+func TestTrendQuarterPartialEdges(t *testing.T) {
+	s, _ := setup(t)
+	pts := trend(t, s, nil, model.TimeGrainQuarter, false)
+	first, last := pts[0], pts[len(pts)-1]
+	if first.Period != "2009-Q4" || !first.IsPartial {
+		t.Errorf("awal %s partial=%v", first.Period, first.IsPartial)
+	}
+	if last.Period != "2011-Q4" || !last.IsPartial {
+		t.Errorf("akhir %s partial=%v", last.Period, last.IsPartial)
+	}
+	for _, p := range pts[1 : len(pts)-1] {
+		if p.IsPartial {
+			t.Errorf("%s: kuartal tengah tidak boleh parsial", p.Period)
+		}
+	}
+}
+
+func TestTrendQuarterLastYear(t *testing.T) {
+	s, pool := setup(t)
+	pts := trend(t, s, nil, model.TimeGrainQuarter, true)
+	by := map[string]*model.TrendPoint{}
+	for _, p := range pts {
+		by[p.Period] = p
+	}
+	q := by["2011-Q1"]
+	if q == nil {
+		t.Fatal("2011-Q1 tidak ada")
+	}
+	checkYoY(t, "QUARTER", q, lyOracle(t, pool, q.PeriodStart, q.PeriodEnd, nil))
+	// bergeser 364 hari dari 2011-01-01..2011-03-31 -> 2010-01-02..2010-04-01
+	if want := factSum(t, pool, q.PeriodStart.AddDate(0, 0, -364), q.PeriodEnd.AddDate(0, 0, -364)); q.LastYearRevenue == nil || *q.LastYearRevenue != want {
+		t.Errorf("2011-Q1 LY %s, fakta %s", deref(q.LastYearRevenue), want)
+	}
+	for _, k := range []string{"2009-Q4", "2010-Q1"} {
+		if p := by[k]; p == nil || p.LastYearRevenue != nil {
+			t.Errorf("%s: LY harus null", k)
+		}
 	}
 }
