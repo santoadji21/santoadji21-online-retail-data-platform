@@ -234,6 +234,24 @@ func TestDataQualityDefaultsToLatestRunWithRows(t *testing.T) {
 	}
 }
 
+// Hasil dataQuality dibatasi MaxDQRows walau satu run punya lebih banyak baris.
+func TestDataQualityResultCapped(t *testing.T) {
+	s := newStore(t)
+	admin := testdb.AdminPool(t)
+	var dq [][3]string
+	for i := 0; i < store.MaxDQRows+50; i++ {
+		dq = append(dq, [3]string{fmt.Sprintf("check_%04d", i), "PASS", "1"})
+	}
+	id := fixtureRun(t, admin, "dqcap", []logRow{{"reconcile", "SUCCESS", `{}`, true, 0}}, dq)
+	got, err := s.DataQuality(context.Background(), &id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != store.MaxDQRows {
+		t.Fatalf("%d baris, want %d", len(got), store.MaxDQRows)
+	}
+}
+
 func TestDataQualityUnknownRunIdEmpty(t *testing.T) {
 	s := newStore(t)
 	id := "tidak-ada"

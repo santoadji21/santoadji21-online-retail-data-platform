@@ -13,5 +13,5 @@ import (
 // Resolver memegang dependensi bersama. Pool memakai role bi_readonly.
 type Resolver struct {
 	Pool  *pgxpool.Pool
-	Cache *store.Cache // opsional (nil = tanpa cache); untuk kpis, salesTrend, countrySummary
+	Cache *store.Cache // opsional (nil = tanpa cache); untuk kpis, salesTrend, countrySummary, topProducts, rfmSegments
 }

@@ -492,28 +492,50 @@ func TestKpisCachedViaGraphQL(t *testing.T) {
 	}
 }
 
-// kpis dan salesTrend berbobot berat: alias ratusan kali dengan seleksi minimal tetap ditolak.
+// Field mahal (kpis, salesTrend, countrySummary, topProducts, rfmSegments: ExpensiveFieldCost) dan
+// field ops (pipelineRuns, dataQuality: OpsFieldCost) berbobot berat: alias berulang dengan seleksi
+// minimal tetap ditolak.
 func TestAliasedExpensiveFieldsRejected(t *testing.T) {
-	for _, field := range []string{"kpis { revenue }", "salesTrend(grain: MONTH) { period }"} {
+	cases := []struct {
+		field string
+		n     int
+	}{
+		{"kpis { revenue }", 150},
+		{"salesTrend(grain: MONTH) { period }", 150},
+		{"countrySummary { country }", 150},
+		{"topProducts { stockCode }", 150},
+		{"rfmSegments { asOf }", 150},
+		// bobot ops 10 + seleksi 1: 40 alias = 440 > 400
+		{"pipelineRuns(last: 1) { runId }", 40},
+		{"dataQuality { runId }", 40},
+	}
+	for _, c := range cases {
 		var sb strings.Builder
 		sb.WriteString("{")
-		for i := 0; i < 150; i++ {
-			fmt.Fprintf(&sb, " a%d: %s", i, field)
+		for i := 0; i < c.n; i++ {
+			fmt.Fprintf(&sb, " a%d: %s", i, c.field)
 		}
 		sb.WriteString(" }")
 		_, resp := post(t, noDBServer(), sb.String(), nil)
 		if len(resp.Errors) == 0 || resp.Errors[0].Extensions["code"] != "COMPLEXITY_LIMIT_EXCEEDED" {
-			t.Fatalf("%s x150: want COMPLEXITY_LIMIT_EXCEEDED, got %+v", field, resp.Errors)
+			t.Fatalf("%s x%d: want COMPLEXITY_LIMIT_EXCEEDED, got %+v", c.field, c.n, resp.Errors)
 		}
 	}
 }
 
-// Satu dokumen berisi semua query dashboard (seleksi lengkap seperti web/src/graphql) tetap di bawah batas.
+// Satu dokumen berisi semua tujuh selection web/src/graphql (seleksi lengkap, sama dengan klien nyata)
+// tetap di bawah batas. Hitungan: lima query mahal 5 x 50 = 250 + 43 field = 293; pipelineRuns
+// (10 + 8) + dataQuality (10 + 5) = 33; total 326 dari batas 400 (sisa 74).
 func TestDashboardDocumentWithinComplexity(t *testing.T) {
 	q := `query Dash($runId: ID) {
-	  kpis { revenue orders units customers avgOrderValue dataFrom dataTo isPartial }
+	  kpis { revenue orders units customers avgOrderValue dataFrom dataTo isPartial
+	    yoy { revenuePct ordersPct customersPct avgOrderValuePct } }
 	  salesTrend(grain: MONTH, compareLastYear: true) {
 	    period periodStart periodEnd revenue orders units customers lastYearRevenue yoyPct isPartial }
+	  countrySummary { country revenue orders customers sharePct yoyPct }
+	  topProducts(first: 8, excludeServiceCodes: true) { stockCode description units revenue sharePct }
+	  rfmSegments { asOf totalCustomers totalRevenue
+	    segments { segment customers revenue revenueSharePct revenuePerCustomer } }
 	  pipelineRuns(last: 10) { runId task status startedAt finishedAt raw processed rejected }
 	  dataQuality(runId: $runId) { runId checkName status expected actual }
 	}`

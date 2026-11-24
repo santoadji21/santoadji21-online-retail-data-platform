@@ -15,6 +15,8 @@ import (
 const (
 	DefaultLast = 10
 	MaxLast     = 100
+	// MaxDQRows membatasi hasil dataQuality per run (satu run nyata hanya belasan cek).
+	MaxDQRows = 2 * MaxLast
 )
 
 type Store struct{ Pool *pgxpool.Pool }
@@ -79,7 +81,7 @@ func atoi(s *string) *int {
 // DataQuality mengembalikan ops.dq_results untuk runID, atau untuk run terbaru (menurut waktu mulai
 // di pipeline_run_log) yang punya baris DQ bila runID nil atau kosong. Run tak dikenal -> slice kosong.
 func (s *Store) DataQuality(ctx context.Context, runID *string) ([]*model.DqResult, error) {
-	const q = `
+	q := `
 SELECT run_id, check_name, status, expected::text, actual::text
 FROM ops.dq_results
 WHERE run_id = COALESCE(NULLIF($1::text, ''), (
@@ -89,7 +91,8 @@ WHERE run_id = COALESCE(NULLIF($1::text, ''), (
     GROUP BY d.run_id
     ORDER BY max(l.started_at) DESC, d.run_id DESC
     LIMIT 1))
-ORDER BY check_name`
+ORDER BY check_name
+LIMIT ` + strconv.Itoa(MaxDQRows)
 	rows, err := s.Pool.Query(ctx, q, runID)
 	if err != nil {
 		return nil, err

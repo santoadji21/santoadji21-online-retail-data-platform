@@ -28,9 +28,12 @@ const genericMessage = "terjadi kesalahan"
 const (
 	// MaxRequestBytes membatasi ukuran body HTTP /query (query dashboard nyata < 2 KB).
 	MaxRequestBytes = 64 << 10
-	// ExpensiveFieldCost: bobot kompleksitas kpis dan salesTrend (masing-masing memindai fakta).
-	// Dengan MaxComplexity 300, satu dokumen hanya muat beberapa field mahal; alias ratusan kali ditolak.
+	// ExpensiveFieldCost: bobot kompleksitas kpis, salesTrend, countrySummary, topProducts, dan
+	// rfmSegments (masing-masing memindai fakta/mart).
 	ExpensiveFieldCost = 50
+	// OpsFieldCost: bobot pipelineRuns dan dataQuality (baca ringan, tetapi tidak gratis); puluhan
+	// alias tidak muat dalam MaxComplexity.
+	OpsFieldCost = 10
 	// Batas filter countries (diteruskan dari store; ditolak BAD_USER_INPUT).
 	MaxCountries  = store.MaxCountries
 	MaxCountryLen = store.MaxCountryLen
@@ -44,14 +47,16 @@ type Options struct {
 	AllowedOrigins []string      // CORS: hanya origin dev web
 }
 
-// DefaultOptions: query nyata paling dalam sekitar 4 tingkat; satu dokumen berisi keempat query
-// dashboard sekitar 140 poin kompleksitas (kpis dan salesTrend masing-masing ExpensiveFieldCost + field);
-// introspeksi standar GraphiQL sekitar 13 tingkat, jadi batas 15 cukup longgar untuk perkakas
+// DefaultOptions: query nyata paling dalam sekitar 4 tingkat. Aritmetika kompleksitas: lima query
+// mahal Overview = 5 x ExpensiveFieldCost 50 + 43 field seleksi = 293; pipelineRuns (10 + 8) dan
+// dataQuality (10 + 5) menambah 33, jadi dokumen berisi ketujuh query web = 326. MaxComplexity 400
+// memberi sisa 74 poin, sementara alias 150 x field mahal (7500) dan 40 x field ops (440+) tetap
+// ditolak. Introspeksi standar GraphiQL sekitar 13 tingkat, jadi batas 15 cukup longgar untuk perkakas
 // tetapi menolak query bersarang berlebihan.
 func DefaultOptions(cfg config.Config) Options {
 	return Options{
 		MaxDepth:       15,
-		MaxComplexity:  300,
+		MaxComplexity:  400,
 		RequestTimeout: 10 * time.Second,
 		AllowedOrigins: []string{
 			fmt.Sprintf("http://localhost:%d", cfg.WebPort),
@@ -72,6 +77,8 @@ func NewSchema(r *Resolver) graphql.ExecutableSchema {
 		return ExpensiveFieldCost + child
 	}
 	cfg.Complexity.Query.RfmSegments = func(child int) int { return ExpensiveFieldCost + child }
+	cfg.Complexity.Query.PipelineRuns = func(child int, _ *int) int { return OpsFieldCost + child }
+	cfg.Complexity.Query.DataQuality = func(child int, _ *string) int { return OpsFieldCost + child }
 	return generated.NewExecutableSchema(cfg)
 }
 
