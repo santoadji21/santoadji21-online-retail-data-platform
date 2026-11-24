@@ -1,12 +1,11 @@
-import { Box, Button, chakra, Flex, Switch, Text } from '@chakra-ui/react'
+import { Box, Button, Flex, Switch } from '@chakra-ui/react'
 import { useShallow } from 'zustand/react/shallow'
-import { colorVar } from '../../lib/tokenVar'
-import { RFM_SEGMENTS } from '../../lib/rfm'
 import { GRAINS, type Grain } from '../../lib/url'
 import { useT } from '../../i18n'
 import { useFiltersStore } from '../../state/filters'
 import { RetailDatePicker } from '../RetailDatePicker'
 import { CountryMenu } from './CountryMenu'
+import { RfmMenu } from './RfmMenu'
 
 interface Props {
   min: string
@@ -50,19 +49,8 @@ export function FilterBarV4({ min, max, countryOptions, activeSegments, onToggle
         )}
       </Flex>
       <CountryMenu options={countryOptions} selected={countries} onChange={(next) => set({ countries: next })} />
-      <Flex gap="1.5" wrap="wrap" align="center" role="group" aria-label={t('filters.rfmGroup')}>
-        <Text as="span" fontSize="12px" color="fg.muted">{t('filters.rfmCaption')}</Text>
-        {RFM_SEGMENTS.map((s) => {
-          const on = activeSegments.has(s.name)
-          return (
-            <chakra.button type="button" key={s.name} display="flex" alignItems="center" aria-pressed={on} onClick={() => onToggleSegment(s.name)} gap="1.5" px="3" py="1.5" borderRadius="pill" fontSize="12px" boxShadow="soft" bg={on ? 'bg.panel' : 'bg.subtle'} opacity={on ? 1 : 0.55} cursor="pointer">
-              <Box as="span" w="2.5" h="2.5" borderRadius="full" style={{ background: colorVar(s.token) }} />
-              {t(s.labelKey)}
-            </chakra.button>
-          )
-        })}
-      </Flex>
-      <Flex ml="auto" align="center" gap="4" wrap="wrap">
+      <RfmMenu active={activeSegments} onToggle={onToggleSegment} />
+      <Flex align="center" columnGap="4" rowGap="2" wrap="wrap">
         <Box title={helper}>
           <Switch.Root size="sm" colorPalette="accent" checked={compareLastYear} onCheckedChange={(e) => set({ compareLastYear: e.checked })}>
             <Switch.HiddenInput aria-description={helper} />

@@ -57,12 +57,13 @@ describe('CountryMenu', () => {
   })
 })
 
-describe('FilterBarV4 chip segmen', () => {
-  it('chip RFM berupa <button type="button">', () => {
+describe('FilterBarV4 menu RFM', () => {
+  it('pemicu dan Selesai RFM berupa <button type="button">', async () => {
     renderWithProviders(<FilterBarV4 min="2009-12-01" max="2011-12-09" countryOptions={OPTIONS} activeSegments={new Set()} onToggleSegment={() => {}} onResetSegments={() => {}} />)
-    const chips = screen.getByRole('group', { name: 'Segmen RFM' }).querySelectorAll('button')
-    expect(chips.length).toBeGreaterThan(0)
-    chips.forEach((b) => expect(b).toHaveAttribute('type', 'button'))
+    const trigger = screen.getByRole('button', { name: /RFM/ })
+    expect(trigger).toHaveAttribute('type', 'button')
+    await userEvent.click(trigger)
+    expect(screen.getByRole('button', { name: 'Selesai' })).toHaveAttribute('type', 'button')
   })
 })
 
