@@ -19,6 +19,7 @@ MART_CONTRACTS = [
     "mart_top_products",
     "mart_country_summary",
     "mart_customer_summary",
+    "mart_customer_rfm",
     "mart_dim_retail_calendar",
 ]
 

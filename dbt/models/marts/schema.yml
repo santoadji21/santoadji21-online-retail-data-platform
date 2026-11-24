@@ -442,3 +442,50 @@ models:
       - name: avg_order_value
         description: "revenue / orders."
         data_tests: [not_null]
+
+  - name: customer_rfm
+    description: "Curated: segmentasi RFM, 1 baris per pelanggan teridentifikasi. Tanggal acuan = max(date_key) fact_sales; skor ntile(5), recency terbaru = 5."
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "recency_days >= 0"
+    columns:
+      - name: customer_key
+        data_tests: [unique, not_null]
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: last_order
+        data_tests: [not_null]
+      - name: orders
+        data_tests: [not_null]
+      - name: revenue
+        data_tests: [not_null]
+      - name: recency_days
+        data_tests: [not_null]
+      - name: r_score
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+                quote: false
+      - name: f_score
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+                quote: false
+      - name: m_score
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3, 4, 5]
+                quote: false
+      - name: segment
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Champions, New Customers, Loyal Customers, At Risk, Lost, Needs Attention]

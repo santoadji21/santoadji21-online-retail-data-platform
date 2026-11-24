@@ -1,0 +1,123 @@
+# Kontrak data: marts.customer_rfm (Postgres), keluaran dbt untuk API BI. Contract-first: ditulis sebelum model dbt-nya.
+# Dibuat dengan: datacontract-cli 1.2.11, ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+# Catatan ekspor dbt dan SLA freshness: lihat contracts/mart_fact_sales.odcs.yaml.
+apiVersion: v3.2.0
+kind: DataContract
+id: mart_customer_rfm
+name: mart_customer_rfm
+version: 1.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: Segmentasi RFM per pelanggan teridentifikasi (skor ntile 1-5 dan segmen).
+  usage: Dibaca API BI (rfmSegments) (role Postgres read-only pada schema marts).
+  limitations: >-
+    Data hanya 2009-12-01 s/d 2011-12-09; periode parsial ditandai di tabel ini. Tanggal acuan recency = hari terakhir fact_sales (2011-12-09), bukan hari ini. Pelanggan tanpa Customer ID tidak punya baris. RFM statis atas seluruh data.
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: marts
+
+slaProperties:
+  - property: freshness
+    value: 7300
+    unit: d
+    element: customer_rfm.last_order
+    description: >-
+      Ambang longgar 7300 hari (20 tahun): dataset historis statis berakhir 2011-12-09 dan CLI mengukur terhadap
+      waktu sekarang. Bukan SLA operasional; lihat mart_fact_sales untuk penjelasan.
+
+schema:
+  - name: customer_rfm
+    physicalName: customer_rfm
+    physicalType: table
+    description: Satu baris per pelanggan teridentifikasi dengan skor R/F/M dan segmen.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: recency_non_negative
+        query: SELECT COUNT(*) FROM marts.customer_rfm WHERE recency_days < 0
+        mustBe: 0
+        description: recency_days >= 0.
+      - type: sql
+        name: scores_in_range
+        query: >-
+          SELECT COUNT(*) FROM marts.customer_rfm WHERE r_score NOT BETWEEN 1 AND 5
+          OR f_score NOT BETWEEN 1 AND 5 OR m_score NOT BETWEEN 1 AND 5
+        mustBe: 0
+        description: Skor R, F, M bernilai 1 sampai 5.
+      - type: sql
+        name: segment_accepted_values
+        query: >-
+          SELECT COUNT(*) FROM marts.customer_rfm WHERE segment NOT IN
+          ('Champions', 'New Customers', 'Loyal Customers', 'At Risk', 'Lost', 'Needs Attention')
+        mustBe: 0
+        description: segment salah satu dari enam nilai yang diizinkan.
+    properties:
+      - name: customer_key
+        logicalType: string
+        physicalType: text
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        unique: true
+        description: Kunci surrogate pelanggan (dim_customer).
+      - name: customer_id
+        logicalType: integer
+        physicalType: integer
+        required: true
+        unique: true
+        description: ID pelanggan sumber. Tidak boleh masuk pesan alert.
+      - name: last_order
+        logicalType: date
+        physicalType: date
+        required: true
+        description: Tanggal faktur terakhir.
+      - name: orders
+        logicalType: integer
+        physicalType: bigint
+        required: true
+        description: Jumlah faktur distinct (frequency).
+      - name: revenue
+        logicalType: number
+        physicalType: numeric(14,2)
+        required: true
+        description: SUM revenue, NUMERIC(14,2) (monetary).
+      - name: recency_days
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Hari dari last_order sampai tanggal acuan (hari terakhir fact_sales).
+      - name: r_score
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: ntile(5) recency, 5 = terbaru.
+      - name: f_score
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: ntile(5) frequency, 5 = terbanyak.
+      - name: m_score
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: ntile(5) monetary, 5 = terbesar.
+      - name: segment
+        logicalType: string
+        physicalType: text
+        required: true
+        description: "Salah satu dari: Champions, New Customers, Loyal Customers, At Risk, Lost, Needs Attention."

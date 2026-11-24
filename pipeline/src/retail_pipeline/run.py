@@ -21,7 +21,7 @@ from retail_pipeline.config import DEFAULT_INGEST_DATE, Settings
 
 log = logging.getLogger(__name__)
 REPO_ROOT = Path(os.environ.get("PROJECT_ROOT") or Path(__file__).resolve().parents[3])
-REQUIRED_DBT_TESTS = ("recon_curated", "recon_yearly", "recon_staging_to_fact")
+REQUIRED_DBT_TESTS = ("recon_curated", "recon_yearly", "recon_staging_to_fact", "recon_rfm")
 PROCESSED_KEY_RE = re.compile(r"/year=(\d{4})/month=(\d{2})/part\.parquet$")
 
 
