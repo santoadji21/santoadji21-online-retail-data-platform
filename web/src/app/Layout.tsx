@@ -1,38 +1,17 @@
-import { Box, Flex, Heading, Link as ChakraLink, Stack } from '@chakra-ui/react'
-import { NavLink, Outlet } from 'react-router-dom'
-import { serializeFilters } from '../lib/url'
-import { useFiltersStore } from '../state/filters'
-
-// Hanya halaman irisan 1; Pelanggan/Produk/Negara/Calendar/Catalog menyusul di irisan berikutnya.
-const NAV_ITEMS = [
-  { to: '/', label: 'Overview', end: true },
-  { to: '/pipeline', label: 'Pipeline & DQ', end: false },
-]
+import { Box, Stack } from '@chakra-ui/react'
+import { Outlet } from 'react-router-dom'
+import { useKpisQuery } from '../gql/hooks'
+import { Header } from './Header'
 
 export function Layout() {
-  // Filter hidup di store; tautan membawa query string-nya supaya URL dan store tidak berpisah.
-  const search = useFiltersStore((s) =>
-    serializeFilters({ from: s.from, to: s.to, grain: s.grain, countries: s.countries, compareLastYear: s.compareLastYear }),
-  )
+  // Rentang data tanpa filter; bila gagal dimuat, header tidak menampilkan rentang.
+  const kpis = useKpisQuery({}).data?.kpis
   return (
-    <Flex minH="100vh">
-      <Box as="nav" aria-label="Navigasi utama" w="56" p="4" borderRightWidth="1px">
-        <Heading size="md" mb="6">
-          Retail BI
-        </Heading>
-        <Stack gap="1">
-          {NAV_ITEMS.map((item) => (
-            <ChakraLink key={item.to} asChild px="3" py="2" borderRadius="md" _hover={{ bg: 'bg.muted' }}>
-              <NavLink to={{ pathname: item.to, search }} end={item.end}>
-                {item.label}
-              </NavLink>
-            </ChakraLink>
-          ))}
-        </Stack>
-      </Box>
-      <Box as="main" flex="1" p="6">
+    <Stack minH="100vh" p="4" gap="4" bg="bg.canvas">
+      <Header dataFrom={kpis?.dataFrom} dataTo={kpis?.dataTo} isPartial={kpis?.isPartial} />
+      <Box as="main" flex="1" px="2">
         <Outlet />
       </Box>
-    </Flex>
+    </Stack>
   )
 }

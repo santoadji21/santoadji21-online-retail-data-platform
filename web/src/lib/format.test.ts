@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDecimal, formatPercent } from './format'
+import { formatCompactDecimal, formatDecimal, formatPercent } from './format'
 
 describe('formatDecimal', () => {
   it('memformat gaya Indonesia (id-ID)', () => {
@@ -60,5 +60,34 @@ describe('formatPercent', () => {
   it('memformat persen dengan koma desimal', () => {
     expect(formatPercent(12.345)).toBe('12,35%')
     expect(formatPercent(-3)).toBe('-3,00%')
+  })
+})
+
+describe('formatCompactDecimal', () => {
+  it('jutaan: dua desimal koma', () => {
+    expect(formatCompactDecimal('17068582.72', { prefix: '£' })).toBe('£17,07M')
+  })
+  it('ribuan: dibulatkan tanpa desimal', () => {
+    expect(formatCompactDecimal('579465.01', { prefix: '£' })).toBe('£579K')
+    expect(formatCompactDecimal('579500.00', { prefix: '£' })).toBe('£580K')
+  })
+  it('di bawah 1.000 mendelegasikan ke formatDecimal (2 desimal)', () => {
+    expect(formatCompactDecimal('999.50', { prefix: '£' })).toBe('£999,50')
+  })
+  it('nol', () => {
+    expect(formatCompactDecimal('0', { prefix: '£' })).toBe('£0,00')
+  })
+  it('negatif: minus sebelum awalan', () => {
+    expect(formatCompactDecimal('-1234567.00', { prefix: '£' })).toBe('-£1,23M')
+  })
+  it('tanpa awalan', () => {
+    expect(formatCompactDecimal('2500000')).toBe('2,50M')
+  })
+  it('pembulatan ribuan yang naik ke juta tetap benar dan tanpa float', () => {
+    expect(formatCompactDecimal('999999.99', { prefix: '£' })).toBe('£1,00M')
+    expect(formatCompactDecimal('12345678901234.56')).toBe('12.345.678,90M')
+  })
+  it('input tak valid dikembalikan apa adanya', () => {
+    expect(formatCompactDecimal('abc')).toBe('abc')
   })
 })

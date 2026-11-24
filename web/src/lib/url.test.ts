@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FILTERS, parseFilters, serializeFilters } from './url'
+import { DEFAULT_FILTERS, GRAIN_LABEL, GRAINS, parseFilters, serializeFilters } from './url'
 
 describe('url filters', () => {
   it('round-trip serialize lalu parse', () => {
     const s = {
       from: '2010-01-01',
       to: '2010-12-31',
-      grain: 'WEEK_RETAIL' as const,
+      grain: 'QUARTER' as const,
       countries: ['EIRE', 'United Kingdom'], // sudah ternormalisasi (terurut)
       compareLastYear: true,
     }
@@ -20,18 +20,26 @@ describe('url filters', () => {
     expect(parseFilters('?from=abc&grain=NOPE')).toEqual(DEFAULT_FILTERS)
     expect(parseFilters('?from=2011-13-40&to=2011-02-30')).toEqual(DEFAULT_FILTERS)
   })
-  it('grain TimeGrain yang belum diimplementasikan ditolak', () => {
-    expect(parseFilters('?grain=FISCAL_YEAR').grain).toBe('MONTH')
+  it('grain selain MONTH, QUARTER, YEAR dipaksa MONTH', () => {
+    for (const g of ['DAY', 'WEEK_RETAIL', 'PERIOD_RETAIL', 'RETAIL_YEAR', 'FISCAL_YEAR']) {
+      expect(parseFilters(`?grain=${g}`).grain).toBe('MONTH')
+    }
+    expect(parseFilters('?grain=QUARTER').grain).toBe('QUARTER')
+    expect(parseFilters('?grain=YEAR').grain).toBe('YEAR')
+  })
+  it('GRAINS dan label', () => {
+    expect([...GRAINS]).toEqual(['MONTH', 'QUARTER', 'YEAR'])
+    expect(GRAIN_LABEL).toEqual({ MONTH: 'Bulanan', QUARTER: 'Kuartal', YEAR: 'Tahunan' })
   })
   it('format tanggal harus ISO ketat', () => {
     expect(parseFilters('?from=2010-1-1').from).toBeUndefined()
     expect(parseFilters('?from=2010/01/01').from).toBeUndefined()
   })
   it('from > to jatuh ke default untuk kedua tanggal', () => {
-    const f = parseFilters('?from=2011-05-01&to=2011-01-01&grain=DAY')
+    const f = parseFilters('?from=2011-05-01&to=2011-01-01&grain=QUARTER')
     expect(f.from).toBeUndefined()
     expect(f.to).toBeUndefined()
-    expect(f.grain).toBe('DAY')
+    expect(f.grain).toBe('QUARTER')
   })
   it('countries kosong dan default tidak muncul di URL', () => {
     expect(serializeFilters(DEFAULT_FILTERS)).toBe('')

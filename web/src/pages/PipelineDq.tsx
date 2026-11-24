@@ -19,7 +19,7 @@ function LatestRun({ run }: { run: RunGroup }) {
   const duration = formatDuration(run.startedAt, run.finishedAt)
   const s = run.summary
   return (
-    <Box data-testid="latest-run" borderWidth="1px" rounded="md" p="4">
+    <Box data-testid="latest-run" bg="bg.subtle" borderRadius="chip" p="4">
       <Stack gap="2">
         <Text>
           Run <b>{run.runId}</b> <StatusBadge status={run.status} />{running && run.status !== 'RUNNING' ? ' sedang berjalan' : ''}
@@ -27,7 +27,7 @@ function LatestRun({ run }: { run: RunGroup }) {
         <Text>Mulai: {formatTime(run.startedAt)}</Text>
         <Text data-testid="finished">Selesai: {running ? 'sedang berjalan' : formatTime(run.finishedAt)}</Text>
         <Text>Task terakhir: {run.lastTask}</Text>
-        {run.status === 'FAILED' && run.failedTasks.length > 0 && <Text color="fg.error">gagal: {run.failedTasks.join(', ')}</Text>}
+        {run.status === 'FAILED' && run.failedTasks.length > 0 && <Text color="delta.down.fg">gagal: {run.failedTasks.join(', ')}</Text>}
         {duration && (
           <Text data-testid="span">
             Rentang waktu (termasuk percobaan ulang): {duration} ({run.taskRows} baris task, {run.retries} percobaan ulang)
@@ -65,17 +65,17 @@ export function PipelineDq() {
 
   return (
     <Stack gap="8">
-      <Heading size="lg">Pipeline & DQ</Heading>
+      <Heading size="lg" color="fg.default">Pipeline & DQ</Heading>
 
-      <Stack gap="3" as="section" aria-label="Run terbaru">
-        <Heading size="md">Run terbaru</Heading>
+      <Stack gap="3" as="section" aria-label="Run terbaru" bg="bg.panel" borderRadius="card" boxShadow="card" p="5">
+        <Heading size="md" color="fg.default">Run terbaru</Heading>
         <QueryState isLoading={runs.isPending} error={runs.error} isEmpty={false} onRetry={() => void runs.refetch()}>
           {groups.length === 0 ? (
             <Text color="fg.muted">Belum ada run pipeline</Text>
           ) : (
             <>
               <LatestRun run={groups[0]} />
-              <Heading size="sm">Riwayat run</Heading>
+              <Heading size="sm" color="fg.default">Riwayat run</Heading>
               <RunsTable runs={groups} />
               <Text fontSize="sm" color="fg.muted">Hanya run terbaru yang ditampilkan (maksimal {SHOW_RUNS}).</Text>
             </>
@@ -83,8 +83,8 @@ export function PipelineDq() {
         </QueryState>
       </Stack>
 
-      <Stack gap="3" as="section" aria-label="Kualitas data">
-        <Heading size="md">Kualitas data</Heading>
+      <Stack gap="3" as="section" aria-label="Kualitas data" bg="bg.panel" borderRadius="card" boxShadow="card" p="5">
+        <Heading size="md" color="fg.default">Kualitas data</Heading>
         <QueryState isLoading={dq.isPending} error={dq.error} isEmpty={false} onRetry={() => void dq.refetch()}>
           {rows.length === 0 ? (
             <Text color="fg.muted">Belum ada hasil kualitas data</Text>

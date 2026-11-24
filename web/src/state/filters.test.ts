@@ -16,21 +16,21 @@ describe('useFiltersStore', () => {
   })
 
   it('set memperbarui state', () => {
-    useFiltersStore.getState().set({ grain: 'DAY', countries: ['EIRE'] })
-    expect(useFiltersStore.getState().grain).toBe('DAY')
+    useFiltersStore.getState().set({ grain: 'QUARTER', countries: ['EIRE'] })
+    expect(useFiltersStore.getState().grain).toBe('QUARTER')
     expect(useFiltersStore.getState().countries).toEqual(['EIRE'])
   })
 
   it('set menolak pasangan tanggal terbalik (from > to) tetapi tetap menerapkan field lain', () => {
     useFiltersStore.getState().set({ from: '2010-01-01', to: '2010-06-01' })
-    useFiltersStore.getState().set({ from: '2010-07-01', grain: 'DAY' })
+    useFiltersStore.getState().set({ from: '2010-07-01', grain: 'QUARTER' })
     expect(useFiltersStore.getState().from).toBe('2010-01-01')
     expect(useFiltersStore.getState().to).toBe('2010-06-01')
-    expect(useFiltersStore.getState().grain).toBe('DAY')
+    expect(useFiltersStore.getState().grain).toBe('QUARTER')
     useFiltersStore.getState().set({ from: '2010-06-01', to: '2010-01-01' })
     expect(useFiltersStore.getState().from).toBe('2010-01-01')
     expect(useFiltersStore.getState().to).toBe('2010-06-01')
-    expect(window.location.search).toBe('?from=2010-01-01&to=2010-06-01&grain=DAY')
+    expect(window.location.search).toBe('?from=2010-01-01&to=2010-06-01&grain=QUARTER')
     // Pasangan valid dan sisi kosong tetap diterima.
     useFiltersStore.getState().set({ from: '2010-06-01', to: '2010-06-01' })
     expect(useFiltersStore.getState().from).toBe('2010-06-01')
@@ -49,14 +49,14 @@ describe('useFiltersStore', () => {
   it('perubahan state memperbarui window.location.search dengan replace, bukan push', () => {
     const replace = vi.spyOn(window.history, 'replaceState')
     const push = vi.spyOn(window.history, 'pushState')
-    useFiltersStore.getState().set({ grain: 'WEEK_RETAIL', compareLastYear: true })
-    expect(window.location.search).toBe('?grain=WEEK_RETAIL&yoy=1')
+    useFiltersStore.getState().set({ grain: 'QUARTER', compareLastYear: true })
+    expect(window.location.search).toBe('?grain=QUARTER&yoy=1')
     expect(replace).toHaveBeenCalled()
     expect(push).not.toHaveBeenCalled()
   })
 
   it('reset membersihkan query string', () => {
-    useFiltersStore.getState().set({ grain: 'DAY' })
+    useFiltersStore.getState().set({ grain: 'QUARTER' })
     useFiltersStore.getState().reset()
     expect(window.location.search).toBe('')
   })
@@ -80,7 +80,7 @@ describe('startUrlSync', () => {
     window.history.replaceState(null, '', '/?grain=YEAR')
     window.dispatchEvent(new PopStateEvent('popstate'))
     expect(useFiltersStore.getState().grain).toBe('MONTH') // popstate tidak lagi didengar
-    useFiltersStore.getState().set({ grain: 'DAY' })
+    useFiltersStore.getState().set({ grain: 'QUARTER' })
     expect(window.location.search).toBe('?grain=YEAR') // store -> URL juga berhenti
     startUrlSync() // pulihkan sinkron untuk tes lain
   })

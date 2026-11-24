@@ -50,25 +50,25 @@ describe('shell', () => {
 
   it('filter bertahan saat berpindah halaman, termasuk back/forward', async () => {
     mount()
-    act(() => useFiltersStore.getState().set({ grain: 'DAY', countries: ['EIRE'], compareLastYear: true }))
-    const expected = '?grain=DAY&country=EIRE&yoy=1'
+    act(() => useFiltersStore.getState().set({ grain: 'QUARTER', countries: ['EIRE'], compareLastYear: true }))
+    const expected = '?grain=QUARTER&country=EIRE&yoy=1'
     expect(window.location.search).toBe(expected)
 
     await userEvent.click(screen.getByRole('link', { name: 'Pipeline & DQ' }))
     expect(window.location.pathname).toBe('/pipeline')
     expect(window.location.search).toBe(expected)
-    expect(useFiltersStore.getState().grain).toBe('DAY')
+    expect(useFiltersStore.getState().grain).toBe('QUARTER')
     expect(useFiltersStore.getState().countries).toEqual(['EIRE'])
 
     act(() => window.history.back())
     await waitFor(() => expect(window.location.pathname).toBe('/'))
     expect(window.location.search).toBe(expected)
-    expect(useFiltersStore.getState().grain).toBe('DAY')
+    expect(useFiltersStore.getState().grain).toBe('QUARTER')
     expect(useFiltersStore.getState().compareLastYear).toBe(true)
 
     act(() => window.history.forward())
     await waitFor(() => expect(window.location.pathname).toBe('/pipeline'))
-    expect(useFiltersStore.getState().grain).toBe('DAY')
+    expect(useFiltersStore.getState().grain).toBe('QUARTER')
   })
 
   it('tautan mengikuti perubahan filter setelah render', async () => {

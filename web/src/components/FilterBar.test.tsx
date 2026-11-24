@@ -14,14 +14,14 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('FilterBar', () => {
-  it('toggle grain hanya enam grain terimplementasi dan mengubah store + URL', async () => {
+  it('toggle grain hanya tiga grain (Bulanan, Kuartal, Tahunan) dan mengubah store + URL', async () => {
     renderWithProviders(<FilterBar />)
     const group = screen.getByRole('group', { name: 'Granularitas' })
-    expect(group.querySelectorAll('button')).toHaveLength(6)
-    await userEvent.click(screen.getByRole('button', { name: 'Harian' }))
-    expect(useFiltersStore.getState().grain).toBe('DAY')
-    expect(window.location.search).toContain('grain=DAY')
-    expect(screen.getByRole('button', { name: 'Harian' })).toHaveAttribute('aria-pressed', 'true')
+    expect(group.querySelectorAll('button')).toHaveLength(3)
+    await userEvent.click(screen.getByRole('button', { name: 'Kuartal' }))
+    expect(useFiltersStore.getState().grain).toBe('QUARTER')
+    expect(window.location.search).toContain('grain=QUARTER')
+    expect(screen.getByRole('button', { name: 'Kuartal' })).toHaveAttribute('aria-pressed', 'true')
   })
   it('switch Bandingkan tahun lalu', async () => {
     renderWithProviders(<FilterBar />)

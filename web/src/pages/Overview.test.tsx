@@ -60,11 +60,11 @@ describe('Overview', () => {
     expect(lastOf(f, 'Kpis').variables).toEqual({ filter: {} })
     expect(lastOf(f, 'SalesTrend').variables).toEqual({ filter: {}, grain: 'MONTH', compareLastYear: false })
 
-    act(() => useFiltersStore.getState().set({ from: '2010-01-01', to: '2010-06-30', countries: ['France'], grain: 'DAY', compareLastYear: true }))
-    await waitFor(() => expect(lastOf(f, 'SalesTrend').variables.grain).toBe('DAY'))
+    act(() => useFiltersStore.getState().set({ from: '2010-01-01', to: '2010-06-30', countries: ['France'], grain: 'QUARTER', compareLastYear: true }))
+    await waitFor(() => expect(lastOf(f, 'SalesTrend').variables.grain).toBe('QUARTER'))
     const filter = { from: '2010-01-01', to: '2010-06-30', countries: ['France'] }
     expect(lastOf(f, 'Kpis').variables).toEqual({ filter })
-    expect(lastOf(f, 'SalesTrend').variables).toEqual({ filter, grain: 'DAY', compareLastYear: true })
+    expect(lastOf(f, 'SalesTrend').variables).toEqual({ filter, grain: 'QUARTER', compareLastYear: true })
 
     act(() => useFiltersStore.getState().set({ from: undefined, countries: [] }))
     await waitFor(() => expect(lastOf(f, 'Kpis').variables).toEqual({ filter: { to: '2010-06-30' } }))
@@ -137,7 +137,7 @@ describe('Overview', () => {
         return new Response(JSON.stringify({ data: ok(JSON.parse(init?.body ?? '{}')) }), { status: 200, headers: { 'content-type': 'application/json' } })
       }),
     )
-    act(() => useFiltersStore.getState().set({ grain: 'DAY' }))
+    act(() => useFiltersStore.getState().set({ grain: 'QUARTER' }))
     await waitFor(() => expect(screen.getByTestId('overview-content')).toHaveAttribute('aria-busy', 'true'))
     expect(screen.getByText('£17.068.582,72')).toBeInTheDocument()
     expect(screen.getByTestId('chart')).toBe(chart)
@@ -169,14 +169,14 @@ describe('Overview', () => {
     expect(screen.queryByText(/Memuat data untuk filter baru/)).not.toBeInTheDocument()
 
     const release = gated()
-    act(() => useFiltersStore.getState().set({ grain: 'DAY' }))
+    act(() => useFiltersStore.getState().set({ grain: 'QUARTER' }))
     const cue = await screen.findByText(/Memuat data untuk filter baru/)
     expect(cue).toHaveTextContent('Memuat data untuk filter baru \u2014 angka di bawah masih untuk filter sebelumnya')
     expect(screen.getByTestId('chart').getAttribute('aria-label')).toContain('Bulanan')
-    expect(screen.getByTestId('chart').getAttribute('aria-label')).not.toContain('Harian')
+    expect(screen.getByTestId('chart').getAttribute('aria-label')).not.toContain('Kuartal')
 
     release()
-    await waitFor(() => expect(screen.getByTestId('chart').getAttribute('aria-label')).toContain('Harian'))
+    await waitFor(() => expect(screen.getByTestId('chart').getAttribute('aria-label')).toContain('Kuartal'))
     expect(screen.queryByText(/Memuat data untuk filter baru/)).not.toBeInTheDocument()
   })
 

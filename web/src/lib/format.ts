@@ -44,3 +44,25 @@ export function formatPercent(v: number | null): string {
   const text = v.toFixed(2)
   return `${(text === '-0.00' ? '0.00' : text).replace('.', ',')}%`
 }
+
+/**
+ * Format ringkas untuk kartu/judul: >= 1.000.000 "£17,07M" (dua desimal), >= 1.000 "£579K"
+ * (dibulatkan half-up), di bawah 1.000 formatDecimal biasa. Aritmetika BigInt pada sen, tanpa float.
+ */
+export function formatCompactDecimal(value: string, opts: { prefix?: string } = {}): string {
+  const { prefix = '' } = opts
+  const m = DECIMAL_RE.exec(value.trim())
+  if (!m) return value
+  const frac = m[3] ?? ''
+  // Sen, dibulatkan half-up pada digit ke-3 desimal.
+  const cents = BigInt(m[2] + frac.slice(0, 2).padEnd(2, '0')) + (frac.length > 2 && frac.charCodeAt(2) >= 53 ? 1n : 0n)
+  if (cents < 100_000n) return formatDecimal(value, { prefix }) // < 1.000
+  const sign = m[1] === '-' ? '-' : ''
+  const group = (n: bigint) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  const roundDiv = (n: bigint, d: bigint) => (n + d / 2n) / d
+  const thousands = roundDiv(cents, 100_000n) // sen -> ribuan pound
+  if (thousands < 1000n) return `${sign}${prefix}${thousands}K`
+  const hundredths = roundDiv(cents, 1_000_000n) // sen -> 0,01 juta pound
+  const frac2 = (hundredths % 100n).toString().padStart(2, '0')
+  return `${sign}${prefix}${group(hundredths / 100n)},${frac2}M`
+}

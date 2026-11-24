@@ -1,25 +1,19 @@
 import dayjs from 'dayjs'
 import customParseFormat from 'dayjs/plugin/customParseFormat'
-import type { TimeGrain } from '../gql/generated'
 
 dayjs.extend(customParseFormat)
 
 /**
- * Grain yang sudah diimplementasikan API pada irisan 1. Ini himpunan bagian dari enum
- * `TimeGrain` hasil codegen (FISCAL_QUARTER dan FISCAL_YEAR belum ada); `satisfies`
- * membuat kompilasi gagal bila ada nilai yang tidak ada di skema. Tambahkan di sini
- * saat irisan berikutnya mengimplementasikan grain baru.
+ * Grain yang ditawarkan UI pada irisan 2. Didefinisikan lokal (bukan dari enum `TimeGrain`
+ * hasil codegen, yang belum punya QUARTER); nilai lain di URL dipaksa ke MONTH.
  */
-export const GRAINS = ['DAY', 'WEEK_RETAIL', 'PERIOD_RETAIL', 'MONTH', 'YEAR', 'RETAIL_YEAR'] as const satisfies readonly TimeGrain[]
+export const GRAINS = ['MONTH', 'QUARTER', 'YEAR'] as const
 export type Grain = (typeof GRAINS)[number]
 
 export const GRAIN_LABEL: Record<Grain, string> = {
-  DAY: 'Harian',
-  WEEK_RETAIL: 'Pekan retail',
-  PERIOD_RETAIL: 'Periode retail',
   MONTH: 'Bulanan',
+  QUARTER: 'Kuartal',
   YEAR: 'Tahunan',
-  RETAIL_YEAR: 'Tahun retail',
 }
 
 export interface FiltersState {
