@@ -44,6 +44,31 @@ describe('kontras WCAG AA (>= 4.5:1)', () => {
     it(`fg.default di atas bg.panel (${name})`, () => {
       expect(contrast(hex('fg.default', mode), hex('bg.panel', mode))).toBeGreaterThanOrEqual(4.5)
     })
+    // Menu negara (CountryMenu): pasangan teks/latar baru.
+    for (const [fg, bg] of [
+      ['fg.default', 'accent.subtle'], // nama negara terpilih
+      ['fg.default', 'bg.subtle'], // nilai kolom cari, baris di-hover
+      ['fg.muted', 'bg.subtle'], // placeholder kolom cari
+      ['fg.muted', 'bg.panel'], // jumlah di footer, pesan kosong
+      ['accent.fg', 'bg.panel'], // Hapus pilihan
+      ['accent.fg', 'accent.subtle'], // Hapus pilihan di-hover, badge pemicu
+      ['accent.contrast', 'accent.fg'], // Selesai di-hover
+    ] as const) {
+      it(`${fg} di atas ${bg} (${name})`, () => {
+        expect(contrast(hex(fg, mode), hex(bg, mode))).toBeGreaterThanOrEqual(4.5)
+      })
+    }
+    // Non-teks (WCAG 1.4.11, >= 3:1): ring fokus dan tepi kotak centang menu negara.
+    for (const [fg, bg] of [
+      ['accent.solid', 'bg.panel'],
+      ['accent.solid', 'accent.subtle'],
+      ['accent.solid', 'bg.subtle'],
+      ['fg.muted', 'bg.panel'],
+    ] as const) {
+      it(`${fg} vs ${bg} >= 3:1 (${name})`, () => {
+        expect(contrast(hex(fg, mode), hex(bg, mode))).toBeGreaterThanOrEqual(3)
+      })
+    }
     it(`avglineText di atas bg.panel (${name})`, () => {
       expect(contrast(hex('avglineText', mode), hex('bg.panel', mode))).toBeGreaterThanOrEqual(4.5)
     })
