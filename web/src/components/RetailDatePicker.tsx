@@ -20,7 +20,6 @@ function CalendarIcon() {
   )
 }
 
-/** Pemilih rentang kalender ritel (desain pemilik): popover dengan dua panel bulan, mode minggu, tampilan tahunan. */
 /** Nilai awal dipotong ke [min,max]; bila terbalik (mis. ?from=2015-01-01) kembali ke seluruh data. */
 export function clipInitial(value: { from?: string; to?: string }, min: string, max: string): Range {
   const from = value.from === undefined || value.from < min ? min : value.from
@@ -28,6 +27,7 @@ export function clipInitial(value: { from?: string; to?: string }, min: string, 
   return from > to ? { from: min, to: max } : { from, to }
 }
 
+/** Pemilih rentang kalender ritel (desain pemilik): popover dengan dua panel bulan, mode minggu, tampilan tahunan. */
 export function RetailDatePicker({ value, onApply, min, max }: RetailDatePickerProps) {
   const t = useT()
   const lang = useLocale()

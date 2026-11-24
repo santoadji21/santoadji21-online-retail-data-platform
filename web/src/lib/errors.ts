@@ -7,7 +7,8 @@ function gqlCode(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined
 }
 
-const NETWORK_MESSAGE = /fetch|network|load failed/i
+// Pesan bawaan browser, dicocokkan dari awal: Chrome, Firefox, Safari, React Native.
+const NETWORK_MESSAGE = /^(Failed to fetch|NetworkError|Load failed|Network request failed)/i
 
 /** Pemetaan murni galat API -> kunci pesan; pesan mentah server tidak pernah dipakai. */
 export function errorMessageKey(error: unknown): MessageKey {

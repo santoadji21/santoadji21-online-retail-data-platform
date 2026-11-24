@@ -26,6 +26,12 @@ describe('errorMessageKey', () => {
     expect(errorMessageKey(new TypeError("Cannot read properties of undefined (reading 'x')"))).toBe('errors.generic')
     expect(errorMessageKey(new TypeError('NetworkError when attempting to fetch resource.'))).toBe('errors.network')
     expect(errorMessageKey(new TypeError('Load failed'))).toBe('errors.network')
+    expect(errorMessageKey(new TypeError('Network request failed'))).toBe('errors.network')
+  })
+  it('TypeError klien yang menyebut refetch/fetch/network di tengah pesan bukan jaringan', () => {
+    expect(errorMessageKey(new TypeError("Cannot read properties of undefined (reading 'refetch')"))).toBe('errors.generic')
+    expect(errorMessageKey(new TypeError('refetch is not a function'))).toBe('errors.generic')
+    expect(errorMessageKey(new TypeError('networkState is undefined'))).toBe('errors.generic')
   })
   it('lainnya: generik', () => {
     expect(errorMessageKey(new Error('boom'))).toBe('errors.generic')

@@ -602,7 +602,10 @@ describe('RetailDatePicker: perbaikan review (tahunan, fokus, aria, batas)', () 
     try {
       setup()
       await openPicker()
-      expect(day('11 Maret 2010').style.boxShadow || getComputedStyle(day('11 Maret 2010')).boxShadow).toBeDefined()
+      // 11 Mar bukan ujung rentang (1-10 Mar), jadi cincin tampak; hari lain tidak bercincin
+      expect(getComputedStyle(day('11 Maret 2010')).boxShadow).toContain('inset')
+      expect(getComputedStyle(day('12 Maret 2010')).boxShadow).not.toContain('inset')
+      expect(getComputedStyle(day('10 Maret 2010')).boxShadow).not.toContain('inset')
     } finally {
       vi.useRealTimers()
     }
