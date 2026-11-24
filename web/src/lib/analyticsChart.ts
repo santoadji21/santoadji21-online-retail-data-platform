@@ -1,5 +1,5 @@
 import type { EChartsCoreOption } from 'echarts/core'
-import type { GrowthBridge, YearForecast } from '../gql/insight'
+import type { GrowthBridge, YearForecast } from '../gql/analytics'
 import { t, type Lang, type MessageKey } from '../i18n'
 import { formatCompactDecimal, formatDecimal } from './format'
 
@@ -81,13 +81,13 @@ export function buildForecastOption(points: YearForecast['points'], opts: Foreca
 
   const series: Record<string, unknown>[] = []
   if (basis.some((v) => v !== null)) {
-    series.push({ id: 'basis', name: t(lang, 'insight.fc.basis'), type: 'line', data: basis, showSymbol: false, smooth: false, lineStyle: { color: c.basis, width: 1.5, opacity: 0.7 }, itemStyle: { color: c.basis } })
+    series.push({ id: 'basis', name: t(lang, 'analytics.fc.basis'), type: 'line', data: basis, showSymbol: false, smooth: false, lineStyle: { color: c.basis, width: 1.5, opacity: 0.7 }, itemStyle: { color: c.basis } })
   }
   series.push(
     { id: 'band-low', name: 'band-low', type: 'line', stack: 'band', data: low, showSymbol: false, silent: true, lineStyle: { opacity: 0 }, tooltip: { show: false } },
-    { id: 'band', name: t(lang, 'insight.fc.band'), type: 'line', stack: 'band', data: band, showSymbol: false, silent: true, lineStyle: { opacity: 0 }, areaStyle: { color: c.band, opacity: 0.16 }, itemStyle: { color: c.band } },
-    { id: 'actual', name: t(lang, 'insight.fc.actual'), type: 'line', data: actual, showSymbol: false, lineStyle: { color: c.actual, width: 2.5 }, itemStyle: { color: c.actual } },
-    { id: 'projected', name: t(lang, 'insight.fc.projected'), type: 'line', data: projPlot, showSymbol: false, lineStyle: { color: c.projected, width: 2, type: 'dashed' }, itemStyle: { color: c.projected } },
+    { id: 'band', name: t(lang, 'analytics.fc.band'), type: 'line', stack: 'band', data: band, showSymbol: false, silent: true, lineStyle: { opacity: 0 }, areaStyle: { color: c.band, opacity: 0.16 }, itemStyle: { color: c.band } },
+    { id: 'actual', name: t(lang, 'analytics.fc.actual'), type: 'line', data: actual, showSymbol: false, lineStyle: { color: c.actual, width: 2.5 }, itemStyle: { color: c.actual } },
+    { id: 'projected', name: t(lang, 'analytics.fc.projected'), type: 'line', data: projPlot, showSymbol: false, lineStyle: { color: c.projected, width: 2, type: 'dashed' }, itemStyle: { color: c.projected } },
   )
 
   return {
@@ -107,11 +107,11 @@ export function buildForecastOption(points: YearForecast['points'], opts: Foreca
         if (!p) return ''
         const rows: [string, string][] = []
         const b = opts.basis?.get(p.retailWeek)
-        if (b != null) rows.push([t(lang, 'insight.fc.basis'), gbp(b, lang)])
-        if (p.actual != null) rows.push([t(lang, 'insight.fc.actual'), gbp(p.actual, lang)])
-        if (p.projected != null) rows.push([t(lang, 'insight.fc.projected'), gbp(p.projected, lang)])
-        if (p.low != null && p.high != null) rows.push([t(lang, 'insight.fc.band'), `${gbp(p.low, lang)} – ${gbp(p.high, lang)}`])
-        return `<b>${t(lang, 'insight.fc.week', { n: p.retailWeek })}</b> (${p.weekStart})<br/>${rows.map(([k, v]) => `${k}: ${v}`).join('<br/>')}`
+        if (b != null) rows.push([t(lang, 'analytics.fc.basis'), gbp(b, lang)])
+        if (p.actual != null) rows.push([t(lang, 'analytics.fc.actual'), gbp(p.actual, lang)])
+        if (p.projected != null) rows.push([t(lang, 'analytics.fc.projected'), gbp(p.projected, lang)])
+        if (p.low != null && p.high != null) rows.push([t(lang, 'analytics.fc.band'), `${gbp(p.low, lang)} – ${gbp(p.high, lang)}`])
+        return `<b>${t(lang, 'analytics.fc.week', { n: p.retailWeek })}</b> (${p.weekStart})<br/>${rows.map(([k, v]) => `${k}: ${v}`).join('<br/>')}`
       },
     },
     xAxis: {
@@ -120,7 +120,7 @@ export function buildForecastOption(points: YearForecast['points'], opts: Foreca
       boundaryGap: false,
       axisLine: { lineStyle: { color: c.gridLine } },
       axisLabel: { color: c.fgMuted, interval: 'auto' },
-      name: t(lang, 'insight.fc.axisWeek'),
+      name: t(lang, 'analytics.fc.axisWeek'),
       nameLocation: 'middle',
       nameGap: 26,
       nameTextStyle: { color: c.fgMuted },
@@ -136,10 +136,10 @@ export function buildForecastOption(points: YearForecast['points'], opts: Foreca
 }
 
 export const BRIDGE_EFFECT_KEYS: Record<string, MessageKey> = {
-  customers: 'insight.br.customers',
-  frequency: 'insight.br.frequency',
-  unitsPerOrder: 'insight.br.unitsPerOrder',
-  pricePerUnit: 'insight.br.pricePerUnit',
+  customers: 'analytics.br.customers',
+  frequency: 'analytics.br.frequency',
+  unitsPerOrder: 'analytics.br.unitsPerOrder',
+  pricePerUnit: 'analytics.br.pricePerUnit',
 }
 
 export function bridgeEffectLabel(lang: Lang, key: string): string {
@@ -169,9 +169,9 @@ export function buildBridgeOption(bridge: GrowthBridge, opts: { palette: Insight
   const from = Number(bridge.revenueFrom)
   const to = Number(bridge.revenueTo)
   const cats = [
-    t(lang, 'insight.br.from', { year: bridge.yearFrom }),
+    t(lang, 'analytics.br.from', { year: bridge.yearFrom }),
     ...bridge.effects.map((e) => bridgeEffectLabel(lang, e.key)),
-    t(lang, 'insight.br.to', { year: bridge.yearTo }),
+    t(lang, 'analytics.br.to', { year: bridge.yearTo }),
   ]
   const base: (number | null)[] = [0]
   const up: (number | null)[] = [null]

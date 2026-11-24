@@ -167,7 +167,7 @@ export function Overview() {
               )}
             </Flex>
             <QueryState isLoading={products.isPending} error={products.error} isEmpty={products.data?.topProducts.length === 0} onRetry={retry(products)}>
-              {products.data && <TopProducts rows={products.data.topProducts} />}
+              {products.data && <TopProducts rows={products.data.topProducts} filter={range} />}
             </QueryState>
           </Card>
         </Flex>

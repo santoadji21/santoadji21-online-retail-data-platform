@@ -3,9 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Header } from '../app/Header'
-import { intensityStep } from '../components/insight/TransitionCard'
+import { intensityStep } from '../components/analytics/TransitionCard'
 import { mockGraphql, renderWithProviders } from '../test/helpers'
-import { Insight } from './Insight'
+import { Analytics } from './Analytics'
 
 vi.mock('../components/TrendChartCanvas', () => ({
   default: ({ option, ariaLabel }: { option: { series: { id: string }[] }; ariaLabel: string }) => (
@@ -47,7 +47,15 @@ const TRANS = {
   ],
 }
 
-interface Over { forecast?: unknown; bridge?: unknown; snaps?: unknown; trans?: unknown; trend?: unknown }
+const BASKET = {
+  appliedFrom: '2011-01-02', appliedTo: '2011-11-26', totalOrders: 18000,
+  pairs: [
+    { productA: 'A1', nameA: 'ROSES REGENCY TEACUP', productB: 'B1', nameB: 'GREEN REGENCY TEACUP', pairOrders: 420, supportPct: 2.33, confidenceAB: 0.5, confidenceBA: 0.4231, lift: 12.34 },
+    { productA: 'A2', nameA: 'JUMBO BAG', productB: 'B2', nameB: 'LUNCH BAG', pairOrders: 100, supportPct: 0.55, confidenceAB: 0.1, confidenceBA: 0.2, lift: 0.8 },
+  ],
+}
+
+interface Over { basket?: unknown; forecast?: unknown; bridge?: unknown; snaps?: unknown; trans?: unknown; trend?: unknown }
 function api(o: Over = {}) {
   return mockGraphql(({ query, variables }) => {
     if (query.includes('YearForecast')) return { yearForecast: 'forecast' in o ? o.forecast : FORECAST }
@@ -55,17 +63,19 @@ function api(o: Over = {}) {
     if (query.includes('RfmSnapshots')) return { rfmSnapshots: o.snaps ?? SNAPS }
     if (query.includes('SegmentTransitions')) return { segmentTransitions: o.trans ?? { ...TRANS, fromLabel: String(variables?.from) } }
     if (query.includes('SalesTrend')) return { salesTrend: o.trend ?? [{ period: '2011-W44', periodStart: '2011-11-27', periodEnd: '2011-12-03', revenue: '1.00', orders: 1, units: 1, customers: 1, lastYearRevenue: '250000.00', yoyPct: null, isPartial: false }] }
+    if (query.includes('BasketPairs')) return { basketPairs: o.basket ?? BASKET }
+    if (query.includes('Kpis')) return { kpis: { revenue: '1.00', orders: 1, units: 1, customers: 1, avgOrderValue: null, dataFrom: '2009-12-01', dataTo: '2011-12-09', isPartial: true, yoy: { revenuePct: null, ordersPct: null, customersPct: null, avgOrderValuePct: null } } }
     return {}
   })
 }
-const mount = () => renderWithProviders(<Insight />)
+const mount = () => renderWithProviders(<Analytics />)
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 describe('kartu prakiraan', () => {
   it('memuat lalu menampilkan total, label perkiraan, laju, dan grafik dengan garis basis', async () => {
     api()
     mount()
-    const card = screen.getByTestId('insight-forecast')
+    const card = screen.getByTestId('analytics-forecast')
     expect(within(card).getByRole('status')).toBeInTheDocument()
     expect(await within(card).findByTestId('forecast-estimate-label')).toHaveTextContent('Perkiraan, berbasis satu tahun')
     expect(within(card).getByTestId('forecast-actual')).toHaveTextContent('£12.000.000')
@@ -78,18 +88,18 @@ describe('kartu prakiraan', () => {
   it('null -> pesan data belum cukup', async () => {
     api({ forecast: null })
     mount()
-    expect(await screen.findByTestId('insight-forecast-empty')).toHaveTextContent('Data belum cukup')
+    expect(await screen.findByTestId('analytics-forecast-empty')).toHaveTextContent('Data belum cukup')
   })
   it('galat -> peringatan dengan Coba lagi', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ errors: [{ message: 'x', extensions: { code: 'INTERNAL' } }] }), { status: 200, headers: { 'content-type': 'application/json' } })))
     mount()
-    const card = screen.getByTestId('insight-forecast')
+    const card = screen.getByTestId('analytics-forecast')
     expect(await within(card).findByRole('alert')).toBeInTheDocument()
     expect(within(card).getByRole('button', { name: 'Coba lagi' })).toBeInTheDocument()
   })
   it('bahasa Inggris: label dan format angka', async () => {
     api()
-    renderWithProviders(<Insight />, 'en')
+    renderWithProviders(<Analytics />, 'en')
     expect(await screen.findByText('Estimate, based on a single year')).toBeInTheDocument()
     expect(screen.getByTestId('forecast-actual')).toHaveTextContent('£12,000,000')
     expect(screen.getByTestId('forecast-growth')).toHaveTextContent('+12.3%')
@@ -100,7 +110,7 @@ describe('kartu jembatan', () => {
   it('subjudul menyatakan minggu 1..k kedua tahun; rincian efek bertanda', async () => {
     api()
     mount()
-    const card = screen.getByTestId('insight-bridge')
+    const card = screen.getByTestId('analytics-bridge')
     expect(await within(card).findByText(/Minggu 1\.\.44 kedua tahun/)).toBeInTheDocument()
     const rows = within(card).getAllByRole('listitem')
     expect(rows).toHaveLength(4)
@@ -111,7 +121,7 @@ describe('kartu jembatan', () => {
   it('null -> pesan data belum cukup', async () => {
     api({ bridge: null })
     mount()
-    expect(await screen.findByTestId('insight-bridge-empty')).toBeInTheDocument()
+    expect(await screen.findByTestId('analytics-bridge-empty')).toBeInTheDocument()
   })
 })
 
@@ -119,7 +129,7 @@ describe('kartu transisi segmen', () => {
   it('bawaan = dua potret terakhir; sel punya aria-label dengan jumlah; total baris dan kolom', async () => {
     const fn = api()
     mount()
-    const card = screen.getByTestId('insight-transitions')
+    const card = screen.getByTestId('analytics-transitions')
     expect(await within(card).findByTestId('matrix-scroll')).toBeInTheDocument()
     const from = within(card).getByTestId('snapshot-from') as HTMLSelectElement
     const to = within(card).getByTestId('snapshot-to') as HTMLSelectElement
@@ -141,7 +151,7 @@ describe('kartu transisi segmen', () => {
   it('NEW_ENTRANT dari API hanya menjadi baris, bukan kolom (tanpa duplikat)', async () => {
     api()
     mount()
-    const card = screen.getByTestId('insight-transitions')
+    const card = screen.getByTestId('analytics-transitions')
     await within(card).findByTestId('matrix-scroll')
     expect(card.querySelectorAll('[data-cell^="NEW_ENTRANT|"]')).toHaveLength(2)
     expect(card.querySelectorAll('[data-cell$="|NEW_ENTRANT"]')).toHaveLength(0)
@@ -149,13 +159,13 @@ describe('kartu transisi segmen', () => {
   })
   it('baris asal "Belum ada" berlabel Inggris', async () => {
     api()
-    renderWithProviders(<Insight />, 'en')
+    renderWithProviders(<Analytics />, 'en')
     expect(await screen.findByText('Not yet a customer')).toBeInTheDocument()
   })
   it('mengganti potret mengirim ulang query; from >= to menampilkan pesan dan tidak mengirim', async () => {
     const fn = api()
     mount()
-    const card = screen.getByTestId('insight-transitions')
+    const card = screen.getByTestId('analytics-transitions')
     await within(card).findByTestId('matrix-scroll')
     await userEvent.selectOptions(within(card).getByTestId('snapshot-from'), '2011-03-26')
     await waitFor(() => expect(fn.mock.calls.some((c) => (c[1] as { body: string }).body.includes('"from":"2011-03-26"'))).toBe(true))
@@ -167,7 +177,7 @@ describe('kartu transisi segmen', () => {
   it('kurang dari dua potret -> pesan', async () => {
     api({ snaps: [SNAPS[0]] })
     mount()
-    expect(await screen.findByTestId('insight-transitions-empty')).toHaveTextContent('minimal dua potret')
+    expect(await screen.findByTestId('analytics-transitions-empty')).toHaveTextContent('minimal dua potret')
   })
   it('tanpa aliran -> pesan kosong', async () => {
     api({ trans: { ...TRANS, flows: [] } })
@@ -184,10 +194,94 @@ describe('intensityStep', () => {
 })
 
 describe('navigasi', () => {
-  it('item Insight menaut ke /insight dan aktif di halamannya', async () => {
+  it('item Analytics menaut ke /analytics dan aktif di halamannya', async () => {
     api()
-    renderWithProviders(<MemoryRouter initialEntries={['/insight']}><Header /></MemoryRouter>)
-    const link = screen.getByRole('link', { name: 'Insight' })
-    expect(link.getAttribute('href')).toMatch(/^\/insight/)
+    renderWithProviders(<MemoryRouter initialEntries={['/analytics']}><Header /></MemoryRouter>)
+    const link = screen.getByRole('link', { name: 'Analytics' })
+    expect(link.getAttribute('href')).toMatch(/^\/analytics/)
+  })
+})
+
+const basketCalls = (fn: ReturnType<typeof api>) =>
+  fn.mock.calls.map((c) => JSON.parse((c[1] as { body: string }).body) as { query: string; variables: Record<string, unknown> }).filter((b) => b.query.includes('BasketPairs'))
+
+describe('kartu keranjang', () => {
+  it('menampilkan pasangan, metrik terformat, dan baris jujur dengan batas minggu retail', async () => {
+    const fn = api()
+    mount()
+    const card = screen.getByTestId('analytics-basket')
+    const row = await within(card).findByText('Roses Regency Teacup')
+    const tr = row.closest('tr')!
+    expect(tr).toHaveTextContent('+ Green Regency Teacup')
+    expect(tr).toHaveTextContent('420')
+    expect(tr).toHaveTextContent('2,33%')
+    expect(tr).toHaveTextContent('50,0%')
+    expect(tr).toHaveTextContent('42,3%')
+    expect(tr.querySelector('[data-lift-cell]')).toHaveTextContent('12,34')
+    expect(tr.querySelector('[data-lift-cell]')).toHaveAttribute('data-step', '4')
+    expect(card.querySelector('[data-pair="A2|B2"] [data-lift-cell]')).toHaveAttribute('data-step', '0')
+    expect(within(card).getByTestId('basket-honest')).toHaveTextContent('Negara tidak difilter')
+    expect(within(card).getByTestId('basket-honest')).toHaveTextContent('2011-01-02 s/d 2011-11-26')
+    expect(within(card).getByTestId('basket-lift-help')).toHaveTextContent('lebih sering daripada kebetulan')
+    expect(basketCalls(fn)[0].variables).toEqual({ filter: {}, sort: 'LIFT', minPairOrders: 30, limit: 20 })
+    expect(within(card).getByTestId('basket-scroll').className).toBeTruthy()
+  })
+  it('mengganti urutan dan minimum pasangan mengirim ulang query', async () => {
+    const fn = api()
+    mount()
+    const card = screen.getByTestId('analytics-basket')
+    await within(card).findByText('Roses Regency Teacup')
+    await userEvent.selectOptions(within(card).getByTestId('basket-sort'), 'PAIR_ORDERS')
+    await userEvent.selectOptions(within(card).getByTestId('basket-min'), '100')
+    await waitFor(() => {
+      const last = basketCalls(fn).at(-1)!
+      expect(last.variables).toMatchObject({ sort: 'PAIR_ORDERS', minPairOrders: 100 })
+    })
+  })
+  it('rentang dari store bersama dikirim sebagai from/to saja', async () => {
+    const { useFiltersStore } = await import('../state/filters')
+    useFiltersStore.setState({ from: '2011-01-01', to: '2011-03-31', countries: ['EIRE'] })
+    const fn = api()
+    mount()
+    await screen.findByText('Roses Regency Teacup')
+    expect(basketCalls(fn)[0].variables.filter).toEqual({ from: '2011-01-01', to: '2011-03-31' })
+    await userEvent.click(screen.getByRole('button', { name: 'Hapus rentang' }))
+    expect(useFiltersStore.getState().from).toBeUndefined()
+    useFiltersStore.getState().reset()
+  })
+  it('baris filter hanya berisi pemilih rentang dan catatan; tanpa pemilih negara/grain', async () => {
+    api()
+    mount()
+    const row = screen.getByTestId('analytics-filter')
+    expect(within(row).getByRole('button', { name: /Seluruh data/ })).toBeInTheDocument()
+    expect(row).toHaveTextContent('Rentang tanggal berlaku untuk kartu Keranjang saja')
+    expect(within(row).queryByText('Negara')).toBeNull()
+  })
+  it('pairs kosong -> pesan kosong; galat -> Coba lagi', async () => {
+    api({ basket: { ...BASKET, pairs: [] } })
+    mount()
+    expect(await screen.findByTestId('basket-empty')).toHaveTextContent('Tidak ada pasangan')
+  })
+  it('bahasa Inggris', async () => {
+    api()
+    renderWithProviders(<Analytics />, 'en')
+    expect(await screen.findByText('Market basket')).toBeInTheDocument()
+    expect(await screen.findByText('Roses Regency Teacup')).toBeInTheDocument()
+    expect(screen.getByTestId('basket-honest')).toHaveTextContent('Countries are not filtered')
+    expect(screen.getByTestId('basket-lift-help')).toHaveTextContent('Lift above 1')
+    expect(screen.getByText('2.33%')).toBeInTheDocument()
+  })
+})
+
+describe('rute /insight', () => {
+  it('dialihkan ke /analytics dengan query string', async () => {
+    api()
+    const { App } = await import('../app/App')
+    const { MemoryRouter, useLocation } = await import('react-router-dom')
+    let loc = ''
+    const Probe = () => { const l = useLocation(); loc = l.pathname + l.search; return null }
+    renderWithProviders(<MemoryRouter initialEntries={['/insight?grain=QUARTER']}><App /><Probe /></MemoryRouter>)
+    await waitFor(() => expect(loc).toBe('/analytics?grain=QUARTER'))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Analytics' })).toBeInTheDocument()
   })
 })

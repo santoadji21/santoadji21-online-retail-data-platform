@@ -47,10 +47,37 @@ type DirectiveRoot struct {
 }
 
 type ComplexityRoot struct {
+	BasketPair struct {
+		ConfidenceAb func(childComplexity int) int
+		ConfidenceBa func(childComplexity int) int
+		Lift         func(childComplexity int) int
+		NameA        func(childComplexity int) int
+		NameB        func(childComplexity int) int
+		PairOrders   func(childComplexity int) int
+		ProductA     func(childComplexity int) int
+		ProductB     func(childComplexity int) int
+		SupportPct   func(childComplexity int) int
+	}
+
+	BasketSummary struct {
+		AppliedFrom func(childComplexity int) int
+		AppliedTo   func(childComplexity int) int
+		Pairs       func(childComplexity int) int
+		TotalOrders func(childComplexity int) int
+	}
+
 	BridgeEffect struct {
 		Amount func(childComplexity int) int
 		Key    func(childComplexity int) int
 		Pct    func(childComplexity int) int
+	}
+
+	Companion struct {
+		Confidence func(childComplexity int) int
+		Lift       func(childComplexity int) int
+		Name       func(childComplexity int) int
+		PairOrders func(childComplexity int) int
+		StockCode  func(childComplexity int) int
 	}
 
 	CountryStat struct {
@@ -127,11 +154,13 @@ type ComplexityRoot struct {
 	}
 
 	Query struct {
+		BasketPairs        func(childComplexity int, filter *model.SalesFilter, sort *model.BasketSort, minPairOrders *int, limit *int) int
 		CountrySummary     func(childComplexity int, filter *model.SalesFilter) int
 		DataQuality        func(childComplexity int, runID *string) int
 		GrowthBridge       func(childComplexity int) int
 		Kpis               func(childComplexity int, filter *model.SalesFilter) int
 		PipelineRuns       func(childComplexity int, last *int) int
+		ProductCompanions  func(childComplexity int, stockCode string, filter *model.SalesFilter, limit *int) int
 		RfmSegments        func(childComplexity int) int
 		RfmSnapshots       func(childComplexity int) int
 		SalesTrend         func(childComplexity int, filter *model.SalesFilter, grain model.TimeGrain, compareLastYear *bool) int
@@ -213,6 +242,8 @@ type QueryResolver interface {
 	GrowthBridge(ctx context.Context) (*model.GrowthBridge, error)
 	RfmSnapshots(ctx context.Context) ([]*model.SnapshotInfo, error)
 	SegmentTransitions(ctx context.Context, from time.Time, to time.Time) (*model.SegmentTransitions, error)
+	BasketPairs(ctx context.Context, filter *model.SalesFilter, sort *model.BasketSort, minPairOrders *int, limit *int) (*model.BasketSummary, error)
+	ProductCompanions(ctx context.Context, stockCode string, filter *model.SalesFilter, limit *int) ([]*model.Companion, error)
 }
 
 type executableSchema struct {
@@ -234,6 +265,86 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 	_ = ec
 	switch typeName + "." + field {
 
+	case "BasketPair.confidenceAB":
+		if e.complexity.BasketPair.ConfidenceAb == nil {
+			break
+		}
+
+		return e.complexity.BasketPair.ConfidenceAb(childComplexity), true
+	case "BasketPair.confidenceBA":
+		if e.complexity.BasketPair.ConfidenceBa == nil {
+			break
+		}
+
+		return e.complexity.BasketPair.ConfidenceBa(childComplexity), true
+	case "BasketPair.lift":
+		if e.complexity.BasketPair.Lift == nil {
+			break
+		}
+
+		return e.complexity.BasketPair.Lift(childComplexity), true
+	case "BasketPair.nameA":
+		if e.complexity.BasketPair.NameA == nil {
+			break
+		}
+
+		return e.complexity.BasketPair.NameA(childComplexity), true
+	case "BasketPair.nameB":
+		if e.complexity.BasketPair.NameB == nil {
+			break
+		}
+
+		return e.complexity.BasketPair.NameB(childComplexity), true
+	case "BasketPair.pairOrders":
+		if e.complexity.BasketPair.PairOrders == nil {
+			break
+		}
+
+		return e.complexity.BasketPair.PairOrders(childComplexity), true
+	case "BasketPair.productA":
+		if e.complexity.BasketPair.ProductA == nil {
+			break
+		}
+
+		return e.complexity.BasketPair.ProductA(childComplexity), true
+	case "BasketPair.productB":
+		if e.complexity.BasketPair.ProductB == nil {
+			break
+		}
+
+		return e.complexity.BasketPair.ProductB(childComplexity), true
+	case "BasketPair.supportPct":
+		if e.complexity.BasketPair.SupportPct == nil {
+			break
+		}
+
+		return e.complexity.BasketPair.SupportPct(childComplexity), true
+
+	case "BasketSummary.appliedFrom":
+		if e.complexity.BasketSummary.AppliedFrom == nil {
+			break
+		}
+
+		return e.complexity.BasketSummary.AppliedFrom(childComplexity), true
+	case "BasketSummary.appliedTo":
+		if e.complexity.BasketSummary.AppliedTo == nil {
+			break
+		}
+
+		return e.complexity.BasketSummary.AppliedTo(childComplexity), true
+	case "BasketSummary.pairs":
+		if e.complexity.BasketSummary.Pairs == nil {
+			break
+		}
+
+		return e.complexity.BasketSummary.Pairs(childComplexity), true
+	case "BasketSummary.totalOrders":
+		if e.complexity.BasketSummary.TotalOrders == nil {
+			break
+		}
+
+		return e.complexity.BasketSummary.TotalOrders(childComplexity), true
+
 	case "BridgeEffect.amount":
 		if e.complexity.BridgeEffect.Amount == nil {
 			break
@@ -252,6 +363,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.BridgeEffect.Pct(childComplexity), true
+
+	case "Companion.confidence":
+		if e.complexity.Companion.Confidence == nil {
+			break
+		}
+
+		return e.complexity.Companion.Confidence(childComplexity), true
+	case "Companion.lift":
+		if e.complexity.Companion.Lift == nil {
+			break
+		}
+
+		return e.complexity.Companion.Lift(childComplexity), true
+	case "Companion.name":
+		if e.complexity.Companion.Name == nil {
+			break
+		}
+
+		return e.complexity.Companion.Name(childComplexity), true
+	case "Companion.pairOrders":
+		if e.complexity.Companion.PairOrders == nil {
+			break
+		}
+
+		return e.complexity.Companion.PairOrders(childComplexity), true
+	case "Companion.stockCode":
+		if e.complexity.Companion.StockCode == nil {
+			break
+		}
+
+		return e.complexity.Companion.StockCode(childComplexity), true
 
 	case "CountryStat.country":
 		if e.complexity.CountryStat.Country == nil {
@@ -555,6 +697,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.ProductStat.Units(childComplexity), true
 
+	case "Query.basketPairs":
+		if e.complexity.Query.BasketPairs == nil {
+			break
+		}
+
+		args, err := ec.field_Query_basketPairs_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Query.BasketPairs(childComplexity, args["filter"].(*model.SalesFilter), args["sort"].(*model.BasketSort), args["minPairOrders"].(*int), args["limit"].(*int)), true
 	case "Query.countrySummary":
 		if e.complexity.Query.CountrySummary == nil {
 			break
@@ -605,6 +758,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.PipelineRuns(childComplexity, args["last"].(*int)), true
+	case "Query.productCompanions":
+		if e.complexity.Query.ProductCompanions == nil {
+			break
+		}
+
+		args, err := ec.field_Query_productCompanions_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Query.ProductCompanions(childComplexity, args["stockCode"].(string), args["filter"].(*model.SalesFilter), args["limit"].(*int)), true
 	case "Query.rfmSegments":
 		if e.complexity.Query.RfmSegments == nil {
 			break
@@ -1122,6 +1286,10 @@ type Query {
   rfmSnapshots: [SnapshotInfo!]!
   "Matriks transisi segmen RFM antara dua potret yang ada (from <= to); selain itu BAD_USER_INPUT."
   segmentTransitions(from: Date!, to: Date!): SegmentTransitions!
+  "Pasangan produk yang dibeli bersama (300 produk teratas) pada minggu retail yang beririsan dengan filter.from/to. filter.countries diabaikan. limit 1..100, minPairOrders >= 1."
+  basketPairs(filter: SalesFilter, sort: BasketSort = LIFT, minPairOrders: Int = 30, limit: Int = 20): BasketSummary!
+  "Produk yang paling sering dibeli bersama stockCode; confidence = P(companion | produk). Kode tak dikenal atau di luar 300 teratas -> daftar kosong. limit 1..100."
+  productCompanions(stockCode: String!, filter: SalesFilter, limit: Int = 5): [Companion!]!
 }
 
 type ForecastPoint {
@@ -1183,6 +1351,42 @@ type SnapshotInfo {
   retailYear: Int!
   retailQuarter: Int!
 }
+
+enum BasketSort {
+  LIFT
+  PAIR_ORDERS
+  CONFIDENCE
+}
+
+type BasketPair {
+  productA: String!
+  nameA: String!
+  productB: String!
+  nameB: String!
+  pairOrders: Int!
+  "pairOrders / totalOrders x 100"
+  supportPct: Float!
+  confidenceAB: Float!
+  confidenceBA: Float!
+  lift: Float!
+}
+
+type BasketSummary {
+  "Batas minggu retail yang dipakai (min week_start, maks week_end); bila tidak ada minggu terpilih, jatuh ke filter.from/to atau batas data."
+  appliedFrom: Date!
+  appliedTo: Date!
+  "Jumlah invoice pada minggu terpilih (N)."
+  totalOrders: Int!
+  pairs: [BasketPair!]!
+}
+
+type Companion {
+  stockCode: String!
+  name: String!
+  pairOrders: Int!
+  confidence: Float!
+  lift: Float!
+}
 `, BuiltIn: false},
 }
 var parsedSchema = gqlparser.MustLoadSchema(sources...)
@@ -1199,6 +1403,32 @@ func (ec *executionContext) field_Query___type_args(ctx context.Context, rawArgs
 		return nil, err
 	}
 	args["name"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_basketPairs_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "filter", ec.unmarshalOSalesFilter2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSalesFilter)
+	if err != nil {
+		return nil, err
+	}
+	args["filter"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "sort", ec.unmarshalOBasketSort2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBasketSort)
+	if err != nil {
+		return nil, err
+	}
+	args["sort"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "minPairOrders", ec.unmarshalOInt2ᚖint)
+	if err != nil {
+		return nil, err
+	}
+	args["minPairOrders"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "limit", ec.unmarshalOInt2ᚖint)
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg3
 	return args, nil
 }
 
@@ -1243,6 +1473,27 @@ func (ec *executionContext) field_Query_pipelineRuns_args(ctx context.Context, r
 		return nil, err
 	}
 	args["last"] = arg0
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_productCompanions_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "stockCode", ec.unmarshalNString2string)
+	if err != nil {
+		return nil, err
+	}
+	args["stockCode"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "filter", ec.unmarshalOSalesFilter2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSalesFilter)
+	if err != nil {
+		return nil, err
+	}
+	args["filter"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "limit", ec.unmarshalOInt2ᚖint)
+	if err != nil {
+		return nil, err
+	}
+	args["limit"] = arg2
 	return args, nil
 }
 
@@ -1356,6 +1607,403 @@ func (ec *executionContext) field___Type_fields_args(ctx context.Context, rawArg
 
 // region    **************************** field.gotpl *****************************
 
+func (ec *executionContext) _BasketPair_productA(ctx context.Context, field graphql.CollectedField, obj *model.BasketPair) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BasketPair_productA,
+		func(ctx context.Context) (any, error) {
+			return obj.ProductA, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BasketPair_productA(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BasketPair",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BasketPair_nameA(ctx context.Context, field graphql.CollectedField, obj *model.BasketPair) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BasketPair_nameA,
+		func(ctx context.Context) (any, error) {
+			return obj.NameA, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BasketPair_nameA(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BasketPair",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BasketPair_productB(ctx context.Context, field graphql.CollectedField, obj *model.BasketPair) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BasketPair_productB,
+		func(ctx context.Context) (any, error) {
+			return obj.ProductB, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BasketPair_productB(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BasketPair",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BasketPair_nameB(ctx context.Context, field graphql.CollectedField, obj *model.BasketPair) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BasketPair_nameB,
+		func(ctx context.Context) (any, error) {
+			return obj.NameB, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BasketPair_nameB(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BasketPair",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BasketPair_pairOrders(ctx context.Context, field graphql.CollectedField, obj *model.BasketPair) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BasketPair_pairOrders,
+		func(ctx context.Context) (any, error) {
+			return obj.PairOrders, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BasketPair_pairOrders(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BasketPair",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BasketPair_supportPct(ctx context.Context, field graphql.CollectedField, obj *model.BasketPair) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BasketPair_supportPct,
+		func(ctx context.Context) (any, error) {
+			return obj.SupportPct, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BasketPair_supportPct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BasketPair",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BasketPair_confidenceAB(ctx context.Context, field graphql.CollectedField, obj *model.BasketPair) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BasketPair_confidenceAB,
+		func(ctx context.Context) (any, error) {
+			return obj.ConfidenceAb, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BasketPair_confidenceAB(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BasketPair",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BasketPair_confidenceBA(ctx context.Context, field graphql.CollectedField, obj *model.BasketPair) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BasketPair_confidenceBA,
+		func(ctx context.Context) (any, error) {
+			return obj.ConfidenceBa, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BasketPair_confidenceBA(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BasketPair",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BasketPair_lift(ctx context.Context, field graphql.CollectedField, obj *model.BasketPair) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BasketPair_lift,
+		func(ctx context.Context) (any, error) {
+			return obj.Lift, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BasketPair_lift(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BasketPair",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BasketSummary_appliedFrom(ctx context.Context, field graphql.CollectedField, obj *model.BasketSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BasketSummary_appliedFrom,
+		func(ctx context.Context) (any, error) {
+			return obj.AppliedFrom, nil
+		},
+		nil,
+		ec.marshalNDate2timeᚐTime,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BasketSummary_appliedFrom(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BasketSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Date does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BasketSummary_appliedTo(ctx context.Context, field graphql.CollectedField, obj *model.BasketSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BasketSummary_appliedTo,
+		func(ctx context.Context) (any, error) {
+			return obj.AppliedTo, nil
+		},
+		nil,
+		ec.marshalNDate2timeᚐTime,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BasketSummary_appliedTo(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BasketSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Date does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BasketSummary_totalOrders(ctx context.Context, field graphql.CollectedField, obj *model.BasketSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BasketSummary_totalOrders,
+		func(ctx context.Context) (any, error) {
+			return obj.TotalOrders, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BasketSummary_totalOrders(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BasketSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BasketSummary_pairs(ctx context.Context, field graphql.CollectedField, obj *model.BasketSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BasketSummary_pairs,
+		func(ctx context.Context) (any, error) {
+			return obj.Pairs, nil
+		},
+		nil,
+		ec.marshalNBasketPair2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBasketPairᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BasketSummary_pairs(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BasketSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "productA":
+				return ec.fieldContext_BasketPair_productA(ctx, field)
+			case "nameA":
+				return ec.fieldContext_BasketPair_nameA(ctx, field)
+			case "productB":
+				return ec.fieldContext_BasketPair_productB(ctx, field)
+			case "nameB":
+				return ec.fieldContext_BasketPair_nameB(ctx, field)
+			case "pairOrders":
+				return ec.fieldContext_BasketPair_pairOrders(ctx, field)
+			case "supportPct":
+				return ec.fieldContext_BasketPair_supportPct(ctx, field)
+			case "confidenceAB":
+				return ec.fieldContext_BasketPair_confidenceAB(ctx, field)
+			case "confidenceBA":
+				return ec.fieldContext_BasketPair_confidenceBA(ctx, field)
+			case "lift":
+				return ec.fieldContext_BasketPair_lift(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type BasketPair", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _BridgeEffect_key(ctx context.Context, field graphql.CollectedField, obj *model.BridgeEffect) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -1433,6 +2081,151 @@ func (ec *executionContext) _BridgeEffect_pct(ctx context.Context, field graphql
 func (ec *executionContext) fieldContext_BridgeEffect_pct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "BridgeEffect",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Companion_stockCode(ctx context.Context, field graphql.CollectedField, obj *model.Companion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Companion_stockCode,
+		func(ctx context.Context) (any, error) {
+			return obj.StockCode, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Companion_stockCode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Companion",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Companion_name(ctx context.Context, field graphql.CollectedField, obj *model.Companion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Companion_name,
+		func(ctx context.Context) (any, error) {
+			return obj.Name, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Companion_name(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Companion",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Companion_pairOrders(ctx context.Context, field graphql.CollectedField, obj *model.Companion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Companion_pairOrders,
+		func(ctx context.Context) (any, error) {
+			return obj.PairOrders, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Companion_pairOrders(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Companion",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Companion_confidence(ctx context.Context, field graphql.CollectedField, obj *model.Companion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Companion_confidence,
+		func(ctx context.Context) (any, error) {
+			return obj.Confidence, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Companion_confidence(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Companion",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Companion_lift(ctx context.Context, field graphql.CollectedField, obj *model.Companion) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Companion_lift,
+		func(ctx context.Context) (any, error) {
+			return obj.Lift, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Companion_lift(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Companion",
 		Field:      field,
 		IsMethod:   false,
 		IsResolver: false,
@@ -3441,6 +4234,110 @@ func (ec *executionContext) fieldContext_Query_segmentTransitions(ctx context.Co
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Query_segmentTransitions_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_basketPairs(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_basketPairs,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.resolvers.Query().BasketPairs(ctx, fc.Args["filter"].(*model.SalesFilter), fc.Args["sort"].(*model.BasketSort), fc.Args["minPairOrders"].(*int), fc.Args["limit"].(*int))
+		},
+		nil,
+		ec.marshalNBasketSummary2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBasketSummary,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_basketPairs(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "appliedFrom":
+				return ec.fieldContext_BasketSummary_appliedFrom(ctx, field)
+			case "appliedTo":
+				return ec.fieldContext_BasketSummary_appliedTo(ctx, field)
+			case "totalOrders":
+				return ec.fieldContext_BasketSummary_totalOrders(ctx, field)
+			case "pairs":
+				return ec.fieldContext_BasketSummary_pairs(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type BasketSummary", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_basketPairs_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_productCompanions(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_productCompanions,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.resolvers.Query().ProductCompanions(ctx, fc.Args["stockCode"].(string), fc.Args["filter"].(*model.SalesFilter), fc.Args["limit"].(*int))
+		},
+		nil,
+		ec.marshalNCompanion2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCompanionᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_productCompanions(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "stockCode":
+				return ec.fieldContext_Companion_stockCode(ctx, field)
+			case "name":
+				return ec.fieldContext_Companion_name(ctx, field)
+			case "pairOrders":
+				return ec.fieldContext_Companion_pairOrders(ctx, field)
+			case "confidence":
+				return ec.fieldContext_Companion_confidence(ctx, field)
+			case "lift":
+				return ec.fieldContext_Companion_lift(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type Companion", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_productCompanions_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -6229,6 +7126,139 @@ func (ec *executionContext) unmarshalInputSalesFilter(ctx context.Context, obj a
 
 // region    **************************** object.gotpl ****************************
 
+var basketPairImplementors = []string{"BasketPair"}
+
+func (ec *executionContext) _BasketPair(ctx context.Context, sel ast.SelectionSet, obj *model.BasketPair) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, basketPairImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("BasketPair")
+		case "productA":
+			out.Values[i] = ec._BasketPair_productA(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nameA":
+			out.Values[i] = ec._BasketPair_nameA(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "productB":
+			out.Values[i] = ec._BasketPair_productB(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "nameB":
+			out.Values[i] = ec._BasketPair_nameB(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "pairOrders":
+			out.Values[i] = ec._BasketPair_pairOrders(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "supportPct":
+			out.Values[i] = ec._BasketPair_supportPct(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "confidenceAB":
+			out.Values[i] = ec._BasketPair_confidenceAB(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "confidenceBA":
+			out.Values[i] = ec._BasketPair_confidenceBA(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "lift":
+			out.Values[i] = ec._BasketPair_lift(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var basketSummaryImplementors = []string{"BasketSummary"}
+
+func (ec *executionContext) _BasketSummary(ctx context.Context, sel ast.SelectionSet, obj *model.BasketSummary) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, basketSummaryImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("BasketSummary")
+		case "appliedFrom":
+			out.Values[i] = ec._BasketSummary_appliedFrom(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "appliedTo":
+			out.Values[i] = ec._BasketSummary_appliedTo(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "totalOrders":
+			out.Values[i] = ec._BasketSummary_totalOrders(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "pairs":
+			out.Values[i] = ec._BasketSummary_pairs(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var bridgeEffectImplementors = []string{"BridgeEffect"}
 
 func (ec *executionContext) _BridgeEffect(ctx context.Context, sel ast.SelectionSet, obj *model.BridgeEffect) graphql.Marshaler {
@@ -6252,6 +7282,65 @@ func (ec *executionContext) _BridgeEffect(ctx context.Context, sel ast.Selection
 			}
 		case "pct":
 			out.Values[i] = ec._BridgeEffect_pct(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var companionImplementors = []string{"Companion"}
+
+func (ec *executionContext) _Companion(ctx context.Context, sel ast.SelectionSet, obj *model.Companion) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, companionImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("Companion")
+		case "stockCode":
+			out.Values[i] = ec._Companion_stockCode(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "name":
+			out.Values[i] = ec._Companion_name(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "pairOrders":
+			out.Values[i] = ec._Companion_pairOrders(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "confidence":
+			out.Values[i] = ec._Companion_confidence(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "lift":
+			out.Values[i] = ec._Companion_lift(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -6990,6 +8079,50 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_segmentTransitions(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "basketPairs":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_basketPairs(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "productCompanions":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_productCompanions(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -7795,6 +8928,74 @@ func (ec *executionContext) ___Type(ctx context.Context, sel ast.SelectionSet, o
 
 // region    ***************************** type.gotpl *****************************
 
+func (ec *executionContext) marshalNBasketPair2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBasketPairᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.BasketPair) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNBasketPair2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBasketPair(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNBasketPair2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBasketPair(ctx context.Context, sel ast.SelectionSet, v *model.BasketPair) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._BasketPair(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNBasketSummary2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBasketSummary(ctx context.Context, sel ast.SelectionSet, v model.BasketSummary) graphql.Marshaler {
+	return ec._BasketSummary(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNBasketSummary2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBasketSummary(ctx context.Context, sel ast.SelectionSet, v *model.BasketSummary) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._BasketSummary(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNBoolean2bool(ctx context.Context, v any) (bool, error) {
 	res, err := graphql.UnmarshalBoolean(v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -7863,6 +9064,60 @@ func (ec *executionContext) marshalNBridgeEffect2ᚖcapstoneᚋbiᚑapiᚋintern
 		return graphql.Null
 	}
 	return ec._BridgeEffect(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNCompanion2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCompanionᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Companion) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNCompanion2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCompanion(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNCompanion2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCompanion(ctx context.Context, sel ast.SelectionSet, v *model.Companion) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._Companion(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNCountryStat2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCountryStatᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CountryStat) graphql.Marshaler {
@@ -8790,6 +10045,22 @@ func (ec *executionContext) marshalN__TypeKind2string(ctx context.Context, sel a
 		}
 	}
 	return res
+}
+
+func (ec *executionContext) unmarshalOBasketSort2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBasketSort(ctx context.Context, v any) (*model.BasketSort, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.BasketSort)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOBasketSort2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBasketSort(ctx context.Context, sel ast.SelectionSet, v *model.BasketSort) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
 }
 
 func (ec *executionContext) unmarshalOBoolean2bool(ctx context.Context, v any) (bool, error) {

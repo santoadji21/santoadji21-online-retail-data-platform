@@ -131,6 +131,10 @@ type Query {
   rfmSnapshots: [SnapshotInfo!]!
   "Matriks transisi segmen RFM antara dua potret yang ada (from <= to); selain itu BAD_USER_INPUT."
   segmentTransitions(from: Date!, to: Date!): SegmentTransitions!
+  "Pasangan produk yang dibeli bersama (300 produk teratas) pada minggu retail yang beririsan dengan filter.from/to. filter.countries diabaikan. limit 1..100, minPairOrders >= 1."
+  basketPairs(filter: SalesFilter, sort: BasketSort = LIFT, minPairOrders: Int = 30, limit: Int = 20): BasketSummary!
+  "Produk yang paling sering dibeli bersama stockCode; confidence = P(companion | produk). Kode tak dikenal atau di luar 300 teratas -> daftar kosong. limit 1..100."
+  productCompanions(stockCode: String!, filter: SalesFilter, limit: Int = 5): [Companion!]!
 }
 
 type ForecastPoint {
@@ -191,4 +195,40 @@ type SnapshotInfo {
   snapshotDate: Date!
   retailYear: Int!
   retailQuarter: Int!
+}
+
+enum BasketSort {
+  LIFT
+  PAIR_ORDERS
+  CONFIDENCE
+}
+
+type BasketPair {
+  productA: String!
+  nameA: String!
+  productB: String!
+  nameB: String!
+  pairOrders: Int!
+  "pairOrders / totalOrders x 100"
+  supportPct: Float!
+  confidenceAB: Float!
+  confidenceBA: Float!
+  lift: Float!
+}
+
+type BasketSummary {
+  "Batas minggu retail yang dipakai (min week_start, maks week_end); bila tidak ada minggu terpilih, jatuh ke filter.from/to atau batas data."
+  appliedFrom: Date!
+  appliedTo: Date!
+  "Jumlah invoice pada minggu terpilih (N)."
+  totalOrders: Int!
+  pairs: [BasketPair!]!
+}
+
+type Companion {
+  stockCode: String!
+  name: String!
+  pairOrders: Int!
+  confidence: Float!
+  lift: Float!
 }

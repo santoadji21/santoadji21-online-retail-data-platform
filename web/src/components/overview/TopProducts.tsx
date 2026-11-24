@@ -1,6 +1,11 @@
-import { Box, Flex, Text } from '@chakra-ui/react'
+import { Box, chakra, Flex, Text } from '@chakra-ui/react'
+import { useState } from 'react'
+import { useProductCompanionsQuery } from '../../gql/hooks'
+import type { DateFilter } from '../../gql/analytics'
+import { ratioPct } from '../../lib/basket'
+import { formatDecimal } from '../../lib/format'
 import { formatCompactDecimal } from '../../lib/format'
-import { useT } from '../../i18n'
+import { useLocale, useT } from '../../i18n'
 import { titleCase } from '../../lib/titleCase'
 import { colorVar } from '../../lib/tokenVar'
 import type { ProductRow } from './overviewTypes'
@@ -25,8 +30,39 @@ export function summarizeProducts(rows: readonly ProductRow[]): { totalText: str
   return { totalText: formatCompactDecimal(centsToDecimal(total), { prefix: '£' }), count: shown.length }
 }
 
-export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {
+const COMPANION_LIMIT = 5
+
+/** "Sering dibeli bersama": 5 pendamping teratas produk, memakai filter tanggal Overview (negara diabaikan API). */
+function Companions({ stockCode, filter }: { stockCode: string; filter: DateFilter }) {
   const t = useT()
+  const lang = useLocale()
+  const q = useProductCompanionsQuery({ stockCode, filter, limit: COMPANION_LIMIT })
+  const list = q.data?.productCompanions
+  return (
+    <Box data-testid="companions" id={`companions-${stockCode}`} px="3" py="2" bg="bg.subtle" borderRadius="chip" mt="1">
+      <Text fontSize="xs" fontWeight="semibold" color="fg.muted" mb="1">{t('products.together')}</Text>
+      {q.isPending && <Text role="status" fontSize="xs" color="fg.muted">{t('common.loading')}</Text>}
+      {q.error && <Text role="alert" fontSize="xs" color="delta.down.fg">{t('common.errorTitle')}</Text>}
+      {list && list.length === 0 && <Text data-testid="companions-empty" fontSize="xs" color="fg.muted">{t('products.togetherEmpty')}</Text>}
+      {list && list.length > 0 && (
+        <Flex as="ul" role="list" direction="column" gap="1" listStyleType="none" p="0" m="0">
+          {list.map((c) => (
+            <Flex as="li" key={c.stockCode} data-companion={c.stockCode} justify="space-between" gap="3" fontSize="xs" minW="0">
+              <Text title={c.name} truncate color="fg.default" fontWeight="medium">{titleCase(c.name)}</Text>
+              <Text color="fg.muted" flexShrink={0} style={{ fontVariantNumeric: 'tabular-nums' }}>
+                {t('products.togetherItem', { orders: formatDecimal(String(c.pairOrders), { decimals: 0, lang }), pct: ratioPct(c.confidence, lang) })}
+              </Text>
+            </Flex>
+          ))}
+        </Flex>
+      )}
+    </Box>
+  )
+}
+
+export function TopProducts({ rows, filter = {} }: { rows: readonly ProductRow[]; filter?: DateFilter }) {
+  const t = useT()
+  const [open, setOpen] = useState<string | null>(null)
   if (rows.length === 0) {
     return (
       <Flex align="center" justify="center" minH="120px" color="fg.muted" fontSize="sm">
@@ -44,12 +80,23 @@ export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {
         {shown.map((p, i) => {
           const rank = i + 1
           const m = METAL[rank]
+          const expanded = open === p.stockCode
           return (
-            <Flex
-              key={p.stockCode}
+            <Flex key={p.stockCode} direction="column" flex="1">
+            <chakra.button
+              display="flex"
+              type="button"
+              aria-expanded={expanded}
+              aria-controls={expanded ? `companions-${p.stockCode}` : undefined}
+              aria-label={t('products.togetherToggle', { name: titleCase(p.description) })}
+              onClick={() => setOpen(expanded ? null : p.stockCode)}
+              cursor="pointer"
+              textAlign="left"
+              w="full"
+              _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '1px' }}
               data-prow={rank}
               data-medal={m}
-              align="center"
+              alignItems="center"
               gap="3"
               flex="1"
               minH="14"
@@ -91,6 +138,8 @@ export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {
                 <Box data-bar h="100%" borderRadius="pill" bg="accent.solid" style={{ width: `${barPct(toCents(p.revenue), top1)}%` }} />
               </Box>
               <Text w="60px" textAlign="right" fontSize="sm" fontWeight="bold" color="accent.fg" flexShrink={0} style={{ fontVariantNumeric: 'tabular-nums' }}>{formatCompactDecimal(p.revenue, { prefix: '£' })}</Text>
+            </chakra.button>
+            {expanded && <Companions stockCode={p.stockCode} filter={filter} />}
             </Flex>
           )
         })}

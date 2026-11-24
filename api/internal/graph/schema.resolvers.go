@@ -105,6 +105,48 @@ func (r *queryResolver) SegmentTransitions(ctx context.Context, from time.Time, 
 	})
 }
 
+// BasketPairs is the resolver for the basketPairs field.
+func (r *queryResolver) BasketPairs(ctx context.Context, filter *model.SalesFilter, sort *model.BasketSort, minPairOrders *int, limit *int) (*model.BasketSummary, error) {
+	srt, minPO, lim := model.BasketSortLift, store.DefaultMinPairOrders, store.DefaultBasketLimit
+	if sort != nil {
+		srt = *sort
+	}
+	if minPairOrders != nil {
+		minPO = *minPairOrders
+	}
+	if limit != nil {
+		lim = *limit
+	}
+	if err := store.ValidateBasketArgs(lim, minPO); err != nil {
+		return nil, err
+	}
+	if err := store.ValidateBasketFilter(filter); err != nil {
+		return nil, err
+	}
+	st := &store.Store{Pool: r.Pool}
+	return r.Cache.BasketPairs(ctx, filter, srt, minPO, lim, func() (*model.BasketSummary, error) {
+		return st.BasketPairs(ctx, filter, srt, minPO, lim)
+	})
+}
+
+// ProductCompanions is the resolver for the productCompanions field.
+func (r *queryResolver) ProductCompanions(ctx context.Context, stockCode string, filter *model.SalesFilter, limit *int) ([]*model.Companion, error) {
+	lim := store.DefaultCompanionLimit
+	if limit != nil {
+		lim = *limit
+	}
+	if err := store.ValidateBasketArgs(lim, 1); err != nil {
+		return nil, err
+	}
+	if err := store.ValidateBasketFilter(filter); err != nil {
+		return nil, err
+	}
+	st := &store.Store{Pool: r.Pool}
+	return r.Cache.ProductCompanions(ctx, stockCode, filter, lim, func() ([]*model.Companion, error) {
+		return st.ProductCompanions(ctx, stockCode, filter, lim)
+	})
+}
+
 // Query returns generated.QueryResolver implementation.
 func (r *Resolver) Query() generated.QueryResolver { return &queryResolver{r} }
 

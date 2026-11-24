@@ -1,9 +1,15 @@
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '../components/ErrorBoundary'
-import { Insight } from '../pages/Insight'
+import { Analytics } from '../pages/Analytics'
 import { Overview } from '../pages/Overview'
 import { PipelineDq } from '../pages/PipelineDq'
 import { Layout } from './Layout'
+
+/** Tautan lama /insight dialihkan ke /analytics dengan query string dan hash dipertahankan. */
+function InsightRedirect() {
+  const { search, hash } = useLocation()
+  return <Navigate to={{ pathname: '/analytics', search, hash }} replace />
+}
 
 export function App() {
   return (
@@ -11,7 +17,8 @@ export function App() {
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Overview />} />
-          <Route path="insight" element={<Insight />} />
+          <Route path="analytics" element={<Analytics />} />
+          <Route path="insight" element={<InsightRedirect />} />
           <Route path="pipeline" element={<PipelineDq />} />
         </Route>
       </Routes>

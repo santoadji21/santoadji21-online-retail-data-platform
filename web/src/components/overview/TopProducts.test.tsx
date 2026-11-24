@@ -1,11 +1,12 @@
-import { cleanup } from '@testing-library/react'
-import { afterEach, describe, expect, it } from 'vitest'
+import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { colorVar } from '../../lib/tokenVar'
-import { renderWithProviders } from '../../test/helpers'
+import { mockGraphql, renderWithProviders } from '../../test/helpers'
 import { summarizeProducts, TopProducts } from './TopProducts'
 import type { ProductRow } from './overviewTypes'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
 const prod = (n: number, revenue: string, over: Partial<ProductRow> = {}): ProductRow => ({
   stockCode: `C${n}`, description: `PRODUCT NUMBER ${n}`, units: 100, revenue, sharePct: 1.25, ...over,
@@ -82,5 +83,54 @@ describe('TopProducts', () => {
     expect(kids).toHaveLength(4)
     expect(getComputedStyle(kids[2]).width).toBe('70px')
     expect(getComputedStyle(kids[3]).width).toBe('60px')
+  })
+})
+
+const COMPANIONS = [
+  { stockCode: 'Z1', name: 'GREEN TEACUP', pairOrders: 1234, confidence: 0.4231, lift: 9.1 },
+  { stockCode: 'Z2', name: 'RED TEACUP', pairOrders: 80, confidence: 0.1, lift: 2 },
+]
+const bodies = (fn: ReturnType<typeof mockGraphql>) => fn.mock.calls.map((c) => JSON.parse((c[1] as { body: string }).body) as { query: string; variables: Record<string, unknown> })
+
+describe('TopProducts: sering dibeli bersama', () => {
+  it('baris adalah tombol asli dengan aria-expanded dan kursor pointer', () => {
+    const { container } = renderWithProviders(<TopProducts rows={eight()} />)
+    const row = container.querySelector('[data-prow="1"]') as HTMLElement
+    expect(row.tagName).toBe('BUTTON')
+    expect(row).toHaveAttribute('aria-expanded', 'false')
+    expect(getComputedStyle(row).cursor).toBe('pointer')
+  })
+  it('klik membuka pendamping (nama, pesanan, confidence) memakai filter tanggal; satu produk sekaligus', async () => {
+    const fn = mockGraphql(() => ({ productCompanions: COMPANIONS }))
+    const { container } = renderWithProviders(<TopProducts rows={eight()} filter={{ from: '2011-01-01', to: '2011-03-31' }} />)
+    const r1 = container.querySelector('[data-prow="1"]') as HTMLElement
+    await userEvent.click(r1)
+    expect(r1).toHaveAttribute('aria-expanded', 'true')
+    const panel = await screen.findByTestId('companions')
+    const li = await within(panel).findByText('Green Teacup')
+    expect(li.closest('li')).toHaveTextContent('1.234 pesanan bersama, confidence 42,3%')
+    expect(within(panel).getAllByRole('listitem')).toHaveLength(2)
+    expect(panel).toHaveTextContent('Sering dibeli bersama')
+    expect(bodies(fn)[0].variables).toEqual({ stockCode: 'C1', filter: { from: '2011-01-01', to: '2011-03-31' }, limit: 5 })
+    const r2 = container.querySelector('[data-prow="2"]') as HTMLElement
+    await userEvent.click(r2)
+    expect(r1).toHaveAttribute('aria-expanded', 'false')
+    expect(r2).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.getAllByTestId('companions')).toHaveLength(1)
+    await userEvent.click(r2)
+    await waitFor(() => expect(screen.queryByTestId('companions')).toBeNull())
+  })
+  it('kosong -> pesan belum cukup pembelian bersama', async () => {
+    mockGraphql(() => ({ productCompanions: [] }))
+    const { container } = renderWithProviders(<TopProducts rows={eight()} />)
+    await userEvent.click(container.querySelector('[data-prow="1"]') as HTMLElement)
+    expect(await screen.findByTestId('companions-empty')).toHaveTextContent('Belum cukup pembelian bersama')
+  })
+  it('bahasa Inggris', async () => {
+    mockGraphql(() => ({ productCompanions: COMPANIONS }))
+    const { container } = renderWithProviders(<TopProducts rows={eight()} />, 'en')
+    await userEvent.click(container.querySelector('[data-prow="1"]') as HTMLElement)
+    expect(await screen.findByText('Often bought together')).toBeInTheDocument()
+    expect(await screen.findByText(/1,234 orders together, confidence 42\.3%/)).toBeInTheDocument()
   })
 })

@@ -1,12 +1,12 @@
 import { Box, chakra, Flex, Text } from '@chakra-ui/react'
 import { useMemo, useState } from 'react'
 import { useRfmSnapshotsQuery, useSegmentTransitionsQuery } from '../../gql/hooks'
-import type { SegmentTransitions, SnapshotInfo } from '../../gql/insight'
+import type { SegmentTransitions, SnapshotInfo } from '../../gql/analytics'
 import { useT, type TFunction } from '../../i18n'
 import { formatDecimal } from '../../lib/format'
 import { pct1 } from '../../lib/money'
 import { segmentLabel } from '../../lib/rfm'
-import { InsightCard } from './InsightCard'
+import { AnalyticsCard } from './AnalyticsCard'
 
 export const NEW_ENTRANT = 'NEW_ENTRANT'
 
@@ -22,10 +22,10 @@ export function intensityStep(count: number, rowTotal: number): 0 | 1 | 2 | 3 | 
 
 const num = (n: number) => formatDecimal(String(n), { decimals: 0 })
 
-export const snapshotLabel = (t: TFunction, s: SnapshotInfo) => t('insight.mx.snapshotOption', { year: s.retailYear, q: s.retailQuarter, date: s.snapshotDate })
+export const snapshotLabel = (t: TFunction, s: SnapshotInfo) => t('analytics.mx.snapshotOption', { year: s.retailYear, q: s.retailQuarter, date: s.snapshotDate })
 
 function stateLabel(t: TFunction, name: string) {
-  return name === NEW_ENTRANT ? t('insight.mx.notYet') : segmentLabel(t, name)
+  return name === NEW_ENTRANT ? t('analytics.mx.notYet') : segmentLabel(t, name)
 }
 
 export function TransitionMatrix({ data }: { data: SegmentTransitions }) {
@@ -41,15 +41,15 @@ export function TransitionMatrix({ data }: { data: SegmentTransitions }) {
   const th = { px: '2', py: '2', textAlign: 'right' as const, fontWeight: 'semibold', fontSize: 'xs', color: 'fg.muted' }
 
   return (
-    <Box overflowX="auto" data-testid="matrix-scroll" tabIndex={0} role="region" aria-label={t('insight.mx.table')} borderRadius="chip" _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '2px' }}>
+    <Box overflowX="auto" data-testid="matrix-scroll" tabIndex={0} role="region" aria-label={t('analytics.mx.table')} borderRadius="chip" _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '2px' }}>
       <chakra.table w="100%" minW="560px" fontSize="sm" css={{ borderCollapse: 'separate', borderSpacing: '3px' }}>
         <thead>
           <tr>
-            <chakra.th {...th} textAlign="left">{t('insight.mx.rowHead')}</chakra.th>
+            <chakra.th {...th} textAlign="left">{t('analytics.mx.rowHead')}</chakra.th>
             {cols.map((c) => (
               <chakra.th key={c} scope="col" {...th}>{stateLabel(t, c)}</chakra.th>
             ))}
-            <chakra.th scope="col" {...th}>{t('insight.mx.total')}</chakra.th>
+            <chakra.th scope="col" {...th}>{t('analytics.mx.total')}</chakra.th>
           </tr>
         </thead>
         <tbody>
@@ -67,7 +67,7 @@ export function TransitionMatrix({ data }: { data: SegmentTransitions }) {
                       key={c}
                       data-cell={`${r}|${c}`}
                       data-step={step}
-                      aria-label={t('insight.mx.cell', { from: stateLabel(t, r), to: stateLabel(t, c), n: num(n), pct: pct1(share) })}
+                      aria-label={t('analytics.mx.cell', { from: stateLabel(t, r), to: stateLabel(t, c), n: num(n), pct: pct1(share) })}
                       px="2"
                       py="2"
                       textAlign="right"
@@ -88,7 +88,7 @@ export function TransitionMatrix({ data }: { data: SegmentTransitions }) {
         </tbody>
         <tfoot>
           <tr>
-            <chakra.th scope="row" px="2" py="2" textAlign="left" fontWeight="semibold" fontSize="sm" color="fg.default">{t('insight.mx.total')}</chakra.th>
+            <chakra.th scope="row" px="2" py="2" textAlign="left" fontWeight="semibold" fontSize="sm" color="fg.default">{t('analytics.mx.total')}</chakra.th>
             {cols.map((c) => (
               <chakra.td key={c} data-col-total={c} px="2" py="2" textAlign="right" fontWeight="semibold" color="fg.default" style={{ fontVariantNumeric: 'tabular-nums' }}>{num(colTotal(c))}</chakra.td>
             ))}
@@ -149,27 +149,27 @@ export function TransitionCard() {
   const tooFew = !snaps.isPending && !snaps.error && sorted.length < 2
 
   return (
-    <InsightCard
-      testId="insight-transitions"
-      title={t('insight.mx.title')}
-      sub={t('insight.mx.sub')}
+    <AnalyticsCard
+      testId="analytics-transitions"
+      title={t('analytics.mx.title')}
+      sub={t('analytics.mx.sub')}
       isLoading={snaps.isPending}
       error={snaps.error}
       onRetry={() => void snaps.refetch()}
       isNull={false}
     >
       {tooFew ? (
-        <Text data-testid="insight-transitions-empty" color="fg.muted" py="6">{t('insight.mx.needTwo')}</Text>
+        <Text data-testid="analytics-transitions-empty" color="fg.muted" py="6">{t('analytics.mx.needTwo')}</Text>
       ) : (
         <>
           <Flex gap="4" wrap="wrap">
-            <SnapshotSelect testId="snapshot-from" label={t('insight.mx.from')} value={from ?? ''} onChange={setPickFrom} snapshots={sorted} />
-            <SnapshotSelect testId="snapshot-to" label={t('insight.mx.to')} value={to ?? ''} onChange={setPickTo} snapshots={sorted} />
+            <SnapshotSelect testId="snapshot-from" label={t('analytics.mx.from')} value={from ?? ''} onChange={setPickFrom} snapshots={sorted} />
+            <SnapshotSelect testId="snapshot-to" label={t('analytics.mx.to')} value={to ?? ''} onChange={setPickTo} snapshots={sorted} />
           </Flex>
           {!valid ? (
-            <Text role="alert" color="fg.muted" py="4">{t('insight.mx.sameSnapshot')}</Text>
+            <Text role="alert" color="fg.muted" py="4">{t('analytics.mx.sameSnapshot')}</Text>
           ) : q.isPending ? (
-            <Text role="status" color="fg.muted" py="4">{t('insight.loading')}</Text>
+            <Text role="status" color="fg.muted" py="4">{t('analytics.loading')}</Text>
           ) : q.error ? (
             <Flex align="center" gap="3" role="alert" py="4">
               <Text color="fg.default">{t('common.errorTitle')}</Text>
@@ -178,10 +178,10 @@ export function TransitionCard() {
           ) : data && data.flows.length > 0 ? (
             <TransitionMatrix data={data} />
           ) : (
-            <Text data-testid="insight-transitions-empty" color="fg.muted" py="4">{t('insight.mx.noFlows')}</Text>
+            <Text data-testid="analytics-transitions-empty" color="fg.muted" py="4">{t('analytics.mx.noFlows')}</Text>
           )}
         </>
       )}
-    </InsightCard>
+    </AnalyticsCard>
   )
 }

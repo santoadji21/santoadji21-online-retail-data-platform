@@ -80,6 +80,12 @@ func NewSchema(r *Resolver) graphql.ExecutableSchema {
 	cfg.Complexity.Query.YearForecast = func(child int) int { return ExpensiveFieldCost + child }
 	cfg.Complexity.Query.GrowthBridge = func(child int) int { return ExpensiveFieldCost + child }
 	cfg.Complexity.Query.SegmentTransitions = func(child int, _ time.Time, _ time.Time) int { return ExpensiveFieldCost + child }
+	cfg.Complexity.Query.BasketPairs = func(child int, _ *model.SalesFilter, _ *model.BasketSort, _ *int, _ *int) int {
+		return ExpensiveFieldCost + child
+	}
+	cfg.Complexity.Query.ProductCompanions = func(child int, _ string, _ *model.SalesFilter, _ *int) int {
+		return ExpensiveFieldCost + child
+	}
 	cfg.Complexity.Query.RfmSnapshots = func(child int) int { return OpsFieldCost + child }
 	cfg.Complexity.Query.PipelineRuns = func(child int, _ *int) int { return OpsFieldCost + child }
 	cfg.Complexity.Query.DataQuality = func(child int, _ *string) int { return OpsFieldCost + child }

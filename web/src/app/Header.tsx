@@ -12,7 +12,7 @@ import { useColorModeStore } from '../state/colorMode'
 // Hanya halaman yang sudah ada; halaman irisan berikutnya menyusul.
 const NAV_ITEMS: { to: string; label: MessageKey; end: boolean }[] = [
   { to: '/', label: 'layout.navOverview', end: true },
-  { to: '/insight', label: 'layout.navInsight', end: false },
+  { to: '/analytics', label: 'layout.navAnalytics', end: false },
   { to: '/pipeline', label: 'layout.navPipeline', end: false },
 ]
 

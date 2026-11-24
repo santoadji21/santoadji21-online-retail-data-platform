@@ -45,11 +45,11 @@ describe('Header', () => {
     mount()
     expect(screen.getByText('Retail BI')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Navigasi utama' })
-    expect(Array.from(nav.querySelectorAll('a')).map((a) => a.textContent)).toEqual(['Overview', 'Insight', 'Pipeline & DQ'])
+    expect(Array.from(nav.querySelectorAll('a')).map((a) => a.textContent)).toEqual(['Overview', 'Analytics', 'Pipeline & DQ'])
     act(() => useFiltersStore.getState().set({ grain: 'QUARTER', countries: ['EIRE'] }))
     expect(screen.getByRole('link', { name: 'Pipeline & DQ' })).toHaveAttribute('href', '/pipeline?grain=QUARTER&country=EIRE')
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/?grain=QUARTER&country=EIRE')
-    expect(screen.getByRole('link', { name: 'Insight' })).toHaveAttribute('href', '/insight?grain=QUARTER&country=EIRE')
+    expect(screen.getByRole('link', { name: 'Analytics' })).toHaveAttribute('href', '/analytics?grain=QUARTER&country=EIRE')
   })
 
   it('menampilkan rentang data dan badge parsial dari props; tanpa props tidak mengarang angka', () => {

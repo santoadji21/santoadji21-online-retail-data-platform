@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { GrowthBridge, YearForecast } from '../gql/insight'
-import { bridgeAxisMin, buildBridgeOption, buildForecastOption, INSIGHT_COLOR_TOKENS, insightPaletteFromColors, signedMoney, signedPct } from './insightChart'
+import type { GrowthBridge, YearForecast } from '../gql/analytics'
+import { bridgeAxisMin, buildBridgeOption, buildForecastOption, INSIGHT_COLOR_TOKENS, insightPaletteFromColors, signedMoney, signedPct } from './analyticsChart'
 import { componentsUsedBy, ECHARTS_USED } from './echartsRegistry'
 
 const palette = insightPaletteFromColors(Object.fromEntries(Object.values(INSIGHT_COLOR_TOKENS).map((t) => [t, `c:${t}`])))

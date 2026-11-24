@@ -32,11 +32,11 @@ describe('shell', () => {
     vi.unstubAllGlobals()
   })
 
-  it('menampilkan navigasi Overview, Insight, dan Pipeline & DQ di landmark nav', () => {
+  it('menampilkan navigasi Overview, Analytics, dan Pipeline & DQ di landmark nav', () => {
     mount()
     const nav = screen.getByRole('navigation', { name: 'Navigasi utama' })
     const links = Array.from(nav.querySelectorAll('a')).map((a) => a.textContent)
-    expect(links).toEqual(['Overview', 'Insight', 'Pipeline & DQ'])
+    expect(links).toEqual(['Overview', 'Analytics', 'Pipeline & DQ'])
   })
 
   it('tautan aktif memakai aria-current="page"', async () => {

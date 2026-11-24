@@ -15,8 +15,8 @@ interface Props {
   children: ReactNode
 }
 
-/** Kartu Insight: judul + subjudul, lalu status memuat/galat/kosong yang seragam. */
-export function InsightCard({ testId, title, sub, isLoading, error, onRetry, isNull, children }: Props) {
+/** Kartu Analytics: judul + subjudul, lalu status memuat/galat/kosong yang seragam. */
+export function AnalyticsCard({ testId, title, sub, isLoading, error, onRetry, isNull, children }: Props) {
   const t = useT()
   return (
     <Flex as="section" data-testid={testId} aria-label={title} direction="column" gap="3" p="5" bg="bg.panel" borderRadius="card" boxShadow="card" minW="0">
@@ -25,7 +25,7 @@ export function InsightCard({ testId, title, sub, isLoading, error, onRetry, isN
         {sub && <Text fontSize="13px" color="fg.muted">{sub}</Text>}
       </Box>
       <QueryState isLoading={isLoading} error={error} isEmpty={false} onRetry={onRetry}>
-        {isNull ? <Text data-testid={`${testId}-empty`} color="fg.muted" py="6">{t('insight.notEnough')}</Text> : children}
+        {isNull ? <Text data-testid={`${testId}-empty`} color="fg.muted" py="6">{t('analytics.notEnough')}</Text> : children}
       </QueryState>
     </Flex>
   )

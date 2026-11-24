@@ -18,7 +18,7 @@ import {
   type SalesTrendQueryVariables,
   type TopProductsQueryVariables,
 } from './generated'
-import { GrowthBridgeDocument, RfmSnapshotsDocument, SegmentTransitionsDocument, YearForecastDocument } from './insight'
+import { BasketPairsDocument, GrowthBridgeDocument, ProductCompanionsDocument, RfmSnapshotsDocument, SegmentTransitionsDocument, YearForecastDocument, type BasketSort, type DateFilter } from './analytics'
 
 export const useKpisQuery = (variables: KpisQueryVariables = {}) =>
   useQuery({
@@ -108,4 +108,18 @@ export const useForecastBasisQuery = (from: string | null, to: string | null) =>
     enabled: Boolean(from && to),
     queryFn: ({ signal }) =>
       graphqlClient.request({ document: SalesTrendDocument, variables: { filter: { from: from!, to: to! }, grain: 'WEEK_RETAIL', compareLastYear: true }, signal }),
+  })
+
+export const useBasketPairsQuery = (variables: { filter?: DateFilter; sort: BasketSort; minPairOrders: number; limit: number }) =>
+  useQuery({
+    queryKey: ['BasketPairs', variables],
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => graphqlClient.request({ document: BasketPairsDocument, variables, signal }),
+  })
+
+export const useProductCompanionsQuery = (variables: { stockCode: string; filter?: DateFilter; limit: number }, enabled = true) =>
+  useQuery({
+    queryKey: ['ProductCompanions', variables],
+    enabled,
+    queryFn: ({ signal }) => graphqlClient.request({ document: ProductCompanionsDocument, variables, signal }),
   })

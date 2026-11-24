@@ -10,12 +10,42 @@ import (
 	"time"
 )
 
+type BasketPair struct {
+	ProductA   string `json:"productA"`
+	NameA      string `json:"nameA"`
+	ProductB   string `json:"productB"`
+	NameB      string `json:"nameB"`
+	PairOrders int    `json:"pairOrders"`
+	// pairOrders / totalOrders x 100
+	SupportPct   float64 `json:"supportPct"`
+	ConfidenceAb float64 `json:"confidenceAB"`
+	ConfidenceBa float64 `json:"confidenceBA"`
+	Lift         float64 `json:"lift"`
+}
+
+type BasketSummary struct {
+	// Batas minggu retail yang dipakai (min week_start, maks week_end); bila tidak ada minggu terpilih, jatuh ke filter.from/to atau batas data.
+	AppliedFrom time.Time `json:"appliedFrom"`
+	AppliedTo   time.Time `json:"appliedTo"`
+	// Jumlah invoice pada minggu terpilih (N).
+	TotalOrders int           `json:"totalOrders"`
+	Pairs       []*BasketPair `json:"pairs"`
+}
+
 type BridgeEffect struct {
 	// customers | frequency | unitsPerOrder | pricePerUnit
 	Key    string `json:"key"`
 	Amount string `json:"amount"`
 	// amount / revenueFrom x 100
 	Pct float64 `json:"pct"`
+}
+
+type Companion struct {
+	StockCode  string  `json:"stockCode"`
+	Name       string  `json:"name"`
+	PairOrders int     `json:"pairOrders"`
+	Confidence float64 `json:"confidence"`
+	Lift       float64 `json:"lift"`
 }
 
 type CountryStat struct {
@@ -170,6 +200,63 @@ type YearForecast struct {
 	Low            string           `json:"low"`
 	High           string           `json:"high"`
 	Points         []*ForecastPoint `json:"points"`
+}
+
+type BasketSort string
+
+const (
+	BasketSortLift       BasketSort = "LIFT"
+	BasketSortPairOrders BasketSort = "PAIR_ORDERS"
+	BasketSortConfidence BasketSort = "CONFIDENCE"
+)
+
+var AllBasketSort = []BasketSort{
+	BasketSortLift,
+	BasketSortPairOrders,
+	BasketSortConfidence,
+}
+
+func (e BasketSort) IsValid() bool {
+	switch e {
+	case BasketSortLift, BasketSortPairOrders, BasketSortConfidence:
+		return true
+	}
+	return false
+}
+
+func (e BasketSort) String() string {
+	return string(e)
+}
+
+func (e *BasketSort) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = BasketSort(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid BasketSort", str)
+	}
+	return nil
+}
+
+func (e BasketSort) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *BasketSort) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e BasketSort) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
 }
 
 type TimeGrain string

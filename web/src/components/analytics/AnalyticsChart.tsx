@@ -14,7 +14,7 @@ type Loader = () => Promise<{ default: ComponentType<CanvasProps> }>
 const defaultLoader: Loader = () => import('../TrendChartCanvas')
 
 /** Kanvas ECharts malas-muat dengan skeleton dan pembatas galat (Coba lagi memuat ulang chunk). */
-export function InsightChart({ option, ariaLabel, height = 320, loader = defaultLoader }: CanvasProps & { loader?: Loader }) {
+export function AnalyticsChart({ option, ariaLabel, height = 320, loader = defaultLoader }: CanvasProps & { loader?: Loader }) {
   const t = useT()
   const [attempt, setAttempt] = useState(0)
   // eslint-disable-next-line react-hooks/exhaustive-deps

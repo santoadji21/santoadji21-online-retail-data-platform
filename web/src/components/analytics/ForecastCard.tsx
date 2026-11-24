@@ -3,10 +3,10 @@ import { useMemo } from 'react'
 import { useForecastBasisQuery, useYearForecastQuery } from '../../gql/hooks'
 import { useLocale, useT } from '../../i18n'
 import { formatDecimal } from '../../lib/format'
-import { buildForecastOption, INSIGHT_COLOR_TOKENS, insightPaletteFromColors, signedPct } from '../../lib/insightChart'
+import { buildForecastOption, INSIGHT_COLOR_TOKENS, insightPaletteFromColors, signedPct } from '../../lib/analyticsChart'
 import { useChartColors } from '../../lib/useChartColors'
-import { InsightCard } from './InsightCard'
-import { InsightChart } from './InsightChart'
+import { AnalyticsCard } from './AnalyticsCard'
+import { AnalyticsChart } from './AnalyticsChart'
 
 const TOKENS = Object.values(INSIGHT_COLOR_TOKENS)
 
@@ -49,10 +49,10 @@ export function ForecastCard() {
   const money = (v: string) => formatDecimal(v, { prefix: '£', decimals: 0 })
 
   return (
-    <InsightCard
-      testId="insight-forecast"
-      title={t('insight.fc.title')}
-      sub={f ? t('insight.fc.sub', { year: f.year, basis: f.basisYear }) : undefined}
+    <AnalyticsCard
+      testId="analytics-forecast"
+      title={t('analytics.fc.title')}
+      sub={f ? t('analytics.fc.sub', { year: f.year, basis: f.basisYear }) : undefined}
       isLoading={q.isPending}
       error={q.error}
       onRetry={() => void q.refetch()}
@@ -61,17 +61,17 @@ export function ForecastCard() {
       {f && option && (
         <>
           <Text data-testid="forecast-estimate-label" alignSelf="flex-start" px="3" py="1" borderRadius="pill" bg="accent.subtle" color="accent.fg" fontSize="xs" fontWeight="semibold">
-            {t('insight.fc.estimateLabel')}
+            {t('analytics.fc.estimateLabel')}
           </Text>
           <Flex gap="6" wrap="wrap">
-            <Stat testId="forecast-actual" label={t('insight.fc.actualToDate', { n: f.weeksObserved })} value={money(f.actualToDate)} />
-            <Stat testId="forecast-projected" label={t('insight.fc.projectedTotal')} value={money(f.projectedTotal)} />
-            <Stat testId="forecast-range" label={t('insight.fc.range')} value={`${money(f.low)} – ${money(f.high)}`} />
-            <Stat testId="forecast-growth" label={t('insight.fc.growth', { basis: f.basisYear })} value={signedPct((f.growthRatio - 1) * 100, lang)} />
+            <Stat testId="forecast-actual" label={t('analytics.fc.actualToDate', { n: f.weeksObserved })} value={money(f.actualToDate)} />
+            <Stat testId="forecast-projected" label={t('analytics.fc.projectedTotal')} value={money(f.projectedTotal)} />
+            <Stat testId="forecast-range" label={t('analytics.fc.range')} value={`${money(f.low)} – ${money(f.high)}`} />
+            <Stat testId="forecast-growth" label={t('analytics.fc.growth', { basis: f.basisYear })} value={signedPct((f.growthRatio - 1) * 100, lang)} />
           </Flex>
-          <InsightChart option={option} ariaLabel={t('insight.fc.chartLabel')} height={320} />
+          <AnalyticsChart option={option} ariaLabel={t('analytics.fc.chartLabel')} height={320} />
         </>
       )}
-    </InsightCard>
+    </AnalyticsCard>
   )
 }

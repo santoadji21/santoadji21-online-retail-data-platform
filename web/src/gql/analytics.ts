@@ -1,4 +1,4 @@
-// Dokumen dan tipe halaman Insight. Ditulis tangan karena skema API untuk query ini dikerjakan
+// Dokumen dan tipe halaman Analytics. Ditulis tangan karena skema API untuk query ini dikerjakan
 // paralel dan codegen membaca skema dari berkas; jika skema sudah memuatnya, pindahkan ke src/graphql/*.graphql.
 import type { TypedDocumentNode } from '@graphql-typed-document-node/core'
 import { parse } from 'graphql'
@@ -82,5 +82,57 @@ query SegmentTransitions($from: Date!, $to: Date!) {
   segmentTransitions(from: $from, to: $to) {
     fromLabel toLabel segments
     flows { from to customers }
+  }
+}`)
+
+export type BasketSort = 'LIFT' | 'PAIR_ORDERS' | 'CONFIDENCE'
+export interface BasketPair {
+  productA: string
+  nameA: string
+  productB: string
+  nameB: string
+  pairOrders: number
+  supportPct: number
+  confidenceAB: number
+  confidenceBA: number
+  lift: number
+}
+export interface BasketSummary {
+  appliedFrom: string
+  appliedTo: string
+  totalOrders: number
+  pairs: BasketPair[]
+}
+export interface Companion {
+  stockCode: string
+  name: string
+  pairOrders: number
+  confidence: number
+  lift: number
+}
+/** Hanya from/to; filter negara diabaikan API untuk query keranjang. */
+export interface DateFilter {
+  from?: string
+  to?: string
+}
+
+export const BasketPairsDocument = doc<
+  { basketPairs: BasketSummary },
+  { filter?: DateFilter; sort: BasketSort; minPairOrders: number; limit: number }
+>(`
+query BasketPairs($filter: SalesFilter, $sort: BasketSort, $minPairOrders: Int, $limit: Int) {
+  basketPairs(filter: $filter, sort: $sort, minPairOrders: $minPairOrders, limit: $limit) {
+    appliedFrom appliedTo totalOrders
+    pairs { productA nameA productB nameB pairOrders supportPct confidenceAB confidenceBA lift }
+  }
+}`)
+
+export const ProductCompanionsDocument = doc<
+  { productCompanions: Companion[] },
+  { stockCode: string; filter?: DateFilter; limit: number }
+>(`
+query ProductCompanions($stockCode: String!, $filter: SalesFilter, $limit: Int) {
+  productCompanions(stockCode: $stockCode, filter: $filter, limit: $limit) {
+    stockCode name pairOrders confidence lift
   }
 }`)

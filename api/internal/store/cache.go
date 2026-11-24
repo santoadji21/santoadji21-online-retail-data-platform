@@ -449,3 +449,56 @@ func (c *Cache) RfmSnapshots(ctx context.Context, load func() ([]*model.Snapshot
 func (c *Cache) SegmentTransitions(ctx context.Context, from, to time.Time, load func() (*model.SegmentTransitions, error)) (*model.SegmentTransitions, error) {
 	return cacheGet(c, ctx, "insight-transitions|"+from.Format("2006-01-02")+"|"+to.Format("2006-01-02"), load, cloneTransitions)
 }
+
+func cloneBasket(b *model.BasketSummary) *model.BasketSummary {
+	if b == nil {
+		return nil
+	}
+	out := *b
+	out.Pairs = make([]*model.BasketPair, len(b.Pairs))
+	for i, p := range b.Pairs {
+		if p == nil {
+			continue
+		}
+		cp := *p
+		out.Pairs[i] = &cp
+	}
+	return &out
+}
+
+func cloneCompanions(cs []*model.Companion) []*model.Companion {
+	if cs == nil {
+		return nil
+	}
+	out := make([]*model.Companion, len(cs))
+	for i, c := range cs {
+		if c == nil {
+			continue
+		}
+		cp := *c
+		out[i] = &cp
+	}
+	return out
+}
+
+// basketFilterKey: hanya from/to yang berpengaruh pada kueri keranjang (negara dan tahun diabaikan).
+func basketFilterKey(f *model.SalesFilter) string {
+	from, to := basketDates(f)
+	ts := func(t *time.Time) string {
+		if t == nil {
+			return "-"
+		}
+		return t.UTC().Format("2006-01-02")
+	}
+	return ts(from) + "|" + ts(to)
+}
+
+func (c *Cache) BasketPairs(ctx context.Context, f *model.SalesFilter, sort model.BasketSort, minPairOrders, limit int, load func() (*model.BasketSummary, error)) (*model.BasketSummary, error) {
+	key := fmt.Sprintf("basket-pairs|%s|%s|%d|%d", basketFilterKey(f), sort, minPairOrders, limit)
+	return cacheGet(c, ctx, key, load, cloneBasket)
+}
+
+func (c *Cache) ProductCompanions(ctx context.Context, stockCode string, f *model.SalesFilter, limit int, load func() ([]*model.Companion, error)) ([]*model.Companion, error) {
+	key := fmt.Sprintf("basket-companions|%q|%s|%d", strings.ToUpper(strings.TrimSpace(stockCode)), basketFilterKey(f), limit)
+	return cacheGet(c, ctx, key, load, cloneCompanions)
+}

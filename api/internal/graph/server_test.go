@@ -508,6 +508,8 @@ func TestAliasedExpensiveFieldsRejected(t *testing.T) {
 		{"yearForecast { year }", 150},
 		{"growthBridge { yearTo }", 150},
 		{"segmentTransitions(from: \"2010-01-30\", to: \"2011-12-09\") { fromLabel }", 150},
+		{"basketPairs { totalOrders }", 150},
+		{"productCompanions(stockCode: \"85123A\") { name }", 150},
 		{"rfmSnapshots { retailYear }", 60},
 		// bobot ops 10 + seleksi 1: 40 alias = 440 > 400
 		{"pipelineRuns(last: 1) { runId }", 40},
@@ -675,5 +677,95 @@ func TestInsightViaGraphQL(t *testing.T) {
 	_, resp = post(t, h, `{ segmentTransitions(from: "x", to: "2011-12-09") { fromLabel } }`, nil)
 	if len(resp.Errors) == 0 {
 		t.Fatal("tanggal tidak valid harus ditolak")
+	}
+}
+
+const basketDoc = `query Basket($f: SalesFilter) {
+  basketPairs(filter: $f, sort: LIFT, minPairOrders: 30, limit: 20) {
+    appliedFrom appliedTo totalOrders
+    pairs { productA nameA productB nameB pairOrders supportPct confidenceAB confidenceBA lift }
+  }
+  productCompanions(stockCode: "85123A", filter: $f, limit: 5) { stockCode name pairOrders confidence lift }
+}`
+
+// Kartu Keranjang + drill-down bersama Insight/Analytics lama tetap muat dalam batas (2 x 50 + 30 field kurang dari 400).
+func TestBasketDocumentWithinComplexity(t *testing.T) {
+	_, resp := post(t, noDBServer(), basketDoc, map[string]any{"f": map[string]any{"from": "2011-01-01"}})
+	for _, e := range resp.Errors {
+		switch e.Extensions["code"] {
+		case "COMPLEXITY_LIMIT_EXCEEDED", "DEPTH_LIMIT_EXCEEDED", "GRAPHQL_PARSE_FAILED", "GRAPHQL_VALIDATION_FAILED":
+			t.Fatalf("dokumen keranjang ditolak batas: %+v", e)
+		}
+	}
+}
+
+// Argumen di luar batas ditolak BAD_USER_INPUT sebelum menyentuh DB.
+func TestBasketBadInputs(t *testing.T) {
+	for _, q := range []string{
+		`{ basketPairs(limit: 0) { totalOrders } }`,
+		`{ basketPairs(limit: 101) { totalOrders } }`,
+		`{ basketPairs(minPairOrders: 0) { totalOrders } }`,
+		`{ basketPairs(filter: {from: "2011-02-01", to: "2011-01-01"}) { totalOrders } }`,
+		`{ productCompanions(stockCode: "X", limit: 0) { name } }`,
+		`{ productCompanions(stockCode: "X", limit: 101) { name } }`,
+	} {
+		_, resp := post(t, noDBServer(), q, nil)
+		if len(resp.Errors) != 1 || resp.Errors[0].Extensions["code"] != "BAD_USER_INPUT" {
+			t.Fatalf("%s: want BAD_USER_INPUT, got %+v", q, resp.Errors)
+		}
+	}
+	_, resp := post(t, noDBServer(), `{ basketPairs(sort: NOPE) { totalOrders } }`, nil)
+	if len(resp.Errors) == 0 {
+		t.Fatal("enum tidak dikenal harus ditolak")
+	}
+}
+
+// Kedua query keranjang lewat server + cache nyata (dua kali, kedua dari cache) terhadap data asli.
+func TestBasketViaGraphQL(t *testing.T) {
+	pool, _ := testdb.Pool(t)
+	cache := store.NewCache(store.PgRunStatus{Pool: pool})
+	h := graph.NewServer(testOpts(), graph.NewSchema(&graph.Resolver{Pool: pool, Cache: cache}), nil)
+	vars := map[string]any{"f": map[string]any{"from": "2011-03-01", "to": "2011-05-31", "countries": []string{"Germany"}}}
+	var first string
+	for i := 0; i < 2; i++ {
+		_, resp := post(t, h, basketDoc, vars)
+		if len(resp.Errors) > 0 {
+			t.Fatalf("galat: %+v", resp.Errors)
+		}
+		var d struct {
+			BasketPairs struct {
+				AppliedFrom, AppliedTo string
+				TotalOrders            int
+				Pairs                  []struct {
+					ProductA, NameA, ProductB, NameB string
+					PairOrders                       int
+					Lift, ConfidenceAB, ConfidenceBA float64
+				}
+			}
+			ProductCompanions []struct{ StockCode string }
+		}
+		if err := json.Unmarshal(resp.Data, &d); err != nil {
+			t.Fatal(err)
+		}
+		if d.BasketPairs.AppliedFrom != "2011-02-27" || d.BasketPairs.AppliedTo != "2011-06-04" || d.BasketPairs.TotalOrders <= 0 ||
+			len(d.BasketPairs.Pairs) == 0 || d.BasketPairs.Pairs[0].NameA == "" || d.BasketPairs.Pairs[0].Lift <= 0 {
+			t.Fatalf("basketPairs %+v", d.BasketPairs)
+		}
+		if first == "" {
+			first = string(resp.Data)
+		} else if first != string(resp.Data) {
+			t.Fatal("hasil cache berbeda")
+		}
+	}
+	// tiruan: filter negara tidak mengubah kunci hasil (negara diabaikan)
+	vars2 := map[string]any{"f": map[string]any{"from": "2011-03-01", "to": "2011-05-31"}}
+	_, resp := post(t, h, basketDoc, vars2)
+	if len(resp.Errors) > 0 || string(resp.Data) != first {
+		t.Fatalf("negara harus diabaikan: %+v", resp.Errors)
+	}
+	// kode tak dikenal -> [] bukan galat
+	_, resp = post(t, h, `{ productCompanions(stockCode: "NOPE-1") { stockCode } }`, nil)
+	if len(resp.Errors) > 0 || !strings.Contains(string(resp.Data), `"productCompanions":[]`) {
+		t.Fatalf("%s %+v", resp.Data, resp.Errors)
 	}
 }
