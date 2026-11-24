@@ -32,9 +32,6 @@ export function CountryList({ rows, selected }: { rows: readonly CountryRow[]; s
             data-country={r.country}
             data-selected={isSel ? 'true' : 'false'}
             aria-current={isSel ? 'true' : undefined}
-            borderLeftWidth="4px"
-            borderLeftStyle="solid"
-            borderLeftColor={isSel ? 'accent.fg' : 'transparent'}
             align="center"
             gap="3"
             p="3"

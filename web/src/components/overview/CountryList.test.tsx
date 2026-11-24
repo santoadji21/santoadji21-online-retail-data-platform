@@ -82,7 +82,7 @@ describe('CountryList', () => {
     expect(flat?.textContent).toBe('0,0%')
     expect(flat?.getAttribute('aria-label')).toBe('tidak berubah dibanding tahun lalu')
   })
-  it('baris terpilih punya penanda non-warna: data-selected, aria-current, border aksen', () => {
+  it('baris terpilih ditandai lewat data-selected dan aria-current, tanpa border aksen', () => {
     const rows = [row('France'), row('Germany')]
     const { container } = renderWithProviders(<CountryList rows={rows} selected={['France']} />)
     const fr = container.querySelector('[data-country="France"]') as HTMLElement
@@ -91,9 +91,8 @@ describe('CountryList', () => {
     expect(fr.getAttribute('aria-current')).toBe('true')
     expect(de.getAttribute('data-selected')).toBe('false')
     expect(de.hasAttribute('aria-current')).toBe(false)
-    expect(getComputedStyle(fr).borderLeftWidth).toBe('4px')
-    expect(getComputedStyle(de).borderLeftColor).toBe('rgba(0, 0, 0, 0)')
-    expect(getComputedStyle(fr).borderLeftColor).not.toBe('rgba(0, 0, 0, 0)')
+    expect(getComputedStyle(fr).borderLeftWidth).not.toBe('4px')
+    expect(getComputedStyle(fr).borderLeftWidth).toBe(getComputedStyle(de).borderLeftWidth)
   })
   it('tanpa pilihan: tidak ada baris yang ditandai terpilih', () => {
     const { container } = renderWithProviders(<CountryList rows={[row('France')]} selected={[]} />)
