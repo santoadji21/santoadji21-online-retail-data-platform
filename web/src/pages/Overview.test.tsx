@@ -131,6 +131,31 @@ describe('Overview', () => {
     expect(node).toBeEmptyDOMElement()
   })
 
+  it('saat idle node status tidak memakai ruang tata letak (overlay, tersembunyi secara visual)', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    await screen.findByTestId('chart')
+    expect(screen.getByTestId('stale-status').style.position).toBe('absolute')
+    expect(screen.queryByTestId('busy-progress')).not.toBeInTheDocument()
+  })
+
+  it('selama basi: teks terlihat di alur, progres overlay absolut', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    await screen.findAllByText('£17,07M')
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    vi.stubGlobal('fetch', vi.fn(async (_u: unknown, init?: { body?: string }) => {
+      await gate
+      return new Response(JSON.stringify({ data: ok(JSON.parse(init?.body ?? '{}')) }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }))
+    act(() => useFiltersStore.getState().set({ grain: 'QUARTER' }))
+    const node = await screen.findByText(/Memuat data untuk filter baru/)
+    expect(node.style.position).not.toBe('absolute')
+    expect(getComputedStyle(screen.getByTestId('busy-progress')).position).toBe('absolute')
+    release()
+  })
+
   it('tren kosong menampilkan pesan kosong', async () => {
     mockGraphql((b) => (b.query.includes('salesTrend') ? { salesTrend: [] } : ok(b)))
     renderWithProviders(<Overview />)

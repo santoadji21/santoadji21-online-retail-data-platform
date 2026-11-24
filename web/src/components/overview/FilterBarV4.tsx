@@ -49,7 +49,7 @@ export function FilterBarV4({ min, max, countryOptions, activeSegments, onToggle
           </Flex>
       <Flex ml="auto" align="center" gap="4" wrap="wrap">
         <Box title={helper}>
-          <Switch.Root size="sm" checked={compareLastYear} onCheckedChange={(e) => set({ compareLastYear: e.checked })}>
+          <Switch.Root size="sm" colorPalette="accent" checked={compareLastYear} onCheckedChange={(e) => set({ compareLastYear: e.checked })}>
             <Switch.HiddenInput aria-description={helper} />
             <Switch.Control />
             <Switch.Label>Bandingkan tahun lalu</Switch.Label>

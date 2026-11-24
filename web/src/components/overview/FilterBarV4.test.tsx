@@ -1,3 +1,4 @@
+import { Box, Switch } from '@chakra-ui/react'
 import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -113,5 +114,19 @@ describe('FilterBarV4', () => {
     fireEvent.change(screen.getByLabelText('Dari tanggal'), { target: { value: '2009-12-01' } })
     expect(useFiltersStore.getState().from).toBeUndefined()
     expect(useFiltersStore.getState().to).toBeUndefined()
+  })
+  it('switch bandingkan tahun lalu memakai palet aksen (bukan palet bawaan hitam)', () => {
+    const { container } = renderWithProviders(
+      <>
+        <FilterBarV4 {...base} />
+        <Switch.Root data-testid="default-switch"><Switch.Control /></Switch.Root>
+        <Box data-testid="accent-ref" colorPalette="accent"><Switch.Root><Switch.Control /></Switch.Root></Box>
+      </>,
+    )
+    const solid = (el: Element | null) => getComputedStyle(el as HTMLElement).getPropertyValue('--chakra-colors-color-palette-solid')
+    const mine = solid(container.querySelector('[data-scope="switch"][data-part="root"]'))
+    expect(mine).not.toBe('')
+    expect(mine).not.toBe(solid(screen.getByTestId('default-switch')))
+    expect(mine).toBe(solid(screen.getByTestId('accent-ref').querySelector('[data-part="root"]')))
   })
 })

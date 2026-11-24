@@ -75,25 +75,38 @@ export function Overview() {
   const retry = (q: { refetch: () => Promise<unknown> }) => () => void q.refetch()
 
   return (
-    <Stack gap="6">
+    <Stack gap="4">
       <Box>
         <Heading as="h1" size="lg">Overview</Heading>
         <Text color="fg.muted">Wawasan pelanggan, kinerja penjualan, dan analitik revenue.</Text>
       </Box>
-      <FilterBarV4
-        min={kpis.data?.kpis.dataFrom ?? DATA_FROM}
-        max={kpis.data?.kpis.dataTo ?? DATA_TO}
-        countryOptions={countryOptions}
-        activeSegments={activeSegments}
-        onToggleSegment={toggleSegment}
-        onResetSegments={resetSegments}
-      />
-      <Box h="1">{busy && <Progress.Root value={null} size="xs" aria-label="Memuat pembaruan"><Progress.Track><Progress.Range /></Progress.Track></Progress.Root>}</Box>
-      <Text role="status" data-testid="stale-status" fontSize="sm" color="fg.muted">
-        {stale ? 'Memuat data untuk filter baru — angka di bawah masih untuk filter sebelumnya' : ''}
-      </Text>
-      <Stack gap="6" data-testid="overview-content" aria-busy={busy} opacity={stale ? 0.6 : 1} transition="opacity 0.15s">
-        <Flex gap="6" wrap="wrap" align="stretch">
+      <Box position="relative">
+        <FilterBarV4
+          min={kpis.data?.kpis.dataFrom ?? DATA_FROM}
+          max={kpis.data?.kpis.dataTo ?? DATA_TO}
+          countryOptions={countryOptions}
+          activeSegments={activeSegments}
+          onToggleSegment={toggleSegment}
+          onResetSegments={resetSegments}
+        />
+        {/* Overlay: tidak memakai ruang tata letak saat idle. */}
+        {busy && (
+          <Progress.Root data-testid="busy-progress" value={null} size="xs" aria-label="Memuat pembaruan" position="absolute" top="-2" left="0" right="0">
+            <Progress.Track><Progress.Range /></Progress.Track>
+          </Progress.Root>
+        )}
+        <Text
+          role="status"
+          data-testid="stale-status"
+          fontSize="sm"
+          color="fg.muted"
+          style={stale ? { marginTop: 8 } : { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}
+        >
+          {stale ? 'Memuat data untuk filter baru — angka di bawah masih untuk filter sebelumnya' : ''}
+        </Text>
+      </Box>
+      <Stack gap="4" data-testid="overview-content" aria-busy={busy} opacity={stale ? 0.6 : 1} transition="opacity 0.15s">
+        <Flex gap="4" wrap="wrap" align="stretch">
           <Box flex="1 1 280px" minW="0" display="flex" flexDirection="column" css={{ "& > *": { flex: 1 } }}>
             <QueryState isLoading={kpis.isPending} error={kpis.error} isEmpty={kpis.data?.kpis.orders === 0} onRetry={retry(kpis)}>
               {kpis.data && <KpiCardsV4 kpis={kpis.data.kpis} championsShare={championsShare} />}
@@ -122,7 +135,7 @@ export function Overview() {
           Periode parsial: periode belum seluruhnya tercakup oleh data (data 2009-12-01 s/d 2011-12-09) atau terpotong filter.
         </Text>
 
-        <Flex gap="6" wrap="wrap" align="stretch">
+        <Flex gap="4" wrap="wrap" align="stretch">
           <Card flex="1 1 320px">
             <CardTitle sub="Delapan negara teratas">Revenue per Negara</CardTitle>
             <QueryState isLoading={countryQ.isPending} error={countryQ.error} isEmpty={countryRows.length === 0 && !!countryQ.data} onRetry={retry(countryQ)}>
@@ -145,7 +158,7 @@ export function Overview() {
           </Card>
         </Flex>
 
-        <Flex gap="6" wrap="wrap" align="stretch">
+        <Flex gap="4" wrap="wrap" align="stretch">
           <Card flex="1 1 320px">
             <CardTitle sub="Revenue dan pelanggan per segmen RFM">Ringkasan Segmen</CardTitle>
             <QueryState isLoading={rfm.isPending} error={rfm.error} isEmpty={rfm.data?.rfmSegments.segments.length === 0} onRetry={retry(rfm)}>
