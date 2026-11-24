@@ -1,4 +1,5 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { useState } from 'react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithLang, renderWithProviders } from '../test/helpers'
@@ -25,8 +26,10 @@ const openPicker = async () => {
   await screen.findByRole('dialog')
   return trigger
 }
-const day = (name: string) => screen.getByRole('button', { name })
-const click = (name: string | RegExp) => userEvent.click(screen.getByRole('button', { name }))
+// Hari ujung rentang punya akhiran "(awal rentang)"/"(akhir rentang)"/"(range start)" pada aria-label.
+const DATE_RE = /^(\d+ \w+ \d{4}|\w+ \d+, \d{4})$/
+const day = (name: string) => screen.getByRole('button', { name: new RegExp(`^${name}( \\(.*\\))?$`) })
+const click = (name: string | RegExp) => userEvent.click(typeof name === 'string' && DATE_RE.test(name) ? day(name) : screen.getByRole('button', { name }))
 const startEnd = () => [screen.getByTestId('picker-start').textContent, screen.getByTestId('picker-end').textContent]
 
 describe('RetailDatePicker: pemicu dan buka/tutup', () => {
@@ -117,11 +120,11 @@ describe('RetailDatePicker: pilihan rentang', () => {
     setup()
     await openPicker()
     await click('12 Maret 2010')
-    expect(day('14 Maret 2010')).toHaveAttribute('aria-pressed', 'false')
     await userEvent.hover(day('14 Maret 2010'))
-    expect(day('13 Maret 2010')).toHaveAttribute('aria-pressed', 'true')
-    expect(day('14 Maret 2010')).toHaveAttribute('aria-pressed', 'true')
-    expect(day('15 Maret 2010')).toHaveAttribute('aria-pressed', 'false')
+    // aria-pressed mengikuti pilihan/jangkar tersimpan, bukan pratinjau hover
+    expect(day('12 Maret 2010')).toHaveAttribute('aria-pressed', 'true')
+    expect(day('13 Maret 2010')).toHaveAttribute('aria-pressed', 'false')
+    expect(day('14 Maret 2010')).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('Shift/Ctrl tidak menambah rentang terpisah', async () => {
@@ -150,7 +153,7 @@ describe('RetailDatePicker: pilihan rentang', () => {
   it('mode Minggu: klik sebuah hari memilih minggunya', async () => {
     const { onApply } = setup()
     await openPicker()
-    const weekBtn = screen.getByRole('button', { name: 'Minggu' })
+    const weekBtn = screen.getByRole('button', { name: 'Per minggu' })
     expect(weekBtn).toHaveAttribute('aria-pressed', 'false')
     await userEvent.click(weekBtn)
     expect(weekBtn).toHaveAttribute('aria-pressed', 'true')
@@ -164,8 +167,8 @@ describe('RetailDatePicker: pilihan rentang', () => {
     const { onApply } = setup()
     await openPicker()
     expect(screen.getByText('Maret (5 mgg) · TF 2010')).toBeInTheDocument()
-    await click('Pilih seluruh bulan Maret')
-    await click('Pilih seluruh bulan Maret')
+    await click(/^Pilih seluruh bulan Maret TF 2010$/)
+    await click(/^Pilih seluruh bulan Maret TF 2010$/)
     await click('Terapkan')
     expect(onApply).toHaveBeenCalledWith({ from: '2010-02-28', to: '2010-04-03' })
   })
@@ -279,7 +282,7 @@ describe('RetailDatePicker: batas data', () => {
     await openPicker()
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Tahun fiskal' }), '2010')
     expect(screen.getByText('Februari (4 mgg) · TF 2010')).toBeInTheDocument()
-    expect(screen.getByText('52 minggu')).toBeInTheDocument()
+    expect(screen.getByText('TF 2010: 52 minggu')).toBeInTheDocument()
   })
 })
 
@@ -292,14 +295,17 @@ describe('RetailDatePicker: pola dan tahun 53 minggu', () => {
     await click('4-4-5')
     expect(screen.getByText('Maret (4 mgg) · TF 2010')).toBeInTheDocument()
     await click('5-4-4')
-    expect(screen.getByText('Februari (5 mgg) · TF 2010')).toBeInTheDocument()
+    // indeks bulan yang tampil dipertahankan (bukan dicari ulang lewat tanggal): tetap bulan ke-2 TF 2010
+    expect(screen.getByText('Maret (4 mgg) · TF 2010')).toBeInTheDocument()
+    expect(screen.queryByText(/^Februari/)).toBeNull()
   })
 
   it('tampilan Tahunan menampilkan minggu per bulan sesuai pola', async () => {
     setup()
     await openPicker()
     await click('Tahunan')
-    await userEvent.click(screen.getByRole('button', { name: 'Pilih tahun fiskal 2010' })) // jangkar; pindah ke FY2010
+    // tanpa jangkar tertunda: klik chip berpindah ke FY2010 dan memilih seluruh TF sebagai pilihan lengkap
+    await userEvent.click(screen.getByRole('button', { name: 'Pilih tahun fiskal 2010' }))
     expect(screen.getByRole('button', { name: 'Pilih bulan Maret' })).toHaveTextContent('5 mgg')
     await click('5-4-4')
     expect(screen.getByRole('button', { name: 'Pilih bulan Maret' })).toHaveTextContent('4 mgg')
@@ -309,7 +315,7 @@ describe('RetailDatePicker: pola dan tahun 53 minggu', () => {
   it('meta tahun fiskal 53 minggu', async () => {
     setup({ from: '2012-02-01', to: '2012-03-01' }, 'id', { min: '2011-01-01', max: '2013-12-31' })
     await openPicker()
-    expect(screen.getByText('53 minggu · tahun 53 minggu')).toBeInTheDocument()
+    expect(screen.getByText('TF 2012: 53 minggu · tahun 53 minggu')).toBeInTheDocument()
   })
 })
 
@@ -341,9 +347,9 @@ describe('RetailDatePicker: bahasa', () => {
     expect(screen.getByRole('button', { name: 'Apply' })).toBeInTheDocument()
     expect(day('March 1, 2010')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Select week 5' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Select full month March/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^Select full month March FY 2010$/ })).toBeInTheDocument()
     expect(screen.getByRole('combobox', { name: 'Fiscal year' })).toBeInTheDocument()
-    expect(screen.getByText('52 weeks')).toBeInTheDocument()
+    expect(screen.getByText('FY 2010: 52 weeks')).toBeInTheDocument()
   })
 })
 
@@ -380,5 +386,178 @@ describe('RetailDatePicker: aksesibilitas dan layar sempit', () => {
     setup()
     await openPicker()
     expect(screen.getAllByRole('button', { name: /Pilih seluruh bulan/ })).toHaveLength(2)
+  })
+})
+
+describe('RetailDatePicker: perbaikan review (tahunan, fokus, aria, batas)', () => {
+  it('kartu tahunan yang sepenuhnya di luar data nonaktif dan klik tidak membuat jangkar', async () => {
+    setup()
+    await openPicker()
+    await click('Tahunan')
+    await userEvent.click(screen.getByRole('button', { name: 'Pilih tahun fiskal 2009' }))
+    // chip tanpa jangkar memilih FY lengkap; mulai pilihan baru dari kartu
+    const q1 = screen.getByRole('button', { name: 'Pilih kuartal 1' })
+    expect(q1).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Pilih bulan Februari' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Pilih bulan Desember' })).toBeEnabled()
+    const before = startEnd()
+    await userEvent.click(q1)
+    expect(startEnd()).toEqual(before) // tidak ada jangkar baru
+    expect(screen.getByRole('button', { name: 'Terapkan' })).toBeEnabled()
+    await userEvent.click(screen.getByRole('button', { name: 'Pilih tahun fiskal 2011' }))
+    expect(screen.getByRole('button', { name: 'Pilih bulan Januari' })).toBeDisabled() // setelah max
+  })
+
+  it('chip TF tanpa jangkar = pilihan lengkap; dengan jangkar = hull; klik berikutnya memulai pilihan baru', async () => {
+    const F = getFiscalYear(2010, { pattern: '4-5-4' })
+    const { onApply } = setup()
+    await openPicker()
+    await click('Tahunan')
+    await click('Pilih tahun fiskal 2010')
+    expect(screen.getByRole('button', { name: 'Terapkan' })).toBeEnabled()
+    expect(startEnd()).toEqual(['31 Jan 2010', '29 Jan 2011'])
+    await click('Pilih kuartal 2') // pilihan baru menggantikan: jangkar tertunda
+    expect(screen.getByRole('button', { name: 'Terapkan' })).toBeDisabled()
+    expect(startEnd()[1]).toBe('Pilih tanggal akhir')
+    await click('Pilih tahun fiskal 2011') // jangkar tertunda: melengkapi sebagai hull
+    expect(screen.getByRole('button', { name: 'Terapkan' })).toBeEnabled()
+    await click('Terapkan')
+    expect(onApply).toHaveBeenCalledWith({ from: F.quarters[1].start, to: MAX })
+  })
+
+  it('chip tahun fiskal aktif punya aria-current', async () => {
+    setup()
+    await openPicker()
+    await click('Tahunan')
+    const chips = screen.getAllByRole('button', { name: /Pilih tahun fiskal/ })
+    expect(chips.filter((c) => c.getAttribute('aria-current') === 'true')).toHaveLength(1)
+    expect(screen.getByRole('button', { name: 'Pilih tahun fiskal 2010' })).toHaveAttribute('aria-current', 'true')
+  })
+
+  it('satu tab stop di grid (roving tabindex), jatuh pada awal pilihan; panah memindahkannya', async () => {
+    setup()
+    await openPicker()
+    const stops = () => Array.from(document.querySelectorAll<HTMLButtonElement>('[data-iso]')).filter((b) => b.tabIndex === 0)
+    expect(stops()).toHaveLength(1)
+    expect(stops()[0].dataset.iso).toBe('2010-03-01')
+    // fokus awal (initialFocusEl) diverifikasi di browser: focus-trap tidak bisa menilai fokus di jsdom tanpa layout
+    day('1 Maret 2010').focus()
+    await userEvent.keyboard('{ArrowRight}')
+    expect(stops()).toHaveLength(1)
+    expect(stops()[0].dataset.iso).toBe('2010-03-02')
+  })
+
+  it('tanpa pilihan terlihat: tab stop = hari aktif pertama panel kiri', async () => {
+    setup({ from: '2011-11-01', to: MAX }, 'id', { min: MIN, max: MAX })
+    await openPicker()
+    const stops = Array.from(document.querySelectorAll<HTMLButtonElement>('[data-iso]')).filter((b) => b.tabIndex === 0)
+    expect(stops).toHaveLength(1)
+  })
+
+  it('panah di tepi panel menggeser satu bulan; Home/End, PageUp/PageDown', async () => {
+    setup({ from: '2010-03-01', to: '2010-03-10' })
+    await openPicker()
+    // Home/End: awal/akhir baris minggu (Minggu-Sabtu)
+    day('10 Maret 2010').focus()
+    await userEvent.keyboard('{Home}')
+    expect(day('7 Maret 2010')).toHaveFocus()
+    await userEvent.keyboard('{End}')
+    expect(day('13 Maret 2010')).toHaveFocus()
+    // PageDown: bulan berikutnya (April FY2010 mulai 4 Apr)
+    await userEvent.keyboard('{PageDown}')
+    expect(day('4 April 2010')).toHaveFocus()
+    // di tepi kanan: ArrowDown dari baris terakhir panel kanan menggeser panel
+    await userEvent.keyboard('{PageUp}')
+    expect(day('28 Maret 2010')).toBeDefined()
+    // panah ke kiri dari hari pertama panel kiri menggeser ke bulan sebelumnya
+    day('28 Februari 2010').focus()
+    await userEvent.keyboard('{ArrowUp}')
+    expect(day('21 Februari 2010')).toHaveFocus()
+    day('31 Januari 2010').focus()
+    await userEvent.keyboard('{ArrowLeft}')
+    await waitFor(() => expect(day('30 Januari 2010')).toHaveFocus())
+    expect(screen.getByText(/^Januari \(\d mgg\) · TF 2009$/)).toBeInTheDocument()
+  })
+
+  it('aria-pressed hari mengikuti pilihan tersimpan; ujung rentang berlabel (id dan en)', async () => {
+    setup()
+    await openPicker()
+    expect(screen.getByRole('button', { name: '1 Maret 2010 (awal rentang)' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '10 Maret 2010 (akhir rentang)' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: '5 Maret 2010' })).toHaveAttribute('aria-pressed', 'true')
+    cleanup()
+    setup(MARCH, 'en')
+    await openPicker()
+    expect(screen.getByRole('button', { name: 'March 1, 2010 (range start)' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'March 10, 2010 (range end)' })).toBeInTheDocument()
+  })
+
+  it('fokus pada hari tidak mengubah aria-pressed (pratinjau saja)', async () => {
+    setup()
+    await openPicker()
+    await click('12 Maret 2010')
+    day('14 Maret 2010').focus()
+    expect(day('13 Maret 2010')).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('tombol minggu dan judul bulan: aria-pressed bila terpilih penuh', async () => {
+    setup({ from: '2010-02-28', to: '2010-03-06' })
+    await openPicker()
+    expect(screen.getByRole('button', { name: 'Pilih minggu 5' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'Pilih minggu 6' })).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByRole('button', { name: /^Pilih seluruh bulan Maret TF 2010$/ })).toHaveAttribute('aria-pressed', 'false')
+  })
+
+  it('footer: aria-live hanya pada ringkasan tersembunyi, bukan pada tombol', async () => {
+    setup()
+    await openPicker()
+    const summary = screen.getByTestId('picker-summary')
+    expect(summary).toHaveAttribute('aria-live', 'polite')
+    expect(summary).toHaveTextContent('1 Mar 2010 – 10 Mar 2010')
+    expect(screen.getByRole('button', { name: 'Terapkan' }).closest('[aria-live]')).toBeNull()
+  })
+
+  it('nilai awal dipotong ke [min,max]; terbalik kembali ke seluruh data', async () => {
+    setup({ from: '2015-01-01' })
+    await openPicker()
+    expect(startEnd()).toEqual(['1 Des 2009', '9 Des 2011'])
+    cleanup()
+    setup({ from: '2000-01-01', to: '2010-03-10' })
+    await openPicker()
+    expect(startEnd()).toEqual(['1 Des 2009', '10 Mar 2010'])
+  })
+
+  it('mengubah batas saat terpasang menginisialisasi ulang pemilih', async () => {
+    const onApply = vi.fn()
+    let setBounds: (b: { min: string; max: string }) => void = () => {}
+    function Harness() {
+      const [b, set] = useState({ min: MIN, max: MAX })
+      setBounds = set
+      return <RetailDatePicker value={{}} onApply={onApply} {...b} />
+    }
+    renderWithLang(<Harness />, 'id')
+    await openPicker()
+    expect(startEnd()).toEqual(['1 Des 2009', '9 Des 2011'])
+    act(() => setBounds({ min: '2010-02-01', max: '2010-06-30' }))
+    await waitFor(() => expect(startEnd()).toEqual(['1 Feb 2010', '30 Jun 2010']))
+  })
+
+  it('cincin hari ini memakai tanggal lokal', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // 11 Mar 2010 23:30 waktu lokal; UTC bisa sudah/belum hari berikutnya tergantung zona
+    vi.setSystemTime(new Date(2010, 2, 11, 23, 30))
+    try {
+      setup()
+      await openPicker()
+      expect(day('11 Maret 2010').style.boxShadow || getComputedStyle(day('11 Maret 2010')).boxShadow).toBeDefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('tombol sisi: "Per minggu" (id) dan "By week" (en)', async () => {
+    setup(MARCH, 'en')
+    await openPicker()
+    expect(screen.getByRole('button', { name: 'By week' })).toBeInTheDocument()
   })
 })

@@ -1,5 +1,5 @@
 import { Box, chakra, Flex, Grid } from '@chakra-ui/react'
-import { useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useLocale, useT } from '../../i18n'
 import {
   addDays,
@@ -31,8 +31,18 @@ const FISCAL_START_MONTH = 2 // sama dengan default mesin dan dim_retail_calenda
 const DOW_KEYS = ['dow0', 'dow1', 'dow2', 'dow3', 'dow4', 'dow5', 'dow6'] as const
 const focusRing = { outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '1px' } as const
 const hull = (a: Range, b: Range): Range => ({ from: a.from < b.from ? a.from : b.from, to: a.to > b.to ? a.to : b.to })
-const todayISO = () => new Date().toISOString().slice(0, 10)
+/** Tanggal kalender LOKAL (bukan UTC) sebagai ISO, untuk cincin "hari ini". */
+const todayISO = () => {
+  const d = new Date()
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+const srOnly = { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' } as const
 
+/**
+ * Isi popover. Konten popover hanya dipasang saat terbuka, jadi pola (4-5-4) dan mode Minggu
+ * kembali ke default setiap kali dibuka (disengaja; sama seperti nilai awal pilihan).
+ */
 export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
   const t = useT()
   const lang = useLocale()
@@ -44,8 +54,10 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
   const [sel, setSel] = useState<Range | null>(initial)
   const [anchor, setAnchor] = useState<Range | null>(null)
   const [hover, setHover] = useState<Range | null>(null)
+  const [focusIso, setFocusIso] = useState<string | null>(null) // hari bertabindex 0 (roving)
   const [rawYm, setRawYm] = useState(() => monthIndexFor(initial.from, { pattern: '4-5-4' }))
   const grid = useRef<HTMLDivElement>(null)
+  const pendingFocus = useRef<string | null>(null)
   const today = todayISO()
   const o = { pattern }
 
@@ -62,10 +74,14 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
     const r = { from: from < min ? min : from, to: to > max ? max : to }
     return r.from > r.to ? null : r
   }
-  const covers = (from: string, to: string) => {
+  const coversIn = (r: Range | null, from: string, to: string) => {
     const c = clip(from, to)
-    return !!c && !!shown && c.from >= shown.from && c.to <= shown.to
+    return !!c && !!r && c.from >= r.from && c.to <= r.to
   }
+  const covers = (from: string, to: string) => coversIn(shown, from, to) // visual (termasuk pratinjau hover)
+  // Pilihan yang sudah tersimpan/jangkar; dasar aria-pressed (tidak mengikuti hover atau fokus).
+  const committed: Range | null = sel ?? anchor
+  const coversC = (from: string, to: string) => coversIn(committed, from, to)
   const unitPick = (from: string, to: string) => {
     const c = clip(from, to)
     if (!c) return
@@ -85,34 +101,104 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
     if (c) setHover(c)
   }
   const goTo = (v: number) => setRawYm(v)
-  const changePattern = (p: Pattern) => {
-    const visible = getFiscalYear(fy, o).months[ym % 12].start
-    setPattern(p)
-    setRawYm(monthIndexFor(visible, { pattern: p }))
+  /**
+   * Klik chip tahun fiskal: selalu berpindah ke TF itu. Tanpa jangkar tertunda, TF (terpotong ke data)
+   * menjadi pilihan LENGKAP (jangkar null, Terapkan aktif); dengan jangkar tertunda, klik melengkapi
+   * rentang sebagai hull. Klik hari/kartu sesudah pilihan lengkap memulai pilihan BARU yang menggantikan.
+   */
+  const pickFiscalYear = (F: FiscalYear) => {
+    goTo(F.fiscalYear * 12)
+    if (anchor) return unitPick(F.start, F.end)
+    const c = clip(F.start, F.end)
+    if (c) {
+      setSel(c)
+      setHover(null)
+    }
   }
+  // Pola mengganti batas bulan; indeks bulan yang tampil dipertahankan (seperti desain), tidak dicari ulang lewat tanggal.
+  const changePattern = (p: Pattern) => setPattern(p)
+
+  // Panel yang tampil dan rentang hari (selaras minggu) yang dirender.
+  const spans = Array.from({ length: panelCount }, (_, k) => {
+    const pym = ym + k
+    const PY: FiscalYear = getFiscalYear(Math.floor(pym / 12), o)
+    const m = PY.months[pym % 12]
+    return { pym, PY, m, start: getWeekRange(PY, m.firstWeek).start, end: getWeekRange(PY, m.lastWeek).end }
+  })
+  const usable = (iso: string) => iso >= min && iso <= max && spans.some((s) => iso >= s.start && iso <= s.end)
+  const rovingIso = (() => {
+    for (const c of [focusIso, sel?.from, anchor?.from]) if (c && usable(c)) return c
+    for (let i = 0, d = spans[0].start; d <= spans[0].end && i < 42; i++, d = addDays(d, 1)) if (usable(d)) return d
+    return null
+  })()
+  const maxLeftYm = Math.max(minYm, maxYm - (panelCount - 1))
+  const dayBtn = (iso: string) => grid.current?.querySelector<HTMLButtonElement>(`[data-iso="${iso}"]`) ?? null
+  useEffect(() => {
+    const target = pendingFocus.current
+    if (!target) return
+    pendingFocus.current = null
+    const b = dayBtn(target)
+    if (b && !b.disabled) b.focus()
+  })
 
   const complete = sel !== null && anchor === null
   const startText = sel ? fmtShort(lang, sel.from, true) : anchor ? fmtShort(lang, anchor.from, true) : '—'
   const endText = sel ? fmtShort(lang, sel.to, true) : anchor ? t('datepicker.pickEnd') : '—'
 
   const onGridKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]
     const iso = (e.target as HTMLElement).dataset?.iso
-    if (step === undefined || !iso) return
-    e.preventDefault()
-    let next = addDays(iso, step)
-    for (let i = 0; i < 7; i++) {
-      const btn = grid.current?.querySelector<HTMLButtonElement>(`[data-iso="${next}"]`)
-      if (btn && !btn.disabled) return btn.focus()
-      if (btn) next = addDays(next, step)
-      else return
+    if (!iso) return
+    const dow = Number((e.target as HTMLElement).dataset?.dow ?? 0)
+    const arrow = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key]
+    if (arrow !== undefined) {
+      e.preventDefault()
+      let next = iso
+      for (let i = 0; i < 7; i++) {
+        next = addDays(next, arrow)
+        const btn = dayBtn(next)
+        if (btn) {
+          if (!btn.disabled) return btn.focus()
+          continue
+        }
+        // Di luar panel yang tampil: geser satu bulan bila navigasi mengizinkan, fokus menyusul setelah render.
+        const dir = next < spans[0].start ? -1 : 1
+        if (dir < 0 ? ym > minYm : ym < maxLeftYm) {
+          pendingFocus.current = next
+          setRawYm(ym + dir)
+        }
+        return
+      }
+      return
+    }
+    if (e.key === 'Home' || e.key === 'End') {
+      e.preventDefault()
+      const home = e.key === 'Home'
+      let target = addDays(iso, home ? -dow : 6 - dow)
+      for (let i = 0; i < 7; i++) {
+        const btn = dayBtn(target)
+        if (btn && !btn.disabled) return btn.focus()
+        target = addDays(target, home ? 1 : -1)
+      }
+      return
+    }
+    if (e.key === 'PageUp' || e.key === 'PageDown') {
+      e.preventDefault()
+      const dir = e.key === 'PageUp' ? -1 : 1
+      const target = monthIndexFor(iso, o) + dir
+      if (target < minYm || target > maxYm) return
+      const tm = getFiscalYear(Math.floor(target / 12), o).months[target % 12]
+      const to = tm.start < min ? min : tm.start > max ? max : tm.start
+      if (target < ym || target > ym + panelCount - 1) {
+        pendingFocus.current = to
+        setRawYm(dir > 0 ? target - (panelCount - 1) : target)
+      } else dayBtn(to)?.focus()
     }
   }
 
   const sideBtn = (on: boolean) => ({
     type: 'button' as const,
     'aria-pressed': on,
-    h: narrow ? '8' : '9',
+    h: '9',
     px: '3',
     textAlign: 'left' as const,
     borderRadius: 'lg',
@@ -147,7 +233,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
 
   const chip = (on: boolean, current = false) => ({
     type: 'button' as const,
-    h: '34px',
+    h: '36px',
     px: '3.5',
     borderRadius: 'lg',
     fontSize: '13px',
@@ -164,7 +250,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
     <Flex align="center" gap="2" px={narrow ? '3' : '5'} pt="3.5" minH="9" wrap="wrap">
       <chakra.button {...chip(weekMode)} aria-pressed={weekMode} onClick={() => setWeekMode((v) => !v)}>{t('datepicker.week')}</chakra.button>
       {view === 'monthly' ? (
-        <chakra.select aria-label={t('datepicker.fiscalYear')} value={fy} onChange={(e) => goTo(Number(e.target.value) * 12)} h="34px" px="2.5" borderWidth="1px" borderColor="border.subtle" borderRadius="lg" bg="bg.panel" color="fg.default" fontSize="13px" fontWeight="medium" cursor="pointer" _focusVisible={focusRing}>
+        <chakra.select aria-label={t('datepicker.fiscalYear')} value={fy} onChange={(e) => goTo(Number(e.target.value) * 12)} h="36px" px="2.5" borderWidth="1px" borderColor="border.subtle" borderRadius="lg" bg="bg.panel" color="fg.default" fontSize="13px" fontWeight="medium" cursor="pointer" _focusVisible={focusRing}>
           {years.map((y) => <option key={y} value={y}>{t('datepicker.fyOption', { y })}</option>)}
         </chakra.select>
       ) : (
@@ -172,27 +258,25 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
           {years.map((y) => {
             const F = getFiscalYear(y, o)
             return (
-              <chakra.button key={y} {...chip(covers(F.start, F.end), y === fy)} borderRadius="pill" aria-label={t('datepicker.fyChip', { y })} aria-pressed={covers(F.start, F.end)} onClick={() => { unitPick(F.start, F.end); goTo(y * 12) }} onMouseEnter={() => unitHover(F.start, F.end)} onFocus={() => unitHover(F.start, F.end)}>{y}</chakra.button>
+              <chakra.button key={y} {...chip(covers(F.start, F.end), y === fy)} borderRadius="pill" aria-label={t('datepicker.fyChip', { y })} aria-pressed={coversC(F.start, F.end)} aria-current={y === fy ? 'true' : undefined} onClick={() => pickFiscalYear(F)} onMouseEnter={() => unitHover(F.start, F.end)} onFocus={() => unitHover(F.start, F.end)}>{y}</chakra.button>
             )
           })}
         </Flex>
       )}
       <Box ml="auto" fontSize="12px" color="fg.muted">
-        {Y.is53 ? t('datepicker.weeks53', { n: Y.weeks }) : t('datepicker.weeks52', { n: Y.weeks })}
+        {Y.is53 ? t('datepicker.weeks53', { n: Y.weeks, fy: Y.fiscalYear }) : t('datepicker.weeks52', { n: Y.weeks, fy: Y.fiscalYear })}
       </Box>
     </Flex>
   )
 
   const navBtn = (dir: 'prev' | 'next', enabled: boolean) => (
-    <chakra.button type="button" aria-label={t(dir === 'prev' ? 'datepicker.prev' : 'datepicker.next')} disabled={!enabled} h="34px" borderWidth="1px" borderColor="border.subtle" borderRadius="lg" bg="bg.panel" color="fg.default" fontSize="16px" cursor="pointer" _disabled={{ opacity: 0.35, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => goTo(dir === 'prev' ? ym - 1 : ym + 1)}>
+    <chakra.button type="button" aria-label={t(dir === 'prev' ? 'datepicker.prev' : 'datepicker.next')} disabled={!enabled} h="36px" borderWidth="1px" borderColor="border.subtle" borderRadius="lg" bg="bg.panel" color="fg.default" fontSize="16px" cursor="pointer" _disabled={{ opacity: 0.35, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => goTo(dir === 'prev' ? ym - 1 : ym + 1)}>
       {dir === 'prev' ? '‹' : '›'}
     </chakra.button>
   )
 
   const renderPanel = (k: number) => {
-    const pym = ym + k
-    const PY: FiscalYear = getFiscalYear(Math.floor(pym / 12), o)
-    const m = PY.months[pym % 12]
+    const { pym, PY, m } = spans[k]
     const title = t('datepicker.monthTitle', { month: monthName(lang, calendarMonthOf(m.index, FISCAL_START_MONTH)), weeks: m.weeks, fy: PY.fiscalYear })
     const span = `${fmtShort(lang, m.start)} – ${fmtShort(lang, m.end, true)}`
     const hasPrev = k === 0
@@ -203,8 +287,8 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
       const wc = clip(W.start, W.end)
       const full = covers(W.start, W.end)
       rows.push(
-        <Grid key={w} gridTemplateColumns="34px repeat(7, minmax(0, 1fr))">
-          <chakra.button type="button" disabled={!wc} aria-label={t('datepicker.selectWeek', { n: w })} title={t('datepicker.selectWeek', { n: w })} h="9" borderRadius="lg" fontSize="11px" fontWeight="medium" cursor="pointer" bg={full ? 'accent.solid' : 'transparent'} color={full ? 'accent.contrast' : 'fg.muted'} _disabled={{ opacity: 0.4, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => unitPick(W.start, W.end)} onMouseEnter={() => unitHover(W.start, W.end)}>
+        <Grid key={w} gridTemplateColumns="36px repeat(7, minmax(0, 1fr))">
+          <chakra.button type="button" disabled={!wc} aria-pressed={coversC(W.start, W.end)} aria-label={t('datepicker.selectWeek', { n: w })} title={t('datepicker.selectWeek', { n: w })} h="9" borderRadius="lg" fontSize="11px" fontWeight="medium" cursor="pointer" bg={full ? 'accent.solid' : 'transparent'} color={full ? 'accent.contrast' : 'fg.muted'} _disabled={{ opacity: 0.4, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => unitPick(W.start, W.end)} onMouseEnter={() => unitHover(W.start, W.end)} onFocus={() => unitHover(W.start, W.end)}>
             {t('datepicker.weekCell', { n: w })}
           </chakra.button>
           {Array.from({ length: 7 }, (_, i) => {
@@ -212,10 +296,15 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
             const out = iso < min || iso > max
             const inR = !!shown && iso >= shown.from && iso <= shown.to
             const edge = !!shown && (iso === shown.from || iso === shown.to)
+            const pressed = !!committed && iso >= committed.from && iso <= committed.to
+            const isStart = !!committed && iso === committed.from
+            const isEnd = !!committed && iso === committed.to
+            const date = fmtFull(lang, iso)
+            const label = isStart && isEnd ? t('datepicker.dayRangeBoth', { date }) : isStart ? t('datepicker.dayRangeStart', { date }) : isEnd ? t('datepicker.dayRangeEnd', { date }) : date
             const first = iso.slice(8) === '01'
             const range = weekMode ? W : { start: iso, end: iso }
             return (
-              <chakra.button key={iso} type="button" data-iso={iso} disabled={out} aria-label={fmtFull(lang, iso)} aria-pressed={inR} position="relative" h="9" borderRadius={edge ? '9px' : inR ? '0' : 'lg'} fontSize="13px" fontWeight={edge ? 'semibold' : 'normal'} cursor="pointer" display="flex" alignItems="center" justifyContent="center" bg={inR ? (edge ? 'accent.solid' : 'accent.subtle') : i === 0 || i === 6 ? 'bg.subtle' : 'transparent'} color={edge ? 'accent.contrast' : out ? 'fg.muted' : 'fg.default'} boxShadow={iso === today && !edge ? 'inset 0 0 0 1.5px var(--chakra-colors-accent-solid)' : undefined} _disabled={{ opacity: 0.4, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => unitPick(range.start, range.end)} onMouseEnter={() => unitHover(range.start, range.end)} onFocus={() => unitHover(range.start, range.end)}>
+              <chakra.button key={iso} type="button" data-iso={iso} data-dow={i} tabIndex={iso === rovingIso ? 0 : -1} data-datepicker-roving={iso === rovingIso ? 'true' : undefined} disabled={out} aria-label={label} aria-pressed={pressed} position="relative" h="9" borderRadius={edge ? '9px' : inR ? '0' : 'lg'} fontSize="13px" fontWeight={edge ? 'semibold' : 'normal'} cursor="pointer" display="flex" alignItems="center" justifyContent="center" bg={inR ? (edge ? 'accent.solid' : 'accent.subtle') : i === 0 || i === 6 ? 'bg.subtle' : 'transparent'} color={edge ? 'accent.contrast' : out ? 'fg.muted' : 'fg.default'} boxShadow={iso === today && !edge ? 'inset 0 0 0 1.5px var(--chakra-colors-accent-solid)' : undefined} _disabled={{ opacity: 0.4, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => unitPick(range.start, range.end)} onMouseEnter={() => unitHover(range.start, range.end)} onFocus={() => { setFocusIso(iso); unitHover(range.start, range.end) }}>
                 <span aria-hidden>{Number(iso.slice(8))}</span>
                 {first && <Box as="span" aria-hidden position="absolute" bottom="3px" left="50%" ml="-2px" w="4px" h="4px" borderRadius="full" bg={edge ? 'accent.contrast' : 'accent.solid'} />}
               </chakra.button>
@@ -226,15 +315,15 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
     }
     return (
       <Grid key={k} p={narrow ? '3' : '14px 18px 6px'} gap="2" alignContent="start" minW="0">
-        <Grid gridTemplateColumns="34px minmax(0, 1fr) 34px" alignItems="center" gap="1">
+        <Grid gridTemplateColumns="36px minmax(0, 1fr) 36px" alignItems="center" gap="1">
           {hasPrev ? navBtn('prev', ym > minYm) : <span />}
-          <chakra.button type="button" aria-label={`${t('datepicker.selectMonth')} ${monthName(lang, calendarMonthOf(m.index, FISCAL_START_MONTH))}`} title={t('datepicker.selectMonth')} minH="34px" borderRadius="lg" fontSize="14px" fontWeight="semibold" lineHeight="1.15" cursor="pointer" _hover={{ bg: 'bg.subtle' }} _focusVisible={focusRing} onClick={() => unitPick(m.start, m.end)} onMouseEnter={() => unitHover(m.start, m.end)}>
+          <chakra.button type="button" aria-pressed={coversC(m.start, m.end)} aria-label={t('datepicker.selectMonthFull', { month: monthName(lang, calendarMonthOf(m.index, FISCAL_START_MONTH)), fy: PY.fiscalYear })} title={t('datepicker.selectMonth')} minH="36px" borderRadius="lg" fontSize="14px" fontWeight="semibold" lineHeight="1.15" cursor="pointer" _hover={{ bg: 'bg.subtle' }} _focusVisible={focusRing} onClick={() => unitPick(m.start, m.end)} onMouseEnter={() => unitHover(m.start, m.end)} onFocus={() => unitHover(m.start, m.end)}>
             {title}
             <Box as="span" display="block" fontSize="11px" fontWeight="normal" color="fg.muted">{span}</Box>
           </chakra.button>
           {hasNext ? navBtn('next', pym < maxYm) : <span />}
         </Grid>
-        <Grid gridTemplateColumns="34px repeat(7, minmax(0, 1fr))" fontSize="12px" color="fg.muted" textAlign="center">
+        <Grid gridTemplateColumns="36px repeat(7, minmax(0, 1fr))" fontSize="12px" color="fg.muted" textAlign="center">
           <Box py="1">{t('datepicker.weekHeader')}</Box>
           {DOW_KEYS.map((key) => <Box key={key} py="1">{t(`datepicker.${key}`)}</Box>)}
         </Grid>
@@ -258,22 +347,22 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
     cursor: 'pointer',
     bg: on ? 'accent.solid' : 'bg.panel',
     color: on ? 'accent.contrast' : 'fg.default',
-    'aria-pressed': on,
+    _disabled: { opacity: 0.4, cursor: 'not-allowed' },
     _focusVisible: focusRing,
   })
 
   const yearly = (
-    <Grid p={narrow ? '3' : '4 20px'} gridTemplateColumns={narrow ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))'} gap="3" alignContent="start">
+    <Grid px={narrow ? '3' : '20px'} py={narrow ? '3' : '4'} gridTemplateColumns={narrow ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))'} gap="3" alignContent="start">
       {Y.quarters.map((q) => (
         <Grid key={q.quarter} gap="1.5" alignContent="start">
-          <chakra.button {...tile(covers(q.start, q.end))} fontWeight="semibold" aria-label={t('datepicker.selectQuarter', { n: q.quarter })} onClick={() => unitPick(q.start, q.end)} onMouseEnter={() => unitHover(q.start, q.end)} onFocus={() => unitHover(q.start, q.end)}>
+          <chakra.button {...tile(covers(q.start, q.end))} aria-pressed={coversC(q.start, q.end)} disabled={!clip(q.start, q.end)} fontWeight="semibold" aria-label={t('datepicker.selectQuarter', { n: q.quarter })} onClick={() => unitPick(q.start, q.end)} onMouseEnter={() => unitHover(q.start, q.end)} onFocus={() => unitHover(q.start, q.end)}>
             <span>{t('datepicker.quarterTile', { n: q.quarter })}</span>
             <Box as="span" fontWeight="normal" fontSize="11px" opacity={0.75}>{t('datepicker.quarterWeeks', { n: q.lastWeek - q.firstWeek + 1 })}</Box>
           </chakra.button>
           {q.months.map((m) => {
             const name = monthName(lang, calendarMonthOf(m.index, FISCAL_START_MONTH))
             return (
-              <chakra.button key={m.index} {...tile(covers(m.start, m.end))} aria-label={t('datepicker.selectMonthTile', { name })} onClick={() => unitPick(m.start, m.end)} onMouseEnter={() => unitHover(m.start, m.end)} onFocus={() => unitHover(m.start, m.end)}>
+              <chakra.button key={m.index} {...tile(covers(m.start, m.end))} aria-pressed={coversC(m.start, m.end)} disabled={!clip(m.start, m.end)} aria-label={t('datepicker.selectMonthTile', { name })} onClick={() => unitPick(m.start, m.end)} onMouseEnter={() => unitHover(m.start, m.end)} onFocus={() => unitHover(m.start, m.end)}>
                 <Box as="span" fontWeight="medium">{name}</Box>
                 <Box as="span" fontSize="11px" opacity={0.7}>{t('datepicker.monthTileMeta', { weeks: m.weeks, span: `${fmtShort(lang, m.start)} – ${fmtShort(lang, m.end)}` })}</Box>
               </chakra.button>
@@ -284,7 +373,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
     </Grid>
   )
 
-  const box = { h: '9', minW: narrow ? '0' : '112px', display: 'flex', alignItems: 'center', px: '3', borderWidth: '1px', borderColor: 'border.subtle', borderRadius: 'lg', fontSize: '13px', flex: narrow ? '1' : undefined } as const
+  const box = { minH: '9', py: '1.5', minW: narrow ? '0' : '112px', display: 'flex', alignItems: 'center', px: '3', borderWidth: '1px', borderColor: 'border.subtle', borderRadius: 'lg', fontSize: '13px', flex: narrow ? '1' : undefined } as const
 
   return (
     <Grid gridTemplateColumns={narrow ? 'minmax(0, 1fr)' : '168px minmax(0, 1fr)'} minW="0">
@@ -296,7 +385,8 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
             {Array.from({ length: panelCount }, (_, k) => renderPanel(k))}
           </Grid>
         ) : yearly}
-        <Flex align="center" gap="2" px={narrow ? '3' : '5'} py="3" borderTopWidth="1px" borderColor="border.subtle" wrap="wrap" aria-live="polite" position="sticky" bottom="0" bg="bg.panel" zIndex="1">
+        <Flex align="center" gap="2" px={narrow ? '3' : '5'} py="3" borderTopWidth="1px" borderColor="border.subtle" wrap="wrap" position="sticky" bottom="0" bg="bg.panel" zIndex="1">
+          <Box {...srOnly} data-testid="picker-summary" role="status" aria-live="polite" aria-atomic>{`${startText} – ${endText}`}</Box>
           <Box {...box} data-testid="picker-start" aria-label={t('datepicker.startDate')} role="group">{startText}</Box>
           <Box as="span" color="fg.muted" aria-hidden>–</Box>
           <Box {...box} data-testid="picker-end" aria-label={t('datepicker.endDate')} role="group">{endText}</Box>

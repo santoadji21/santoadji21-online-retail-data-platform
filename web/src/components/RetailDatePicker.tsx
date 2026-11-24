@@ -21,16 +21,24 @@ function CalendarIcon() {
 }
 
 /** Pemilih rentang kalender ritel (desain pemilik): popover dengan dua panel bulan, mode minggu, tampilan tahunan. */
+/** Nilai awal dipotong ke [min,max]; bila terbalik (mis. ?from=2015-01-01) kembali ke seluruh data. */
+export function clipInitial(value: { from?: string; to?: string }, min: string, max: string): Range {
+  const from = value.from === undefined || value.from < min ? min : value.from
+  const to = value.to === undefined || value.to > max ? max : value.to
+  return from > to ? { from: min, to: max } : { from, to }
+}
+
 export function RetailDatePicker({ value, onApply, min, max }: RetailDatePickerProps) {
   const t = useT()
   const lang = useLocale()
   const [open, setOpen] = useState(false)
   const isSet = value.from !== undefined || value.to !== undefined
-  const initial: Range = { from: value.from ?? min, to: value.to ?? max }
-  const text = isSet ? fmtRange(lang, initial.from, initial.to) : t('datepicker.triggerAll')
+  const shownRange: Range = { from: value.from ?? min, to: value.to ?? max }
+  const initial = clipInitial(value, min, max)
+  const text = isSet ? fmtRange(lang, shownRange.from, shownRange.to) : t('datepicker.triggerAll')
 
   return (
-    <Popover.Root open={open} onOpenChange={(e) => setOpen(e.open)} modal positioning={{ placement: 'bottom-start', overflowPadding: 16 }}>
+    <Popover.Root open={open} onOpenChange={(e) => setOpen(e.open)} modal initialFocusEl={() => document.querySelector<HTMLElement>('[data-datepicker-roving="true"]')} positioning={{ placement: 'bottom-start', overflowPadding: 16 }}>
       <Popover.Trigger asChild>
         <chakra.button type="button" display="flex" alignItems="center" gap="2" px="3" h="9" maxW="100%" bg="bg.panel" borderRadius="chip" boxShadow="soft" fontSize="13px" cursor="pointer" aria-label={t('datepicker.triggerLabel', { range: text })} _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '1px' }}>
           <CalendarIcon />
@@ -40,7 +48,7 @@ export function RetailDatePicker({ value, onApply, min, max }: RetailDatePickerP
       {open && (
       <Popover.Positioner>
         <Popover.Content aria-label={t('datepicker.dialog')} w="min(800px, calc(100vw - 32px))" maxH="min(calc(100dvh - 24px), var(--available-height))" overflowY="auto" p="0" bg="bg.panel" color="fg.default" borderWidth="1px" borderColor="border.subtle" borderRadius="card" boxShadow="pop">
-          <PickerBody initial={initial} min={min} max={max} onCancel={() => setOpen(false)} onApply={(r) => { onApply(r); setOpen(false) }} />
+          <PickerBody key={`${min}|${max}`} initial={initial} min={min} max={max} onCancel={() => setOpen(false)} onApply={(r) => { onApply(r); setOpen(false) }} />
         </Popover.Content>
       </Popover.Positioner>
       )}
