@@ -119,14 +119,15 @@ describe('TrendChart', () => {
     expect(getComputedStyle(rows[1].querySelector('td')!).backgroundColor).not.toBe(getComputedStyle(rows[0].querySelector('td')!).backgroundColor)
   })
 
-  it('tabel: tinggi tetap 420 px dengan gulir sendiri (sama dengan tinggi grafik), kepala tabel menempel', async () => {
+  it('tabel: mengisi sisa tinggi kartu (minimal 420 px, sama dengan grafik) dengan gulir sendiri, kepala tabel menempel', async () => {
     const many = Array.from({ length: 60 }, (_, i) => ({ ...full, period: `2010-W${i + 1}` }))
     renderWithProviders(<TrendChart points={many} grain="WEEK_RETAIL" compareLastYear={false} loader={okLoader} />)
     await screen.findByTestId('canvas')
     await userEvent.click(screen.getByRole('button', { name: 'Tabel' }))
     const box = screen.getByTestId('trend-table-scroll')
     const cs = getComputedStyle(box)
-    expect(cs.height).toBe('420px')
+    expect(cs.minHeight).toBe('420px')
+    expect(cs.flexGrow).toBe('1')
     expect(cs.overflowY).toBe('auto')
     expect(box).toHaveAttribute('tabindex', '0')
     expect(getComputedStyle(screen.getAllByRole('columnheader')[0]).position).toBe('sticky')

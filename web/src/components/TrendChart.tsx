@@ -43,7 +43,7 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
   const [view, setView] = useState<'chart' | 'table'>('chart')
 
   return (
-    <Box>
+    <Flex data-testid="trend-root" direction="column" flex="1" minH="0">
       <Flex data-testid="trend-header" align="flex-start" justify="space-between" gap="2" wrap="wrap" mb="2">
         <Box>
           <Heading as="h2" fontSize="sm" fontWeight="normal" color="fg.muted">{t('trend.captionPer', { noun: t(`trend.noun.${grain}`) })}</Heading>
@@ -92,7 +92,7 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
         </Suspense>
       </ErrorBoundary>
       ) : (
-      <Box data-testid="trend-table-scroll" h="420px" overflow="auto" tabIndex={0} role="region" aria-label={t('trend.tableLabel')} borderRadius="chip" _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '2px' }}>
+      <Box data-testid="trend-table-scroll" flex="1" minH="420px" overflow="auto" tabIndex={0} role="region" aria-label={t('trend.tableLabel')} borderRadius="chip" _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '2px' }}>
         <Table.Root size="sm" aria-label={t('trend.tableLabel')} data-striped bg="transparent" css={{ '& thead tr, & tbody tr': { background: 'transparent' }, '& tbody tr:nth-of-type(even) > td': { background: 'var(--chakra-colors-bg-subtle)' } }}>
           <Table.Header css={{ '& th': { position: 'sticky', top: 0, zIndex: 1, background: 'var(--chakra-colors-bg-panel)' } }}>
             <Table.Row>
@@ -123,7 +123,7 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
         </Table.Root>
       </Box>
       )}
-    </Box>
+    </Flex>
   )
 }
 
