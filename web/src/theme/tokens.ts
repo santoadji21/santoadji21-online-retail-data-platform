@@ -1,0 +1,78 @@
+// Satu-satunya berkas yang boleh memuat literal warna (dijaga no-literal-colors.test.ts).
+const v = (base: string, dark: string) => ({ value: { base, _dark: dark } })
+
+export const rawColors = {
+  blue: {
+    300: { value: '#60a5fa' },
+    500: { value: '#1f5fe0' },
+    700: { value: '#1d4ed8' },
+  },
+}
+
+export const semanticColors = {
+  bg: {
+    canvas: v('#eceef5', '#0f1220'),
+    panel: v('#ffffff', '#181c2e'),
+    subtle: v('#f4f4fa', '#202539'),
+  },
+  fg: {
+    default: v('#1a202c', '#e8eaf2'),
+    muted: v('#4a5568', '#a0a8bd'),
+  },
+  border: {
+    subtle: v('#eef0f5', '#2a3048'),
+  },
+  accent: {
+    solid: v('#1f5fe0', '#5b8cff'),
+    subtle: v('#e8f0ff', '#1b2a52'),
+    fg: v('#1648b0', '#9db9ff'),
+  },
+  delta: {
+    up: { fg: v('#15803d', '#4ade80'), bg: v('#dcfce7', '#12301f') },
+    down: { fg: v('#b91c1c', '#f87171'), bg: v('#fee2e2', '#3a1618') },
+  },
+  partial: {
+    fill: v('#dbe7ff', '#22335f'),
+    stroke: v('#1f5fe0', '#5b8cff'),
+  },
+  avgline: v('#e53e3e', '#fc8181'),
+  heat: {
+    low: v('#dbe7ff', '#1b2a52'),
+    high: v('#1d4ed8', '#7aa2ff'),
+  },
+  map: {
+    land: v('#e2e8f0', '#2a3048'),
+  },
+  rfm: {
+    champions: v('#38b2ac', '#4fd1c5'),
+    loyal: v('#2b6cb0', '#63a4e8'),
+    new: v('#b7791f', '#d69e2e'),
+    attention: v('#ecc94b', '#f6e05e'),
+    atRisk: v('#285e61', '#81e6d9'),
+    lost: v('#90cdf4', '#3b6a94'),
+  },
+  ly: {
+    from: v('#fbbf24', '#fcd34d'),
+    to: v('#f59e0b', '#d97706'),
+  },
+  bar: {
+    from: v('#60a5fa', '#7aa2ff'),
+    to: v('#1d4ed8', '#3b6cf0'),
+  },
+}
+
+export const radii = {
+  card: { value: '24px' },
+  chip: { value: '12px' },
+  pill: { value: '99px' },
+}
+
+export const shadows = {
+  card: { value: '0 2px 16px rgba(40,40,90,.06)' },
+  pop: { value: '0 12px 30px rgba(40,40,90,.18)' },
+}
+
+export const fonts = {
+  body: { value: "'Instrument Sans', system-ui, sans-serif" },
+  heading: { value: "'Instrument Sans', system-ui, sans-serif" },
+}
