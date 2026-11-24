@@ -41,27 +41,29 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
 
   return (
     <Box>
-      <Flex align="baseline" justify="space-between" gap="3" wrap="wrap" mb="2">
-        <Heading as="h2" size="md" color="fg.default">{`Revenue per ${GRAIN_NOUN[grain]}`}</Heading>
-        {total && <Text fontSize="2xl" fontWeight="bold" color="fg.default">{total}</Text>}
+      <Flex data-testid="trend-header" align="flex-start" justify="space-between" gap="2" wrap="wrap" mb="2">
+        <Box>
+          <Heading as="h2" fontSize="sm" fontWeight="normal" color="fg.muted">{`Revenue per ${GRAIN_NOUN[grain]}`}</Heading>
+          {total && <Text fontSize="2xl" fontWeight="semibold" color="fg.default">{total}</Text>}
+        </Box>
+        <Flex as="ul" fontSize="xs" role="list" aria-label="Legenda grafik" gap="3.5" wrap="wrap" listStyleType="none" p="0" m="0">
+          <LegendItem label="Revenue" swatch={{ bgGradient: 'to-b', gradientFrom: 'bar.from', gradientTo: 'bar.to' }} />
+          {hasPartial && (
+            <LegendItem label="Parsial" swatch={{ bg: 'partial.fill', borderWidth: '1px', borderStyle: 'dashed', borderColor: 'partial.stroke' }} />
+          )}
+          {points.length > 0 && (
+            <LegendItem label="Rata-rata" swatch={{ h: '0', borderTopWidth: '2px', borderStyle: 'dashed', borderColor: 'avgline' }} />
+          )}
+          {compareLastYear && (
+            <LegendItem label="Tahun lalu" swatch={{ bgGradient: 'to-b', gradientFrom: 'ly.from', gradientTo: 'ly.to' }} />
+          )}
+        </Flex>
       </Flex>
       <ErrorBoundary title="Gagal memuat grafik" onReset={() => setAttempt((a) => a + 1)}>
         <Suspense fallback={<Skeleton h="360px" />}>
           <Canvas option={option} ariaLabel={label} />
         </Suspense>
       </ErrorBoundary>
-      <Flex as="ul" role="list" aria-label="Legenda grafik" mt="2" gap="4" wrap="wrap" listStyleType="none" p="0" m="0">
-        <LegendItem label="Revenue" swatch={{ bgGradient: 'to-b', gradientFrom: 'bar.from', gradientTo: 'bar.to' }} />
-        {hasPartial && (
-          <LegendItem label="Parsial" swatch={{ bg: 'partial.fill', borderWidth: '1px', borderStyle: 'dashed', borderColor: 'partial.stroke' }} />
-        )}
-        {points.length > 0 && (
-          <LegendItem label="Rata-rata" swatch={{ h: '0', borderTopWidth: '2px', borderStyle: 'dashed', borderColor: 'avgline' }} />
-        )}
-        {compareLastYear && (
-          <LegendItem label="Tahun lalu" swatch={{ bgGradient: 'to-b', gradientFrom: 'ly.from', gradientTo: 'ly.to' }} />
-        )}
-      </Flex>
       <Box as="details" mt="3">
         <summary>Lihat data dalam tabel</summary>
         <Table.Root size="sm" aria-label="Data tren dalam tabel">
@@ -101,7 +103,7 @@ function LegendItem({ label, swatch }: { label: string; swatch: Record<string, s
   return (
     <Flex as="li" gap="2" align="center">
       <Box aria-hidden w="4" h="3" borderRadius="sm" {...swatch} />
-      <Text fontSize="sm" color="fg.muted">{label}</Text>
+      <Text fontSize="xs" color="fg.muted">{label}</Text>
     </Flex>
   )
 }

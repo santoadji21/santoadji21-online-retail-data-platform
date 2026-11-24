@@ -100,4 +100,15 @@ describe('TrendChart', () => {
     const ul2 = screen.getByRole('list', { name: 'Legenda grafik' })
     expect(within(ul2).queryByText('Rata-rata')).not.toBeInTheDocument()
   })
+
+  it('legenda di header kartu (baris yang sama dengan judul dan total), bukan di bawah grafik', async () => {
+    renderWithProviders(<TrendChart points={[full]} grain="MONTH" compareLastYear total="£17,07M" loader={okLoader} />)
+    const canvas = await screen.findByTestId('canvas')
+    const header = screen.getByTestId('trend-header')
+    const ul = screen.getByRole('list', { name: 'Legenda grafik' })
+    expect(header.contains(ul)).toBe(true)
+    expect(header.contains(screen.getByRole('heading', { name: 'Revenue per bulan' }))).toBe(true)
+    expect(header.contains(screen.getByText('£17,07M'))).toBe(true)
+    expect(header.contains(canvas)).toBe(false)
+  })
 })
