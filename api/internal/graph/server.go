@@ -1,0 +1,176 @@
+package graph
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log"
+	"net/http"
+	"time"
+
+	"github.com/99designs/gqlgen/graphql"
+	"github.com/99designs/gqlgen/graphql/handler"
+	"github.com/99designs/gqlgen/graphql/handler/extension"
+	"github.com/99designs/gqlgen/graphql/handler/transport"
+	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/rs/cors"
+	"github.com/vektah/gqlparser/v2/ast"
+	"github.com/vektah/gqlparser/v2/gqlerror"
+
+	"capstone/bi-api/internal/config"
+	"capstone/bi-api/internal/graph/generated"
+)
+
+const genericMessage = "terjadi kesalahan"
+
+// Options mengumpulkan batas keamanan server.
+type Options struct {
+	MaxDepth       int           // kedalaman seleksi maksimum
+	MaxComplexity  int           // kompleksitas maksimum (1 per field)
+	RequestTimeout time.Duration // batas waktu per request HTTP
+	AllowedOrigins []string      // CORS: hanya origin dev web
+}
+
+// DefaultOptions: query nyata paling dalam sekitar 4 tingkat dan ~15 poin kompleksitas;
+// introspeksi standar GraphiQL sekitar 13 tingkat, jadi batas 15 cukup longgar untuk perkakas
+// tetapi menolak query bersarang berlebihan.
+func DefaultOptions(cfg config.Config) Options {
+	return Options{
+		MaxDepth:       15,
+		MaxComplexity:  300,
+		RequestTimeout: 10 * time.Second,
+		AllowedOrigins: []string{
+			fmt.Sprintf("http://localhost:%d", cfg.WebPort),
+			fmt.Sprintf("http://127.0.0.1:%d", cfg.WebPort),
+		},
+	}
+}
+
+// NewSchema merakit executable schema dari resolver.
+func NewSchema(r *Resolver) graphql.ExecutableSchema {
+	return generated.NewExecutableSchema(generated.Config{Resolvers: r})
+}
+
+// NewServer membuat handler HTTP: /query (POST, GraphQL), /healthz.
+// health boleh nil (selalu sehat).
+func NewServer(opts Options, es graphql.ExecutableSchema, health func(context.Context) error) http.Handler {
+	gql := handler.New(es)
+	gql.AddTransport(transport.POST{})
+	gql.AddTransport(transport.Options{})
+	gql.Use(extension.Introspection{})
+	gql.Use(extension.FixedComplexityLimit(opts.MaxComplexity))
+	gql.Use(depthLimit{max: opts.MaxDepth})
+	gql.SetErrorPresenter(presentError)
+	gql.SetRecoverFunc(func(ctx context.Context, p any) error {
+		log.Printf("graphql panic: %T", p) // hanya tipe, tidak ada nilai
+		return errors.New("panic")
+	})
+
+	mux := http.NewServeMux()
+	timed := http.TimeoutHandler(gql, opts.RequestTimeout,
+		`{"errors":[{"message":"`+genericMessage+`","extensions":{"code":"TIMEOUT"}}]}`)
+	mux.HandleFunc("/query", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		timed.ServeHTTP(w, r)
+	})
+	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {
+		if health != nil {
+			ctx, cancel := context.WithTimeout(r.Context(), 2*time.Second)
+			defer cancel()
+			if err := health(ctx); err != nil {
+				http.Error(w, "unhealthy", http.StatusServiceUnavailable)
+				return
+			}
+		}
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte("ok"))
+	})
+
+	return cors.New(cors.Options{
+		AllowedOrigins: opts.AllowedOrigins,
+		AllowedMethods: []string{http.MethodPost, http.MethodGet, http.MethodOptions},
+		AllowedHeaders: []string{"Content-Type"},
+		MaxAge:         600,
+	}).Handler(mux)
+}
+
+// Kode error yang pesannya aman dikirim ke klien (dibuat oleh kode ini atau gqlgen, bukan DB).
+var clientSafeCodes = map[string]bool{
+	"NOT_IMPLEMENTED":           true,
+	"BAD_USER_INPUT":            true,
+	"COMPLEXITY_LIMIT_EXCEEDED": true,
+	"DEPTH_LIMIT_EXCEEDED":      true,
+	"GRAPHQL_PARSE_FAILED":      true,
+	"GRAPHQL_VALIDATION_FAILED": true,
+}
+
+// presentError mengganti semua error tak dikenal dengan pesan generik; detail hanya ke log
+// (kode SQLSTATE dan pesan server untuk error Postgres, tanpa Detail/argumen/baris).
+func presentError(ctx context.Context, err error) *gqlerror.Error {
+	ge := graphql.DefaultErrorPresenter(ctx, err)
+	if code, _ := ge.Extensions["code"].(string); clientSafeCodes[code] {
+		return ge
+	}
+	var pgErr *pgconn.PgError
+	switch {
+	case errors.As(err, &pgErr):
+		log.Printf("graphql error path=%v pg sqlstate=%s msg=%q", ge.Path, pgErr.Code, pgErr.Message)
+	default:
+		log.Printf("graphql error path=%v type=%T msg=%q", ge.Path, err, err.Error())
+	}
+	return &gqlerror.Error{
+		Message:    genericMessage,
+		Path:       ge.Path,
+		Extensions: map[string]any{"code": "INTERNAL"},
+	}
+}
+
+// depthLimit menolak operasi yang seleksinya lebih dalam dari max (mengikuti fragment).
+type depthLimit struct{ max int }
+
+var _ interface {
+	graphql.HandlerExtension
+	graphql.OperationContextMutator
+} = depthLimit{}
+
+func (depthLimit) ExtensionName() string                   { return "DepthLimit" }
+func (depthLimit) Validate(graphql.ExecutableSchema) error { return nil }
+
+func (d depthLimit) MutateOperationContext(_ context.Context, rc *graphql.OperationContext) *gqlerror.Error {
+	if rc.Operation == nil {
+		return nil
+	}
+	if depth(rc.Operation.SelectionSet, rc.Doc, map[string]bool{}) > d.max {
+		return &gqlerror.Error{
+			Message:    fmt.Sprintf("query terlalu dalam (maksimum %d tingkat)", d.max),
+			Extensions: map[string]any{"code": "DEPTH_LIMIT_EXCEEDED"},
+		}
+	}
+	return nil
+}
+
+func depth(set ast.SelectionSet, doc *ast.QueryDocument, visiting map[string]bool) int {
+	max := 0
+	for _, sel := range set {
+		n := 0
+		switch s := sel.(type) {
+		case *ast.Field:
+			n = 1 + depth(s.SelectionSet, doc, visiting)
+		case *ast.InlineFragment:
+			n = depth(s.SelectionSet, doc, visiting)
+		case *ast.FragmentSpread:
+			if visiting[s.Name] {
+				continue
+			}
+			if f := doc.Fragments.ForName(s.Name); f != nil {
+				visiting[s.Name] = true
+				n = depth(f.SelectionSet, doc, visiting)
+				delete(visiting, s.Name)
+			}
+		}
+		if n > max {
+			max = n
+		}
+	}
+	return max
+}

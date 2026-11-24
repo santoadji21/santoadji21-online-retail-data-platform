@@ -1,0 +1,23 @@
+schema:
+  - graph/*.graphqls
+exec:
+  filename: internal/graph/generated/generated.go
+  package: generated
+model:
+  filename: internal/graph/model/models_gen.go
+  package: model
+resolver:
+  layout: single-file
+  filename: internal/graph/resolver.go
+  package: graph
+  type: Resolver
+call_argument_directives_with_null: true
+models:
+  ID:
+    model: [github.com/99designs/gqlgen/graphql.ID]
+  Int:
+    model: [github.com/99designs/gqlgen/graphql.Int]
+  Date:
+    model: [capstone/bi-api/internal/scalar.Date]
+  Decimal:
+    model: [capstone/bi-api/internal/scalar.Decimal]

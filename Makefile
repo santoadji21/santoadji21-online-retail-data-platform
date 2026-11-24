@@ -2,7 +2,7 @@ SHELL := /bin/bash
 include .env
 export
 
-.PHONY: data up down db-init db-bi-role test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test
+.PHONY: data up down db-init db-bi-role test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test
 
 # Siapkan data/online_retail_II.csv dari nol (idempotent: langkah yang keluarannya sudah ada dilewati).
 data:
@@ -65,3 +65,7 @@ airflow-test:
 # Satu DAG run penuh di dalam container (tanpa scheduler). Contoh tanpa alert: make airflow-dag-test ALERT_CHANNEL=none
 airflow-dag-test:
 	$(AIRFLOW) run --rm --no-deps -e ALERT_CHANNEL=$(ALERT_CHANNEL) --entrypoint bash airflow -c "airflow db migrate >/dev/null && airflow dags test online_retail $(or $(INGEST_DATE),2011-12-09)"
+
+# Tes API Go (fase 10). Memakai Postgres proyek lewat role bi_readonly; variabel dari .env diekspor oleh make.
+api-test:
+	cd api && go test -count=1 ./...

@@ -1,0 +1,71 @@
+scalar Date
+scalar Decimal
+
+enum TimeGrain {
+  DAY
+  WEEK_RETAIL
+  PERIOD_RETAIL
+  MONTH
+  FISCAL_QUARTER
+  YEAR
+  FISCAL_YEAR
+  RETAIL_YEAR
+}
+
+input SalesFilter {
+  from: Date
+  to: Date
+  countries: [String!]
+  fiscalYear: Int
+  retailYear: Int
+}
+
+type Kpis {
+  revenue: Decimal!
+  orders: Int!
+  units: Int!
+  customers: Int!
+  avgOrderValue: Decimal
+  dataFrom: Date!
+  dataTo: Date!
+  isPartial: Boolean!
+}
+
+type TrendPoint {
+  period: String!
+  periodStart: Date!
+  periodEnd: Date!
+  revenue: Decimal!
+  orders: Int!
+  units: Int!
+  customers: Int!
+  lastYearRevenue: Decimal
+  yoyPct: Float
+  isPartial: Boolean!
+}
+
+type PipelineRun {
+  runId: ID!
+  task: String!
+  status: String!
+  startedAt: String!
+  finishedAt: String
+  raw: Int
+  processed: Int
+  rejected: Int
+}
+
+type DqResult {
+  runId: ID!
+  checkName: String!
+  status: String!
+  expected: Decimal
+  actual: Decimal
+}
+
+type Query {
+  kpis(filter: SalesFilter): Kpis!
+  salesTrend(filter: SalesFilter, grain: TimeGrain!, compareLastYear: Boolean = false): [TrendPoint!]!
+  pipelineRuns(last: Int = 10): [PipelineRun!]!
+  dataQuality(runId: ID): [DqResult!]!
+}
