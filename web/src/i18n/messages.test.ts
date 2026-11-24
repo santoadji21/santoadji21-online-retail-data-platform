@@ -116,6 +116,6 @@ describe('t dan useT', () => {
     act(() => useLangStore.getState().setLang('en'))
     expect(result.current).toBe('Try again')
     expect(document.documentElement.lang).toBe('en')
-    expect(window.localStorage.getItem(LANG_STORAGE_KEY)).toBe('en')
+    expect(JSON.parse(window.localStorage.getItem(LANG_STORAGE_KEY)!).state.lang).toBe('en')
   })
 })

@@ -103,7 +103,7 @@ describe('Header', () => {
     expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
-    expect(window.localStorage.getItem('retail-bi-lang')).toBe('en')
+    expect(JSON.parse(window.localStorage.getItem('retail-bi-lang')!).state.lang).toBe('en')
     await userEvent.click(screen.getByRole('button', { name: 'Bahasa Indonesia' }))
     expect(screen.getByText('Periode parsial')).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('id')
