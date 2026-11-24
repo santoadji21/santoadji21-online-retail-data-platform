@@ -1,7 +1,7 @@
 import { Box, Flex, Grid, Text } from '@chakra-ui/react'
 import { formatCompactDecimal, formatDecimal } from '../../lib/format'
 import type { RfmSummaryData } from './rfmTypes'
-import { activeRows, pct1, segmentLook, toCents } from './rfmUtil'
+import { activeRows, activeSharePct, pct1, segmentLook, toCents } from './rfmUtil'
 
 export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: ReadonlySet<string> }) {
   const on = activeRows(rfm.segments, active)
@@ -13,6 +13,7 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
     )
   }
 
+  const totalCents = on.reduce((s, r) => s + toCents(r.revenue), 0n)
   const biggest = on.reduce((a, b) => (toCents(b.revenue) > toCents(a.revenue) ? b : a)).segment
 
   return (
@@ -33,7 +34,10 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
             fontWeight="medium"
             style={{ flex: Number(toCents(r.revenue)) || 0, background: segmentLook(r.segment).color }}
           >
-            {r.revenueSharePct >= 8 ? pct1(r.revenueSharePct) : null}
+            {(() => {
+              const sh = activeSharePct(toCents(r.revenue), totalCents)
+              return sh.tenths >= 80 ? sh.text : null
+            })()}
           </Flex>
         ))}
       </Flex>
@@ -58,14 +62,15 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
               <Flex align="center" gap="2" fontSize="sm">
                 <Box w="8px" h="8px" borderRadius="full" style={{ background: look.color }} />
                 <Text flex="1" truncate>{look.label}</Text>
+                {!isOn ? <Text as="span" fontSize="xs">nonaktif</Text> : null}
                 {isOn && r.segment === biggest ? (
                   <Box data-badge="terbesar" px="2" borderRadius="full" bg="accent.subtle" fontSize="xs">Terbesar</Box>
                 ) : null}
               </Flex>
               <Text fontSize="lg" fontWeight="bold">{formatCompactDecimal(r.revenue, { prefix: '£' })}</Text>
-              <Text fontSize="xs" color="fg.muted">{pct1(r.revenueSharePct)} dari total</Text>
+              <Text fontSize="xs" color="fg.muted">{pct1(r.revenueSharePct)} dari total semua segmen</Text>
               <Flex justify="space-between" fontSize="xs" color="fg.muted">
-                <Text>{r.customers} plg</Text>
+                <Text>{formatDecimal(String(r.customers), { decimals: 0 })} plg</Text>
                 <Text>{formatDecimal(r.revenuePerCustomer, { prefix: '£' })}/plg</Text>
               </Flex>
             </Flex>

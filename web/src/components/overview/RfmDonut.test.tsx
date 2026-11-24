@@ -1,6 +1,7 @@
 import { cleanup } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { renderWithProviders } from '../../test/helpers'
+import { RFM_SEGMENTS } from '../../lib/rfm'
 import { RfmDonut } from './RfmDonut'
 import { ALL, RFM } from './rfmFixture'
 
@@ -40,5 +41,10 @@ describe('RfmDonut', () => {
     const { container, getByText } = renderWithProviders(<RfmDonut rfm={rfm} active={new Set([...ALL, 'Baru X'])} />)
     expect(getByText('Baru X')).toBeInTheDocument()
     expect(container.querySelector('[data-arc="Baru X"]')?.getAttribute('stroke')).toBe('var(--chakra-colors-bg-subtle)')
+  })
+  it('At Risk memakai variabel kebab-case yang valid', () => {
+    const rfm = { ...RFM, segments: RFM_SEGMENTS.map((s) => ({ segment: s.name, customers: 10, revenue: '1.00', revenueSharePct: 1, revenuePerCustomer: '0.10' })) }
+    const { container } = renderWithProviders(<RfmDonut rfm={rfm} active={new Set(RFM_SEGMENTS.map((s) => s.name))} />)
+    expect(container.querySelector('[data-arc="At Risk"]')?.getAttribute('stroke')).toBe('var(--chakra-colors-rfm-at-risk)')
   })
 })
