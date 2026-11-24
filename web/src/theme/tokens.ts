@@ -70,6 +70,7 @@ export const radii = {
 export const shadows = {
   card: { value: '0 2px 16px rgba(40,40,90,.06)' },
   pop: { value: '0 12px 30px rgba(40,40,90,.18)' },
+  soft: { value: '0 1px 6px rgba(40,40,90,.08)' },
 }
 
 export const fonts = {

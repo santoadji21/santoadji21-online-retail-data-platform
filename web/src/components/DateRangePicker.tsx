@@ -1,7 +1,7 @@
 import { Button, Field, Flex, Input, Text } from '@chakra-ui/react'
 import dayjs from 'dayjs'
 import customParseFormat from 'dayjs/plugin/customParseFormat'
-import { useEffect, useId, useState } from 'react'
+import { Fragment, useEffect, useId, useState } from 'react'
 
 dayjs.extend(customParseFormat)
 
@@ -91,9 +91,11 @@ export function DateRangePicker({ value, onChange, min, max }: DateRangePickerPr
   const errId = (k: Key) => `${id}-${k}-error`
 
   return (
-    <Flex gap="3" align="flex-end" wrap="wrap">
+    <Flex gap="2" align="flex-end" wrap="wrap">
       {(['from', 'to'] as const).map((k) => (
-        <Field.Root key={k} w="auto">
+        <Fragment key={k}>
+        {k === 'to' && <Text aria-hidden color="fg.muted" pb="1.5">–</Text>}
+        <Field.Root w="auto">
           <Field.Label>{LABEL[k]}</Field.Label>
           <Input
             type="date"
@@ -106,6 +108,7 @@ export function DateRangePicker({ value, onChange, min, max }: DateRangePickerPr
             onChange={(e) => handle(k, e.target)}
           />
         </Field.Root>
+        </Fragment>
       ))}
       <Button
         size="sm"

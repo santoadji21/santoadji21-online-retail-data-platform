@@ -78,4 +78,18 @@ describe('FilterBarV4', () => {
     expect(onReset).toHaveBeenCalled()
     expect(within(document.body).getByRole('button', { name: /Negara/ })).toHaveTextContent('Semua')
   })
+  it('kontrol langsung di kanvas: tanpa kartu putih/bayangan pembungkus', () => {
+    renderWithProviders(<FilterBarV4 {...base} />)
+    const bar = screen.getByTestId('filter-bar')
+    const cs = getComputedStyle(bar)
+    expect(cs.boxShadow).not.toMatch(/\d+px/) // tanpa bayangan nyata (jsdom mengembalikan "currentcolor none")
+    expect(cs.backgroundColor === '' || cs.backgroundColor === 'transparent' || cs.backgroundColor === 'rgba(0, 0, 0, 0)').toBe(true)
+  })
+  it('caption "RFM" mendahului chip segmen dan pemisah "–" di antara dua tanggal', () => {
+    renderWithProviders(<FilterBarV4 {...base} />)
+    const group = screen.getByRole('group', { name: 'Segmen RFM' })
+    expect(within(group).getByText('RFM')).toBeInTheDocument()
+    expect(group.firstElementChild?.textContent).toBe('RFM')
+    expect(screen.getByTestId('filter-bar').textContent).toContain('–')
+  })
 })
