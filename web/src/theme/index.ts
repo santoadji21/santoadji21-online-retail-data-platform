@@ -8,6 +8,13 @@ const config = defineConfig({
   },
   globalCss: {
     body: { bg: 'bg.canvas', color: 'fg.default' },
+    // Semua kontrol yang bisa diklik memakai kursor tangan; yang nonaktif memakai not-allowed.
+    'button, [role="button"], [role="tab"], [role="switch"], [role="option"], [role="combobox"], summary, select, label[for], input[type="checkbox"], input[type="radio"]': {
+      cursor: 'pointer',
+    },
+    'button:disabled, [role="button"][aria-disabled="true"], [aria-disabled="true"], input:disabled, select:disabled': {
+      cursor: 'not-allowed',
+    },
   },
 })
 
