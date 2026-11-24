@@ -9,19 +9,11 @@ import (
 	"context"
 
 	"github.com/jackc/pgx/v5/pgxpool"
-	"github.com/vektah/gqlparser/v2/gqlerror"
 )
 
 // Resolver memegang dependensi bersama. Pool memakai role bi_readonly.
 type Resolver struct {
 	Pool *pgxpool.Pool
-}
-
-func notImplemented() error {
-	return &gqlerror.Error{
-		Message:    "belum diimplementasikan",
-		Extensions: map[string]any{"code": "NOT_IMPLEMENTED"},
-	}
 }
 
 // Kpis is the resolver for the kpis field.
@@ -31,7 +23,8 @@ func (r *queryResolver) Kpis(ctx context.Context, filter *model.SalesFilter) (*m
 
 // SalesTrend is the resolver for the salesTrend field.
 func (r *queryResolver) SalesTrend(ctx context.Context, filter *model.SalesFilter, grain model.TimeGrain, compareLastYear *bool) ([]*model.TrendPoint, error) {
-	return nil, notImplemented()
+	cmp := compareLastYear != nil && *compareLastYear
+	return (&store.Store{Pool: r.Pool}).SalesTrend(ctx, filter, grain, cmp)
 }
 
 // PipelineRuns is the resolver for the pipelineRuns field.

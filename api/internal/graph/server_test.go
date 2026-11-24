@@ -115,9 +115,66 @@ func TestQueryTooComplexRejected(t *testing.T) {
 }
 
 func TestNotImplementedForNow(t *testing.T) {
-	_, resp := post(t, noDBServer(), `{ salesTrend(grain: DAY) { period } }`, nil)
-	if len(resp.Errors) != 1 || resp.Errors[0].Extensions["code"] != "NOT_IMPLEMENTED" {
-		t.Fatalf("want NOT_IMPLEMENTED, got %+v", resp.Errors)
+	for _, g := range []string{"FISCAL_QUARTER", "FISCAL_YEAR"} {
+		_, resp := post(t, noDBServer(), `{ salesTrend(grain: `+g+`) { period } }`, nil)
+		if len(resp.Errors) != 1 || resp.Errors[0].Extensions["code"] != "NOT_IMPLEMENTED" {
+			t.Fatalf("%s: want NOT_IMPLEMENTED, got %+v", g, resp.Errors)
+		}
+	}
+}
+
+// salesTrend lewat server: compareLastYear default false -> lastYearRevenue/yoyPct null di semua titik;
+// dengan compareLastYear true sebagian titik terisi. Jumlah revenue = SUM fakta langsung.
+func TestSalesTrendViaGraphQL(t *testing.T) {
+	pool, _ := testdb.Pool(t)
+	h := graph.NewServer(testOpts(), graph.NewSchema(&graph.Resolver{Pool: pool}), nil)
+	type pt struct {
+		Period, PeriodStart, PeriodEnd, Revenue string
+		Orders, Units, Customers                int
+		LastYearRevenue                         *string
+		YoyPct                                  *float64
+		IsPartial                               bool
+	}
+	run := func(q string) []pt {
+		t.Helper()
+		rec, resp := post(t, h, q, nil)
+		if len(resp.Errors) != 0 {
+			t.Fatalf("errors: %s", rec.Body.String())
+		}
+		var data struct{ SalesTrend []pt }
+		if err := json.Unmarshal(resp.Data, &data); err != nil || len(data.SalesTrend) == 0 {
+			t.Fatalf("data: %s (%v)", resp.Data, err)
+		}
+		return data.SalesTrend
+	}
+	const fields = `{ period periodStart periodEnd revenue orders units customers lastYearRevenue yoyPct isPartial }`
+	pts := run(`{ salesTrend(grain: MONTH) ` + fields + ` }`)
+	var want int64
+	if err := pool.QueryRow(context.Background(), `SELECT (SUM(revenue)*100)::bigint FROM marts.fact_sales`).Scan(&want); err != nil {
+		t.Fatal(err)
+	}
+	var cents int64
+	for _, p := range pts {
+		if p.LastYearRevenue != nil || p.YoyPct != nil {
+			t.Fatalf("default compareLastYear=false, tetapi %s punya LY", p.Period)
+		}
+		var a, b int64
+		if _, err := fmt.Sscanf(p.Revenue, "%d.%d", &a, &b); err != nil {
+			t.Fatalf("revenue %q", p.Revenue)
+		}
+		cents += a*100 + b
+	}
+	if cents != want || pts[0].Period != "2009-12" || pts[0].PeriodStart != "2009-12-01" || pts[0].IsPartial || !pts[len(pts)-1].IsPartial {
+		t.Fatalf("cents %d want %d, titik pertama %+v", cents, want, pts[0])
+	}
+	filled := 0
+	for _, p := range run(`{ salesTrend(grain: WEEK_RETAIL, compareLastYear: true) ` + fields + ` }`) {
+		if p.LastYearRevenue != nil && p.YoyPct != nil {
+			filled++
+		}
+	}
+	if filled == 0 {
+		t.Fatal("compareLastYear true: tidak ada titik dengan LY")
 	}
 }
 
@@ -324,8 +381,8 @@ func TestDateScalarRejectsInvalid(t *testing.T) {
 	if len(resp.Errors) == 0 || resp.Errors[0].Extensions["code"] != "BAD_USER_INPUT" {
 		t.Fatalf("literal: want BAD_USER_INPUT, got %+v", resp.Errors)
 	}
-	// Tanggal valid lolos ke resolver (NOT_IMPLEMENTED), bukan BAD_USER_INPUT.
-	_, resp = post(t, h, `{ salesTrend(filter:{from:"2011-12-09"}, grain: DAY){ period } }`, nil)
+	// Tanggal valid lolos ke resolver (NOT_IMPLEMENTED untuk grain fiskal), bukan BAD_USER_INPUT.
+	_, resp = post(t, h, `{ salesTrend(filter:{from:"2011-12-09"}, grain: FISCAL_YEAR){ period } }`, nil)
 	if len(resp.Errors) == 0 || resp.Errors[0].Extensions["code"] != "NOT_IMPLEMENTED" {
 		t.Fatalf("valid: want NOT_IMPLEMENTED, got %+v", resp.Errors)
 	}
