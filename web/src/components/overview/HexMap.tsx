@@ -1,5 +1,6 @@
 import { Box, Flex, Text } from '@chakra-ui/react'
 import { useEffect, useMemo, useState } from 'react'
+import { useLocale, useT } from '../../i18n'
 import { atlasName } from '../../lib/atlasNames'
 import { formatCompactDecimal } from '../../lib/format'
 import { buildHexCells, heatFraction, hexPoints, HEX_R, MAP_H, MAP_W, type HexCell } from '../../lib/hex'
@@ -50,6 +51,8 @@ export function anchorOf(cells: readonly HexCell[]): HexCell {
 type Atlas = { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: unknown }
 
 export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly HexMapRow[]; loadAtlas?: () => Promise<unknown> }) {
+  const t = useT()
+  const lang = useLocale()
   const [atlas, setAtlas] = useState<Atlas>({ status: 'loading' })
   useEffect(() => {
     let live = true
@@ -78,7 +81,7 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
         name,
         d: cells.map((c) => `M${hexPoints(c.x, c.y, HEX_R - 0.5).replace(/ /g, 'L')}Z`).join(''),
         fill: sale ? mix(heatFraction(sale.revenue, max)) : LAND,
-        title: sale ? `${name} · ${formatCompactDecimal(sale.revenue, { prefix: '£' })}` : name,
+        title: sale ? t('map.cellTitle', { name, value: formatCompactDecimal(sale.revenue, { prefix: '£' }) }) : name,
       }
     })
     const top = [...byAtlas.entries()]
@@ -90,33 +93,34 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
         return { name, original: s.original, value: formatCompactDecimal(s.revenue, { prefix: '£' }), ax: a.x, ay: a.y, cx: clamp(a.x + o.dx, 75, MAP_W - 75), cy: clamp(a.y + o.dy, 22, MAP_H - 22) }
       })
     return { countries, top }
-  }, [grid, rows])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [grid, rows, lang])
 
-  if (atlas.status === 'error') return <Text color="fg.muted">Peta gagal dimuat</Text>
-  if (!view) return <Text color="fg.muted">Memuat peta…</Text>
+  if (atlas.status === 'error') return <Text color="fg.muted">{t('map.error')}</Text>
+  if (!view) return <Text color="fg.muted">{t('map.loading')}</Text>
 
   return (
-    <Box position="relative" w="100%" aria-label="Peta heksagon revenue per negara" role="group">
-      <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} width="100%" role="img" aria-label="Revenue per negara" style={{ display: 'block' }}>
+    <Box position="relative" w="100%" aria-label={t('map.groupLabel')} role="group">
+      <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} width="100%" role="img" aria-label={t('map.svgLabel')} style={{ display: 'block' }}>
         {view.countries.map((c) => (
           <path key={c.name} data-country={c.name} d={c.d} fill={c.fill}>
             <title>{c.title}</title>
           </path>
         ))}
-        {view.top.map((t) => (
-          <g key={t.name} pointerEvents="none">
-            <line x1={t.ax} y1={t.ay} x2={t.cx} y2={t.cy} stroke={colorVar(T.callout)} strokeWidth={1} strokeDasharray="3 3" />
-            <circle cx={t.ax} cy={t.ay} r={HEX_R} fill={colorVar(T.marker)} stroke={colorVar(T.markerRing)} strokeWidth={1.5} />
+        {view.top.map((co) => (
+          <g key={co.name} pointerEvents="none">
+            <line x1={co.ax} y1={co.ay} x2={co.cx} y2={co.cy} stroke={colorVar(T.callout)} strokeWidth={1} strokeDasharray="3 3" />
+            <circle cx={co.ax} cy={co.ay} r={HEX_R} fill={colorVar(T.marker)} stroke={colorVar(T.markerRing)} strokeWidth={1.5} />
           </g>
         ))}
       </svg>
-      {view.top.map((t) => (
+      {view.top.map((co) => (
         <Flex
-          key={t.name}
-          data-callout={t.name}
+          key={co.name}
+          data-callout={co.name}
           position="absolute"
-          left={`${(t.cx / MAP_W) * 100}%`}
-          top={`${(t.cy / MAP_H) * 100}%`}
+          left={`${(co.cx / MAP_W) * 100}%`}
+          top={`${(co.cy / MAP_H) * 100}%`}
           transform="translate(-50%, -50%)"
           align="center"
           gap="2"
@@ -127,17 +131,17 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
           py="1.5"
           pointerEvents="none"
         >
-          <Flag country={t.original} />
+          <Flag country={co.original} />
           <Box lineHeight="1.15">
-            <Text fontSize="xs" color="fg.muted">{t.name}</Text>
-            <Text fontSize="sm" fontWeight="semibold">{t.value}</Text>
+            <Text fontSize="xs" color="fg.muted">{co.name}</Text>
+            <Text fontSize="sm" fontWeight="semibold">{co.value}</Text>
           </Box>
         </Flex>
       ))}
       <Flex data-testid="map-legend" align="center" gap="2" mt="2" fontSize="xs" color="fg.muted">
-        <Text as="span">Rendah</Text>
+        <Text as="span">{t('map.low')}</Text>
         <Box aria-hidden="true" w="80px" h="8px" borderRadius="full" style={{ background: `linear-gradient(to right, ${colorVar(T.heatLow)}, ${colorVar(T.heatHigh)})` }} />
-        <Text as="span">Tinggi · revenue per negara</Text>
+        <Text as="span">{t('map.high')}</Text>
       </Flex>
     </Box>
   )

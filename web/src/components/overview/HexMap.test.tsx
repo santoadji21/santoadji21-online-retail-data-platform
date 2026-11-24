@@ -1,6 +1,7 @@
-import { cleanup, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderWithProviders } from '../../test/helpers'
+import { renderWithLang, renderWithProviders } from '../../test/helpers'
+import { useLangStore } from '../../i18n'
 import { buildHexCells } from '../../lib/hex'
 import { anchorOf, clamp, DEFAULT_OFFSET, HexMap, OFFSETS } from './HexMap'
 
@@ -103,5 +104,33 @@ describe('HexMap', () => {
     expect(bg).toContain('--chakra-colors-heat-low')
     expect(bg).toContain('--chakra-colors-heat-high')
     expect(legend.outerHTML).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/)
+  })
+
+  it('en: memuat, legenda, judul SVG, dan label ARIA berbahasa Inggris', async () => {
+    const { container } = renderWithLang(<HexMap rows={ROWS} />, 'en')
+    expect(screen.getByText('Loading map…')).toBeInTheDocument()
+    await waitFor(() => expect(container.querySelector('svg')).not.toBeNull())
+    const legend = screen.getByTestId('map-legend')
+    expect(legend).toHaveTextContent('Low')
+    expect(legend).toHaveTextContent('High · revenue by country')
+    expect(screen.getByRole('group', { name: 'Hexagon map of revenue by country' })).toBeInTheDocument()
+    expect(container.querySelector('[data-country="Germany"] title')?.textContent).toBe('Germany · £900K')
+  })
+
+  it('en: pesan gagal memuat', async () => {
+    renderWithLang(<HexMap rows={ROWS} loadAtlas={() => Promise.reject(new Error('x'))} />, 'en')
+    expect(await screen.findByText('Failed to load the map')).toBeInTheDocument()
+  })
+
+  it('ganti bahasa saat berjalan: legenda dan angka callout berganti tanpa remount', async () => {
+    const { container } = renderWithProviders(<HexMap rows={[{ country: 'Germany', revenue: '1234567.00' }]} />)
+    await waitFor(() => expect(container.querySelector('svg')).not.toBeNull())
+    const svg = container.querySelector('svg')
+    expect(screen.getByTestId('map-legend')).toHaveTextContent('Rendah')
+    expect(container.querySelector('[data-callout="Germany"]')).toHaveTextContent('£1,23M')
+    act(() => useLangStore.getState().setLang('en'))
+    expect(screen.getByTestId('map-legend')).toHaveTextContent('Low')
+    expect(container.querySelector('[data-callout="Germany"]')).toHaveTextContent('£1.23M')
+    expect(container.querySelector('svg')).toBe(svg)
   })
 })
