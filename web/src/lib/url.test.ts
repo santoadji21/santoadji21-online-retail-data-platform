@@ -68,4 +68,16 @@ describe('url filters', () => {
     expect(a).toBe(b)
     expect(a).toBe('?country=EIRE&country=France')
   })
+  it('country dibatasi 50 (sama dengan MaxCountries API)', () => {
+    const qs = '?' + Array.from({ length: 51 }, (_, i) => `country=C${String(i).padStart(2, '0')}`).join('&')
+    const c = parseFilters(qs).countries
+    expect(c).toHaveLength(50)
+    expect(c[0]).toBe('C00')
+    expect(serializeFilters({ ...DEFAULT_FILTERS, countries: Array.from({ length: 60 }, (_, i) => `C${String(i).padStart(2, '0')}`) }).split('country=').length - 1).toBe(50)
+  })
+  it('nama country lebih dari 100 karakter dibuang, tepat 100 lolos', () => {
+    const ok = 'a'.repeat(100)
+    const c = parseFilters(`?country=${'b'.repeat(101)}&country=${ok}&country=France`).countries
+    expect(c).toEqual(['France', ok])
+  })
 })

@@ -30,8 +30,12 @@ export const DEFAULT_FILTERS: FiltersState = {
   compareLastYear: true, // default AKTIF sesuai desain pemilik; param URL `yoy=0` mematikan
 }
 
+// Sama dengan MaxCountries / MaxCountryLen di api/internal/store/sales_filter.go (panjang dalam rune).
+export const MAX_COUNTRIES = 50
+export const MAX_COUNTRY_LEN = 100
+
 function normalizeCountries(list: readonly string[]): string[] {
-  return [...new Set(list.filter((c) => c.trim() !== ''))].sort()
+  return [...new Set(list.filter((c) => c.trim() !== '' && [...c].length <= MAX_COUNTRY_LEN))].sort().slice(0, MAX_COUNTRIES)
 }
 
 function parseDate(v: string | null): string | undefined {
