@@ -1,4 +1,4 @@
-import { Box, Button, Flex, Switch } from '@chakra-ui/react'
+import { Button, Flex } from '@chakra-ui/react'
 import { useShallow } from 'zustand/react/shallow'
 import { GRAINS, type Grain } from '../../lib/url'
 import { useT } from '../../i18n'
@@ -16,11 +16,10 @@ interface Props {
 const GRAIN_KEY = { DAY: 'filters.grainDay', WEEK_RETAIL: 'filters.grainWeek', MONTH: 'filters.grainMonth', QUARTER: 'filters.grainQuarter', YEAR: 'filters.grainYear' } as const satisfies Record<Grain, string>
 
 export function FilterBarV4({ min, max, countryOptions, onResetSegments }: Props) {
-  const { from, to, grain, countries, compareLastYear, set, reset } = useFiltersStore(
-    useShallow((s) => ({ from: s.from, to: s.to, grain: s.grain, countries: s.countries, compareLastYear: s.compareLastYear, set: s.set, reset: s.reset })),
+  const { from, to, grain, countries, set, reset } = useFiltersStore(
+    useShallow((s) => ({ from: s.from, to: s.to, grain: s.grain, countries: s.countries, set: s.set, reset: s.reset })),
   )
   const t = useT()
-  const helper = t('filters.compareHelper')
   const hasRange = from !== undefined || to !== undefined
 
   return (
@@ -47,13 +46,6 @@ export function FilterBarV4({ min, max, countryOptions, onResetSegments }: Props
       </Flex>
       <CountryMenu options={countryOptions} selected={countries} onChange={(next) => set({ countries: next })} />
       <Flex align="center" columnGap="4" rowGap="2" wrap="wrap">
-        <Box title={helper}>
-          <Switch.Root size="sm" colorPalette="accent" checked={compareLastYear} onCheckedChange={(e) => set({ compareLastYear: e.checked })}>
-            <Switch.HiddenInput aria-description={helper} />
-            <Switch.Control />
-            <Switch.Label>{t('filters.compareLastYear')}</Switch.Label>
-          </Switch.Root>
-        </Box>
         <Button size="xs" fontSize="13px" variant="ghost" color="accent.solid" onClick={() => { reset(); onResetSegments() }}>
           {t('filters.reset')}
         </Button>

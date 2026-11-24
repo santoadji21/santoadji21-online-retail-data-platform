@@ -1,4 +1,3 @@
-import { Box, Switch } from '@chakra-ui/react'
 import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -59,25 +58,10 @@ describe('FilterBarV4', () => {
     await userEvent.click(screen.getByText('luar'))
     expect(screen.queryByPlaceholderText('Cari negara…')).toBeNull()
   })
-  it('toggle bandingkan tahun lalu dan Atur ulang berada di baris filter yang sama (bukan terpisah ke kanan)', () => {
+  it('tidak ada toggle bandingkan tahun lalu (seri tahun lalu selalu tampil di kartu tren, disembunyikan lewat legenda)', () => {
     renderWithProviders(<FilterBarV4 {...base} />)
-    const bar = screen.getByTestId('filter-bar')
-    const toggle = screen.getByRole('checkbox', { name: 'Bandingkan tahun lalu' })
-    const reset = screen.getByRole('button', { name: 'Atur ulang' })
-    expect(bar.contains(toggle)).toBe(true)
-    expect(toggle.closest('[title]')?.parentElement?.contains(reset)).toBe(true)
-    expect(getComputedStyle(toggle.closest('[title]')!.parentElement as HTMLElement).marginLeft).not.toBe('auto')
-  })
-  it('toggle bandingkan tahun lalu: helper 364 hari hanya sebagai title/aria-description', async () => {
-    renderWithProviders(<FilterBarV4 {...base} />)
-    const toggle = screen.getByRole('checkbox', { name: 'Bandingkan tahun lalu' })
-    expect(toggle).toBeChecked() // default aktif
-    await userEvent.click(toggle)
-    expect(useFiltersStore.getState().compareLastYear).toBe(false)
-    // kalimat penjelas hanya tooltip + aria-description, tidak terlihat sebagai teks
-    expect(screen.queryByText(/geseran 364 hari/)).toBeNull()
-    expect(toggle).toHaveAttribute('aria-description', expect.stringContaining('geseran 364 hari'))
-    expect(toggle.closest('[title]')).toHaveAttribute('title', expect.stringContaining('geseran 364 hari'))
+    expect(screen.queryByRole('checkbox', { name: 'Bandingkan tahun lalu' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Atur ulang' })).toBeInTheDocument()
   })
   it('Atur ulang mengosongkan store dan memanggil onResetSegments', async () => {
     const onReset = vi.fn()
@@ -137,25 +121,11 @@ describe('FilterBarV4', () => {
     expect(screen.getByRole('button', { name: /Date range/ })).toHaveTextContent('Mar 1, 2010 – Jun 30, 2010')
     expect(screen.getByRole('button', { name: 'Clear range' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Countries/ })).toHaveTextContent('All')
-    expect(screen.getByRole('checkbox', { name: 'Compare with last year' })).toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Compare with last year' })).toBeNull()
     expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Countries/ }))
     expect(screen.getByPlaceholderText('Search countries…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /RFM/ })).toBeNull() // menu RFM pindah ke kartu donat
-  })
-  it('switch bandingkan tahun lalu memakai palet aksen (bukan palet bawaan hitam)', () => {
-    const { container } = renderWithProviders(
-      <>
-        <FilterBarV4 {...base} />
-        <Switch.Root data-testid="default-switch"><Switch.Control /></Switch.Root>
-        <Box data-testid="accent-ref" colorPalette="accent"><Switch.Root><Switch.Control /></Switch.Root></Box>
-      </>,
-    )
-    const solid = (el: Element | null) => getComputedStyle(el as HTMLElement).getPropertyValue('--chakra-colors-color-palette-solid')
-    const mine = solid(container.querySelector('[data-scope="switch"][data-part="root"]'))
-    expect(mine).not.toBe('')
-    expect(mine).not.toBe(solid(screen.getByTestId('default-switch')))
-    expect(mine).toBe(solid(screen.getByTestId('accent-ref').querySelector('[data-part="root"]')))
   })
 })

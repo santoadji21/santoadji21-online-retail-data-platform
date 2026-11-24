@@ -69,9 +69,8 @@ describe('Overview', () => {
     expect(screen.getByTestId('partial-note')).toHaveTextContent(
       'Periode parsial: belum seluruhnya tercakup data (2009-12-01 s/d 2011-12-09) atau terpotong filter.',
     )
-    // kalimat geseran 364 hari kini hanya tooltip + aria-description (desain pemilik), bukan teks terlihat
-    const toggle = screen.getByRole('checkbox', { name: 'Bandingkan tahun lalu' })
-    expect(toggle).toHaveAttribute('aria-description', 'Perbandingan tahun lalu memakai geseran 364 hari (kalender retail)')
+    // toggle bandingkan tahun lalu dihapus: seri tahun lalu selalu tampil di kartu tren
+    expect(screen.queryByRole('checkbox', { name: 'Bandingkan tahun lalu' })).toBeNull()
   })
 
   it('menampilkan KPI dan grafik dari API (hook sungguhan, fetch dimock)', async () => {
@@ -98,12 +97,9 @@ describe('Overview', () => {
     await waitFor(() => expect(lastOf(f, 'Kpis').variables).toEqual({ filter: { to: '2010-06-30' } }))
   })
 
-  it('bandingkan tahun lalu menambah seri LY', async () => {
+  it('seri tahun lalu (LY) tampil secara bawaan tanpa toggle', async () => {
     mockGraphql(ok)
-    useFiltersStore.getState().set({ compareLastYear: false })
     renderWithProviders(<Overview />)
-    await waitFor(() => expect(screen.getByTestId('chart')).toHaveTextContent('seri:1'))
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Bandingkan tahun lalu' }))
     await waitFor(() => expect(screen.getByTestId('chart')).toHaveTextContent('seri:2'))
   })
 
