@@ -16,6 +16,7 @@ describe('registri ECharts', () => {
     const used = componentsUsedBy(buildTrendOption(pts, { compareLastYear: true, palette }))
     expect(used.has('MarkLineComponent')).toBe(true)
     expect(used.has('GridComponent')).toBe(true)
+    expect(used.has('LegacyGridContainLabel')).toBe(true) // grid.containLabel butuh fitur ini
     for (const name of used) expect(registered, `komponen ${name} belum didaftarkan`).toContain(name)
   })
 
