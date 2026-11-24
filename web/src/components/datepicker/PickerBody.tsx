@@ -379,7 +379,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
     </Grid>
   )
 
-  const box = { minH: '9', py: '1.5', minW: narrow ? '0' : '112px', display: 'flex', alignItems: 'center', px: '3', borderWidth: '1px', borderColor: 'border.subtle', borderRadius: 'lg', fontSize: '13px', flex: narrow ? '1' : undefined } as const
+  const box = { minH: '9', py: '1.5', minW: narrow ? '0' : '112px', display: 'flex', alignItems: 'center', px: narrow ? '2' : '3', borderWidth: '1px', borderColor: 'border.subtle', borderRadius: 'lg', fontSize: narrow ? '12px' : '13px', whiteSpace: 'nowrap', flex: narrow ? '1' : undefined } as const
 
   return (
     <Grid gridTemplateColumns={narrow ? 'minmax(0, 1fr)' : '168px minmax(0, 1fr)'} minW="0">
