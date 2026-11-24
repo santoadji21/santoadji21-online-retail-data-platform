@@ -319,6 +319,23 @@ describe('Overview', () => {
     expect(screen.queryByTestId('hexmap')).not.toBeInTheDocument()
   })
 
+  it('baris 3: kartu Ringkasan Segmen lalu kartu Peta, dua blok lebar penuh bertumpuk (bukan satu baris flex)', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    await screen.findByTestId('hexmap')
+    const seg = await screen.findByTestId('segment-card')
+    const map = screen.getByTestId('map-card')
+    expect(seg.compareDocumentPosition(map) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(seg.parentElement).toBe(map.parentElement)
+    expect(seg.parentElement).toHaveAttribute('data-testid', 'row-3')
+    expect(getComputedStyle(seg.parentElement as HTMLElement).flexWrap).not.toBe('wrap')
+    expect(getComputedStyle(seg).flexBasis).not.toMatch(/px/)
+    expect(within(seg).getByRole('heading', { level: 2 })).toBeInTheDocument()
+    expect(within(map).getByRole('heading', { level: 2 })).toBeInTheDocument()
+    expect(within(map).getByText('Total revenue')).toBeInTheDocument()
+    expect(within(seg).getByTestId('segment-totals')).toBeInTheDocument()
+  })
+
   it('yoy null: tampil "–", tanpa NaN atau delta 0%', async () => {
     mockGraphql(ok)
     renderWithProviders(<Overview />)

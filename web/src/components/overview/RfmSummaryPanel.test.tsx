@@ -2,15 +2,17 @@ import { act, cleanup, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { renderWithLang, renderWithProviders } from '../../test/helpers'
 import { useLangStore } from '../../i18n'
-import { RfmSummaryPanel } from './RfmSummaryPanel'
+import { RfmSummaryPanel, RfmSummaryTotals } from './RfmSummaryPanel'
 import { ALL, RFM } from './rfmFixture'
 
 afterEach(cleanup)
 
 describe('RfmSummaryPanel', () => {
-  it('header, kartu per segmen, catatan tetap dengan tanggal acuan', () => {
-    const { container, getByText } = renderWithProviders(<RfmSummaryPanel rfm={RFM} active={ALL} />)
-    expect(getByText('£1,00M')).toBeInTheDocument()
+  it('total di komponen header terpisah; kartu per segmen, catatan tetap dengan tanggal acuan', () => {
+    const t = renderWithProviders(<RfmSummaryTotals rfm={RFM} />)
+    expect(t.getByText('£1,00M')).toBeInTheDocument()
+    cleanup()
+    const { container } = renderWithProviders(<RfmSummaryPanel rfm={RFM} active={ALL} />)
     const champ = within(container.querySelector('[data-card="Champions"]') as HTMLElement)
     expect(champ.getByText('£600K')).toBeInTheDocument()
     expect(champ.getByText('60,0% dari total semua segmen')).toBeInTheDocument()
@@ -64,7 +66,7 @@ describe('RfmSummaryPanel', () => {
     expect(container.textContent).toContain('1.234 plg')
   })
   it('en: label segmen, badge, angka, dan catatan statis berbahasa Inggris', () => {
-    const { container, getByText } = renderWithLang(<RfmSummaryPanel rfm={RFM} active={new Set(['Champions', 'Loyal Customers', 'At Risk'])} />, 'en')
+    const { container } = renderWithLang(<RfmSummaryPanel rfm={RFM} active={new Set(['Champions', 'Loyal Customers', 'At Risk'])} />, 'en')
     const champ = within(container.querySelector('[data-card="Champions"]') as HTMLElement)
     expect(champ.getByText('Champions')).toBeInTheDocument()
     expect(champ.getByText('Largest')).toBeInTheDocument()
@@ -73,7 +75,6 @@ describe('RfmSummaryPanel', () => {
     expect(champ.getByText('£3,000.00/customer')).toBeInTheDocument()
     expect(within(container.querySelector('[data-card="Loyal Customers"]') as HTMLElement).getByText('Loyal customers')).toBeInTheDocument()
     expect(container.querySelector('[data-card="Lost"]')?.textContent).toContain('inactive')
-    expect(getByText('1,000 customers')).toBeInTheDocument()
     expect(container.textContent).toContain('Segmentation covers all data as of 2011-12-09 and ignores the date/country filters; identified customers only.')
   })
   it('en: tidak ada segmen dipilih', () => {
@@ -81,7 +82,7 @@ describe('RfmSummaryPanel', () => {
     expect(getByText('No segments selected')).toBeInTheDocument()
   })
   it('ganti bahasa saat berjalan merender ulang', () => {
-    const { container, getByText } = renderWithProviders(<RfmSummaryPanel rfm={RFM} active={ALL} />)
+    const { container, getByText } = renderWithProviders(<><RfmSummaryTotals rfm={RFM} /><RfmSummaryPanel rfm={RFM} active={ALL} /></>)
     expect(getByText('1.000 pelanggan')).toBeInTheDocument()
     act(() => useLangStore.getState().setLang('en'))
     expect(getByText('1,000 customers')).toBeInTheDocument()
@@ -94,17 +95,24 @@ describe('RfmSummaryPanel', () => {
     act(() => useLangStore.getState().setLang('en'))
     expect(strip()).toEqual(['70.6%', '29.4%'])
   })
+  it('enam kartu dalam satu grid responsif (6 kolom lebar, 1 kolom ponsel)', () => {
+    const { container, getByTestId } = renderWithProviders(<RfmSummaryPanel rfm={RFM} active={ALL} />)
+    const grid = getByTestId('segment-grid')
+    expect(grid.querySelectorAll('[data-card]').length).toBe(RFM.segments.length)
+    expect(container.querySelectorAll('[data-card]').length).toBe(RFM.segments.length)
+    expect(getComputedStyle(grid).gridTemplateColumns).toBe('repeat(auto-fit, minmax(min(100%, 190px), 1fr))')
+  })
   it('en: bentuk jamak pelanggan 0/1/2', () => {
     const one = { ...RFM, totalCustomers: 1, segments: [{ ...RFM.segments[0], customers: 1 }] }
-    const { getAllByText, rerender } = renderWithLang(<RfmSummaryPanel rfm={one} active={new Set(['Champions'])} />, 'en')
+    const { getAllByText, rerender } = renderWithLang(<><RfmSummaryTotals rfm={one} /><RfmSummaryPanel rfm={one} active={new Set(['Champions'])} /></>, 'en')
     expect(getAllByText('1 customer').length).toBe(2) // header + kartu
     cleanup()
     const two = { ...RFM, totalCustomers: 2, segments: [{ ...RFM.segments[0], customers: 2 }] }
-    const r2 = renderWithLang(<RfmSummaryPanel rfm={two} active={new Set(['Champions'])} />, 'en')
+    const r2 = renderWithLang(<><RfmSummaryTotals rfm={two} /><RfmSummaryPanel rfm={two} active={new Set(['Champions'])} /></>, 'en')
     expect(r2.getAllByText('2 customers').length).toBe(2)
     cleanup()
     const zero = { ...RFM, totalCustomers: 0, segments: [{ ...RFM.segments[0], customers: 0 }] }
-    const r0 = renderWithLang(<RfmSummaryPanel rfm={zero} active={new Set(['Champions'])} />, 'en')
+    const r0 = renderWithLang(<><RfmSummaryTotals rfm={zero} /><RfmSummaryPanel rfm={zero} active={new Set(['Champions'])} /></>, 'en')
     expect(r0.getAllByText('0 customers').length).toBe(2)
     void rerender
   })

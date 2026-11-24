@@ -17,6 +17,7 @@ export const messages = defineMessages({
     segmentSub: 'Revenue dan pelanggan per segmen RFM',
     mapTitle: 'Peta Revenue per Negara',
     mapSub: 'Warna heksagon lebih gelap = revenue lebih tinggi',
+    mapTotalLabel: 'Total revenue',
   },
   en: {
     subtitle: 'Customer insights, sales performance, and revenue analytics.',
@@ -34,5 +35,6 @@ export const messages = defineMessages({
     segmentSub: 'Revenue and customers by RFM segment',
     mapTitle: 'Revenue Map by Country',
     mapSub: 'Darker hexagon = higher revenue',
+    mapTotalLabel: 'Total revenue',
   },
 })

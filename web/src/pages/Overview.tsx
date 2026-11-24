@@ -8,7 +8,7 @@ import { FilterBarV4 } from '../components/overview/FilterBarV4'
 import { HexMap } from '../components/overview/HexMap'
 import { KpiCardsV4 } from '../components/overview/KpiCardsV4'
 import { RfmDonut } from '../components/overview/RfmDonut'
-import { RfmSummaryPanel } from '../components/overview/RfmSummaryPanel'
+import { RfmSummaryPanel, RfmSummaryTotals } from '../components/overview/RfmSummaryPanel'
 import { summarizeProducts, TopProducts } from '../components/overview/TopProducts'
 import { useCountrySummaryQuery, useKpisQuery, useRfmSegmentsQuery, useSalesTrendQuery, useTopProductsQuery } from '../gql/hooks'
 import { useT } from '../i18n'
@@ -163,23 +163,31 @@ export function Overview() {
           </Card>
         </Flex>
 
-        <Flex gap="4" wrap="wrap" align="stretch">
-          <Card flex="1 1 320px">
-            <CardTitle sub={t('overview.segmentSub')}>{t('overview.segmentTitle')}</CardTitle>
+        <Stack gap="4" data-testid="row-3">
+          <Card data-testid="segment-card">
+            <Flex justify="space-between" align="flex-start" gap="3" wrap="wrap">
+              <CardTitle sub={t('overview.segmentSub')}>{t('overview.segmentTitle')}</CardTitle>
+              {rfm.data && rfm.data.rfmSegments.segments.length > 0 && <RfmSummaryTotals rfm={rfm.data.rfmSegments} />}
+            </Flex>
             <QueryState isLoading={rfm.isPending} error={rfm.error} isEmpty={rfm.data?.rfmSegments.segments.length === 0} onRetry={retry(rfm)}>
               {rfm.data && <RfmSummaryPanel rfm={rfm.data.rfmSegments} active={activeSegments} />}
             </QueryState>
           </Card>
-          <Card flex="2 1 420px">
-            <Flex justify="space-between" align="baseline" gap="3" wrap="wrap">
+          <Card data-testid="map-card">
+            <Flex justify="space-between" align="flex-start" gap="3" wrap="wrap">
               <CardTitle sub={t('overview.mapSub')}>{t('overview.mapTitle')}</CardTitle>
-              {countryQ.data && countryRows.length > 0 && <Text fontSize="2xl" fontWeight="semibold">{mapTotal}</Text>}
+              {countryQ.data && countryRows.length > 0 && (
+                <Box textAlign="right">
+                  <Text fontSize="2xl" fontWeight="semibold" lineHeight="1.1">{mapTotal}</Text>
+                  <Text fontSize="xs" color="fg.muted">{t('overview.mapTotalLabel')}</Text>
+                </Box>
+              )}
             </Flex>
             <QueryState isLoading={countryQ.isPending} error={countryQ.error} isEmpty={countryRows.length === 0 && !!countryQ.data} onRetry={retry(countryQ)}>
               {countryQ.data && <HexMap rows={countryRows.map((r) => ({ country: r.country, revenue: r.revenue }))} />}
             </QueryState>
           </Card>
-        </Flex>
+        </Stack>
       </Stack>
     </Stack>
   )

@@ -103,6 +103,7 @@ describe('HexMap', () => {
     const bg = bar.getAttribute('style') ?? getComputedStyle(bar).backgroundImage
     expect(bg).toContain('--chakra-colors-heat-low')
     expect(bg).toContain('--chakra-colors-heat-high')
+    expect(screen.getByTestId('map-frame')).toContainElement(legend)
     expect(legend.outerHTML).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/)
   })
 

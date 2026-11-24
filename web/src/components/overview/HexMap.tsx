@@ -28,6 +28,8 @@ const LAND = colorVar(T.land)
 const mix = (fraction: number) =>
   `color-mix(in srgb, ${colorVar(T.heatHigh)} ${Math.round(fraction * 100)}%, ${colorVar(T.heatLow)})`
 
+/** Tinggi bingkai peta (satuan viewBox): rasio 1000:540 seperti prototipe; peta ditaruh di tengah. */
+export const MAP_FRAME_H = 540
 const CALLOUTS = 4
 /** Offset kartu callout dari penanda (satuan viewBox), per nama atlas. */
 export const OFFSETS: Record<string, { dx: number; dy: number }> = {
@@ -99,9 +101,20 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
   if (atlas.status === 'error') return <Text color="fg.muted">{t('map.error')}</Text>
   if (!view) return <Text color="fg.muted">{t('map.loading')}</Text>
 
+  const PAD = (MAP_FRAME_H - MAP_H) / 2
   return (
-    <Box position="relative" w="100%" aria-label={t('map.groupLabel')} role="group">
-      <svg viewBox={`0 0 ${MAP_W} ${MAP_H}`} width="100%" role="img" aria-label={t('map.svgLabel')} style={{ display: 'block' }}>
+    <Box
+      position="relative"
+      w="100%"
+      aria-label={t('map.groupLabel')}
+      role="group"
+      data-testid="map-frame"
+      bg="bg.subtle"
+      borderRadius="card"
+      overflow="hidden"
+      style={{ aspectRatio: `${MAP_W} / ${MAP_FRAME_H}` }}
+    >
+      <svg viewBox={`0 ${-PAD} ${MAP_W} ${MAP_FRAME_H}`} width="100%" height="100%" role="img" aria-label={t('map.svgLabel')} style={{ display: 'block' }}>
         {view.countries.map((c) => (
           <path key={c.name} data-country={c.name} d={c.d} fill={c.fill}>
             <title>{c.title}</title>
@@ -120,7 +133,7 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
           data-callout={co.name}
           position="absolute"
           left={`${(co.cx / MAP_W) * 100}%`}
-          top={`${(co.cy / MAP_H) * 100}%`}
+          top={`${((co.cy + PAD) / MAP_FRAME_H) * 100}%`}
           transform="translate(-50%, -50%)"
           align="center"
           gap="2"
@@ -138,7 +151,7 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
           </Box>
         </Flex>
       ))}
-      <Flex data-testid="map-legend" align="center" gap="2" mt="2" fontSize="xs" color="fg.muted">
+      <Flex data-testid="map-legend" position="absolute" left="3" bottom="2" align="center" gap="2" fontSize="xs" color="fg.muted">
         <Text as="span">{t('map.low')}</Text>
         <Box aria-hidden="true" w="80px" h="8px" borderRadius="full" style={{ background: `linear-gradient(to right, ${colorVar(T.heatLow)}, ${colorVar(T.heatHigh)})` }} />
         <Text as="span">{t('map.high')}</Text>
