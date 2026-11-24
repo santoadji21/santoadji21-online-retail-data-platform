@@ -23,10 +23,11 @@ export function RunsTable({ runs }: { runs: RunGroup[] }) {
             <Table.Cell>{r.lastTask}</Table.Cell>
             <Table.Cell><StatusBadge status={r.status} />
               {r.status === 'FAILED' && r.failedTasks.length > 0 && <div>gagal: {r.failedTasks.join(', ')}</div>}
+              {r.running && r.status !== 'RUNNING' && <div>sedang berjalan</div>}
               {r.incomplete && <div>mungkin tidak lengkap</div>}
             </Table.Cell>
             <Table.Cell>{formatTime(r.startedAt)}</Table.Cell>
-            <Table.Cell>{r.status === 'RUNNING' ? 'sedang berjalan' : formatTime(r.finishedAt)}</Table.Cell>
+            <Table.Cell>{r.running ? 'sedang berjalan' : formatTime(r.finishedAt)}</Table.Cell>
           </Table.Row>
         ))}
       </Table.Body>

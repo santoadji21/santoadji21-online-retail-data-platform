@@ -24,6 +24,8 @@ export interface RunGroup {
   status: string
   /** Task yang baris terbarunya FAILED. */
   failedTasks: string[]
+  /** Ada task yang baris terbarunya RUNNING (terlepas dari status turunan). */
+  running: boolean
   lastTask: string
   startedAt: string
   /** null bila ada task yang masih RUNNING atau belum ada waktu selesai. */
@@ -86,6 +88,7 @@ export function groupRuns(rows: RunRow[]): RunGroup[] {
       runId,
       rows: rs,
       status: deriveStatus(latest),
+      running,
       failedTasks: latest.filter((r) => r.status === 'FAILED').map((r) => r.task),
       lastTask: newest.task,
       startedAt,

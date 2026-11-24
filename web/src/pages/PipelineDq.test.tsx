@@ -200,14 +200,15 @@ describe('PipelineDq', () => {
   it('jendela API penuh (100 baris): run tertua ditandai mungkin tidak lengkap + keterangan', async () => {
     const rows = [
       ...Array.from({ length: 50 }, (_, i) => run({ runId: 'new', task: `t${i}` })),
-      ...Array.from({ length: 50 }, (_, i) => run({ runId: 'old', task: `t${i}` })),
+      ...Array.from({ length: 49 }, (_, i) => run({ runId: 'old', task: `t${i}` })),
+      run({ runId: 'new', task: 'late-retry' }), // baris terakhir jendela milik 'new', bukan 'old'
     ]
     mockGraphql(ok(rows))
     renderWithProviders(<PipelineDq />)
     const table = await screen.findByRole('table', { name: 'Riwayat run' })
     const [, newRow, oldRow] = within(table).getAllByRole('row')
-    expect(newRow).not.toHaveTextContent('mungkin tidak lengkap')
-    expect(oldRow).toHaveTextContent('mungkin tidak lengkap')
+    expect(newRow).toHaveTextContent('mungkin tidak lengkap')
+    expect(oldRow).not.toHaveTextContent('mungkin tidak lengkap')
     expect(screen.getByText(/hanya run terbaru yang ditampilkan/i)).toBeInTheDocument()
   })
 
@@ -293,5 +294,24 @@ describe('PipelineDq', () => {
     const mark = r.filter((x) => /mungkin tidak lengkap/.test(x.textContent ?? ''))
     expect(mark).toHaveLength(1)
     expect(mark[0]).toHaveTextContent('r-a')
+  })
+
+  it('FAILED + task lain masih RUNNING: badge FAILED, nama task gagal, sedang berjalan, tanpa waktu selesai', async () => {
+    mockGraphql(ok([
+      run({ task: 'dbt_build', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T14:00:00Z' }),
+      run({ task: 'extract_to_raw', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
+    ]))
+    renderWithProviders(<PipelineDq />)
+    const latest = await screen.findByTestId('latest-run')
+    expect(within(latest).getByText('FAILED')).toBeInTheDocument()
+    expect(latest).toHaveTextContent('gagal: extract_to_raw')
+    expect(within(latest).getByTestId('finished')).toHaveTextContent('Selesai: sedang berjalan')
+    expect(latest).not.toHaveTextContent('13:00:05')
+    expect(within(latest).queryByTestId('span')).not.toBeInTheDocument()
+    const row = within(screen.getByRole('table', { name: 'Riwayat run' })).getAllByRole('row')[1]
+    expect(row).toHaveTextContent('FAILED')
+    expect(row).toHaveTextContent('gagal: extract_to_raw')
+    expect(row).toHaveTextContent('sedang berjalan')
+    expect(row).not.toHaveTextContent('13:00:05')
   })
 })

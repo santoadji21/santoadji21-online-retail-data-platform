@@ -15,14 +15,14 @@ const FETCH_ROWS = 100
 const SHOW_RUNS = 10
 
 function LatestRun({ run }: { run: RunGroup }) {
-  const running = run.status === 'RUNNING'
+  const running = run.running
   const duration = formatDuration(run.startedAt, run.finishedAt)
   const s = run.summary
   return (
     <Box data-testid="latest-run" borderWidth="1px" rounded="md" p="4">
       <Stack gap="2">
         <Text>
-          Run <b>{run.runId}</b> <StatusBadge status={run.status} />
+          Run <b>{run.runId}</b> <StatusBadge status={run.status} />{running && run.status !== 'RUNNING' ? ' sedang berjalan' : ''}
         </Text>
         <Text>Mulai: {formatTime(run.startedAt)}</Text>
         <Text data-testid="finished">Selesai: {running ? 'sedang berjalan' : formatTime(run.finishedAt)}</Text>
