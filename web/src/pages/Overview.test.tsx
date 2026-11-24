@@ -67,7 +67,9 @@ describe('Overview', () => {
         'Periode parsial: periode belum seluruhnya tercakup oleh data (data 2009-12-01 s/d 2011-12-09) atau terpotong filter.',
       ),
     ).toBeInTheDocument()
-    expect(screen.getByText('Perbandingan tahun lalu memakai geseran 364 hari (kalender retail).')).toBeInTheDocument()
+    // kalimat geseran 364 hari kini hanya tooltip + aria-description (desain pemilik), bukan teks terlihat
+    const toggle = screen.getByRole('checkbox', { name: 'Bandingkan tahun lalu' })
+    expect(toggle).toHaveAttribute('aria-description', 'Perbandingan tahun lalu memakai geseran 364 hari (kalender retail)')
   })
 
   it('menampilkan KPI dan grafik dari API (hook sungguhan, fetch dimock)', async () => {

@@ -75,8 +75,8 @@ export function CountryMenu({ options, selected, onChange }: Props) {
         h="9"
         bg="bg.panel"
         borderRadius="chip"
-        boxShadow="card"
-        fontSize="sm"
+        boxShadow="soft"
+        fontSize="13px"
         cursor="pointer"
       >
         <span>Negara</span>

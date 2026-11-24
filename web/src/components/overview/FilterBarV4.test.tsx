@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useFiltersStore } from '../../state/filters'
@@ -62,13 +62,16 @@ describe('FilterBarV4', () => {
     await userEvent.click(lost)
     expect(onToggle).toHaveBeenCalledWith('Lost')
   })
-  it('toggle bandingkan tahun lalu punya helper 364 hari', async () => {
+  it('toggle bandingkan tahun lalu: helper 364 hari hanya sebagai title/aria-description', async () => {
     renderWithProviders(<FilterBarV4 {...base} />)
     const toggle = screen.getByRole('checkbox', { name: 'Bandingkan tahun lalu' })
     expect(toggle).toBeChecked() // default aktif
     await userEvent.click(toggle)
     expect(useFiltersStore.getState().compareLastYear).toBe(false)
-    expect(screen.getByText(/geseran 364 hari/)).toBeInTheDocument()
+    // kalimat penjelas hanya tooltip + aria-description, tidak terlihat sebagai teks
+    expect(screen.queryByText(/geseran 364 hari/)).toBeNull()
+    expect(toggle).toHaveAttribute('aria-description', expect.stringContaining('geseran 364 hari'))
+    expect(toggle.closest('[title]')).toHaveAttribute('title', expect.stringContaining('geseran 364 hari'))
   })
   it('Atur ulang mengosongkan store dan memanggil onResetSegments', async () => {
     const onReset = vi.fn()
@@ -93,5 +96,22 @@ describe('FilterBarV4', () => {
     expect(within(group).getByText('RFM')).toBeInTheDocument()
     expect(group.firstElementChild?.textContent).toBe('RFM')
     expect(screen.getByTestId('filter-bar').textContent).toContain('–')
+  })
+  it('kompak: font dasar 13px; "Hapus rentang" tersembunyi tanpa rentang dan muncul saat rentang diset', () => {
+    renderWithProviders(<FilterBarV4 {...base} />)
+    expect(getComputedStyle(screen.getByTestId('filter-bar')).fontSize).toBe('13px')
+    expect(screen.queryByRole('button', { name: 'Hapus rentang' })).toBeNull()
+    expect((screen.getByLabelText('Dari tanggal') as HTMLInputElement).value).toBe('2009-12-01')
+    expect((screen.getByLabelText('Sampai tanggal') as HTMLInputElement).value).toBe('2011-12-09')
+    expect(screen.queryByText('Dari tanggal')).toBeNull()
+  })
+  it('mengubah tanggal mengisi store dengan pasangan penuh; kembali ke batas -> store undefined', () => {
+    renderWithProviders(<FilterBarV4 {...base} />)
+    fireEvent.change(screen.getByLabelText('Dari tanggal'), { target: { value: '2010-03-01' } })
+    expect(useFiltersStore.getState().from).toBe('2010-03-01')
+    expect(useFiltersStore.getState().to).toBe('2011-12-09')
+    fireEvent.change(screen.getByLabelText('Dari tanggal'), { target: { value: '2009-12-01' } })
+    expect(useFiltersStore.getState().from).toBeUndefined()
+    expect(useFiltersStore.getState().to).toBeUndefined()
   })
 })

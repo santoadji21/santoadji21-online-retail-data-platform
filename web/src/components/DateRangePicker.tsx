@@ -1,4 +1,4 @@
-import { Button, Field, Flex, Input, Text } from '@chakra-ui/react'
+import { Button, Flex, Input, Text } from '@chakra-ui/react'
 import dayjs from 'dayjs'
 import customParseFormat from 'dayjs/plugin/customParseFormat'
 import { Fragment, useEffect, useId, useState } from 'react'
@@ -61,11 +61,14 @@ function validate(d: Drafts, value: DateRange, last: Key, min: string, max: stri
  * Pemilih rentang tanggal sementara berbasis <input type="date"> bawaan browser.
  * Sengaja terisolasi dengan antarmuka sempit supaya bisa diganti desain pemilik nanti.
  *
- * Aturan: tiap input punya draft lokal (nilai antara saat mengetik tidak dikembalikan). Setelah
- * setiap edit KEDUA draft divalidasi ulang; galat dihitung ulang dari nol. Draft yang valid (atau
- * kosong) dikomit ke onChange, termasuk draft input lain yang tertunda dan kini valid; draft tidak
- * valid tidak mengubah nilai terkomit input itu. Konflik from > to diperiksa pada pasangan efektif
- * (yang akan dikomit, lihat `validate`); bila ada konflik, tidak ada yang dikomit.
+ * Tampilan: tanpa rentang, kedua input menampilkan batas data (min/max) sementara nilai terkomit tetap
+ * undefined. Mengubah salah satu tanggal menetapkan keduanya (yang lain memakai batasnya); pasangan yang
+ * sama dengan batas penuh dinormalkan kembali ke "tanpa rentang" (onChange({})).
+ *
+ * Aturan validasi: tiap input punya draft lokal (nilai antara saat mengetik tidak dikembalikan). Setelah
+ * setiap edit KEDUA draft divalidasi ulang; galat dihitung ulang dari nol. Draft yang tidak valid tidak
+ * mengubah nilai terkomit input itu. Konflik from > to diperiksa pada pasangan efektif (lihat `validate`);
+ * bila ada konflik, tidak ada yang dikomit (onChange tidak pernah menerima from > to).
  */
 export function DateRangePicker({ value, onChange, min, max }: DateRangePickerProps) {
   const id = useId()
@@ -77,6 +80,7 @@ export function DateRangePicker({ value, onChange, min, max }: DateRangePickerPr
   useEffect(() => setDraft((d) => ({ ...d, to: value.to ?? '' })), [value.to])
 
   const { errors } = validate(draft, value, last, min, max)
+  const hasRange = value.from !== undefined || value.to !== undefined
 
   const handle = (key: Key, el: HTMLInputElement) => {
     if (el.validity?.badInput) return // sedang mengetik, belum lengkap
@@ -84,42 +88,55 @@ export function DateRangePicker({ value, onChange, min, max }: DateRangePickerPr
     setDraft(next)
     setLast(key)
     const { conflict, effective } = validate(next, value, key, min, max)
-    if (conflict) return // invarian: onChange tidak pernah menerima from > to
-    if (effective.from !== value.from || effective.to !== value.to) onChange(effective)
+    if (conflict) return
+    const from = effective.from ?? min
+    const to = effective.to ?? max
+    const nextValue: DateRange = from === min && to === max ? {} : { from, to }
+    if (nextValue.from !== value.from || nextValue.to !== value.to) onChange(nextValue)
   }
 
   const errId = (k: Key) => `${id}-${k}-error`
+  const bound: Drafts = { from: min, to: max }
 
   return (
-    <Flex gap="2" align="flex-end" wrap="wrap">
+    <Flex gap="1.5" align="center" wrap="wrap">
       {(['from', 'to'] as const).map((k) => (
         <Fragment key={k}>
-        {k === 'to' && <Text aria-hidden color="fg.muted" pb="1.5">–</Text>}
-        <Field.Root w="auto">
-          <Field.Label>{LABEL[k]}</Field.Label>
+          {k === 'to' && <Text aria-hidden color="fg.muted">–</Text>}
           <Input
             type="date"
-            size="sm"
+            aria-label={LABEL[k]}
+            fontSize="13px"
+            h="9"
+            px="2.5"
+            w="auto"
+            border="0"
+            bg="bg.panel"
+            boxShadow="soft"
+            borderRadius="chip"
             min={k === 'from' ? min : (value.from ?? min)}
             max={k === 'from' ? (value.to ?? max) : max}
-            value={draft[k]}
+            value={draft[k] || bound[k]}
             aria-invalid={errors[k] ? true : undefined}
             aria-describedby={errors[k] ? errId(k) : undefined}
             onChange={(e) => handle(k, e.target)}
           />
-        </Field.Root>
         </Fragment>
       ))}
-      <Button
-        size="sm"
-        variant="outline"
-        onClick={() => {
-          setDraft({ from: '', to: '' })
-          onChange({})
-        }}
-      >
-        Hapus rentang
-      </Button>
+      {hasRange && (
+        <Button
+          size="xs"
+          variant="ghost"
+          color="accent.solid"
+          fontSize="13px"
+          onClick={() => {
+            setDraft({ from: '', to: '' })
+            onChange({})
+          }}
+        >
+          Hapus rentang
+        </Button>
+      )}
       {(['from', 'to'] as const).map(
         (k) =>
           errors[k] && (

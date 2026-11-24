@@ -1,4 +1,4 @@
-import { Box, Button, chakra, Flex, Stack, Switch, Text } from '@chakra-ui/react'
+import { Box, Button, chakra, Flex, Switch, Text } from '@chakra-ui/react'
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { colorVar } from '../../lib/tokenVar'
@@ -25,10 +25,10 @@ export function FilterBarV4({ min, max, countryOptions, activeSegments, onToggle
   const helper = 'Perbandingan tahun lalu memakai geseran 364 hari (kalender retail)'
 
   return (
-    <Flex data-testid="filter-bar" columnGap="3.5" rowGap="2.5" wrap="wrap" align="center">
+    <Flex data-testid="filter-bar" fontSize="13px" columnGap="3" rowGap="2.5" wrap="wrap" align="center">
       <Flex role="group" aria-label="Granularitas" gap="0.5" p="1" bg="bg.panel" boxShadow="soft" borderRadius="chip">
         {GRAINS.map((g) => (
-          <Button key={g} size="sm" borderRadius="chip" variant="ghost" aria-pressed={g === grain} bg={g === grain ? 'accent.subtle' : 'transparent'} color={g === grain ? 'accent.fg' : 'fg.muted'} onClick={() => set({ grain: g })}>
+          <Button key={g} size="xs" h="8" px="4" fontSize="13px" fontWeight="normal" borderRadius="chip" variant="ghost" aria-pressed={g === grain} bg={g === grain ? 'accent.subtle' : 'transparent'} color={g === grain ? 'accent.fg' : 'fg.muted'} onClick={() => set({ grain: g })}>
             {GRAIN_LABEL[g]}
           </Button>
         ))}
@@ -36,11 +36,11 @@ export function FilterBarV4({ min, max, countryOptions, activeSegments, onToggle
       <DateRangePicker key={resetCount} value={{ from, to }} onChange={(r) => set({ from: r.from, to: r.to })} min={min} max={max} />
       <CountryMenu options={countryOptions} selected={countries} onChange={(next) => set({ countries: next })} />
           <Flex gap="1.5" wrap="wrap" align="center" role="group" aria-label="Segmen RFM">
-            <Text as="span" fontSize="xs" color="fg.muted">RFM</Text>
+            <Text as="span" fontSize="12px" color="fg.muted">RFM</Text>
             {RFM_SEGMENTS.map((s) => {
               const on = activeSegments.has(s.name)
               return (
-                <chakra.button type="button" key={s.name} display="flex" alignItems="center" aria-pressed={on} onClick={() => onToggleSegment(s.name)} gap="1.5" px="3" py="1.5" borderRadius="pill" fontSize="xs" boxShadow="soft" bg={on ? 'bg.panel' : 'bg.subtle'} opacity={on ? 1 : 0.55} cursor="pointer">
+                <chakra.button type="button" key={s.name} display="flex" alignItems="center" aria-pressed={on} onClick={() => onToggleSegment(s.name)} gap="1.5" px="3" py="1.5" borderRadius="pill" fontSize="12px" boxShadow="soft" bg={on ? 'bg.panel' : 'bg.subtle'} opacity={on ? 1 : 0.55} cursor="pointer">
                   <Box as="span" w="2.5" h="2.5" borderRadius="full" style={{ background: colorVar(s.token) }} />
                   {s.label}
                 </chakra.button>
@@ -48,15 +48,14 @@ export function FilterBarV4({ min, max, countryOptions, activeSegments, onToggle
             })}
           </Flex>
       <Flex ml="auto" align="center" gap="4" wrap="wrap">
-        <Stack gap="0" title={helper}>
-          <Switch.Root checked={compareLastYear} onCheckedChange={(e) => set({ compareLastYear: e.checked })}>
-            <Switch.HiddenInput />
+        <Box title={helper}>
+          <Switch.Root size="sm" checked={compareLastYear} onCheckedChange={(e) => set({ compareLastYear: e.checked })}>
+            <Switch.HiddenInput aria-description={helper} />
             <Switch.Control />
             <Switch.Label>Bandingkan tahun lalu</Switch.Label>
           </Switch.Root>
-          <Text fontSize="xs" color="fg.muted">{helper}.</Text>
-        </Stack>
-        <Button size="sm" variant="ghost" color="accent.solid" onClick={() => { reset(); onResetSegments(); setResetCount((n) => n + 1) }}>
+        </Box>
+        <Button size="xs" fontSize="13px" variant="ghost" color="accent.solid" onClick={() => { reset(); onResetSegments(); setResetCount((n) => n + 1) }}>
           Atur ulang
         </Button>
       </Flex>
