@@ -1,5 +1,6 @@
 import { cleanup, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { colorVar } from '../../lib/tokenVar'
 import { renderWithProviders } from '../../test/helpers'
 import { KpiCardsV4 } from './KpiCardsV4'
 import type { KpisData } from './overviewTypes'
@@ -54,6 +55,16 @@ describe('KpiCardsV4', () => {
       expect(cs.flexWrap).toBe('wrap')
       expect(cs.minHeight).toBe('24px')
       expect(getComputedStyle(row.querySelector('[data-testid="kpi-delta-label"]')!).whiteSpace).toBe('nowrap')
+    }
+  })
+  it('tiap kartu punya lencana bulat gradien token kpi.icon.N dengan ikon putih', () => {
+    const { container } = renderWithProviders(<KpiCardsV4 kpis={kpis} championsShare={{ pct: 69 }} />)
+    for (const n of [1, 2, 3, 4]) {
+      const badge = container.querySelector(`[data-kpi-icon="${n}"]`) as HTMLElement
+      expect(badge, `lencana ${n}`).toBeTruthy()
+      expect(badge.style.background).toContain(colorVar(`kpi.icon.${n}.from`))
+      expect(badge.style.background).toContain(colorVar(`kpi.icon.${n}.to`))
+      expect(badge.querySelector('svg')?.getAttribute('stroke')).toBe('currentColor')
     }
   })
 })

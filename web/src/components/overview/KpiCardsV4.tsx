@@ -1,5 +1,6 @@
 import { Box, Flex, SimpleGrid, Text } from '@chakra-ui/react'
 import type { ReactNode } from 'react'
+import { colorVar } from '../../lib/tokenVar'
 import { formatCompactDecimal, formatDecimal } from '../../lib/format'
 import { DeltaPill } from './DeltaPill'
 import type { KpisData } from './overviewTypes'
@@ -14,16 +15,17 @@ function Delta({ value }: { value: number | null }) {
 }
 
 const icon = (d: ReactNode) => (
-  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{d}</svg>
 )
+// Jalur SVG dari prototipe desain pemilik (users, currency, shopping bag, trophy).
 const ICONS = {
-  customers: icon(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6" /><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14c2 .6 3.5 2.4 3.5 5" /></>),
-  revenue: icon(<><path d="M4 19V9M10 19V5M16 19v-7M22 19H2" /></>),
-  aov: icon(<><path d="M6 6h15l-1.5 9H8z" /><path d="M6 6 5 3H2" /><circle cx="9" cy="20" r="1" /><circle cx="18" cy="20" r="1" /></>),
-  champions: icon(<><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z" /><path d="M7 6H4v2a3 3 0 0 0 3 3M17 6h3v2a3 3 0 0 1-3 3" /></>),
+  customers: icon(<path d="M17 21v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M10 11a4 4 0 100-8 4 4 0 000 8M21 21v-2a4 4 0 00-3-3.9" />),
+  revenue: icon(<path d="M12 2v20M17 6H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6" />),
+  aov: icon(<path d="M6 2L3 6v14a2 2 0 002 2h14a2 2 0 002-2V6l-3-4zM3 6h18M16 10a4 4 0 01-8 0" />),
+  champions: icon(<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 01-10 0zM17 5h3v2a3 3 0 01-3 3M7 5H4v2a3 3 0 003 3" />),
 }
 
-function Card({ id, title, value, sub, icon: ic, delta }: { id?: string; title: string; value: string; sub?: string; icon: ReactNode; delta?: number | null }) {
+function Card({ n, id, title, value, sub, icon: ic, delta }: { n: 1 | 2 | 3 | 4; id?: string; title: string; value: string; sub?: string; icon: ReactNode; delta?: number | null }) {
   return (
     <Flex data-testid={id} justify="space-between" align="flex-start" p="5" bg="bg.panel" borderRadius="card" boxShadow="card">
       <Box>
@@ -32,7 +34,7 @@ function Card({ id, title, value, sub, icon: ic, delta }: { id?: string; title: 
         {sub && <Text fontSize="xs" color="fg.muted">{sub}</Text>}
         {delta !== undefined && <Delta value={delta} />}
       </Box>
-      <Flex align="center" justify="center" w="11" h="11" borderRadius="full" color="white" flexShrink={0} bgGradient="to-br" gradientFrom="bar.from" gradientTo="bar.to">
+      <Flex data-kpi-icon={n} align="center" justify="center" w="10" h="10" borderRadius="full" color="white" flexShrink={0} style={{ background: `linear-gradient(135deg, ${colorVar(`kpi.icon.${n}.from`)}, ${colorVar(`kpi.icon.${n}.to`)})` }}>
         {ic}
       </Flex>
     </Flex>
@@ -42,10 +44,10 @@ function Card({ id, title, value, sub, icon: ic, delta }: { id?: string; title: 
 export function KpiCardsV4({ kpis, championsShare }: { kpis: KpisData; championsShare: { pct: number } | null }) {
   return (
     <SimpleGrid columns={2} gap="4">
-      <Card title="Total Pelanggan" value={formatDecimal(String(kpis.customers), { decimals: 0 })} icon={ICONS.customers} delta={kpis.yoy.customersPct} />
-      <Card title="Total Revenue" value={formatCompactDecimal(kpis.revenue, { prefix: '£' })} icon={ICONS.revenue} delta={kpis.yoy.revenuePct} />
-      <Card title="Rata-rata Nilai Order" value={kpis.avgOrderValue === null ? 'tidak tersedia' : formatDecimal(kpis.avgOrderValue, { prefix: '£' })} icon={ICONS.aov} delta={kpis.yoy.avgOrderValuePct} />
-      <Card id="kpi-champions" title="Porsi Revenue Champions" value={championsShare ? `${championsShare.pct.toFixed(1).replace('.', ',')}%` : '–'} sub="pelanggan teridentifikasi · seluruh data, tidak mengikuti filter" icon={ICONS.champions} />
+      <Card n={1} title="Total Pelanggan" value={formatDecimal(String(kpis.customers), { decimals: 0 })} icon={ICONS.customers} delta={kpis.yoy.customersPct} />
+      <Card n={2} title="Total Revenue" value={formatCompactDecimal(kpis.revenue, { prefix: '£' })} icon={ICONS.revenue} delta={kpis.yoy.revenuePct} />
+      <Card n={3} title="Rata-rata Nilai Order" value={kpis.avgOrderValue === null ? 'tidak tersedia' : formatDecimal(kpis.avgOrderValue, { prefix: '£' })} icon={ICONS.aov} delta={kpis.yoy.avgOrderValuePct} />
+      <Card n={4} id="kpi-champions" title="Porsi Revenue Champions" value={championsShare ? `${championsShare.pct.toFixed(1).replace('.', ',')}%` : '–'} sub="pelanggan teridentifikasi · seluruh data, tidak mengikuti filter" icon={ICONS.champions} />
     </SimpleGrid>
   )
 }

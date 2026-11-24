@@ -59,6 +59,14 @@ export const semanticColors = {
     from: v('#60a5fa', '#7aa2ff'),
     to: v('#1d4ed8', '#3b6cf0'),
   },
+  kpi: {
+    icon: {
+      1: { from: v('#34d399', '#34d399'), to: v('#16a34a', '#15803d') },
+      2: { from: v('#60a5fa', '#7aa2ff'), to: v('#1f5fe0', '#3b6cf0') },
+      3: { from: v('#ffc46b', '#fcd34d'), to: v('#f59e0b', '#d97706') },
+      4: { from: v('#ff8a9a', '#fb7185'), to: v('#e5314f', '#be123c') },
+    },
+  },
 }
 
 export const radii = {
