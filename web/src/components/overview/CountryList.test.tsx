@@ -115,4 +115,9 @@ describe('CountryList', () => {
     const d = container.querySelector('[data-delta="none"]') as HTMLElement
     expect(d.getAttribute('data-surface')).toBe('subtle')
   })
+  it('daftar dan baris tumbuh mengisi kartu agar tinggi sejajar dengan kartu produk', () => {
+    const { container, getByTestId } = renderWithProviders(<CountryList rows={[row('France'), row('Germany')]} selected={[]} />)
+    expect(getComputedStyle(getByTestId('country-list')).flexGrow).toBe('1')
+    expect(getComputedStyle(container.querySelector('[data-country="France"]') as HTMLElement).flexGrow).toBe('1')
+  })
 })

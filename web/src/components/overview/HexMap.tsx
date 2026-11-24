@@ -28,15 +28,18 @@ const LAND = colorVar(T.land)
 const mix = (fraction: number) =>
   `color-mix(in srgb, ${colorVar(T.heatHigh)} ${Math.round(fraction * 100)}%, ${colorVar(T.heatLow)})`
 
-/** Tinggi bingkai peta (satuan viewBox): rasio 1000:540 seperti prototipe; peta ditaruh di tengah. */
-export const MAP_FRAME_H = 540
+/** Tinggi bingkai peta (satuan viewBox): dipangkas ke 1000:440 (kutub kosong dibuang) agar kartu tidak menjulang; peta ditaruh di tengah. */
+export const MAP_FRAME_H = 440
+/** Batas vertikal tengah kartu callout (satuan viewBox) agar tetap di dalam bingkai terpangkas. */
+export const CALLOUT_Y_MIN = (MAP_H - MAP_FRAME_H) / 2 + 22
+export const CALLOUT_Y_MAX = MAP_H - (MAP_H - MAP_FRAME_H) / 2 - 22
 const CALLOUTS = 4
 /** Offset kartu callout dari penanda (satuan viewBox), per nama atlas. */
 export const OFFSETS: Record<string, { dx: number; dy: number }> = {
   'United Kingdom': { dx: -170, dy: -35 },
   Ireland: { dx: -200, dy: 40 },
   Netherlands: { dx: 10, dy: -70 },
-  Germany: { dx: 140, dy: -10 },
+  Germany: { dx: 150, dy: 30 },
   France: { dx: -90, dy: 90 },
   Australia: { dx: -90, dy: -90 },
 }
@@ -92,7 +95,7 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
       .map(([name, s]) => {
         const a = anchorOf(grid.byCountry.get(name)!)
         const o = OFFSETS[name] ?? DEFAULT_OFFSET
-        return { name, original: s.original, value: formatCompactDecimal(s.revenue, { prefix: '£' }), ax: a.x, ay: a.y, cx: clamp(a.x + o.dx, 75, MAP_W - 75), cy: clamp(a.y + o.dy, 22, MAP_H - 22) }
+        return { name, original: s.original, value: formatCompactDecimal(s.revenue, { prefix: '£' }), ax: a.x, ay: a.y, cx: clamp(a.x + o.dx, 75, MAP_W - 75), cy: clamp(a.y + o.dy, CALLOUT_Y_MIN, CALLOUT_Y_MAX) }
       })
     return { countries, top }
     // eslint-disable-next-line react-hooks/exhaustive-deps

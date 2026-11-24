@@ -49,7 +49,7 @@ describe('KpiCardsV4 en', () => {
     expect(screen.getByText('£425.50')).toBeInTheDocument()
     expect(screen.getByText('68.9%')).toBeInTheDocument()
     expect(screen.getByText('Champions Revenue Share')).toBeInTheDocument()
-    expect(screen.getByText('identified customers · all data, ignores filters')).toBeInTheDocument()
+    expect(screen.getByText('Identified customers, all data, no filters')).toBeInTheDocument()
     expect(screen.getByLabelText('up 12.5% vs last year')).toBeInTheDocument()
     expect(screen.getAllByText('vs last year')).toHaveLength(3)
   })

@@ -22,7 +22,7 @@ export function CountryList({ rows, selected }: { rows: readonly CountryRow[]; s
   // Delapan teratas ditambah baris terpilih di luar delapan itu (urutan API), supaya pilihan selalu terlihat.
   const shown = [...rows.slice(0, MAX_ROWS), ...rows.slice(MAX_ROWS).filter((r) => selKeys.has(r.country.toLowerCase()))]
   return (
-    <Flex direction="column" gap="2">
+    <Flex data-testid="country-list" direction="column" gap="2" flex="1">
       {shown.map((r) => {
         const isSel = hasSel && selKeys.has(r.country.toLowerCase())
         const dim = hasSel && !isSel
@@ -34,7 +34,10 @@ export function CountryList({ rows, selected }: { rows: readonly CountryRow[]; s
             aria-current={isSel ? 'true' : undefined}
             align="center"
             gap="3"
-            p="3"
+            flex="1"
+            minH="14"
+            px="3"
+            py="2"
             bg="bg.subtle"
             borderRadius="chip"
             style={{ opacity: dim ? 0.35 : 1 }}

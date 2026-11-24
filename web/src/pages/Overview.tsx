@@ -112,7 +112,7 @@ export function Overview() {
       </Box>
       <Stack gap="4" data-testid="overview-content" aria-busy={busy} opacity={stale ? 0.6 : 1} transition="opacity 0.15s">
         <Flex gap="4" wrap="wrap" align="stretch">
-          <Box flex="1 1 280px" minW="0" display="flex" flexDirection="column" css={{ "& > *": { flex: 1 } }}>
+          <Box flex="1 1 400px" minW="0" display="flex" flexDirection="column" css={{ "& > *": { flex: 1 } }}>
             <QueryState isLoading={kpis.isPending} error={kpis.error} isEmpty={kpis.data?.kpis.orders === 0} onRetry={retry(kpis)}>
               {kpis.data && <KpiCardsV4 kpis={kpis.data.kpis} championsShare={championsShare} />}
             </QueryState>
@@ -128,6 +128,10 @@ export function Overview() {
                 />
               )}
             </QueryState>
+            {/* Catatan parsial menempel pada kartu tren, tempat legenda "Parsial" berada. */}
+            <Text data-testid="partial-note" fontSize="sm" color="fg.muted">
+              {t('overview.partialNote', { from: dataFrom, to: dataTo })}
+            </Text>
           </Card>
           <Card flex="1 1 280px">
             <CardTitle>{t('overview.rfmCustomers')}</CardTitle>
@@ -136,9 +140,6 @@ export function Overview() {
             </QueryState>
           </Card>
         </Flex>
-        <Text fontSize="sm" color="fg.muted">
-          {t('overview.partialNote', { from: dataFrom, to: dataTo })}
-        </Text>
 
         <Flex gap="4" wrap="wrap" align="stretch">
           <Card flex="1 1 320px">

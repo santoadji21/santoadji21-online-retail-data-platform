@@ -8,7 +8,7 @@ export const messages = defineMessages({
     svgLabel: 'Revenue per negara',
     cellTitle: '{name} · {value}',
     low: 'Rendah',
-    high: 'Tinggi · revenue per negara',
+    high: 'Tinggi, revenue per negara',
   },
   en: {
     loading: 'Loading map…',
@@ -17,6 +17,6 @@ export const messages = defineMessages({
     svgLabel: 'Revenue by country',
     cellTitle: '{name} · {value}',
     low: 'Low',
-    high: 'High · revenue by country',
+    high: 'High, revenue by country',
   },
 })

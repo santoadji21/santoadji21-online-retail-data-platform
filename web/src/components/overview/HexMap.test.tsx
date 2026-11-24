@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithLang, renderWithProviders } from '../../test/helpers'
 import { useLangStore } from '../../i18n'
 import { buildHexCells } from '../../lib/hex'
-import { anchorOf, clamp, DEFAULT_OFFSET, HexMap, OFFSETS } from './HexMap'
+import { anchorOf, CALLOUT_Y_MAX, CALLOUT_Y_MIN, clamp, DEFAULT_OFFSET, HexMap, MAP_FRAME_H, OFFSETS } from './HexMap'
 
 vi.mock('world-atlas/countries-110m.json', async () => {
   const { ATLAS_FIXTURE: f } = await import('../../test/atlasFixture')
@@ -83,7 +83,7 @@ describe('HexMap', () => {
     const boxes = names.map((n) => {
       const a = anchorOf(grid.byCountry.get(n)!)
       const o = OFFSETS[n] ?? DEFAULT_OFFSET
-      return { n, x: clamp(a.x + o.dx, 75, 925), y: clamp(a.y + o.dy, 22, 478) }
+      return { n, x: clamp(a.x + o.dx, 75, 925), y: clamp(a.y + o.dy, CALLOUT_Y_MIN, CALLOUT_Y_MAX), ax: a.x, ay: a.y }
     })
     for (let i = 0; i < boxes.length; i++) {
       expect(boxes[i].x - 75).toBeGreaterThanOrEqual(0)
@@ -93,12 +93,40 @@ describe('HexMap', () => {
       }
     }
   })
-  it('legenda skala warna: Rendah, gradasi token heat, Tinggi · revenue per negara', async () => {
+  it('garis callout Eropa tidak saling berpotongan dan tidak menembus kartu callout lain', async () => {
+    const { readFileSync } = await import('node:fs')
+    const grid = buildHexCells(JSON.parse(readFileSync('node_modules/world-atlas/countries-110m.json', 'utf8')))
+    const names = ['United Kingdom', 'Ireland', 'Netherlands', 'Germany', 'France']
+    const segs = names.map((n) => {
+      const a = anchorOf(grid.byCountry.get(n)!)
+      const o = OFFSETS[n]
+      return { n, x1: a.x, y1: a.y, x2: clamp(a.x + o.dx, 75, 925), y2: clamp(a.y + o.dy, CALLOUT_Y_MIN, CALLOUT_Y_MAX) }
+    })
+    const orient = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax))
+    const cross = (p: (typeof segs)[number], q: (typeof segs)[number]) =>
+      orient(p.x1, p.y1, p.x2, p.y2, q.x1, q.y1) !== orient(p.x1, p.y1, p.x2, p.y2, q.x2, q.y2) &&
+      orient(q.x1, q.y1, q.x2, q.y2, p.x1, p.y1) !== orient(q.x1, q.y1, q.x2, q.y2, p.x2, p.y2)
+    for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) expect(cross(segs[i], segs[j]), `${segs[i].n} x ${segs[j].n}`).toBe(false)
+    // Titik tengah garis tidak boleh jatuh di dalam kartu callout negara lain (kartu ~150x44).
+    for (const s of segs) for (const o of segs) {
+      if (s.n === o.n) continue
+      const mx = (s.x1 + s.x2) / 2, my = (s.y1 + s.y2) / 2
+      expect(Math.abs(mx - o.x2) < 75 && Math.abs(my - o.y2) < 22, `${s.n} melintasi kartu ${o.n}`).toBe(false)
+    }
+  })
+  it('bingkai peta dipangkas: tinggi viewBox tidak lebih dari 440 satuan (rasio <= 1000:440)', async () => {
+    const { container } = renderWithProviders(<HexMap rows={ROWS} />)
+    await waitFor(() => expect(container.querySelector('svg')).not.toBeNull())
+    expect(MAP_FRAME_H).toBeLessThanOrEqual(440)
+    expect(container.querySelector('svg')?.getAttribute('viewBox')).toBe(`0 30 1000 ${MAP_FRAME_H}`)
+  })
+  it('legenda skala warna: Rendah, gradasi token heat, Tinggi (tanpa titik tengah)', async () => {
     const { container } = renderWithProviders(<HexMap rows={ROWS} />)
     await waitFor(() => expect(container.querySelector('svg')).not.toBeNull())
     const legend = screen.getByTestId('map-legend')
     expect(legend).toHaveTextContent('Rendah')
-    expect(legend).toHaveTextContent('Tinggi · revenue per negara')
+    expect(legend).toHaveTextContent('Tinggi, revenue per negara')
+    expect(legend.textContent).not.toContain('·')
     const bar = legend.querySelector('[aria-hidden="true"]') as HTMLElement
     const bg = bar.getAttribute('style') ?? getComputedStyle(bar).backgroundImage
     expect(bg).toContain('--chakra-colors-heat-low')
@@ -113,7 +141,8 @@ describe('HexMap', () => {
     await waitFor(() => expect(container.querySelector('svg')).not.toBeNull())
     const legend = screen.getByTestId('map-legend')
     expect(legend).toHaveTextContent('Low')
-    expect(legend).toHaveTextContent('High · revenue by country')
+    expect(legend).toHaveTextContent('High, revenue by country')
+    expect(legend.textContent).not.toContain('·')
     expect(screen.getByRole('group', { name: 'Hexagon map of revenue by country' })).toBeInTheDocument()
     expect(container.querySelector('[data-country="Germany"] title')?.textContent).toBe('Germany · £900K')
   })

@@ -12,7 +12,7 @@ export const messages = defineMessages({
     totalRevenue: 'Total Revenue',
     avgOrderValue: 'Rata-rata Nilai Order',
     championsShare: 'Porsi Revenue Champions',
-    championsNote: 'pelanggan teridentifikasi · seluruh data, tidak mengikuti filter',
+    championsNote: 'Pelanggan teridentifikasi, seluruh data, tanpa filter',
   },
   en: {
     vsLastYear: 'vs last year',
@@ -25,6 +25,6 @@ export const messages = defineMessages({
     totalRevenue: 'Total Revenue',
     avgOrderValue: 'Average Order Value',
     championsShare: 'Champions Revenue Share',
-    championsNote: 'identified customers · all data, ignores filters',
+    championsNote: 'Identified customers, all data, no filters',
   },
 })

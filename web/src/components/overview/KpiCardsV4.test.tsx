@@ -20,7 +20,8 @@ describe('KpiCardsV4', () => {
     expect(screen.getByText('£17,07M')).toBeInTheDocument()
     expect(screen.getByText('£425,50')).toBeInTheDocument()
     expect(screen.getByText('69,0%')).toBeInTheDocument()
-    expect(screen.getByText('pelanggan teridentifikasi · seluruh data, tidak mengikuti filter')).toBeInTheDocument()
+    expect(screen.getByText('Pelanggan teridentifikasi, seluruh data, tanpa filter')).toBeInTheDocument()
+    expect(screen.getByTestId('kpi-champions').textContent).not.toContain('·')
   })
   it('delta naik, turun, dan null', () => {
     renderWithProviders(<KpiCardsV4 kpis={kpis} championsShare={{ pct: 69 }} />)
@@ -80,6 +81,19 @@ describe('KpiCardsV4', () => {
     expect(top.textContent).toContain('Total Pelanggan')
     expect(top.querySelector('[data-kpi-icon]')).toBeTruthy()
     expect(mid.textContent).toBe('5.878')
-    expect(bottom.getAttribute('data-testid')).toBe('kpi-delta')
+    expect(bottom.getAttribute('data-kpi-foot')).not.toBeNull()
+    expect(bottom.querySelector('[data-testid="kpi-delta"]')).toBeTruthy()
+  })
+  it('judul tidak membungkus dan blok bawah semua kartu setinggi sama agar nilai sejajar', () => {
+    const { container } = renderWithProviders(<KpiCardsV4 kpis={kpis} championsShare={{ pct: 69 }} />)
+    const titles = [...container.querySelectorAll('[data-kpi-title]')] as HTMLElement[]
+    expect(titles).toHaveLength(4)
+    for (const el of titles) {
+      expect(getComputedStyle(el).whiteSpace).toBe('nowrap')
+      expect(el.getAttribute('title')).toBe(el.textContent)
+    }
+    const foots = [...container.querySelectorAll('[data-kpi-foot]')] as HTMLElement[]
+    expect(foots).toHaveLength(4)
+    expect(new Set(foots.map((f) => getComputedStyle(f).minHeight)).size).toBe(1)
   })
 })

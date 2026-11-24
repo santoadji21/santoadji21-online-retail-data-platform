@@ -172,17 +172,26 @@ describe('Overview', () => {
     expect(rows[0]).toEqual({ country: 'United Kingdom', revenue: '15000000.00' })
   })
 
-  it('"Atur ulang" menyalakan kembali semua chip RFM', async () => {
+  it('"Atur ulang" menyalakan kembali semua segmen RFM', async () => {
     mockGraphql(ok)
     renderWithProviders(<Overview />)
-    const group = await screen.findByRole('group', { name: 'Segmen RFM' })
-    const chips = within(group).getAllByRole('button')
-    expect(chips.every((c) => c.getAttribute('aria-pressed') === 'true')).toBe(true)
-    await userEvent.click(chips[0])
-    await userEvent.click(chips[1])
-    expect(chips.filter((c) => c.getAttribute('aria-pressed') === 'false')).toHaveLength(2)
+    await screen.findByTestId('hexmap')
+    await userEvent.click(screen.getByRole('button', { name: /RFM/ }))
+    const boxes = () => within(screen.getByRole('group', { name: 'Segmen RFM' })).getAllByRole('checkbox') as HTMLInputElement[]
+    expect(boxes().every((c) => c.checked)).toBe(true)
+    await userEvent.click(boxes()[0])
+    await userEvent.click(boxes()[1])
+    expect(boxes().filter((c) => !c.checked)).toHaveLength(2)
     await userEvent.click(screen.getByRole('button', { name: 'Atur ulang' }))
-    expect(within(screen.getByRole('group', { name: 'Segmen RFM' })).getAllByRole('button').every((c) => c.getAttribute('aria-pressed') === 'true')).toBe(true)
+    if (!screen.queryByRole('group', { name: 'Segmen RFM' })) await userEvent.click(screen.getByRole('button', { name: /RFM/ }))
+    expect(boxes().every((c) => c.checked)).toBe(true)
+  })
+
+  it('catatan parsial berada di kartu tren (bersama grafik dan legenda Parsial)', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    const chart = await screen.findByTestId('chart')
+    expect(chart.closest('[class*="css-"]')?.parentElement?.contains(screen.getByTestId('partial-note')) || screen.getByTestId('partial-note').parentElement?.contains(chart)).toBe(true)
   })
 
   it('catatan periode parsial memakai batas data dari KPI', async () => {
@@ -346,13 +355,14 @@ describe('Overview', () => {
     expect(body).not.toMatch(/(^|[^\d,])0%/)
   })
 
-  it('chip segmen mengubah total donat tanpa permintaan jaringan baru', async () => {
+  it('menu segmen RFM mengubah total donat tanpa permintaan jaringan baru', async () => {
     const f = mockGraphql(ok)
     renderWithProviders(<Overview />)
     await screen.findByTestId('hexmap')
     await screen.findByText('1.000')
     const before = f.mock.calls.length
-    await userEvent.click(screen.getByRole('button', { name: 'Hilang' }))
+    await userEvent.click(screen.getByRole('button', { name: /RFM/ }))
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Hilang' }))
     expect(await screen.findByText('200')).toBeInTheDocument()
     expect(screen.queryByText('1.000')).not.toBeInTheDocument()
     expect(f.mock.calls.length).toBe(before)

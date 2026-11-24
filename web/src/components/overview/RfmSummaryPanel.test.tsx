@@ -72,6 +72,15 @@ describe('RfmSummaryPanel', () => {
     const { container } = renderWithProviders(<RfmSummaryPanel rfm={rfm} active={new Set(['Champions', 'Loyal Customers', 'At Risk'])} />)
     expect([...container.querySelectorAll('[data-strip]')].map((e) => e.textContent)).toEqual(['92,0%', '', ''])
   })
+  it('legenda strip memuat semua segmen dengan urutan sama seperti kartu; nonaktif tanpa persen', () => {
+    const { container } = renderWithProviders(<RfmSummaryPanel rfm={RFM} active={new Set(['Champions', 'Loyal Customers'])} />)
+    const labels = [...container.querySelectorAll('[data-strip-label]')].map((e) => e.getAttribute('data-strip-label'))
+    const cards = [...container.querySelectorAll('[data-card]')].map((e) => e.getAttribute('data-card'))
+    expect(labels).toEqual(cards)
+    expect(labels).toHaveLength(RFM.segments.length)
+    expect(container.querySelector('[data-strip-label="Champions"]')?.textContent).toBe('Champions70,6%')
+    expect(container.querySelector('[data-strip-label="Lost"]')?.textContent).not.toMatch(/%/)
+  })
   it('jumlah pelanggan memakai pemisah ribuan', () => {
     const rfm = { ...RFM, segments: [{ ...RFM.segments[0], customers: 1234 }] }
     const { container } = renderWithProviders(<RfmSummaryPanel rfm={rfm} active={new Set(['Champions'])} />)

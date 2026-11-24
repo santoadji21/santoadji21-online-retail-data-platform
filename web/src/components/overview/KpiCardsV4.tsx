@@ -30,15 +30,18 @@ const ICONS = {
 
 function Card({ n, id, title, value, sub, icon: ic, delta }: { n: 1 | 2 | 3 | 4; id?: string; title: string; value: string; sub?: string; icon: ReactNode; delta?: number | null }) {
   return (
-    <Flex data-testid={id} data-kpi-card={n} direction="column" justify="space-between" gap="3.5" minW="0" px="5" py="4.5" bg="bg.panel" borderRadius="card" boxShadow="card">
-      <Flex justify="space-between" align="center" gap="2">
-        <Text fontSize="15px" color="fg.default">{title}</Text>
+    <Flex data-testid={id} data-kpi-card={n} direction="column" justify="space-between" gap="4" minW="0" px="5" py="5" bg="bg.panel" borderRadius="card" boxShadow="card">
+      <Flex justify="space-between" align="center" gap="3">
+        <Text data-kpi-title fontSize="sm" color="fg.default" title={title} whiteSpace="nowrap" overflow="hidden" textOverflow="ellipsis" minW="0">{title}</Text>
         <Flex data-kpi-icon={n} align="center" justify="center" w="10" h="10" borderRadius="full" color="white" flexShrink={0} style={{ background: `linear-gradient(135deg, ${colorVar(`kpi.icon.${n}.from`)}, ${colorVar(`kpi.icon.${n}.to`)})` }}>
           {ic}
         </Flex>
       </Flex>
       <Text fontSize="28px" fontWeight="semibold" lineHeight="1.1" letterSpacing="-0.01em" style={{ fontVariantNumeric: 'tabular-nums' }}>{value}</Text>
-      {delta !== undefined ? <Delta value={delta} /> : <Text fontSize="xs" color="fg.muted">{sub}</Text>}
+      {/* Tinggi tetap untuk blok bawah: nilai di semua kartu sejajar walau catatan Champions dua baris. */}
+      <Flex data-kpi-foot align="flex-start" minH="9">
+        {delta !== undefined ? <Delta value={delta} /> : <Text fontSize="xs" color="fg.muted">{sub}</Text>}
+      </Flex>
     </Flex>
   )
 }
@@ -46,7 +49,7 @@ function Card({ n, id, title, value, sub, icon: ic, delta }: { n: 1 | 2 | 3 | 4;
 export function KpiCardsV4({ kpis, championsShare }: { kpis: KpisData; championsShare: { pct: number } | null }) {
   const t = useT()
   return (
-    <SimpleGrid data-testid="kpi-grid" columns={2} gap="3" h="100%" style={{ gridTemplateRows: '1fr 1fr' }}>
+    <SimpleGrid data-testid="kpi-grid" columns={2} gap="4" h="100%" style={{ gridTemplateRows: '1fr 1fr' }}>
       <Card n={1} title={t('kpi.totalCustomers')} value={formatDecimal(String(kpis.customers), { decimals: 0 })} icon={ICONS.customers} delta={kpis.yoy.customersPct} />
       <Card n={2} title={t('kpi.totalRevenue')} value={formatCompactDecimal(kpis.revenue, { prefix: '£' })} icon={ICONS.revenue} delta={kpis.yoy.revenuePct} />
       <Card n={3} title={t('kpi.avgOrderValue')} value={kpis.avgOrderValue === null ? t('common.notAvailable').toLowerCase() : formatDecimal(kpis.avgOrderValue, { prefix: '£' })} icon={ICONS.aov} delta={kpis.yoy.avgOrderValuePct} />

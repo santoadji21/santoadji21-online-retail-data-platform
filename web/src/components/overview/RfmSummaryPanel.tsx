@@ -41,6 +41,20 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
         ))}
       </Flex>
 
+      {/* Legenda strip: semua segmen, urutan sama dengan kartu di bawah; segmen nonaktif diredupkan tanpa persen. */}
+      <Flex data-testid="strip-legend" wrap="wrap" columnGap="4" rowGap="1" fontSize="xs" color="fg.muted" mt="-2">
+        {rfm.segments.map((r) => {
+          const isOn = active.has(r.segment)
+          return (
+            <Flex key={r.segment} data-strip-label={r.segment} align="center" gap="1.5" style={{ opacity: isOn ? 1 : 0.35 }}>
+              <Box w="8px" h="8px" borderRadius="full" flexShrink={0} style={{ background: segmentColor(r.segment) }} />
+              <Text as="span" color="fg.default">{segmentLabel(t, r.segment)}</Text>
+              {isOn && <Text as="span">{activeSharePct(toCents(r.revenue), totalCents).text}</Text>}
+            </Flex>
+          )
+        })}
+      </Flex>
+
       <Grid data-testid="segment-grid" templateColumns="repeat(auto-fit, minmax(min(100%, 190px), 1fr))" gap="3">
         {rfm.segments.map((r) => {
           const isOn = active.has(r.segment)
