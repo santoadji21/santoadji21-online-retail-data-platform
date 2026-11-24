@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { buildTrendOption, describeTrend, trendTooltip, type TrendPointData } from './chart'
+import { averageRevenue, buildTrendOption as build, describeTrend, trendTooltip, type TrendPalette, type TrendPointData } from './chart'
+import { readFileSync } from 'node:fs'
+
+const palette: TrendPalette = {
+  barFrom: 'c-bar-from', barTo: 'c-bar-to', lyFrom: 'c-ly-from', lyTo: 'c-ly-to',
+  partialFill: 'c-pfill', partialStroke: 'c-pstroke', avgline: 'c-avg', fgMuted: 'c-muted', gridLine: 'c-grid',
+}
+const buildTrendOption = (points: readonly TrendPointData[], o: { compareLastYear: boolean; grain?: 'MONTH' | 'QUARTER' | 'YEAR' }) => build(points, { ...o, palette })
 
 const pts: TrendPointData[] = [
   { period: '2010-12', periodStart: '2010-12-01', periodEnd: '2010-12-31', revenue: '1000.50', orders: 1, units: 2, customers: 1, lastYearRevenue: '900.25', yoyPct: 11.13, isPartial: false },
@@ -11,8 +18,9 @@ describe('buildTrendOption', () => {
     const o = buildTrendOption(pts, { compareLastYear: false })
     const data = (o.series as any[])[0].data
     expect(data[0].itemStyle).toBeUndefined()
-    expect(data[1].itemStyle).toBeDefined()
-    expect(data[1].itemStyle.opacity).toBeLessThan(1)
+    expect(data[1].itemStyle.borderType).toBe('dashed')
+    expect(data[1].itemStyle.color).toBe('c-pfill')
+    expect(data[1].itemStyle.borderColor).toBe('c-pstroke')
   })
 
   it('tanpa bandingkan tahun lalu: hanya satu seri', () => {
@@ -24,7 +32,8 @@ describe('buildTrendOption', () => {
     expect(series.length).toBe(2)
     expect(series[1].data[0]).toBe(900.25)
     expect(series[1].data[1]).toBeNull()
-    expect(series[1].connectNulls).toBe(false)
+    expect(series[1].name).toBe('Tahun lalu')
+    expect(series[1].type).toBe('bar')
   })
 
   it('sumbu x memakai label period', () => {
@@ -56,7 +65,9 @@ describe('tambahan', () => {
   })
   it('label sumbu y memakai format Indonesia', () => {
     const f = (buildTrendOption(pts, { compareLastYear: false }).yAxis as any).axisLabel.formatter
-    expect(f(1200000)).toBe('1.200.000')
+    expect(f(1000000)).toBe('1M')
+    expect(f(2000000)).toBe('2M')
+    expect(f(1500000)).toBe('1,5M')
     expect(f(0)).toBe('0')
   })
   it('describeTrend', () => {
@@ -65,5 +76,48 @@ describe('tambahan', () => {
     expect(d).toContain('2 titik')
     expect(d).toContain('periode parsial')
     expect(describeTrend([pts[0]], 'MONTH')).not.toContain('parsial')
+  })
+})
+
+describe('tema dan rata-rata', () => {
+  it('batang revenue bergradien bar.from -> bar.to dan membulat', () => {
+    const s = (buildTrendOption(pts, { compareLastYear: false }).series as any[])[0]
+    expect(s.name).toBe('Revenue')
+    expect(s.itemStyle.color.colorStops.map((c: any) => c.color)).toEqual(['c-bar-from', 'c-bar-to'])
+    expect(s.itemStyle.borderRadius[0]).toBeLessThanOrEqual(9)
+  })
+  it('seri Tahun lalu hanya bila compareLastYear, lebih tipis, gradien ly', () => {
+    const o = buildTrendOption(pts, { compareLastYear: true }).series as any[]
+    expect(o[1].itemStyle.color.colorStops.map((c: any) => c.color)).toEqual(['c-ly-from', 'c-ly-to'])
+    expect(o[1].barWidth).toBeLessThan(o[0].barWidth)
+    expect((buildTrendOption(pts, { compareLastYear: false }).series as any[]).some((x) => x.name === 'Tahun lalu')).toBe(false)
+  })
+  it('markLine rata-rata putus-putus, nilai sama dengan rata-rata titik, label ringkas', () => {
+    const s = (buildTrendOption(pts, { compareLastYear: false }).series as any[])[0]
+    const line = s.markLine.data[0]
+    expect(line.yAxis).toBeCloseTo(750.25, 5)
+    expect(s.markLine.lineStyle.type).toBe('dashed')
+    expect(s.markLine.lineStyle.color).toBe('c-avg')
+    expect(s.markLine.label.formatter()).toBe('Rata-rata £750,25')
+  })
+  it('averageRevenue memakai BigInt sen dari string, null bila kosong', () => {
+    expect(averageRevenue(pts)).toBe('750.25')
+    expect(averageRevenue([])).toBeNull()
+    expect(averageRevenue([{ ...pts[0], revenue: '0.01' }, { ...pts[0], revenue: '0.02' }])).toBe('0.02')
+  })
+  it('sumbu y: langkah 1/2/5 x 10^k, maksimal 5 garis grid', () => {
+    const big = pts.map((p) => ({ ...p, revenue: '1800000.00', lastYearRevenue: null }))
+    const y = buildTrendOption(big, { compareLastYear: false }).yAxis as any
+    expect(y.interval).toBe(500000)
+    expect(y.max / y.interval).toBeLessThanOrEqual(5)
+    expect(y.splitLine.lineStyle.type).toBe('dotted')
+  })
+  it('label x: tiap ke-3 untuk bulanan, semua untuk grain lain', () => {
+    expect((buildTrendOption(pts, { compareLastYear: false, grain: 'MONTH' }).xAxis as any).axisLabel.interval).toBe(2)
+    expect((buildTrendOption(pts, { compareLastYear: false, grain: 'YEAR' }).xAxis as any).axisLabel.interval).toBe(0)
+  })
+  it('tidak ada literal warna di berkas chart.ts', () => {
+    const src = readFileSync(__dirname + '/chart.ts', 'utf8')
+    expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/)
   })
 })

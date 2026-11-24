@@ -33,11 +33,11 @@ describe('TrendChart', () => {
   it('keterangan parsial hanya muncul bila ada titik parsial', async () => {
     const { unmount } = renderWithProviders(<TrendChart points={[full]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
     await screen.findByTestId('canvas')
-    expect(screen.queryByText(/pudar\/putus-putus/)).not.toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Legenda grafik' })).queryByText('Parsial')).not.toBeInTheDocument()
     unmount()
     renderWithProviders(<TrendChart points={[full, partial]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
     await screen.findByTestId('canvas')
-    expect(screen.getByText('Batang pudar/putus-putus = periode parsial')).toBeInTheDocument()
+    expect(within(screen.getByRole('list', { name: 'Legenda grafik' })).getByText('Parsial')).toBeInTheDocument()
   })
 
   it('aria-label deskriptif dari data', async () => {
@@ -63,5 +63,29 @@ describe('TrendChart', () => {
     expect(rows[1]).toHaveTextContent('Tidak')
     expect(rows[2]).toHaveTextContent('Ya')
     expect(rows[2]).toHaveTextContent('tidak tersedia')
+  })
+
+  it('legenda Revenue, Rata-rata, dan Tahun lalu hanya saat toggle aktif', async () => {
+    const { unmount } = renderWithProviders(<TrendChart points={[full]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
+    await screen.findByTestId('canvas')
+    const legend = screen.getByRole('list', { name: 'Legenda grafik' })
+    expect(within(legend).getByText('Revenue')).toBeInTheDocument()
+    expect(within(legend).getByText('Rata-rata')).toBeInTheDocument()
+    expect(within(legend).queryByText('Tahun lalu')).not.toBeInTheDocument()
+    unmount()
+    renderWithProviders(<TrendChart points={[full]} grain="MONTH" compareLastYear loader={okLoader} />)
+    await screen.findByTestId('canvas')
+    expect(within(screen.getByRole('list', { name: 'Legenda grafik' })).getByText('Tahun lalu')).toBeInTheDocument()
+  })
+
+  it('judul kartu mengikuti grain dan total opsional ditampilkan', async () => {
+    const { unmount } = renderWithProviders(<TrendChart points={[full]} grain="QUARTER" compareLastYear={false} total="£17,07M" loader={okLoader} />)
+    await screen.findByTestId('canvas')
+    expect(screen.getByRole('heading', { name: 'Revenue per kuartal' })).toBeInTheDocument()
+    expect(screen.getByText('£17,07M')).toBeInTheDocument()
+    unmount()
+    renderWithProviders(<TrendChart points={[full]} grain="YEAR" compareLastYear={false} loader={okLoader} />)
+    await screen.findByTestId('canvas')
+    expect(screen.getByRole('heading', { name: 'Revenue per tahun' })).toBeInTheDocument()
   })
 })

@@ -1,9 +1,10 @@
-import { Box, Flex, Skeleton, Table, Text } from '@chakra-ui/react'
+import { Box, Flex, Heading, Skeleton, Table, Text } from '@chakra-ui/react'
 import { lazy, Suspense, useMemo, useState, type ComponentType } from 'react'
 import type { EChartsCoreOption } from 'echarts/core'
-import { buildTrendOption, describeTrend, type TrendPointData } from '../lib/chart'
+import { buildTrendOption, describeTrend, paletteFromColors, TREND_COLOR_TOKENS, type TrendPointData } from '../lib/chart'
 import { formatDecimal, formatPercent } from '../lib/format'
 import type { Grain } from '../lib/url'
+import { useChartColors } from '../lib/useChartColors'
 import { ErrorBoundary } from './ErrorBoundary'
 
 interface CanvasProps {
@@ -18,12 +19,19 @@ interface Props {
   points: readonly TrendPointData[]
   grain: Grain
   compareLastYear: boolean
+  /** Total jendela (sudah terformat, mis. "£17,07M"); tidak ditampilkan bila kosong. */
+  total?: string
   /** Hanya untuk tes: pemuat modul grafik. */
   loader?: Loader
 }
 
-export function TrendChart({ points, grain, compareLastYear, loader = defaultLoader }: Props) {
-  const option = useMemo(() => buildTrendOption(points, { compareLastYear }), [points, compareLastYear])
+const GRAIN_NOUN: Record<Grain, string> = { MONTH: 'bulan', QUARTER: 'kuartal', YEAR: 'tahun' }
+const TOKENS = Object.values(TREND_COLOR_TOKENS)
+
+export function TrendChart({ points, grain, compareLastYear, total, loader = defaultLoader }: Props) {
+  const colors = useChartColors(TOKENS)
+  const palette = useMemo(() => paletteFromColors(colors), [colors])
+  const option = useMemo(() => buildTrendOption(points, { compareLastYear, palette, grain }), [points, compareLastYear, palette, grain])
   const label = useMemo(() => describeTrend(points, grain), [points, grain])
   // lazy() menyimpan promise yang gagal; buat ulang tiap percobaan supaya "Coba lagi" memuat ulang chunk.
   const [attempt, setAttempt] = useState(0)
@@ -33,28 +41,25 @@ export function TrendChart({ points, grain, compareLastYear, loader = defaultLoa
 
   return (
     <Box>
+      <Flex align="baseline" justify="space-between" gap="3" wrap="wrap" mb="2">
+        <Heading as="h2" size="md" color="fg.default">{`Revenue per ${GRAIN_NOUN[grain]}`}</Heading>
+        {total && <Text fontSize="2xl" fontWeight="bold" color="fg.default">{total}</Text>}
+      </Flex>
       <ErrorBoundary title="Gagal memuat grafik" onReset={() => setAttempt((a) => a + 1)}>
         <Suspense fallback={<Skeleton h="360px" />}>
           <Canvas option={option} ariaLabel={label} />
         </Suspense>
       </ErrorBoundary>
-      {hasPartial && (
-        <Flex mt="2" gap="2" align="center">
-          <Box
-            aria-hidden
-            w="4"
-            h="3"
-            bg="blue.600"
-            opacity={0.45}
-            borderWidth="1px"
-            borderStyle="dashed"
-            borderColor="blue.600"
-          />
-          <Text fontSize="sm" color="fg.muted">
-            Batang pudar/putus-putus = periode parsial
-          </Text>
-        </Flex>
-      )}
+      <Flex as="ul" aria-label="Legenda grafik" mt="2" gap="4" wrap="wrap" listStyleType="none" p="0" m="0">
+        <LegendItem label="Revenue" swatch={{ bgGradient: 'to-b', gradientFrom: 'bar.from', gradientTo: 'bar.to' }} />
+        {hasPartial && (
+          <LegendItem label="Parsial" swatch={{ bg: 'partial.fill', borderWidth: '1px', borderStyle: 'dashed', borderColor: 'partial.stroke' }} />
+        )}
+        <LegendItem label="Rata-rata" swatch={{ h: '0', borderTopWidth: '2px', borderStyle: 'dashed', borderColor: 'avgline' }} />
+        {compareLastYear && (
+          <LegendItem label="Tahun lalu" swatch={{ bgGradient: 'to-b', gradientFrom: 'ly.from', gradientTo: 'ly.to' }} />
+        )}
+      </Flex>
       <Box as="details" mt="3">
         <summary>Lihat data dalam tabel</summary>
         <Table.Root size="sm" aria-label="Data tren dalam tabel">
@@ -87,5 +92,14 @@ export function TrendChart({ points, grain, compareLastYear, loader = defaultLoa
         </Table.Root>
       </Box>
     </Box>
+  )
+}
+
+function LegendItem({ label, swatch }: { label: string; swatch: Record<string, string> }) {
+  return (
+    <Flex as="li" gap="2" align="center">
+      <Box aria-hidden w="4" h="3" borderRadius="sm" {...swatch} />
+      <Text fontSize="sm" color="fg.muted">{label}</Text>
+    </Flex>
   )
 }

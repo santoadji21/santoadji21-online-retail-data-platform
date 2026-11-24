@@ -1,52 +1,171 @@
 import type { EChartsCoreOption } from 'echarts/core'
 import type { SalesTrendQuery } from '../gql/generated'
-import { formatDecimal, formatPercent } from './format'
+import { formatCompactDecimal, formatDecimal, formatPercent } from './format'
 import { GRAIN_LABEL, type Grain } from './url'
 
 export type TrendPointData = SalesTrendQuery['salesTrend'][number]
 
-export interface TrendOptions {
-  compareLastYear: boolean
+/** Warna aktual (string) untuk kanvas ECharts, dibaca dari token semantik oleh useChartColors. */
+export interface TrendPalette {
+  barFrom: string
+  barTo: string
+  lyFrom: string
+  lyTo: string
+  partialFill: string
+  partialStroke: string
+  avgline: string
+  fgMuted: string
+  gridLine: string
 }
 
-const BAR = '#2b6cb0'
-const LY = '#dd6b20'
+export interface TrendOptions {
+  compareLastYear: boolean
+  palette: TrendPalette
+  grain?: Grain
+}
+
+/** Token semantik yang dibutuhkan grafik tren, berurutan dengan kunci TrendPalette. */
+export const TREND_COLOR_TOKENS = {
+  barFrom: 'bar.from',
+  barTo: 'bar.to',
+  lyFrom: 'ly.from',
+  lyTo: 'ly.to',
+  partialFill: 'partial.fill',
+  partialStroke: 'partial.stroke',
+  avgline: 'avgline',
+  fgMuted: 'fg.muted',
+  gridLine: 'border.subtle',
+} as const satisfies Record<keyof TrendPalette, string>
+
+export function paletteFromColors(colors: Record<string, string>): TrendPalette {
+  const out = {} as Record<string, string>
+  for (const [key, token] of Object.entries(TREND_COLOR_TOKENS)) out[key] = colors[token]
+  return out as unknown as TrendPalette
+}
+
+const DEC_RE = /^([+-])?(\d+)(?:\.(\d+))?$/
+
+/**
+ * Rata-rata revenue titik (satu-satunya agregasi frontend): BigInt dalam sen, dibulatkan half-up.
+ * Mengembalikan string Decimal dua digit, atau null bila tidak ada titik valid.
+ */
+export function averageRevenue(points: readonly TrendPointData[]): string | null {
+  let sum = 0n
+  let n = 0n
+  for (const p of points) {
+    const m = DEC_RE.exec(p.revenue.trim())
+    if (!m) continue
+    const frac = m[3] ?? ''
+    let cents = BigInt(m[2] + frac.slice(0, 2).padEnd(2, '0'))
+    if (frac.length > 2 && frac.charCodeAt(2) >= 53) cents += 1n
+    sum += m[1] === '-' ? -cents : cents
+    n += 1n
+  }
+  if (n === 0n) return null
+  const q = (sum + n / 2n) / n
+  const abs = q < 0n ? -q : q
+  const s = abs.toString().padStart(3, '0')
+  return `${q < 0n ? '-' : ''}${s.slice(0, -2)}.${s.slice(-2)}`
+}
+
+/** Langkah sumbu Y (1/2/5 x 10^k) terkecil yang menjaga garis grid <= 5. */
+function niceStep(max: number): number {
+  if (!(max > 0)) return 1
+  for (let k = 0; k < 15; k++) {
+    for (const m of [1, 2, 5]) {
+      const step = m * 10 ** k
+      if (Math.ceil(max / step) <= 5) return step
+    }
+  }
+  return max
+}
+
+function axisLabel(v: number): string {
+  if (!Number.isFinite(v)) return ''
+  const unit = (n: number, d: number, suffix: string) => `${String(Math.round((n / d) * 10) / 10).replace('.', ',')}${suffix}`
+  if (Math.abs(v) >= 1e6) return unit(v, 1e6, 'M')
+  if (Math.abs(v) >= 1e3) return unit(v, 1e3, 'K')
+  return String(v)
+}
+
+const gradient = (from: string, to: string) => ({
+  type: 'linear',
+  x: 0,
+  y: 0,
+  x2: 0,
+  y2: 1,
+  colorStops: [
+    { offset: 0, color: from },
+    { offset: 1, color: to },
+  ],
+})
 
 /**
  * Catatan presisi: ECharts hanya menerima angka untuk posisi batang/garis, jadi string Decimal
  * dikonversi ke Number HANYA untuk plotting. Semua teks (tooltip, label) memakai string asli
- * lewat formatDecimal; tidak ada penjumlahan atau perhitungan YoY di sini.
+ * lewat formatDecimal/formatCompactDecimal; satu-satunya agregasi adalah rata-rata untuk garis.
  */
 export function buildTrendOption(points: readonly TrendPointData[], opts: TrendOptions): EChartsCoreOption {
+  const { palette: c } = opts
+  const avg = averageRevenue(points)
+  const revenueBar = opts.compareLastYear ? 14 : 22
+  const lyBar = 8
   const series: Record<string, unknown>[] = [
     {
       name: 'Revenue',
       type: 'bar',
+      barWidth: revenueBar,
       data: points.map((p) =>
         p.isPartial
           ? {
               value: Number(p.revenue),
-              itemStyle: { color: BAR, opacity: 0.45, borderColor: BAR, borderType: 'dashed', borderWidth: 1 },
+              itemStyle: {
+                color: c.partialFill,
+                borderColor: c.partialStroke,
+                borderType: 'dashed',
+                borderWidth: 1.5,
+                borderRadius: [9, 9, 0, 0],
+              },
             }
           : { value: Number(p.revenue) },
       ),
-      itemStyle: { color: BAR },
+      itemStyle: { color: gradient(c.barFrom, c.barTo), borderRadius: [9, 9, 0, 0] },
+      ...(avg === null
+        ? {}
+        : {
+            markLine: {
+              silent: true,
+              symbol: 'none',
+              data: [{ yAxis: Number(avg) }],
+              lineStyle: { type: 'dashed', color: c.avgline, width: 1.5 },
+              label: {
+                show: true,
+                position: 'insideEndTop',
+                color: c.avgline,
+                formatter: () => `Rata-rata ${formatCompactDecimal(avg, { prefix: '£' })}`,
+              },
+            },
+          }),
     },
   ]
   if (opts.compareLastYear) {
     series.push({
       name: 'Tahun lalu',
-      type: 'line',
-      connectNulls: false, // null = celah, bukan nol
-      data: points.map((p) => (p.lastYearRevenue === null ? null : Number(p.lastYearRevenue))),
-      itemStyle: { color: LY },
-      lineStyle: { color: LY },
+      type: 'bar',
+      barWidth: lyBar,
+      data: points.map((p) => (p.lastYearRevenue === null ? null : Number(p.lastYearRevenue))), // null = celah, bukan nol
+      itemStyle: { color: gradient(c.lyFrom, c.lyTo), borderRadius: [6, 6, 0, 0] },
     })
   }
+  const maxVal = Math.max(
+    0,
+    ...points.map((p) => Number(p.revenue)),
+    ...(opts.compareLastYear ? points.map((p) => (p.lastYearRevenue === null ? 0 : Number(p.lastYearRevenue))) : []),
+  )
+  const step = niceStep(maxVal)
   return {
     animation: false,
-    grid: { left: 16, right: 16, top: 32, bottom: 8, containLabel: true },
-    legend: { top: 0 },
+    grid: { left: 16, right: 16, top: 24, bottom: 8, containLabel: true },
     tooltip: {
       trigger: 'axis',
       confine: true,
@@ -56,11 +175,20 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
         return p ? trendTooltip(p, opts.compareLastYear) : ''
       },
     },
-    xAxis: { type: 'category', data: points.map((p) => p.period) },
+    xAxis: {
+      type: 'category',
+      data: points.map((p) => p.period),
+      axisLine: { lineStyle: { color: c.gridLine } },
+      axisTick: { show: false },
+      axisLabel: { color: c.fgMuted, interval: opts.grain === 'MONTH' ? 2 : 0 },
+    },
     yAxis: {
       type: 'value',
-      // Posisi tick adalah angka plot; hanya dirender ke teks Indonesia, tanpa aritmetika uang.
-      axisLabel: { formatter: (v: number) => (Number.isFinite(v) ? formatDecimal(v.toFixed(0), { decimals: 0 }) : '') },
+      min: 0,
+      max: Math.max(step, Math.ceil(maxVal / step) * step),
+      interval: step,
+      splitLine: { lineStyle: { type: 'dotted', color: c.gridLine } },
+      axisLabel: { color: c.fgMuted, formatter: axisLabel },
     },
     series,
   }
