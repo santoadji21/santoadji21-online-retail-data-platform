@@ -1,4 +1,5 @@
-import { cleanup, screen, waitFor, within } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockGraphql, renderWithProviders } from '../test/helpers'
@@ -19,6 +20,16 @@ const DQ = [
 const ok = (runs: unknown[] = RUNS, dq: unknown[] = DQ) => (b: { query: string }) =>
   b.query.includes('pipelineRuns') ? { pipelineRuns: runs } : { dataQuality: dq }
 
+type Call = [unknown, { body: string }]
+const ops = (fn: ReturnType<typeof mockGraphql>) => {
+  const out: Record<string, number> = {}
+  for (const c of fn.mock.calls as unknown as Call[]) {
+    const n = /query (\w+)/.exec(JSON.parse(c[1].body).query)![1]
+    out[n] = (out[n] ?? 0) + 1
+  }
+  return out
+}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -32,14 +43,15 @@ describe('PipelineDq', () => {
     expect(within(latest).getByText('r1')).toBeInTheDocument()
     expect(within(latest).getByText('SUCCESS')).toBeInTheDocument()
     expect(within(latest).getByText(/23 Nov 2026, 14:09:36 UTC/)).toBeInTheDocument()
-    expect(within(latest).getByText(/Durasi/)).toHaveTextContent('53 detik')
-    expect(screen.getByTestId('recon-summary')).toHaveTextContent('raw = processed + rejected: 1.067.371 = 1.000.000 + 67.371')
+    expect(within(latest).getByTestId('span')).toHaveTextContent('Rentang waktu (termasuk percobaan ulang): 53 detik')
+    expect(within(latest).getByTestId('span')).toHaveTextContent('3 baris task, 0 percobaan ulang')
+    expect(screen.getByTestId('recon-summary')).toHaveTextContent('raw 1.067.371 · processed 1.000.000 · rejected 67.371')
   })
 
   it('tabel run terbaru satu baris per run_id', async () => {
     mockGraphql(ok())
     renderWithProviders(<PipelineDq />)
-    const table = await screen.findByRole('table', { name: 'Run terbaru' })
+    const table = await screen.findByRole('table', { name: 'Riwayat run' })
     expect(within(table).getAllByRole('row')).toHaveLength(3)
     expect(within(table).getByText('r0')).toBeInTheDocument()
   })
@@ -72,7 +84,7 @@ describe('PipelineDq', () => {
     renderWithProviders(<PipelineDq />)
     const latest = await screen.findByTestId('latest-run')
     expect(within(latest).getAllByText(/sedang berjalan/).length).toBeGreaterThan(0)
-    expect(within(latest).queryByText(/Durasi/)).not.toBeInTheDocument()
+    expect(within(latest).queryByTestId('span')).not.toBeInTheDocument()
     expect(within(latest).getByTestId('finished')).toHaveTextContent('sedang berjalan')
   })
 
@@ -90,26 +102,131 @@ describe('PipelineDq', () => {
     expect(screen.getByTestId('latest-run')).toBeInTheDocument()
   })
 
-  it('galat API: pesan ramah + Coba lagi memuat ulang, tanpa detail server', async () => {
-    let fail = true
+  it('galat DQ saja: Coba lagi memuat ulang hanya query DQ', async () => {
+    let failDq = true
     const fn = mockGraphql((b) => {
-      if (fail) throw new Error('pq: secret detail')
+      if (b.query.includes('query DataQuality') && failDq) throw new Error('pq: secret detail')
       return ok()(b)
     })
     renderWithProviders(<PipelineDq />)
-    const retry = (await screen.findAllByRole('button', { name: 'Coba lagi' }))[0]
+    await screen.findByTestId('latest-run')
+    const retry = await screen.findByRole('button', { name: 'Coba lagi' })
     expect(document.body).not.toHaveTextContent('secret detail')
-    const before = fn.mock.calls.length
-    fail = false
+    expect(ops(fn)).toEqual({ PipelineRuns: 1, DataQuality: 1 })
+    failDq = false
     await userEvent.click(retry)
-    expect(await screen.findByTestId('latest-run')).toBeInTheDocument()
-    expect(fn.mock.calls.length).toBeGreaterThan(before)
+    expect(await screen.findByRole('table', { name: 'Hasil kualitas data' })).toBeInTheDocument()
+    expect(ops(fn)).toEqual({ PipelineRuns: 1, DataQuality: 2 })
   })
 
-  it('tidak merender Customer ID atau data baris', async () => {
-    mockGraphql(ok([run({ task: 'clean_to_processed', raw: 10, processed: 9, rejected: 1, customerId: '17850', invoice: 'INV-536365' })]))
+  it('galat run saja: Coba lagi memuat ulang hanya query run', async () => {
+    let failRuns = true
+    const fn = mockGraphql((b) => {
+      if (b.query.includes('query PipelineRuns') && failRuns) throw new Error('boom')
+      return ok()(b)
+    })
     renderWithProviders(<PipelineDq />)
-    await screen.findByTestId('latest-run')
-    await waitFor(() => expect(screen.queryByText(/17850|INV-536365|Customer/i)).not.toBeInTheDocument())
+    await screen.findByRole('table', { name: 'Hasil kualitas data' })
+    const retry = await screen.findByRole('button', { name: 'Coba lagi' })
+    expect(ops(fn)).toEqual({ PipelineRuns: 1, DataQuality: 1 })
+    failRuns = false
+    await userEvent.click(retry)
+    expect(await screen.findByTestId('latest-run')).toBeInTheDocument()
+    expect(ops(fn)).toEqual({ PipelineRuns: 2, DataQuality: 1 })
+  })
+
+  it('field ekstra (customerId, invoice) dari server tidak pernah dirender', async () => {
+    // Respons sengaja memuat field di luar query; halaman tidak boleh menampilkannya
+    // (menjaga aturan: tanpa Customer ID / data baris, bahkan bila API berubah).
+    mockGraphql(ok(
+      [run({ task: 'clean_to_processed', raw: 10, processed: 9, rejected: 1, customerId: '17850', invoice: 'INV-536365' })],
+      [{ ...DQ[0], customerId: '17850', invoice: 'INV-536365' }],
+    ))
+    renderWithProviders(<PipelineDq />)
+    await screen.findByRole('table', { name: 'Hasil kualitas data' })
+    expect(document.body).not.toHaveTextContent(/17850|INV-536365|Customer/i)
+  })
+
+  it('dokumen GraphQL tidak meminta field Customer ID/baris', () => {
+    for (const f of ['pipelineRuns', 'dataQuality']) {
+      expect(readFileSync(`src/graphql/${f}.graphql`, 'utf8')).not.toMatch(/customer|invoice|description|country/i)
+    }
+  })
+
+  it('task FAILED lalu task lain SUCCESS yang lebih baru: run FAILED dan menyebut task', async () => {
+    mockGraphql(ok([
+      run({ task: 'notify', startedAt: '2026-11-23T14:00:00Z', finishedAt: '2026-11-23T14:00:01Z' }),
+      run({ task: 'extract_to_raw', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
+    ]))
+    renderWithProviders(<PipelineDq />)
+    const latest = await screen.findByTestId('latest-run')
+    expect(within(latest).getByText('FAILED')).toBeInTheDocument()
+    expect(latest).toHaveTextContent('gagal: extract_to_raw')
+    expect(latest).toHaveTextContent('Task terakhir: notify')
+  })
+
+  it('task FAILED lalu dicoba ulang SUCCESS: run SUCCESS, retry dihitung', async () => {
+    mockGraphql(ok([
+      run({ task: 'extract_to_raw', startedAt: '2026-11-23T13:10:00Z', finishedAt: '2026-11-23T13:10:05Z' }),
+      run({ task: 'extract_to_raw', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
+    ]))
+    renderWithProviders(<PipelineDq />)
+    const latest = await screen.findByTestId('latest-run')
+    expect(within(latest).getByText('SUCCESS')).toBeInTheDocument()
+    expect(latest).not.toHaveTextContent('gagal:')
+    expect(within(latest).getByTestId('span')).toHaveTextContent('2 baris task, 1 percobaan ulang')
+  })
+
+  it('task RUNNING dengan task lain SUCCESS: run RUNNING', async () => {
+    mockGraphql(ok([
+      run({ task: 'dbt_build', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T14:00:00Z' }),
+      run({ task: 'load_raw_lake', startedAt: '2026-11-23T13:00:00Z' }),
+    ]))
+    renderWithProviders(<PipelineDq />)
+    const latest = await screen.findByTestId('latest-run')
+    expect(within(latest).getByText(/RUNNING/)).toBeInTheDocument()
+  })
+
+  it('status tak dikenal ditampilkan apa adanya', async () => {
+    mockGraphql(ok([
+      run({ task: 'dbt_build', status: 'SKIPPED', startedAt: '2026-11-23T14:00:00Z' }),
+      run({ task: 'load_raw_lake', startedAt: '2026-11-23T13:00:00Z' }),
+    ]))
+    renderWithProviders(<PipelineDq />)
+    const latest = await screen.findByTestId('latest-run')
+    expect(within(latest).getByText('SKIPPED')).toBeInTheDocument()
+  })
+
+  it('jendela API penuh (100 baris): run tertua ditandai mungkin tidak lengkap + keterangan', async () => {
+    const rows = [
+      ...Array.from({ length: 50 }, (_, i) => run({ runId: 'new', task: `t${i}` })),
+      ...Array.from({ length: 50 }, (_, i) => run({ runId: 'old', task: `t${i}` })),
+    ]
+    mockGraphql(ok(rows))
+    renderWithProviders(<PipelineDq />)
+    const table = await screen.findByRole('table', { name: 'Riwayat run' })
+    const [, newRow, oldRow] = within(table).getAllByRole('row')
+    expect(newRow).not.toHaveTextContent('mungkin tidak lengkap')
+    expect(oldRow).toHaveTextContent('mungkin tidak lengkap')
+    expect(screen.getByText(/hanya run terbaru yang ditampilkan/i)).toBeInTheDocument()
+  })
+
+  it('jendela API tidak penuh: tanpa penanda tidak lengkap', async () => {
+    mockGraphql(ok())
+    renderWithProviders(<PipelineDq />)
+    await screen.findByRole('table', { name: 'Riwayat run' })
+    expect(screen.queryByText(/mungkin tidak lengkap/)).not.toBeInTheDocument()
+    expect(screen.getByText(/hanya run terbaru yang ditampilkan/i)).toBeInTheDocument()
+  })
+
+  it('run DQ berbeda dari run terbaru: catatan penjelasan; sama: tanpa catatan', async () => {
+    mockGraphql(ok(RUNS, DQ.map((d) => ({ ...d, runId: 'other' }))))
+    renderWithProviders(<PipelineDq />)
+    expect(await screen.findByText('Hasil kualitas data untuk run other, bukan run terbaru')).toBeInTheDocument()
+    cleanup()
+    mockGraphql(ok())
+    renderWithProviders(<PipelineDq />)
+    await screen.findByRole('table', { name: 'Hasil kualitas data' })
+    expect(screen.queryByText(/bukan run terbaru/)).not.toBeInTheDocument()
   })
 })

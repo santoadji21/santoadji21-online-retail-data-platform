@@ -26,7 +26,7 @@ export function DqTable({ rows }: { rows: DqRow[] }) {
       <Table.Body>
         {rows.map((r, i) => (
           <Table.Row key={`${r.checkName}-${i}`}>
-            <Table.Cell>{r.checkName}</Table.Cell>
+            <Table.Cell wordBreak="break-word">{r.checkName}</Table.Cell>
             <Table.Cell><StatusBadge status={r.status} /></Table.Cell>
             <Table.Cell textAlign="end">{val(r.expected)}</Table.Cell>
             <Table.Cell textAlign="end">{val(r.actual)}</Table.Cell>

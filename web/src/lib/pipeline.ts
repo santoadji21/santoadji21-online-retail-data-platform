@@ -20,13 +20,46 @@ export interface RunGroup {
   runId: string
   /** Baris task milik run, urutan sama dengan API (terbaru lebih dulu). */
   rows: RunRow[]
-  /** Status baris terbaru (task terakhir yang tercatat) = status run. */
+  /** Status turunan dari baris TERBARU per task (lihat deriveStatus). */
   status: string
+  /** Task yang baris terbarunya FAILED. */
+  failedTasks: string[]
   lastTask: string
   startedAt: string
   /** null bila ada task yang masih RUNNING atau belum ada waktu selesai. */
   finishedAt: string | null
+  taskRows: number
+  /** Baris tambahan untuk task yang sama. */
+  retries: number
   summary: { raw: number; processed: number; rejected: number } | null
+  /** Diisi halaman: jendela API mungkin memotong run ini. */
+  incomplete?: boolean
+}
+
+const ms = (x?: string | null) => (x ? dayjs(x).valueOf() : NaN)
+
+/** Baris terbaru per task: menurut startedAt, lalu finishedAt. */
+function newestPerTask(rs: RunRow[]): RunRow[] {
+  const best = new Map<string, RunRow>()
+  for (const r of rs) {
+    const cur = best.get(r.task)
+    if (!cur) {
+      best.set(r.task, r)
+      continue
+    }
+    const ds = ms(r.startedAt) - ms(cur.startedAt)
+    const df = (ms(r.finishedAt) || 0) - (ms(cur.finishedAt) || 0)
+    if (ds > 0 || (ds === 0 && df > 0)) best.set(r.task, r)
+  }
+  return [...best.values()]
+}
+
+/** FAILED bila ada task terbarunya FAILED; lalu RUNNING; lalu SUCCESS bila semua SUCCESS; selain itu nilai tak dikenal apa adanya. */
+function deriveStatus(latest: RunRow[]): string {
+  if (latest.some((r) => r.status === 'FAILED')) return 'FAILED'
+  if (latest.some((r) => r.status === 'RUNNING')) return 'RUNNING'
+  const unknown = latest.find((r) => r.status !== 'SUCCESS')
+  return unknown ? unknown.status : 'SUCCESS'
 }
 
 /** Kelompokkan baris API per run_id; urutan grup = kemunculan pertama (API: terbaru lebih dulu). */
@@ -39,20 +72,24 @@ export function groupRuns(rows: RunRow[]): RunGroup[] {
   }
   return [...map.entries()].map(([runId, rs]) => {
     const newest = rs[0]
+    const latest = newestPerTask(rs)
     const times = (xs: string[]) => xs.map((x) => dayjs(x).valueOf()).filter(Number.isFinite)
     const starts = times(rs.map((r) => r.startedAt))
     const startedAt = starts.length ? new Date(Math.min(...starts)).toISOString() : newest.startedAt
     const running = rs.some((r) => r.status === 'RUNNING')
     const ends = times(rs.flatMap((r) => (r.finishedAt ? [r.finishedAt] : [])))
     const finishedAt = running || ends.length === 0 ? null : new Date(Math.max(...ends)).toISOString()
-    const c = rs.find((r) => r.task === 'clean_to_processed' && r.raw != null && r.processed != null && r.rejected != null)
+    const c = latest.find((r) => r.task === 'clean_to_processed' && r.raw != null && r.processed != null && r.rejected != null)
     return {
       runId,
       rows: rs,
-      status: newest.status,
+      status: deriveStatus(latest),
+      failedTasks: latest.filter((r) => r.status === 'FAILED').map((r) => r.task),
       lastTask: newest.task,
       startedAt,
       finishedAt,
+      taskRows: rs.length,
+      retries: rs.length - latest.length,
       summary: c ? { raw: c.raw!, processed: c.processed!, rejected: c.rejected! } : null,
     }
   })

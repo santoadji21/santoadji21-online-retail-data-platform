@@ -26,10 +26,17 @@ function LatestRun({ run }: { run: RunGroup }) {
         </Text>
         <Text>Mulai: {formatTime(run.startedAt)}</Text>
         <Text data-testid="finished">Selesai: {running ? 'sedang berjalan' : formatTime(run.finishedAt)}</Text>
-        {duration && <Text>Durasi: {duration}</Text>}
+        <Text>Task terakhir: {run.lastTask}</Text>
+        {run.status === 'FAILED' && run.failedTasks.length > 0 && <Text color="fg.error">gagal: {run.failedTasks.join(', ')}</Text>}
+        {duration && (
+          <Text data-testid="span">
+            Rentang waktu (termasuk percobaan ulang): {duration} ({run.taskRows} baris task, {run.retries} percobaan ulang)
+          </Text>
+        )}
+        {run.incomplete && <Text color="fg.muted">Data run ini mungkin tidak lengkap (terpotong jendela API).</Text>}
         <Text data-testid="recon-summary">
-          raw = processed + rejected:{' '}
-          {s ? `${count(s.raw)} = ${count(s.processed)} + ${count(s.rejected)}` : 'tidak tersedia'}
+          Ringkasan:{' '}
+          {s ? `raw ${count(s.raw)} · processed ${count(s.processed)} · rejected ${count(s.rejected)}` : 'tidak tersedia'}
         </Text>
       </Stack>
     </Box>
@@ -39,7 +46,14 @@ function LatestRun({ run }: { run: RunGroup }) {
 export function PipelineDq() {
   const runs = usePipelineRunsQuery({ last: FETCH_ROWS })
   const dq = useDataQualityQuery({})
-  const groups = useMemo(() => groupRuns(runs.data?.pipelineRuns ?? []).slice(0, SHOW_RUNS), [runs.data])
+  // Jendela penuh (FETCH_ROWS baris) mungkin memotong run tertua; run itu ditandai (bukan dibuang).
+  const groups = useMemo(() => {
+    const rs = runs.data?.pipelineRuns ?? []
+    const all = groupRuns(rs)
+    if (rs.length >= FETCH_ROWS && all.length > 0) all[all.length - 1].incomplete = true
+    return all.slice(0, SHOW_RUNS)
+  }, [runs.data])
+  const latestRunId = groups[0]?.runId
   const rows = dq.data?.dataQuality ?? []
   const pass = rows.filter((r) => r.status === 'PASS').length
   const fail = rows.filter((r) => r.status === 'FAIL').length
@@ -59,6 +73,7 @@ export function PipelineDq() {
               <LatestRun run={groups[0]} />
               <Heading size="sm">Riwayat run</Heading>
               <RunsTable runs={groups} />
+              <Text fontSize="sm" color="fg.muted">Hanya run terbaru yang ditampilkan (maksimal {SHOW_RUNS}).</Text>
             </>
           )}
         </QueryState>
@@ -71,6 +86,9 @@ export function PipelineDq() {
             <Text color="fg.muted">Belum ada hasil kualitas data</Text>
           ) : (
             <>
+              {latestRunId && rows[0].runId !== latestRunId && (
+                <Text color="fg.muted">Hasil kualitas data untuk run {rows[0].runId}, bukan run terbaru</Text>
+              )}
               <Text data-testid="dq-summary">
                 Run {rows[0].runId}: {pass} lulus, {fail} gagal{other > 0 ? `, ${other} lainnya` : ''}
               </Text>
