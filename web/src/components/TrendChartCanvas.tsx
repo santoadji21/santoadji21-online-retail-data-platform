@@ -1,11 +1,10 @@
-import { BarChart, LineChart } from 'echarts/charts'
-import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import * as echarts from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import type { EChartsCoreOption } from 'echarts/core'
 import { useEffect, useRef } from 'react'
+import { ECHARTS_USED } from '../lib/echartsRegistry'
 
-echarts.use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
+echarts.use([...Object.values(ECHARTS_USED), CanvasRenderer])
 
 /** Pembungkus tipis ECharts (di-lazy-load; tidak dirender di jsdom, tes memock modul ini). */
 export default function TrendChartCanvas({ option, ariaLabel }: { option: EChartsCoreOption; ariaLabel: string }) {
