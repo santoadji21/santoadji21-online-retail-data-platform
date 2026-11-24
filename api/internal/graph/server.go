@@ -71,6 +71,7 @@ func NewSchema(r *Resolver) graphql.ExecutableSchema {
 	cfg.Complexity.Query.TopProducts = func(child int, _ *model.SalesFilter, _ *int, _ *bool) int {
 		return ExpensiveFieldCost + child
 	}
+	cfg.Complexity.Query.RfmSegments = func(child int) int { return ExpensiveFieldCost + child }
 	return generated.NewExecutableSchema(cfg)
 }
 

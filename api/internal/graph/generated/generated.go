@@ -107,8 +107,24 @@ type ComplexityRoot struct {
 		DataQuality    func(childComplexity int, runID *string) int
 		Kpis           func(childComplexity int, filter *model.SalesFilter) int
 		PipelineRuns   func(childComplexity int, last *int) int
+		RfmSegments    func(childComplexity int) int
 		SalesTrend     func(childComplexity int, filter *model.SalesFilter, grain model.TimeGrain, compareLastYear *bool) int
 		TopProducts    func(childComplexity int, filter *model.SalesFilter, first *int, excludeServiceCodes *bool) int
+	}
+
+	RfmSegment struct {
+		Customers          func(childComplexity int) int
+		Revenue            func(childComplexity int) int
+		RevenuePerCustomer func(childComplexity int) int
+		RevenueSharePct    func(childComplexity int) int
+		Segment            func(childComplexity int) int
+	}
+
+	RfmSummary struct {
+		AsOf           func(childComplexity int) int
+		Segments       func(childComplexity int) int
+		TotalCustomers func(childComplexity int) int
+		TotalRevenue   func(childComplexity int) int
 	}
 
 	TrendPoint struct {
@@ -130,6 +146,7 @@ type QueryResolver interface {
 	SalesTrend(ctx context.Context, filter *model.SalesFilter, grain model.TimeGrain, compareLastYear *bool) ([]*model.TrendPoint, error)
 	CountrySummary(ctx context.Context, filter *model.SalesFilter) ([]*model.CountryStat, error)
 	TopProducts(ctx context.Context, filter *model.SalesFilter, first *int, excludeServiceCodes *bool) ([]*model.ProductStat, error)
+	RfmSegments(ctx context.Context) (*model.RfmSummary, error)
 	PipelineRuns(ctx context.Context, last *int) ([]*model.PipelineRun, error)
 	DataQuality(ctx context.Context, runID *string) ([]*model.DqResult, error)
 }
@@ -425,6 +442,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.PipelineRuns(childComplexity, args["last"].(*int)), true
+	case "Query.rfmSegments":
+		if e.complexity.Query.RfmSegments == nil {
+			break
+		}
+
+		return e.complexity.Query.RfmSegments(childComplexity), true
 	case "Query.salesTrend":
 		if e.complexity.Query.SalesTrend == nil {
 			break
@@ -447,6 +470,62 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.TopProducts(childComplexity, args["filter"].(*model.SalesFilter), args["first"].(*int), args["excludeServiceCodes"].(*bool)), true
+
+	case "RfmSegment.customers":
+		if e.complexity.RfmSegment.Customers == nil {
+			break
+		}
+
+		return e.complexity.RfmSegment.Customers(childComplexity), true
+	case "RfmSegment.revenue":
+		if e.complexity.RfmSegment.Revenue == nil {
+			break
+		}
+
+		return e.complexity.RfmSegment.Revenue(childComplexity), true
+	case "RfmSegment.revenuePerCustomer":
+		if e.complexity.RfmSegment.RevenuePerCustomer == nil {
+			break
+		}
+
+		return e.complexity.RfmSegment.RevenuePerCustomer(childComplexity), true
+	case "RfmSegment.revenueSharePct":
+		if e.complexity.RfmSegment.RevenueSharePct == nil {
+			break
+		}
+
+		return e.complexity.RfmSegment.RevenueSharePct(childComplexity), true
+	case "RfmSegment.segment":
+		if e.complexity.RfmSegment.Segment == nil {
+			break
+		}
+
+		return e.complexity.RfmSegment.Segment(childComplexity), true
+
+	case "RfmSummary.asOf":
+		if e.complexity.RfmSummary.AsOf == nil {
+			break
+		}
+
+		return e.complexity.RfmSummary.AsOf(childComplexity), true
+	case "RfmSummary.segments":
+		if e.complexity.RfmSummary.Segments == nil {
+			break
+		}
+
+		return e.complexity.RfmSummary.Segments(childComplexity), true
+	case "RfmSummary.totalCustomers":
+		if e.complexity.RfmSummary.TotalCustomers == nil {
+			break
+		}
+
+		return e.complexity.RfmSummary.TotalCustomers(childComplexity), true
+	case "RfmSummary.totalRevenue":
+		if e.complexity.RfmSummary.TotalRevenue == nil {
+			break
+		}
+
+		return e.complexity.RfmSummary.TotalRevenue(childComplexity), true
 
 	case "TrendPoint.customers":
 		if e.complexity.TrendPoint.Customers == nil {
@@ -667,6 +746,25 @@ type CountryStat {
   yoyPct: Float
 }
 
+type RfmSegment {
+  segment: String!
+  customers: Int!
+  revenue: Decimal!
+  "Revenue segmen / total revenue pelanggan teridentifikasi x 100."
+  revenueSharePct: Float!
+  "revenue / customers (2 desimal); 0.00 bila segmen kosong."
+  revenuePerCustomer: Decimal!
+}
+
+type RfmSummary {
+  "max(date_key) fakta: tanggal acuan recency."
+  asOf: Date!
+  "Selalu enam segmen, urut nama A-Z; segmen kosong tetap muncul dengan nol."
+  segments: [RfmSegment!]!
+  totalCustomers: Int!
+  totalRevenue: Decimal!
+}
+
 type ProductStat {
   stockCode: String!
   description: String!
@@ -702,6 +800,8 @@ type Query {
   countrySummary(filter: SalesFilter): [CountryStat!]!
   "Produk teratas menurut revenue pada jendela filter penuh (termasuk negara). first 1..50; kode layanan (POST, DOT, ...) dikecualikan secara default."
   topProducts(filter: SalesFilter, first: Int = 8, excludeServiceCodes: Boolean = true): [ProductStat!]!
+  "Segmentasi RFM statis (tanpa filter) atas pelanggan teridentifikasi."
+  rfmSegments: RfmSummary!
   pipelineRuns(last: Int = 10): [PipelineRun!]!
   dataQuality(runId: ID): [DqResult!]!
 }
@@ -2177,6 +2277,45 @@ func (ec *executionContext) fieldContext_Query_topProducts(ctx context.Context, 
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_rfmSegments(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_rfmSegments,
+		func(ctx context.Context) (any, error) {
+			return ec.resolvers.Query().RfmSegments(ctx)
+		},
+		nil,
+		ec.marshalNRfmSummary2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRfmSummary,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_rfmSegments(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "asOf":
+				return ec.fieldContext_RfmSummary_asOf(ctx, field)
+			case "segments":
+				return ec.fieldContext_RfmSummary_segments(ctx, field)
+			case "totalCustomers":
+				return ec.fieldContext_RfmSummary_totalCustomers(ctx, field)
+			case "totalRevenue":
+				return ec.fieldContext_RfmSummary_totalRevenue(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type RfmSummary", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query_pipelineRuns(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -2392,6 +2531,279 @@ func (ec *executionContext) fieldContext_Query___schema(_ context.Context, field
 				return ec.fieldContext___Schema_directives(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type __Schema", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RfmSegment_segment(ctx context.Context, field graphql.CollectedField, obj *model.RfmSegment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RfmSegment_segment,
+		func(ctx context.Context) (any, error) {
+			return obj.Segment, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RfmSegment_segment(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RfmSegment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RfmSegment_customers(ctx context.Context, field graphql.CollectedField, obj *model.RfmSegment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RfmSegment_customers,
+		func(ctx context.Context) (any, error) {
+			return obj.Customers, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RfmSegment_customers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RfmSegment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RfmSegment_revenue(ctx context.Context, field graphql.CollectedField, obj *model.RfmSegment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RfmSegment_revenue,
+		func(ctx context.Context) (any, error) {
+			return obj.Revenue, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RfmSegment_revenue(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RfmSegment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RfmSegment_revenueSharePct(ctx context.Context, field graphql.CollectedField, obj *model.RfmSegment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RfmSegment_revenueSharePct,
+		func(ctx context.Context) (any, error) {
+			return obj.RevenueSharePct, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RfmSegment_revenueSharePct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RfmSegment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RfmSegment_revenuePerCustomer(ctx context.Context, field graphql.CollectedField, obj *model.RfmSegment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RfmSegment_revenuePerCustomer,
+		func(ctx context.Context) (any, error) {
+			return obj.RevenuePerCustomer, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RfmSegment_revenuePerCustomer(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RfmSegment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RfmSummary_asOf(ctx context.Context, field graphql.CollectedField, obj *model.RfmSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RfmSummary_asOf,
+		func(ctx context.Context) (any, error) {
+			return obj.AsOf, nil
+		},
+		nil,
+		ec.marshalNDate2timeᚐTime,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RfmSummary_asOf(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RfmSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Date does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RfmSummary_segments(ctx context.Context, field graphql.CollectedField, obj *model.RfmSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RfmSummary_segments,
+		func(ctx context.Context) (any, error) {
+			return obj.Segments, nil
+		},
+		nil,
+		ec.marshalNRfmSegment2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRfmSegmentᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RfmSummary_segments(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RfmSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "segment":
+				return ec.fieldContext_RfmSegment_segment(ctx, field)
+			case "customers":
+				return ec.fieldContext_RfmSegment_customers(ctx, field)
+			case "revenue":
+				return ec.fieldContext_RfmSegment_revenue(ctx, field)
+			case "revenueSharePct":
+				return ec.fieldContext_RfmSegment_revenueSharePct(ctx, field)
+			case "revenuePerCustomer":
+				return ec.fieldContext_RfmSegment_revenuePerCustomer(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type RfmSegment", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RfmSummary_totalCustomers(ctx context.Context, field graphql.CollectedField, obj *model.RfmSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RfmSummary_totalCustomers,
+		func(ctx context.Context) (any, error) {
+			return obj.TotalCustomers, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RfmSummary_totalCustomers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RfmSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RfmSummary_totalRevenue(ctx context.Context, field graphql.CollectedField, obj *model.RfmSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RfmSummary_totalRevenue,
+		func(ctx context.Context) (any, error) {
+			return obj.TotalRevenue, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RfmSummary_totalRevenue(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RfmSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
 		},
 	}
 	return fc, nil
@@ -4656,6 +5068,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "rfmSegments":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_rfmSegments(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "pipelineRuns":
 			field := field
 
@@ -4708,6 +5142,119 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Query___schema(ctx, field)
 			})
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var rfmSegmentImplementors = []string{"RfmSegment"}
+
+func (ec *executionContext) _RfmSegment(ctx context.Context, sel ast.SelectionSet, obj *model.RfmSegment) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, rfmSegmentImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RfmSegment")
+		case "segment":
+			out.Values[i] = ec._RfmSegment_segment(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "customers":
+			out.Values[i] = ec._RfmSegment_customers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revenue":
+			out.Values[i] = ec._RfmSegment_revenue(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revenueSharePct":
+			out.Values[i] = ec._RfmSegment_revenueSharePct(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revenuePerCustomer":
+			out.Values[i] = ec._RfmSegment_revenuePerCustomer(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var rfmSummaryImplementors = []string{"RfmSummary"}
+
+func (ec *executionContext) _RfmSummary(ctx context.Context, sel ast.SelectionSet, obj *model.RfmSummary) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, rfmSummaryImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RfmSummary")
+		case "asOf":
+			out.Values[i] = ec._RfmSummary_asOf(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "segments":
+			out.Values[i] = ec._RfmSummary_segments(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "totalCustomers":
+			out.Values[i] = ec._RfmSummary_totalCustomers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "totalRevenue":
+			out.Values[i] = ec._RfmSummary_totalRevenue(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -5478,6 +6025,74 @@ func (ec *executionContext) marshalNProductStat2ᚖcapstoneᚋbiᚑapiᚋinterna
 		return graphql.Null
 	}
 	return ec._ProductStat(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNRfmSegment2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRfmSegmentᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RfmSegment) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNRfmSegment2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRfmSegment(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNRfmSegment2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRfmSegment(ctx context.Context, sel ast.SelectionSet, v *model.RfmSegment) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._RfmSegment(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNRfmSummary2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRfmSummary(ctx context.Context, sel ast.SelectionSet, v model.RfmSummary) graphql.Marshaler {
+	return ec._RfmSummary(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNRfmSummary2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRfmSummary(ctx context.Context, sel ast.SelectionSet, v *model.RfmSummary) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._RfmSummary(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNString2string(ctx context.Context, v any) (string, error) {

@@ -62,6 +62,12 @@ func (r *queryResolver) TopProducts(ctx context.Context, filter *model.SalesFilt
 	})
 }
 
+// RfmSegments is the resolver for the rfmSegments field.
+func (r *queryResolver) RfmSegments(ctx context.Context) (*model.RfmSummary, error) {
+	st := &store.Store{Pool: r.Pool}
+	return r.Cache.RfmSegments(ctx, func() (*model.RfmSummary, error) { return st.RfmSegments(ctx) })
+}
+
 // PipelineRuns is the resolver for the pipelineRuns field.
 func (r *queryResolver) PipelineRuns(ctx context.Context, last *int) ([]*model.PipelineRun, error) {
 	return (&store.Store{Pool: r.Pool}).PipelineRuns(ctx, last)

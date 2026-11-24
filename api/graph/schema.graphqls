@@ -65,6 +65,25 @@ type CountryStat {
   yoyPct: Float
 }
 
+type RfmSegment {
+  segment: String!
+  customers: Int!
+  revenue: Decimal!
+  "Revenue segmen / total revenue pelanggan teridentifikasi x 100."
+  revenueSharePct: Float!
+  "revenue / customers (2 desimal); 0.00 bila segmen kosong."
+  revenuePerCustomer: Decimal!
+}
+
+type RfmSummary {
+  "max(date_key) fakta: tanggal acuan recency."
+  asOf: Date!
+  "Selalu enam segmen, urut nama A-Z; segmen kosong tetap muncul dengan nol."
+  segments: [RfmSegment!]!
+  totalCustomers: Int!
+  totalRevenue: Decimal!
+}
+
 type ProductStat {
   stockCode: String!
   description: String!
@@ -100,6 +119,8 @@ type Query {
   countrySummary(filter: SalesFilter): [CountryStat!]!
   "Produk teratas menurut revenue pada jendela filter penuh (termasuk negara). first 1..50; kode layanan (POST, DOT, ...) dikecualikan secara default."
   topProducts(filter: SalesFilter, first: Int = 8, excludeServiceCodes: Boolean = true): [ProductStat!]!
+  "Segmentasi RFM statis (tanpa filter) atas pelanggan teridentifikasi."
+  rfmSegments: RfmSummary!
   pipelineRuns(last: Int = 10): [PipelineRun!]!
   dataQuality(runId: ID): [DqResult!]!
 }

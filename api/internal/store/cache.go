@@ -350,3 +350,24 @@ func (c *Cache) TopProducts(ctx context.Context, f *model.SalesFilter, first int
 	load func() ([]*model.ProductStat, error)) ([]*model.ProductStat, error) {
 	return cacheGet(c, ctx, fmt.Sprintf("products|%s|first=%d|excl=%t", filterKey(f), first, excludeServiceCodes), load, cloneProducts)
 }
+
+func cloneRfm(r *model.RfmSummary) *model.RfmSummary {
+	if r == nil {
+		return nil
+	}
+	out := *r
+	out.Segments = make([]*model.RfmSegment, len(r.Segments))
+	for i, g := range r.Segments {
+		if g == nil {
+			continue
+		}
+		cp := *g
+		out.Segments[i] = &cp
+	}
+	return &out
+}
+
+// RfmSegments mengembalikan ringkasan RFM dari cache bila ada. Tanpa filter: kunci hanya nama query.
+func (c *Cache) RfmSegments(ctx context.Context, load func() (*model.RfmSummary, error)) (*model.RfmSummary, error) {
+	return cacheGet(c, ctx, "rfm", load, cloneRfm)
+}

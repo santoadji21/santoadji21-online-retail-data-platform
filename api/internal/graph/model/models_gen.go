@@ -72,6 +72,25 @@ type ProductStat struct {
 type Query struct {
 }
 
+type RfmSegment struct {
+	Segment   string `json:"segment"`
+	Customers int    `json:"customers"`
+	Revenue   string `json:"revenue"`
+	// Revenue segmen / total revenue pelanggan teridentifikasi x 100.
+	RevenueSharePct float64 `json:"revenueSharePct"`
+	// revenue / customers (2 desimal); 0.00 bila segmen kosong.
+	RevenuePerCustomer string `json:"revenuePerCustomer"`
+}
+
+type RfmSummary struct {
+	// max(date_key) fakta: tanggal acuan recency.
+	AsOf time.Time `json:"asOf"`
+	// Selalu enam segmen, urut nama A-Z; segmen kosong tetap muncul dengan nol.
+	Segments       []*RfmSegment `json:"segments"`
+	TotalCustomers int           `json:"totalCustomers"`
+	TotalRevenue   string        `json:"totalRevenue"`
+}
+
 type SalesFilter struct {
 	From       *time.Time `json:"from,omitempty"`
 	To         *time.Time `json:"to,omitempty"`

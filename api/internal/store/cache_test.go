@@ -411,3 +411,19 @@ func TestCacheTopProductsKeyAndCopies(t *testing.T) {
 		t.Fatalf("calls=%d want 4", calls)
 	}
 }
+
+func TestCacheRfmSegmentsCopiesAndSharesOneKey(t *testing.T) {
+	r := newRig()
+	ctx := context.Background()
+	calls := 0
+	load := func() (*model.RfmSummary, error) {
+		calls++
+		return &model.RfmSummary{TotalCustomers: 1, Segments: []*model.RfmSegment{{Segment: "Lost", Customers: 1}}}, nil
+	}
+	first, _ := r.cache.RfmSegments(ctx, load)
+	first.Segments[0].Customers = 99
+	second, _ := r.cache.RfmSegments(ctx, load)
+	if calls != 1 || second.Segments[0].Customers != 1 {
+		t.Fatalf("calls=%d customers=%d (harus hit dan salinan)", calls, second.Segments[0].Customers)
+	}
+}
