@@ -117,11 +117,19 @@ services:
     volumes:
       # Irisan 1 belum membaca contracts/; disiapkan untuk irisan 3 (katalog kontrak). Read-only.
       - ./contracts:/contracts:ro
+    # Hardening: filesystem read-only (server tidak menulis berkas; /tmp disediakan sebagai tmpfs),
+    # tanpa capability Linux, dan tanpa eskalasi hak akses.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
     healthcheck:
       test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:${BI_API_PORT:-28090}/healthz"]
       interval: 10s
       timeout: 3s
       retries: 5
+      start_period: 10s
     restart: "no"
 
 volumes:

@@ -16,7 +16,10 @@ up:
 	docker compose up -d minio
 	docker compose run --rm minio-init
 	$(MAKE) db-init
-	$(MAKE) db-bi-role
+	@# Role BI hanya bila BI_DB_PASSWORD terisi: anggota yang hanya menjalankan pipeline data
+	@# dengan .env lama tetap bisa `make up`. db-bi-role sendiri tetap gagal keras bila kosong.
+	@if [ -n "$(BI_DB_PASSWORD)" ]; then $(MAKE) db-bi-role; \
+	else echo "PERINGATAN: BI_DB_PASSWORD kosong: role bi_readonly dilewati; jalankan make db-bi-role setelah mengisinya"; fi
 
 down:
 	docker compose down
