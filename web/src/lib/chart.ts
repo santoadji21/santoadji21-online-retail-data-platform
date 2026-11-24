@@ -15,6 +15,9 @@ export interface TrendPalette {
   partialFill: string
   partialStroke: string
   avgline: string
+  /** Teks label rata-rata (kontras AA) dan latar solidnya (bg.panel), agar label tak menimpa batang. */
+  avglineText: string
+  labelBg: string
   fgMuted: string
   gridLine: string
 }
@@ -36,6 +39,8 @@ export const TREND_COLOR_TOKENS = {
   partialFill: 'partial.fill',
   partialStroke: 'partial.stroke',
   avgline: 'avgline',
+  avglineText: 'avglineText',
+  labelBg: 'bg.panel',
   fgMuted: 'fg.muted',
   gridLine: 'border.subtle',
 } as const satisfies Record<keyof TrendPalette, string>
@@ -149,7 +154,12 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
               label: {
                 show: true,
                 position: 'insideEndTop',
-                color: c.avgline,
+                color: c.avglineText,
+                backgroundColor: c.labelBg,
+                borderColor: c.avgline,
+                borderWidth: 1,
+                padding: [2, 6],
+                borderRadius: 4,
                 formatter: () => t(lang, 'trend.average', { value: formatCompactDecimal(avg, { prefix: '£', lang }) }),
               },
             },

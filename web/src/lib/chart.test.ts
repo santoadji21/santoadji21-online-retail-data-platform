@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 
 const palette: TrendPalette = {
   barFrom: 'c-bar-from', barTo: 'c-bar-to', lyFrom: 'c-ly-from', lyTo: 'c-ly-to',
-  partialFill: 'c-pfill', partialStroke: 'c-pstroke', avgline: 'c-avg', fgMuted: 'c-muted', gridLine: 'c-grid',
+  partialFill: 'c-pfill', partialStroke: 'c-pstroke', avgline: 'c-avg', avglineText: 'c-avgtext', labelBg: 'c-labelbg', fgMuted: 'c-muted', gridLine: 'c-grid',
 }
 const buildTrendOption = (points: readonly TrendPointData[], o: { compareLastYear: boolean; grain?: 'MONTH' | 'QUARTER' | 'YEAR' }) => build(points, { ...o, palette, lang: 'id' })
 
@@ -194,5 +194,15 @@ describe('bahasa en', () => {
     expect(describeTrend([pts[0]], 'QUARTER', 'en')).toBe('Bar chart of quarterly revenue trend, 1 point, from 2010-12 to 2010-12.')
     expect(describeTrend(pts, 'YEAR', 'en')).toContain('yearly revenue trend, 2 points')
     expect(describeTrend([pts[0]], 'QUARTER', 'id')).toBe('Grafik batang tren revenue Kuartal, 1 titik, dari 2010-12 sampai 2010-12.')
+  })
+})
+
+describe('label rata-rata', () => {
+  it('memakai latar solid bg.panel, teks avglineText, dengan padding dan radius', () => {
+    const pts = [{ periodStart: '2011-01-01', revenue: '100.00' }, { periodStart: '2011-02-01', revenue: '300.00' }] as unknown as TrendPointData[]
+    const o = build(pts, { compareLastYear: false, palette, lang: 'id' }) as { series: { markLine?: { label: Record<string, unknown> } }[] }
+    const label = o.series[0].markLine!.label
+    expect(label).toMatchObject({ color: 'c-avgtext', backgroundColor: 'c-labelbg', borderRadius: 4 })
+    expect(label.padding).toBeTruthy()
   })
 })
