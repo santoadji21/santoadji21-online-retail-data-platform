@@ -1,0 +1,64 @@
+import { cleanup } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { renderWithProviders } from '../../test/helpers'
+import { CountryList } from './CountryList'
+import type { CountryRow } from './overviewTypes'
+
+afterEach(cleanup)
+
+const row = (country: string, over: Partial<CountryRow> = {}): CountryRow => ({
+  country, revenue: '579000.00', orders: 10, customers: 5, sharePct: 12.34, yoyPct: 5.5, ...over,
+})
+
+describe('CountryList', () => {
+  it('daftar kosong -> keadaan kosong, bukan error', () => {
+    const { container } = renderWithProviders(<CountryList rows={[]} selected={[]} />)
+    expect(container.textContent).toContain('Belum ada data negara')
+  })
+  it('hanya delapan baris pertama, tanpa mengurutkan ulang', () => {
+    const rows = Array.from({ length: 10 }, (_, i) => row(`N${i}`, { revenue: String(i) + '.00' }))
+    const { container } = renderWithProviders(<CountryList rows={rows} selected={[]} />)
+    const names = [...container.querySelectorAll('[data-country]')].map((e) => e.getAttribute('data-country'))
+    expect(names).toEqual(['N0', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7'])
+  })
+  it('porsi, revenue ringkas, dan delta', () => {
+    const { container } = renderWithProviders(<CountryList rows={[row('France')]} selected={[]} />)
+    expect(container.textContent).toContain('Porsi : 12,3%')
+    expect(container.textContent).toContain('£579K')
+    expect(container.querySelector('[data-delta="up"]')?.textContent).toContain('5,5%')
+  })
+  it('delta turun memakai ▼ dan nilai absolut', () => {
+    const { container } = renderWithProviders(<CountryList rows={[row('France', { yoyPct: -3.2 })]} selected={[]} />)
+    const d = container.querySelector('[data-delta="down"]')
+    expect(d?.textContent).toContain('▼')
+    expect(d?.textContent).toContain('3,2%')
+  })
+  it('yoyPct null -> "–" netral, bukan 0% atau NaN', () => {
+    const { container } = renderWithProviders(<CountryList rows={[row('France', { yoyPct: null })]} selected={[]} />)
+    const d = container.querySelector('[data-delta="none"]')
+    expect(d?.textContent).toBe('–')
+    expect(container.textContent).not.toMatch(/NaN|0,0%/)
+  })
+  it('nama 80 karakter: satu baris dengan elipsis dan title penuh', () => {
+    const long = 'A'.repeat(80)
+    const { container } = renderWithProviders(<CountryList rows={[row(long)]} selected={[]} />)
+    const el = container.querySelector(`[title="${long}"]`) as HTMLElement
+    expect(el).toBeTruthy()
+    expect(getComputedStyle(el).textOverflow).toBe('ellipsis')
+    expect(getComputedStyle(el).whiteSpace).toBe('nowrap')
+  })
+  it('karakter aneh dirender sebagai teks, bukan HTML', () => {
+    const { container } = renderWithProviders(<CountryList rows={[row('<img src=x onerror=1>')]} selected={[]} />)
+    expect(container.querySelector('img[src="x"]')).toBeNull()
+    expect(container.textContent).toContain('<img src=x onerror=1>')
+  })
+  it('negara terpilih tidak meredup; lainnya meredup hanya bila ada pilihan', () => {
+    const rows = [row('France'), row('Germany')]
+    const a = renderWithProviders(<CountryList rows={rows} selected={['France']} />)
+    expect((a.container.querySelector('[data-country="France"]') as HTMLElement).style.opacity).toBe('1')
+    expect((a.container.querySelector('[data-country="Germany"]') as HTMLElement).style.opacity).toBe('0.35')
+    cleanup()
+    const b = renderWithProviders(<CountryList rows={rows} selected={[]} />)
+    expect((b.container.querySelector('[data-country="Germany"]') as HTMLElement).style.opacity).toBe('1')
+  })
+})
