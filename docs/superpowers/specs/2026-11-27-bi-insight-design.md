@@ -70,3 +70,39 @@ Tidak ada model ML (BG/NBD, STL), tidak ada filter negara/tanggal pada halaman i
 ## Verifikasi
 Tes dbt (potret terakhir = `customer_rfm`; `weekly_sales` total = `fact_sales`); tes Go fungsi murni (jembatan eksak,
 prakiraan pada deret sintetis dengan laju diketahui); tes integrasi store; tes web per kartu; cek browser pada data asli.
+
+---
+
+# Tambahan (2026-11-27): halaman Analytics + analisis keranjang
+
+Halaman "Insight" berganti nama menjadi **Analytics** (rute `/analytics`; `/insight` dialihkan). Ditambah kartu keranjang
+dan drill-down "dibeli bersama" di Overview.
+
+## Mart (dbt, sudah dibangun, tes `recon_basket` lulus)
+- `basket_product_weekly(retail_year, retail_week, product_key, orders)`: 300 produk teratas (var `basket_top_products`).
+- `basket_pair_weekly(retail_year, retail_week, product_a, product_b, pair_orders)`, `product_a < product_b`. 1,37 juta baris, 153 MB.
+- Aditif terhadap minggu retail. Jumlah invoice minggu = `weekly_sales.orders`. Rentang tanggal dipetakan ke minggu retail
+  yang beririsan dengan [from,to]; respons menyebut batas minggu yang dipakai (`appliedFrom`, `appliedTo`).
+- Metrik dihitung saat dibaca dari jumlah rentang: `supportPct = pair/N*100`, `confidenceAB = pair/orders(A)`,
+  `confidenceBA = pair/orders(B)`, `lift = pair*N/(orders(A)*orders(B))`, `N` = jumlah invoice rentang (`weekly_sales`).
+- Filter negara TIDAK berlaku (grain mart tanpa negara); UI harus menyatakannya. Filter tanggal berlaku.
+
+## API
+```graphql
+enum BasketSort { LIFT PAIR_ORDERS CONFIDENCE }
+type BasketPair { productA: String!, nameA: String!, productB: String!, nameB: String!, pairOrders: Int!, supportPct: Float!, confidenceAB: Float!, confidenceBA: Float!, lift: Float! }
+type BasketSummary { appliedFrom: Date!, appliedTo: Date!, totalOrders: Int!, pairs: [BasketPair!]! }
+type Companion { stockCode: String!, name: String!, pairOrders: Int!, confidence: Float!, lift: Float! }
+extend Query:
+  basketPairs(filter: SalesFilter, sort: BasketSort = LIFT, minPairOrders: Int = 30, limit: Int = 20): BasketSummary!
+  productCompanions(stockCode: String!, filter: SalesFilter, limit: Int = 5): [Companion!]!   # confidence = P(companion | produk)
+```
+`limit` dibatasi 1..100 dan `minPairOrders` >= 1 (galat BAD_USER_INPUT di luar batas). `filter.countries` diabaikan.
+Tidak ada pasangan memenuhi batas -> `pairs` kosong (bukan galat).
+
+## Web
+- Nav "Insight" -> "Analytics"; judul halaman dan katalog id/en ikut; `/insight` -> `/analytics`.
+- Analytics: baris filter kecil di atas dengan HANYA pemilih rentang tanggal (store filter bersama dengan Overview, jadi
+  rentang terbawa) + keterangan "berlaku untuk kartu Keranjang". Kartu Keranjang: tabel pasangan (nama A + B, pasangan, support,
+  confidence, lift), pemilih urutan, batas minimum pasangan, dan baris jujur "negara tidak difilter; dibulatkan ke minggu retail".
+- Overview, kartu Produk Teratas: klik produk membuka "Sering dibeli bersama" (5 teratas) memakai filter tanggal Overview.
