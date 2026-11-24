@@ -1,5 +1,6 @@
 import { cleanup } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
+import { colorVar } from '../../lib/tokenVar'
 import { renderWithProviders } from '../../test/helpers'
 import { summarizeProducts, TopProducts } from './TopProducts'
 import type { ProductRow } from './overviewTypes'
@@ -61,5 +62,28 @@ describe('TopProducts', () => {
   it('catatan kode non-produk', () => {
     const { container } = renderWithProviders(<TopProducts rows={eight()} />)
     expect(container.textContent).toContain('Kode ongkir/biaya/voucher disembunyikan dari daftar produk')
+  })
+  it('podium lembut: gradien token gold/silver/bronze, ikon dan angka berwarna token, tinggi minimum prototipe', () => {
+    const { container } = renderWithProviders(<TopProducts rows={eight()} />)
+    const metal = { 1: 'gold', 2: 'silver', 3: 'bronze' } as const
+    for (const rank of [1, 2, 3] as const) {
+      const card = container.querySelector(`[data-podium="${rank}"]`) as HTMLElement
+      const m = metal[rank]
+      expect(card.style.background).toContain(colorVar(`podium.${m}.from`))
+      expect(card.style.background).toContain(colorVar(`podium.${m}.to`))
+      expect(card.style.minHeight).toBe(rank === 1 ? '190px' : '166px')
+      const icon = card.querySelector('[data-podium-icon]') as HTMLElement
+      expect(icon.style.background).toContain(colorVar(`podium.${m}.icon`))
+      const num = card.querySelector('[data-podium-number]') as HTMLElement
+      expect(num.style.color).toBe(colorVar(`podium.${m}.number`))
+      expect(num.textContent).toBe(String(rank))
+    }
+    expect((container.querySelector('[data-podium="1"]') as HTMLElement).style.boxShadow).toContain(colorVar('podium.gold.shadow'))
+    expect((container.querySelector('[data-podium="2"]') as HTMLElement).style.boxShadow).toBe('')
+  })
+  it('kolom podium 1fr 1.12fr 1fr', () => {
+    const { container } = renderWithProviders(<TopProducts rows={eight()} />)
+    const grid = container.querySelector('[data-podium="1"]')!.parentElement as HTMLElement
+    expect(grid.style.gridTemplateColumns).toBe('1fr 1.12fr 1fr')
   })
 })

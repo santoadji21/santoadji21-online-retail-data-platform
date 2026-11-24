@@ -17,6 +17,8 @@ const PATHS = [
   'partial.fill', 'partial.stroke', 'avgline', 'heat.low', 'heat.high', 'map.land',
   'rfm.champions', 'rfm.loyal', 'rfm.new', 'rfm.attention', 'rfm.atRisk', 'rfm.lost',
   'ly.from', 'ly.to', 'bar.from', 'bar.to',
+  ...['gold', 'silver', 'bronze'].flatMap((m) => ['from', 'to', 'icon', 'number'].map((k) => `podium.${m}.${k}`)),
+  'podium.gold.shadow',
   ...[1, 2, 3, 4].flatMap((n) => [`kpi.icon.${n}.from`, `kpi.icon.${n}.to`]),
 ]
 

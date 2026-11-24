@@ -59,6 +59,21 @@ export const semanticColors = {
     from: v('#60a5fa', '#7aa2ff'),
     to: v('#1d4ed8', '#3b6cf0'),
   },
+  podium: {
+    gold: {
+      from: v('#fff7de', '#3a2f12'), to: v('#ffffff', '#181c2e'),
+      icon: v('#b7791f', '#b7791f'), number: v('#7a4a00', '#fcd34d'),
+      shadow: v('rgba(245,184,28,.22)', 'rgba(245,184,28,.12)'),
+    },
+    silver: {
+      from: v('#eef1f6', '#262c3d'), to: v('#ffffff', '#181c2e'),
+      icon: v('#64748b', '#64748b'), number: v('#3f4a5c', '#cbd5e1'),
+    },
+    bronze: {
+      from: v('#fde9da', '#3a2518'), to: v('#ffffff', '#181c2e'),
+      icon: v('#c05621', '#c05621'), number: v('#8a3a0f', '#fdba74'),
+    },
+  },
   kpi: {
     icon: {
       1: { from: v('#34d399', '#34d399'), to: v('#16a34a', '#15803d') },

@@ -9,12 +9,14 @@ const MAX_ROWS = 8
 
 function Trophy() {
   return (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-      <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4z" />
-      <path d="M17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" />
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M6 9H4.5a2.5 2.5 0 010-5H6M18 9h1.5a2.5 2.5 0 000-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22M18 2H6v7a6 6 0 0012 0V2z" />
     </svg>
   )
 }
+
+const METAL: Record<number, 'gold' | 'silver' | 'bronze'> = { 1: 'gold', 2: 'silver', 3: 'bronze' }
+const MIN_H: Record<number, string> = { 1: '190px', 2: '166px', 3: '166px' }
 
 /** Persen bulat (dibulatkan ke bawah) dari sen terhadap acuan, murni BigInt. */
 function barPct(cents: bigint, ref: bigint): number {
@@ -45,52 +47,54 @@ export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {
   // Urutan tampil 2-1-3: peringkat 1 di tengah.
   const display = [podium[1], podium[0], podium[2]].filter(Boolean)
   const rest = shown.slice(3)
-  const heights: Record<number, string> = { 1: '190px', 2: '165px', 3: '150px' }
 
   return (
     <Flex direction="column" gap="4">
-      <Flex gap="3" align="flex-end">
+      <Box display="grid" gap="2.5" alignItems="end" style={{ gridTemplateColumns: display.length === 3 ? '1fr 1.12fr 1fr' : `repeat(${display.length}, 1fr)` }}>
         {display.map(({ p, rank }) => {
-          const first = rank === 1
+          const m = METAL[rank]
           return (
             <Flex
               key={p.stockCode}
               data-podium={rank}
               direction="column"
               justify="space-between"
-              flex="1"
+              gap="3"
               minW="0"
-              p="3"
-              borderRadius="chip"
-              bg={first ? undefined : 'bg.subtle'}
+              px="3.5"
+              pt="3.5"
+              pb="4"
+              borderRadius="20px"
               style={{
-                minHeight: heights[rank],
-                ...(first ? { background: `linear-gradient(160deg, ${colorVar('ly.from')}, ${colorVar('ly.to')})` } : {}),
+                minHeight: MIN_H[rank],
+                background: `linear-gradient(160deg, ${colorVar(`podium.${m}.from`)}, ${colorVar(`podium.${m}.to`)})`,
+                ...(rank === 1 ? { boxShadow: `0 8px 22px ${colorVar('podium.gold.shadow')}` } : {}),
               }}
             >
-              <Flex justify="space-between" align="flex-start">
-                <Flex w="32px" h="32px" align="center" justify="center" bg="bg.panel" borderRadius="chip" color="accent.fg">
+              <Flex justify="space-between" align="center">
+                <Flex data-podium-icon w="9" h="9" align="center" justify="center" borderRadius="chip" color="white" style={{ background: colorVar(`podium.${m}.icon`) }}>
                   <Trophy />
                 </Flex>
-                <Text fontSize="2xl" fontWeight="bold" lineHeight="1">{rank}</Text>
+                <Text data-podium-number as="b" fontSize="26px" fontWeight="semibold" lineHeight="1" letterSpacing="-0.03em" style={{ color: colorVar(`podium.${m}.number`) }}>{rank}</Text>
               </Flex>
-              <Box>
+              <Box minW="0">
                 <Text
                   title={p.description}
-                  fontWeight="bold"
-                  fontSize="sm"
+                  fontWeight="semibold"
+                  fontSize="13px"
+                  lineHeight="1.25"
                   overflow="hidden"
                   style={{ display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical', overflowWrap: 'anywhere' }}
                 >
                   {titleCase(p.description)}
                 </Text>
-                <Text fontWeight="bold" fontSize="md">{formatCompactDecimal(p.revenue, { prefix: '£' })}</Text>
-                <Text fontSize="xs" color={first ? 'fg.default' : 'fg.muted'}>{pct1(p.sharePct)} dari revenue</Text>
+                <Text fontWeight="semibold" fontSize="xl" letterSpacing="-0.02em" mt="1.5">{formatCompactDecimal(p.revenue, { prefix: '£' })}</Text>
+                <Text fontSize="xs" color="fg.default" mt="px">{pct1(p.sharePct)} dari revenue</Text>
               </Box>
             </Flex>
           )
         })}
-      </Flex>
+      </Box>
 
       {rest.length > 0 && (
         <Flex direction="column" gap="2">
