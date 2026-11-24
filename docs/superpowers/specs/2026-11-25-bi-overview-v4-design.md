@@ -20,7 +20,7 @@ Desain irisan 1 dianggap jelek oleh pemilik. Desain v4 menjadikan Overview sebag
 
 - Halaman Produk, Negara, Pelanggan, Calendar, Data Catalog terpisah (irisan 3–4).
 - Prediksi churn, forecasting, cohort retensi (daftar ide terpisah).
-- Desain date picker: pemilik akan mengirim nanti. Desain v4 memakai `<input type="date">`; `DateRangePicker` tetap komponen terpisah yang mudah diganti.
+- Desain date picker: awalnya menunggu pemilik (v4 memakai `<input type="date">`); kemudian dibangun, lihat `2026-11-26-date-picker-design.md`.
 - Mode terang/gelap sebagai fitur dengan tombol (hanya dijamin lewat token; tombolnya tidak dibangun).
 
 ## Anti-tujuan
@@ -113,10 +113,11 @@ Keputusan yang berubah atau dibuat saat implementasi (sumber: ledger SDD irisan 
 - **Helper variabel CSS**: satu helper, `colorVar` di `web/src/lib/tokenVar.ts`, yang menurunkan nama variabel dari tema; grafik (`chartColorVar` di `useChartColors.ts` diturunkan darinya), peta, dan komponen kartu memakainya.
 - **Tipe prop lokal** di komponen meniru tipe GraphQL, dijaga tes kompatibilitas saat kompilasi (`web/src/gql/typeCompat.test.ts`).
 - **Wave T, Bandingkan tahun lalu bawaan aktif** (desain pemilik menampilkannya aktif): param URL `yoy` dihilangkan saat aktif, `yoy=0` mematikan, nilai tak dikenal kembali ke aktif. Akibatnya tautan irisan 1 tanpa param, yang dulu berarti mati, kini berarti aktif.
-- **Wave T, input tanggal**: bila rentang belum diatur, input menampilkan batas data (store tetap `undefined`); mengubah satu tanggal mengisi yang lain dengan batasnya; pasangan yang sama dengan batas penuh dinormalisasi kembali ke "tanpa rentang"; "Hapus rentang" hanya muncul bila rentang diatur. Date picker tetap `<input type="date">` bawaan, menunggu desain pemilik.
+- **Wave T, input tanggal**: bila rentang belum diatur, input menampilkan batas data (store tetap `undefined`); mengubah satu tanggal mengisi yang lain dengan batasnya; pasangan yang sama dengan batas penuh dinormalisasi kembali ke "tanpa rentang"; "Hapus rentang" hanya muncul bila rentang diatur. Perilaku input ini berlaku sebelum pemilih retail; kini filter bar memakai `RetailDatePicker` (tombol pemicu + popover), lihat spec date picker.
 - **Wave T, token tema baru**: `kpi.icon.1..4` (`from`/`to`), `podium.*`, `bar.track`, dan `shadows.soft` (nama diverifikasi di `web/src/theme/tokens.ts`).
 - **Garis rata-rata tren** menghitung periode parsial ikut dalam rata-rata. Spesifikasi awal tidak mengaturnya; ini perilaku saat ini.
-- **Filter bar** membungkus jadi dua baris pada 1440 px (chip RFM dan toggle bandingkan di baris kedua) karena lebar input tanggal bawaan; beda visual yang diketahui, menunggu desain date picker.
+- **Filter bar**: dulu membungkus dua baris pada 1440 px karena lebar input tanggal bawaan. Input kini diganti tombol pemicu pemilih retail; apakah filter bar kini muat satu baris pada 1440 px belum dicek ulang.
+- **Baris ketiga Overview**: Ringkasan Segmen selebar halaman dengan enam kartu sebaris, Peta selebar halaman di bawahnya; kartu segmen terbesar disorot dengan border `accent.solid` dan pil "Terbesar" di baris judul kartu. Pada pemeriksaan browser terakhir, dua commit tata letak ini masuk saat pemeriksaan berjalan dan baris ketiga tidak dilalui ulang.
 - **Wave S**: peringatan ECharts 6 `grid.containLabel` diperbaiki (`LegacyGridContainLabel` didaftarkan di `web/src/lib/echartsRegistry.ts`) dan tumpang tindih batang diperbaiki (`barCategoryGap`/`barMaxWidth` di `web/src/lib/chart.ts`, bukan lagi `barWidth` tetap).
 - `FilterBar` dan `KpiCards` lama dihapus; Overview dirakit dari komponen v4.
 
@@ -127,6 +128,5 @@ Keputusan yang berubah atau dibuat saat implementasi (sumber: ledger SDD irisan 
 - Keputusan untuk pemilik: `ntile` pada skor frekuensi RFM memecah pelanggan dengan jumlah order sama ke bucket berbeda berdasar `customer_id` (mis. `orders = 1` jatuh di F1 dan F2). Deterministik dan sesuai spesifikasi, tetapi dua pelanggan berperilaku identik bisa masuk segmen berbeda. Alternatif: `percent_rank` agar nilai sama berbagi bucket.
 - Pesan Telegram sungguhan tetap belum terbukti.
 - Mode gelap hanya lewat token semantik; tombol pengalih tidak dibangun.
-- Date picker masih `<input type="date">` bawaan, menunggu desain pemilik.
 - Usulan lanjutan: preset rentang waktu (mis. "2011", "12 bulan terakhir") agar delta YoY tampil pada pemuatan pertama.
 - Offset callout peta disetel tanpa melihat prototipe `hexmap.html`; mungkin perlu penyesuaian visual.

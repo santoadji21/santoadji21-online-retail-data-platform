@@ -1,6 +1,6 @@
 # Date picker kalender retail (desain pemilik "Retail Date Picker Minimal") — Desain
 
-Status: disetujui pemilik untuk diimplementasikan ("implementasi dulu ini date pickernya"). Sumber desain: proyek Claude Design `5f95206a-d0da-4d8f-b095-bcf811a5dc21`, berkas `Retail Date Picker Minimal.dc.html` + `retailCalendar.js` (+ `retailCalendar.tests.js`); salinan referensi ada di `docs/design/date-picker/`. Keputusan bertanda **[keputusan saya]** dibuat tanpa jawaban pemilik per butir dan bisa dikoreksi.
+Status: **dibangun** (disetujui pemilik untuk diimplementasikan; "implementasi dulu ini date pickernya"). Sumber desain: proyek Claude Design `5f95206a-d0da-4d8f-b095-bcf811a5dc21`, berkas `Retail Date Picker Minimal.dc.html` + `retailCalendar.js` (+ `retailCalendar.tests.js`); salinan referensi ada di `docs/design/date-picker/`. Keputusan bertanda **[keputusan saya]** dibuat tanpa jawaban pemilik per butir dan bisa dikoreksi.
 
 ## Maksud
 
@@ -32,6 +32,24 @@ Mengganti dua `<input type="date">` bawaan di filter bar Overview dengan pemilih
 
 Struktur komponen, jumlah berkas, detail animasi, navigasi panah antar-hari (nilai tambah), format teks pemicu ("1 Des 2009 – 9 Des 2011" atau "Seluruh data").
 
-## Belum terbukti pada saat penulisan
+## Perubahan selama pembangunan
+
+- **Chip tahun fiskal** = navigasi dan pilihan lengkap bila tidak ada jangkar; bila ada jangkar, menyelesaikan hull rentang.
+- **Jangkar berupa unit** (minggu/bulan/kuartal/tahun) sudah merupakan pilihan lengkap (Terapkan aktif); jangkar satu hari butuh klik kedua.
+- Kartu kuartal/bulan di luar data dinonaktifkan.
+- Label **"TR/RY"** (Tahun Retail/Retail Year) menggantikan "TF/FY" supaya tidak tertukar dengan fiscal year April di `dim_date`.
+- Token semantik baru `accent.contrast` (teks di atas `accent.solid`) karena `accent.fg` tidak terbaca di sana.
+- Popover hanya dirender saat terbuka (tanpa animasi buka-tutup) karena jsdom.
+- Roving tabindex dan navigasi panah; `aria-pressed` berasal dari pilihan terkomit, bukan hover.
+- Pola dan mode minggu kembali ke bawaan setiap kali popover dibuka.
+- Sorotan rentang memakai `accent.subtle` mengikuti desain: kontras non-teks rendah dan belum ada penanda non-warna.
+- Mesin menolak tahun < 100.
+- Mesin dilintas-cek dengan `dim_retail_calendar` untuk 36 periode 2009-2011; FY2012 (53 minggu) hanya terhadap batas dari pemilik karena dim berakhir 2012-01-28.
+
+## Belum terbukti dan terbuka
+
+Pada pemeriksaan browser terakhir, kotak tanggal di footer membungkus ke dua baris pada 390 px (kosmetik, diketahui). Kegunaan di ponsel di luar itu, kontras sorotan rentang, dan FY2012 terhadap `dim_retail_calendar` belum dibuktikan.
+
+## Belum terbukti pada saat penulisan (arsip)
 
 Kecocokan mesin dengan `dim_retail_calendar` (dibuktikan oleh tes lintas-cek pada implementasi), tampilan di browser, dan kegunaan di ponsel.
