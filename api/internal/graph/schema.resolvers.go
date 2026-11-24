@@ -13,12 +13,18 @@ import (
 
 // Kpis is the resolver for the kpis field.
 func (r *queryResolver) Kpis(ctx context.Context, filter *model.SalesFilter) (*model.Kpis, error) {
+	if err := store.ValidateFilter(filter); err != nil {
+		return nil, err
+	}
 	st := &store.Store{Pool: r.Pool}
 	return r.Cache.Kpis(ctx, filter, func() (*model.Kpis, error) { return st.Kpis(ctx, filter) })
 }
 
 // SalesTrend is the resolver for the salesTrend field.
 func (r *queryResolver) SalesTrend(ctx context.Context, filter *model.SalesFilter, grain model.TimeGrain, compareLastYear *bool) ([]*model.TrendPoint, error) {
+	if err := store.ValidateFilter(filter); err != nil {
+		return nil, err
+	}
 	cmp := compareLastYear != nil && *compareLastYear
 	st := &store.Store{Pool: r.Pool}
 	return r.Cache.SalesTrend(ctx, filter, grain, cmp, func() ([]*model.TrendPoint, error) {

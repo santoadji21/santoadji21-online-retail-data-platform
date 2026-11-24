@@ -19,9 +19,22 @@ import (
 
 	"capstone/bi-api/internal/config"
 	"capstone/bi-api/internal/graph/generated"
+	"capstone/bi-api/internal/graph/model"
+	"capstone/bi-api/internal/store"
 )
 
 const genericMessage = "terjadi kesalahan"
+
+const (
+	// MaxRequestBytes membatasi ukuran body HTTP /query (query dashboard nyata < 2 KB).
+	MaxRequestBytes = 64 << 10
+	// ExpensiveFieldCost: bobot kompleksitas kpis dan salesTrend (masing-masing memindai fakta).
+	// Dengan MaxComplexity 300, satu dokumen hanya muat beberapa field mahal; alias ratusan kali ditolak.
+	ExpensiveFieldCost = 50
+	// Batas filter countries (diteruskan dari store; ditolak BAD_USER_INPUT).
+	MaxCountries  = store.MaxCountries
+	MaxCountryLen = store.MaxCountryLen
+)
 
 // Options mengumpulkan batas keamanan server.
 type Options struct {
@@ -31,7 +44,8 @@ type Options struct {
 	AllowedOrigins []string      // CORS: hanya origin dev web
 }
 
-// DefaultOptions: query nyata paling dalam sekitar 4 tingkat dan ~15 poin kompleksitas;
+// DefaultOptions: query nyata paling dalam sekitar 4 tingkat; satu dokumen berisi keempat query
+// dashboard sekitar 140 poin kompleksitas (kpis dan salesTrend masing-masing ExpensiveFieldCost + field);
 // introspeksi standar GraphiQL sekitar 13 tingkat, jadi batas 15 cukup longgar untuk perkakas
 // tetapi menolak query bersarang berlebihan.
 func DefaultOptions(cfg config.Config) Options {
@@ -48,7 +62,12 @@ func DefaultOptions(cfg config.Config) Options {
 
 // NewSchema merakit executable schema dari resolver.
 func NewSchema(r *Resolver) graphql.ExecutableSchema {
-	return generated.NewExecutableSchema(generated.Config{Resolvers: r})
+	cfg := generated.Config{Resolvers: r}
+	cfg.Complexity.Query.Kpis = func(child int, _ *model.SalesFilter) int { return ExpensiveFieldCost + child }
+	cfg.Complexity.Query.SalesTrend = func(child int, _ *model.SalesFilter, _ model.TimeGrain, _ *bool) int {
+		return ExpensiveFieldCost + child
+	}
+	return generated.NewExecutableSchema(cfg)
 }
 
 // NewServer membuat handler HTTP: /query (POST, GraphQL), /healthz.
@@ -71,6 +90,13 @@ func NewServer(opts Options, es graphql.ExecutableSchema, health func(context.Co
 		`{"errors":[{"message":"`+genericMessage+`","extensions":{"code":"TIMEOUT"}}]}`)
 	mux.HandleFunc("/query", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
+		if r.ContentLength > MaxRequestBytes {
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			_, _ = w.Write([]byte(`{"errors":[{"message":"request terlalu besar","extensions":{"code":"REQUEST_TOO_LARGE"}}]}`))
+			return
+		}
+		// Body tanpa Content-Length (chunked) tetap dibatasi saat dibaca.
+		r.Body = http.MaxBytesReader(w, r.Body, MaxRequestBytes)
 		timed.ServeHTTP(w, r)
 	})
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, r *http.Request) {

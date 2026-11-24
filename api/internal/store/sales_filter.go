@@ -3,7 +3,9 @@ package store
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/vektah/gqlparser/v2/gqlerror"
@@ -26,6 +28,28 @@ func badInput(msg string) error {
 	return &gqlerror.Error{Message: msg, Extensions: map[string]any{"code": "BAD_USER_INPUT"}}
 }
 
+const (
+	MaxCountries  = 50  // jumlah negara maksimum per filter (data berisi sekitar 40 negara)
+	MaxCountryLen = 100 // panjang maksimum satu nama negara (karakter)
+)
+
+// ValidateFilter memeriksa batas input yang tidak butuh DB. Dipanggil resolver sebelum cache
+// dan oleh ResolveFilter.
+func ValidateFilter(f *model.SalesFilter) error {
+	if f == nil {
+		return nil
+	}
+	if len(f.Countries) > MaxCountries {
+		return badInput(fmt.Sprintf("countries maksimum %d entri", MaxCountries))
+	}
+	for _, c := range f.Countries {
+		if utf8.RuneCountInString(c) > MaxCountryLen {
+			return badInput(fmt.Sprintf("nama negara maksimum %d karakter", MaxCountryLen))
+		}
+	}
+	return nil
+}
+
 // DataRange mengembalikan MIN/MAX(date_key) dari marts.fact_sales.
 func (s *Store) DataRange(ctx context.Context) (from, to time.Time, err error) {
 	err = s.Pool.QueryRow(ctx, `SELECT MIN(date_key), MAX(date_key) FROM marts.fact_sales`).Scan(&from, &to)
@@ -45,6 +69,9 @@ func (s *Store) yearBounds(ctx context.Context, q string, year int) (from, to *t
 // dim_retail_calendar.retail_year_start/end.
 func (s *Store) ResolveFilter(ctx context.Context, f *model.SalesFilter) (ResolvedFilter, error) {
 	var r ResolvedFilter
+	if err := ValidateFilter(f); err != nil {
+		return r, err
+	}
 	if f != nil && f.From != nil && f.To != nil && f.From.After(*f.To) {
 		return r, badInput("from tidak boleh setelah to")
 	}

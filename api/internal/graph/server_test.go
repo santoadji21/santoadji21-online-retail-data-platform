@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"net/http/httptest"
@@ -488,5 +489,81 @@ func TestKpisCachedViaGraphQL(t *testing.T) {
 	}
 	if hits, misses := stats(); hits != 1 || misses != 2 {
 		t.Fatalf("filter berbeda harus miss: hits=%d misses=%d", hits, misses)
+	}
+}
+
+// kpis dan salesTrend berbobot berat: alias ratusan kali dengan seleksi minimal tetap ditolak.
+func TestAliasedExpensiveFieldsRejected(t *testing.T) {
+	for _, field := range []string{"kpis { revenue }", "salesTrend(grain: MONTH) { period }"} {
+		var sb strings.Builder
+		sb.WriteString("{")
+		for i := 0; i < 150; i++ {
+			fmt.Fprintf(&sb, " a%d: %s", i, field)
+		}
+		sb.WriteString(" }")
+		_, resp := post(t, noDBServer(), sb.String(), nil)
+		if len(resp.Errors) == 0 || resp.Errors[0].Extensions["code"] != "COMPLEXITY_LIMIT_EXCEEDED" {
+			t.Fatalf("%s x150: want COMPLEXITY_LIMIT_EXCEEDED, got %+v", field, resp.Errors)
+		}
+	}
+}
+
+// Satu dokumen berisi semua query dashboard (seleksi lengkap seperti web/src/graphql) tetap di bawah batas.
+func TestDashboardDocumentWithinComplexity(t *testing.T) {
+	q := `query Dash($runId: ID) {
+	  kpis { revenue orders units customers avgOrderValue dataFrom dataTo isPartial }
+	  salesTrend(grain: MONTH, compareLastYear: true) {
+	    period periodStart periodEnd revenue orders units customers lastYearRevenue yoyPct isPartial }
+	  pipelineRuns(last: 10) { runId task status startedAt finishedAt raw processed rejected }
+	  dataQuality(runId: $runId) { runId checkName status expected actual }
+	}`
+	_, resp := post(t, noDBServer(), q, nil)
+	for _, e := range resp.Errors {
+		switch e.Extensions["code"] {
+		case "COMPLEXITY_LIMIT_EXCEEDED", "DEPTH_LIMIT_EXCEEDED", "GRAPHQL_PARSE_FAILED", "GRAPHQL_VALIDATION_FAILED":
+			t.Fatalf("dokumen dashboard ditolak batas: %+v", e)
+		}
+	}
+}
+
+// Body request lebih besar dari batas ditolak 413 tanpa dieksekusi; body normal tetap diterima.
+func TestRequestBodyTooLarge(t *testing.T) {
+	big := "{ pipelineRuns { runId } } #" + strings.Repeat("x", graph.MaxRequestBytes)
+	rec, _ := post(t, noDBServer(), big, nil)
+	if rec.Code != http.StatusRequestEntityTooLarge {
+		t.Fatalf("status = %d, want 413", rec.Code)
+	}
+	// Tanpa Content-Length (chunked): tetap dibatasi pembacaannya.
+	body, _ := json.Marshal(map[string]any{"query": big})
+	req := httptest.NewRequest(http.MethodPost, "/query", struct{ io.Reader }{bytes.NewReader(body)})
+	req.ContentLength = -1
+	req.Header.Set("Content-Type", "application/json")
+	rec = httptest.NewRecorder()
+	noDBServer().ServeHTTP(rec, req)
+	if rec.Code == http.StatusOK && !strings.Contains(rec.Body.String(), `"errors"`) {
+		t.Fatalf("body chunked besar harus ditolak: %d %s", rec.Code, rec.Body.String())
+	}
+	if strings.Contains(rec.Body.String(), `"pipelineRuns"`) {
+		t.Fatal("query dari body besar tidak boleh dieksekusi")
+	}
+}
+
+// countries terlalu banyak atau entri terlalu panjang -> BAD_USER_INPUT sebelum menyentuh DB.
+func TestCountriesLimits(t *testing.T) {
+	many := make([]string, graph.MaxCountries+1)
+	for i := range many {
+		many[i] = fmt.Sprintf("C%d", i)
+	}
+	long := []string{strings.Repeat("a", graph.MaxCountryLen+1)}
+	for name, countries := range map[string][]string{"terlalu banyak": many, "terlalu panjang": long} {
+		for _, q := range []string{
+			`query($f: SalesFilter) { kpis(filter: $f) { revenue } }`,
+			`query($f: SalesFilter) { salesTrend(filter: $f, grain: MONTH) { period } }`,
+		} {
+			_, resp := post(t, noDBServer(), q, map[string]any{"f": map[string]any{"countries": countries}})
+			if len(resp.Errors) != 1 || resp.Errors[0].Extensions["code"] != "BAD_USER_INPUT" {
+				t.Fatalf("%s: want BAD_USER_INPUT, got %+v", name, resp.Errors)
+			}
+		}
 	}
 }
