@@ -10,6 +10,17 @@ import (
 	"time"
 )
 
+type CountryStat struct {
+	Country   string `json:"country"`
+	Revenue   string `json:"revenue"`
+	Orders    int    `json:"orders"`
+	Customers int    `json:"customers"`
+	// Revenue negara / total revenue jendela x 100.
+	SharePct float64 `json:"sharePct"`
+	// Delta persen revenue terhadap jendela 364 hari sebelumnya; null bila LY di luar data atau = 0.
+	YoyPct *float64 `json:"yoyPct,omitempty"`
+}
+
 type DqResult struct {
 	RunID     string  `json:"runId"`
 	CheckName string  `json:"checkName"`

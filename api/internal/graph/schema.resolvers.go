@@ -32,6 +32,15 @@ func (r *queryResolver) SalesTrend(ctx context.Context, filter *model.SalesFilte
 	})
 }
 
+// CountrySummary is the resolver for the countrySummary field.
+func (r *queryResolver) CountrySummary(ctx context.Context, filter *model.SalesFilter) ([]*model.CountryStat, error) {
+	if err := store.ValidateFilter(filter); err != nil {
+		return nil, err
+	}
+	st := &store.Store{Pool: r.Pool}
+	return r.Cache.CountrySummary(ctx, filter, func() ([]*model.CountryStat, error) { return st.CountrySummary(ctx, filter) })
+}
+
 // PipelineRuns is the resolver for the pipelineRuns field.
 func (r *queryResolver) PipelineRuns(ctx context.Context, last *int) ([]*model.PipelineRun, error) {
 	return (&store.Store{Pool: r.Pool}).PipelineRuns(ctx, last)

@@ -370,3 +370,21 @@ func TestCacheIsConcurrencySafe(t *testing.T) {
 	}
 	wg.Wait()
 }
+
+func TestCacheCountrySummaryCopiesAndIgnoresCountries(t *testing.T) {
+	r := newRig()
+	y := 5.0
+	calls := 0
+	load := func() ([]*model.CountryStat, error) {
+		calls++
+		return []*model.CountryStat{{Country: "A", YoyPct: &y}}, nil
+	}
+	ctx := context.Background()
+	first, _ := r.cache.CountrySummary(ctx, nil, load)
+	*first[0].YoyPct = 99
+	first[0].Country = "x"
+	second, _ := r.cache.CountrySummary(ctx, &model.SalesFilter{Countries: []string{"Germany"}}, load)
+	if calls != 1 || second[0].Country != "A" || *second[0].YoyPct != 5 {
+		t.Fatalf("calls=%d %+v", calls, second[0])
+	}
+}

@@ -298,3 +298,33 @@ func (c *Cache) SalesTrend(ctx context.Context, f *model.SalesFilter, grain mode
 	load func() ([]*model.TrendPoint, error)) ([]*model.TrendPoint, error) {
 	return cacheGet(c, ctx, fmt.Sprintf("trend|%s|grain=%s|cmp=%t", filterKey(f), grain, cmp), load, cloneTrend)
 }
+
+func cloneCountries(cs []*model.CountryStat) []*model.CountryStat {
+	if cs == nil {
+		return nil
+	}
+	out := make([]*model.CountryStat, len(cs))
+	for i, c := range cs {
+		if c == nil {
+			continue
+		}
+		cp := *c
+		if c.YoyPct != nil {
+			y := *c.YoyPct
+			cp.YoyPct = &y
+		}
+		out[i] = &cp
+	}
+	return out
+}
+
+// CountrySummary mengembalikan ringkasan negara dari cache bila ada, selain itu memanggil load.
+// filter.countries diabaikan oleh query, jadi dibuang dari kunci agar variasinya berbagi satu entri.
+func (c *Cache) CountrySummary(ctx context.Context, f *model.SalesFilter, load func() ([]*model.CountryStat, error)) ([]*model.CountryStat, error) {
+	var nf model.SalesFilter
+	if f != nil {
+		nf = *f
+		nf.Countries = nil
+	}
+	return cacheGet(c, ctx, "country|"+filterKey(&nf), load, cloneCountries)
+}

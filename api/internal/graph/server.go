@@ -67,6 +67,7 @@ func NewSchema(r *Resolver) graphql.ExecutableSchema {
 	cfg.Complexity.Query.SalesTrend = func(child int, _ *model.SalesFilter, _ model.TimeGrain, _ *bool) int {
 		return ExpensiveFieldCost + child
 	}
+	cfg.Complexity.Query.CountrySummary = func(child int, _ *model.SalesFilter) int { return ExpensiveFieldCost + child }
 	return generated.NewExecutableSchema(cfg)
 }
 

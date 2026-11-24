@@ -54,6 +54,17 @@ type TrendPoint {
   isPartial: Boolean!
 }
 
+type CountryStat {
+  country: String!
+  revenue: Decimal!
+  orders: Int!
+  customers: Int!
+  "Revenue negara / total revenue jendela x 100."
+  sharePct: Float!
+  "Delta persen revenue terhadap jendela 364 hari sebelumnya; null bila LY di luar data atau = 0."
+  yoyPct: Float
+}
+
 type PipelineRun {
   runId: ID!
   task: String!
@@ -76,6 +87,8 @@ type DqResult {
 type Query {
   kpis(filter: SalesFilter): Kpis!
   salesTrend(filter: SalesFilter, grain: TimeGrain!, compareLastYear: Boolean = false): [TrendPoint!]!
+  "Semua negara di rentang, urut revenue turun. filter.countries diabaikan."
+  countrySummary(filter: SalesFilter): [CountryStat!]!
   pipelineRuns(last: Int = 10): [PipelineRun!]!
   dataQuality(runId: ID): [DqResult!]!
 }
