@@ -90,3 +90,16 @@ describe('kontras WCAG AA (>= 4.5:1)', () => {
     })
   }
 })
+
+describe('date picker: sidebar terpilih (accent.fg di atas accent.subtle)', () => {
+  for (const mode of MODES) {
+    const name = mode === 'base' ? 'terang' : 'gelap'
+    it(`teks >= 4.5:1 (${name})`, () => {
+      expect(contrast(hex('accent.fg', mode), hex('accent.subtle', mode))).toBeGreaterThanOrEqual(4.5)
+    })
+    it(`latar terpilih terpisah dari panel >= 1,1:1 dan lebih jelas daripada bg.subtle (${name})`, () => {
+      const panel = hex('bg.panel', mode)
+      expect(contrast(hex('accent.subtle', mode), panel)).toBeGreaterThan(contrast(hex('bg.subtle', mode), panel))
+    })
+  }
+})

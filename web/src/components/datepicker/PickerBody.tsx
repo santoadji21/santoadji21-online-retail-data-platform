@@ -261,11 +261,12 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
     borderRadius: 'lg',
     fontSize: narrow ? '13px' : '14px',
     fontWeight: on ? 'semibold' : 'medium',
-    bg: on ? 'bg.subtle' : 'transparent',
+    bg: on ? 'accent.subtle' : 'transparent',
+    color: on ? 'accent.fg' : 'fg.default',
     borderWidth: narrow ? '1px' : '0',
     borderColor: on ? 'accent.solid' : 'border.subtle',
     cursor: 'pointer',
-    _hover: { bg: 'bg.subtle' },
+    _hover: { bg: on ? 'accent.subtle' : 'bg.subtle' },
     _focusVisible: focusRing,
   })
   const caption = (txt: string) => (narrow ? null : (
