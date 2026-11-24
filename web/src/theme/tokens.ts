@@ -26,6 +26,10 @@ export const semanticColors = {
   ring: {
     track: v('#c3c9d8', '#2a3048'),
   },
+  // Garis grid grafik: harus terbaca di atas bg.panel pada kedua mode (border.subtle terlalu pudar untuk garis putus-putus).
+  grid: {
+    line: v('#c3c9d8', '#454e6c'),
+  },
   accent: {
     solid: v('#1f5fe0', '#5b8cff'),
     subtle: v('#e8f0ff', '#1b2a52'),

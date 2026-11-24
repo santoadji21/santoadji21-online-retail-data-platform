@@ -42,7 +42,7 @@ export const TREND_COLOR_TOKENS = {
   avglineText: 'avglineText',
   labelBg: 'bg.panel',
   fgMuted: 'fg.muted',
-  gridLine: 'border.subtle',
+  gridLine: 'grid.line',
 } as const satisfies Record<keyof TrendPalette, string>
 
 export function paletteFromColors(colors: Record<string, string>): TrendPalette {
