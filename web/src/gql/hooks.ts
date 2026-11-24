@@ -8,6 +8,7 @@ import {
   DataQualityDocument,
   KpisDocument,
   PipelineRunsDocument,
+  RfmSegmentsDocument,
   SalesTrendDocument,
   TopProductsDocument,
   type CountrySummaryQueryVariables,
@@ -64,4 +65,10 @@ export const useTopProductsQuery = (variables: TopProductsQueryVariables = {}) =
     queryKey: ['TopProducts', variables],
     placeholderData: keepPreviousData,
     queryFn: ({ signal }) => graphqlClient.request({ document: TopProductsDocument, variables, signal }),
+  })
+
+export const useRfmSegmentsQuery = () =>
+  useQuery({
+    queryKey: ['RfmSegments'],
+    queryFn: ({ signal }) => graphqlClient.request({ document: RfmSegmentsDocument, signal }),
   })

@@ -1,0 +1,14 @@
+query RfmSegments {
+  rfmSegments {
+    asOf
+    totalCustomers
+    totalRevenue
+    segments {
+      segment
+      customers
+      revenue
+      revenueSharePct
+      revenuePerCustomer
+    }
+  }
+}

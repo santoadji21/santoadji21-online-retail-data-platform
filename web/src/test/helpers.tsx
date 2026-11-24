@@ -36,4 +36,5 @@ export const KPIS = {
   dataFrom: '2009-12-01',
   dataTo: '2011-12-09',
   isPartial: true,
+  yoy: { revenuePct: null, ordersPct: null, customersPct: null, avgOrderValuePct: null },
 }
