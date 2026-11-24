@@ -6,9 +6,9 @@ import { pct1 } from '../../lib/money'
 import { segmentLabel } from '../../lib/rfm'
 import { activeRows, segmentColor } from './rfmUtil'
 
-const R = 70
+const R = 82
 const C = 2 * Math.PI * R
-const GAP = 30 // ujung bulat menambah ~13 per sisi, jadi celah visual kecil
+const GAP = 40 // ujung bulat menambah ~12 per sisi, sisa celah visual ~16
 const MAX_GAP_SHARE = 0.25 // celah tak boleh lebih dari 25% panjang busurnya sendiri
 
 /** Celah per busur: GAP tetap, tapi dibatasi 25% panjang busur supaya segmen kecil tidak hilang. */
@@ -36,10 +36,10 @@ export function RfmDonut({ rfm, active }: { rfm: RfmSummaryData; active: Readonl
 
   return (
     <Flex direction="column" align="center" gap="5">
-      <Box position="relative" w="200px" h="200px" flexShrink={0}>
-        <svg viewBox="0 0 200 200" width="200" height="200" role="img" aria-label={t('rfm.donutLabel')}>
-          <circle cx="100" cy="100" r="50" fill="none" stroke="var(--chakra-colors-border-subtle)" strokeWidth="1" strokeDasharray="1 5" />
-          <circle data-ring="dotted" aria-hidden="true" cx="100" cy="100" r="66" fill="none" stroke="var(--chakra-colors-border-subtle)" strokeWidth="6" strokeDasharray="2 5.2" />
+      <Box position="relative" w="100%" maxW="260px" aspectRatio="1" flexShrink={0}>
+        <svg viewBox="0 0 200 200" width="100%" height="100%" role="img" aria-label={t('rfm.donutLabel')}>
+          <circle cx="100" cy="100" r="44" fill="none" stroke="var(--chakra-colors-border-subtle)" strokeWidth="1" strokeDasharray="1 5" />
+          <circle data-ring="dotted" aria-hidden="true" cx="100" cy="100" r="62" fill="none" stroke="var(--chakra-colors-border-subtle)" strokeWidth="6" strokeDasharray="2 5.2" />
           <g transform="rotate(-90 100 100)">
             {arcs.map(({ r, fraction, start }) => {
               const gap = arcGap(fraction * C)
@@ -56,7 +56,7 @@ export function RfmDonut({ rfm, active }: { rfm: RfmSummaryData; active: Readonl
                   r={R}
                   fill="none"
                   stroke={segmentColor(r.segment)}
-                  strokeWidth="26"
+                  strokeWidth="24"
                   strokeLinecap="round"
                   strokeDasharray={`${len} ${C - len}`}
                   strokeDashoffset={-(start * C + gap / 2)}
@@ -70,12 +70,12 @@ export function RfmDonut({ rfm, active }: { rfm: RfmSummaryData; active: Readonl
           <Text fontSize="2xl" fontWeight="bold">{formatDecimal(String(total), { decimals: 0 })}</Text>
         </Flex>
       </Box>
-      <Flex direction="column" gap="2" w="100%">
+      <Flex direction="column" w="100%">
         {rfm.segments.map((r) => {
           const isOn = active.has(r.segment)
           return (
-            <Flex key={r.segment} data-legend={r.segment} align="center" gap="2" fontSize="sm" style={{ opacity: isOn ? 1 : 0.35 }}>
-              <Box w="10px" h="10px" borderRadius="full" flexShrink={0} style={{ background: segmentColor(r.segment) }} />
+            <Flex key={r.segment} data-legend={r.segment} align="center" gap="3" py="3" fontSize="md" borderBottomWidth="1px" borderColor="border.subtle" style={{ opacity: isOn ? 1 : 0.35 }}>
+              <Box w="14px" h="14px" borderRadius="full" flexShrink={0} style={{ background: segmentColor(r.segment) }} />
               <Text flex="1">{segmentLabel(t, r.segment)}</Text>
               <Text fontWeight="medium">{isOn ? pct1((r.customers / total) * 100) : '–'}</Text>
             </Flex>

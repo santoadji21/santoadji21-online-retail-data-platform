@@ -21,11 +21,11 @@ describe('RfmDonut', () => {
     expect(getAllByText('20,0%')).toHaveLength(2)
     expect(getByText('30,0%', { selector: '[data-legend="Loyal Customers"] p' })).toBeInTheDocument()
   })
-  it('cincin dalam titik-titik (r=66, tebal 6, token border.subtle) ada dan aria-hidden', () => {
+  it('cincin dalam titik-titik (r=62, tebal 6, token border.subtle) ada dan aria-hidden', () => {
     const { container } = renderWithProviders(<RfmDonut rfm={RFM} active={ALL} />)
     const ring = container.querySelector('circle[data-ring="dotted"]') as SVGCircleElement
     expect(ring).not.toBeNull()
-    expect(ring.getAttribute('r')).toBe('66')
+    expect(ring.getAttribute('r')).toBe('62')
     expect(ring.getAttribute('stroke-width')).toBe('6')
     expect(ring.getAttribute('stroke-dasharray')).toBe('2 5.2')
     expect(ring.getAttribute('stroke')).toBe('var(--chakra-colors-border-subtle)')
@@ -60,7 +60,7 @@ describe('RfmDonut', () => {
     expect(container.querySelector('[data-arc="At Risk"]')?.getAttribute('stroke')).toBe('var(--chakra-colors-rfm-at-risk)')
   })
   it('celah per busur dibatasi 25% panjang busur; busur besar tetap memakai celah penuh', () => {
-    const C = 2 * Math.PI * 70
+    const C = 2 * Math.PI * 82
     const rfm = { ...RFM, segments: RFM.segments.map((s, i) => ({ ...s, customers: [920, 40, 40, 0][i] ?? 0 })) }
     const { container } = renderWithProviders(<RfmDonut rfm={rfm} active={new Set(rfm.segments.filter((s) => s.customers > 0).map((s) => s.segment))} />)
     const list = arcs(container)
@@ -73,9 +73,9 @@ describe('RfmDonut', () => {
       expect(len + gap).toBeCloseTo(arcLen, 6)
       expect(len).toBeGreaterThan(0)
     }
-    expect(Number(list[0].getAttribute('data-gap'))).toBe(30)
+    expect(Number(list[0].getAttribute('data-gap'))).toBe(40)
     expect(Number(list[1].getAttribute('data-gap'))).toBeCloseTo(0.04 * C * 0.25, 6)
-    expect(arcGap(1000)).toBe(30)
+    expect(arcGap(1000)).toBe(40)
   })
   it('legenda di bawah donat, label penuh tanpa ellipsis', () => {
     const { container } = renderWithProviders(<RfmDonut rfm={RFM} active={ALL} />)
