@@ -18,6 +18,13 @@ type DqResult struct {
 	Actual    *string `json:"actual,omitempty"`
 }
 
+type KpiYoy struct {
+	RevenuePct       *float64 `json:"revenuePct,omitempty"`
+	OrdersPct        *float64 `json:"ordersPct,omitempty"`
+	CustomersPct     *float64 `json:"customersPct,omitempty"`
+	AvgOrderValuePct *float64 `json:"avgOrderValuePct,omitempty"`
+}
+
 type Kpis struct {
 	Revenue       string    `json:"revenue"`
 	Orders        int       `json:"orders"`
@@ -27,6 +34,8 @@ type Kpis struct {
 	DataFrom      time.Time `json:"dataFrom"`
 	DataTo        time.Time `json:"dataTo"`
 	IsPartial     bool      `json:"isPartial"`
+	// Delta persen terhadap jendela 364 hari sebelumnya; null bila jendela LY di luar data atau nilai LY = 0.
+	Yoy *KpiYoy `json:"yoy"`
 }
 
 type PipelineRun struct {

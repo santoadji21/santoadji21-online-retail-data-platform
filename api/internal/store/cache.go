@@ -250,6 +250,18 @@ func cloneKpis(k *model.Kpis) *model.Kpis {
 		s := *k.AvgOrderValue
 		out.AvgOrderValue = &s
 	}
+	if k.Yoy != nil {
+		y := *k.Yoy
+		cp := func(p *float64) *float64 {
+			if p == nil {
+				return nil
+			}
+			v := *p
+			return &v
+		}
+		y.RevenuePct, y.OrdersPct, y.CustomersPct, y.AvgOrderValuePct = cp(y.RevenuePct), cp(y.OrdersPct), cp(y.CustomersPct), cp(y.AvgOrderValuePct)
+		out.Yoy = &y
+	}
 	return &out
 }
 

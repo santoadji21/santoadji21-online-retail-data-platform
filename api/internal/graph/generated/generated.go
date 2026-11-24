@@ -55,6 +55,13 @@ type ComplexityRoot struct {
 		Status    func(childComplexity int) int
 	}
 
+	KpiYoy struct {
+		AvgOrderValuePct func(childComplexity int) int
+		CustomersPct     func(childComplexity int) int
+		OrdersPct        func(childComplexity int) int
+		RevenuePct       func(childComplexity int) int
+	}
+
 	Kpis struct {
 		AvgOrderValue func(childComplexity int) int
 		Customers     func(childComplexity int) int
@@ -64,6 +71,7 @@ type ComplexityRoot struct {
 		Orders        func(childComplexity int) int
 		Revenue       func(childComplexity int) int
 		Units         func(childComplexity int) int
+		Yoy           func(childComplexity int) int
 	}
 
 	PipelineRun struct {
@@ -155,6 +163,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.DqResult.Status(childComplexity), true
 
+	case "KpiYoy.avgOrderValuePct":
+		if e.complexity.KpiYoy.AvgOrderValuePct == nil {
+			break
+		}
+
+		return e.complexity.KpiYoy.AvgOrderValuePct(childComplexity), true
+	case "KpiYoy.customersPct":
+		if e.complexity.KpiYoy.CustomersPct == nil {
+			break
+		}
+
+		return e.complexity.KpiYoy.CustomersPct(childComplexity), true
+	case "KpiYoy.ordersPct":
+		if e.complexity.KpiYoy.OrdersPct == nil {
+			break
+		}
+
+		return e.complexity.KpiYoy.OrdersPct(childComplexity), true
+	case "KpiYoy.revenuePct":
+		if e.complexity.KpiYoy.RevenuePct == nil {
+			break
+		}
+
+		return e.complexity.KpiYoy.RevenuePct(childComplexity), true
+
 	case "Kpis.avgOrderValue":
 		if e.complexity.Kpis.AvgOrderValue == nil {
 			break
@@ -203,6 +236,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Kpis.Units(childComplexity), true
+	case "Kpis.yoy":
+		if e.complexity.Kpis.Yoy == nil {
+			break
+		}
+
+		return e.complexity.Kpis.Yoy(childComplexity), true
 
 	case "PipelineRun.finishedAt":
 		if e.complexity.PipelineRun.FinishedAt == nil {
@@ -482,6 +521,15 @@ type Kpis {
   dataFrom: Date!
   dataTo: Date!
   isPartial: Boolean!
+  "Delta persen terhadap jendela 364 hari sebelumnya; null bila jendela LY di luar data atau nilai LY = 0."
+  yoy: KpiYoy!
+}
+
+type KpiYoy {
+  revenuePct: Float
+  ordersPct: Float
+  customersPct: Float
+  avgOrderValuePct: Float
 }
 
 type TrendPoint {
@@ -792,6 +840,122 @@ func (ec *executionContext) fieldContext_DqResult_actual(_ context.Context, fiel
 	return fc, nil
 }
 
+func (ec *executionContext) _KpiYoy_revenuePct(ctx context.Context, field graphql.CollectedField, obj *model.KpiYoy) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_KpiYoy_revenuePct,
+		func(ctx context.Context) (any, error) {
+			return obj.RevenuePct, nil
+		},
+		nil,
+		ec.marshalOFloat2ᚖfloat64,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_KpiYoy_revenuePct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "KpiYoy",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _KpiYoy_ordersPct(ctx context.Context, field graphql.CollectedField, obj *model.KpiYoy) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_KpiYoy_ordersPct,
+		func(ctx context.Context) (any, error) {
+			return obj.OrdersPct, nil
+		},
+		nil,
+		ec.marshalOFloat2ᚖfloat64,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_KpiYoy_ordersPct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "KpiYoy",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _KpiYoy_customersPct(ctx context.Context, field graphql.CollectedField, obj *model.KpiYoy) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_KpiYoy_customersPct,
+		func(ctx context.Context) (any, error) {
+			return obj.CustomersPct, nil
+		},
+		nil,
+		ec.marshalOFloat2ᚖfloat64,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_KpiYoy_customersPct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "KpiYoy",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _KpiYoy_avgOrderValuePct(ctx context.Context, field graphql.CollectedField, obj *model.KpiYoy) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_KpiYoy_avgOrderValuePct,
+		func(ctx context.Context) (any, error) {
+			return obj.AvgOrderValuePct, nil
+		},
+		nil,
+		ec.marshalOFloat2ᚖfloat64,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_KpiYoy_avgOrderValuePct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "KpiYoy",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Kpis_revenue(ctx context.Context, field graphql.CollectedField, obj *model.Kpis) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -1019,6 +1183,45 @@ func (ec *executionContext) fieldContext_Kpis_isPartial(_ context.Context, field
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Kpis_yoy(ctx context.Context, field graphql.CollectedField, obj *model.Kpis) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Kpis_yoy,
+		func(ctx context.Context) (any, error) {
+			return obj.Yoy, nil
+		},
+		nil,
+		ec.marshalNKpiYoy2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐKpiYoy,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Kpis_yoy(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Kpis",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "revenuePct":
+				return ec.fieldContext_KpiYoy_revenuePct(ctx, field)
+			case "ordersPct":
+				return ec.fieldContext_KpiYoy_ordersPct(ctx, field)
+			case "customersPct":
+				return ec.fieldContext_KpiYoy_customersPct(ctx, field)
+			case "avgOrderValuePct":
+				return ec.fieldContext_KpiYoy_avgOrderValuePct(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type KpiYoy", field.Name)
 		},
 	}
 	return fc, nil
@@ -1297,6 +1500,8 @@ func (ec *executionContext) fieldContext_Query_kpis(ctx context.Context, field g
 				return ec.fieldContext_Kpis_dataTo(ctx, field)
 			case "isPartial":
 				return ec.fieldContext_Kpis_isPartial(ctx, field)
+			case "yoy":
+				return ec.fieldContext_Kpis_yoy(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type Kpis", field.Name)
 		},
@@ -3450,6 +3655,48 @@ func (ec *executionContext) _DqResult(ctx context.Context, sel ast.SelectionSet,
 	return out
 }
 
+var kpiYoyImplementors = []string{"KpiYoy"}
+
+func (ec *executionContext) _KpiYoy(ctx context.Context, sel ast.SelectionSet, obj *model.KpiYoy) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, kpiYoyImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("KpiYoy")
+		case "revenuePct":
+			out.Values[i] = ec._KpiYoy_revenuePct(ctx, field, obj)
+		case "ordersPct":
+			out.Values[i] = ec._KpiYoy_ordersPct(ctx, field, obj)
+		case "customersPct":
+			out.Values[i] = ec._KpiYoy_customersPct(ctx, field, obj)
+		case "avgOrderValuePct":
+			out.Values[i] = ec._KpiYoy_avgOrderValuePct(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var kpisImplementors = []string{"Kpis"}
 
 func (ec *executionContext) _Kpis(ctx context.Context, sel ast.SelectionSet, obj *model.Kpis) graphql.Marshaler {
@@ -3495,6 +3742,11 @@ func (ec *executionContext) _Kpis(ctx context.Context, sel ast.SelectionSet, obj
 			}
 		case "isPartial":
 			out.Values[i] = ec._Kpis_isPartial(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "yoy":
+			out.Values[i] = ec._Kpis_yoy(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -4266,6 +4518,16 @@ func (ec *executionContext) marshalNInt2int(ctx context.Context, sel ast.Selecti
 		}
 	}
 	return res
+}
+
+func (ec *executionContext) marshalNKpiYoy2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐKpiYoy(ctx context.Context, sel ast.SelectionSet, v *model.KpiYoy) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._KpiYoy(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNKpis2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐKpis(ctx context.Context, sel ast.SelectionSet, v model.Kpis) graphql.Marshaler {

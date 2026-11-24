@@ -30,6 +30,15 @@ type Kpis {
   dataFrom: Date!
   dataTo: Date!
   isPartial: Boolean!
+  "Delta persen terhadap jendela 364 hari sebelumnya; null bila jendela LY di luar data atau nilai LY = 0."
+  yoy: KpiYoy!
+}
+
+type KpiYoy {
+  revenuePct: Float
+  ordersPct: Float
+  customersPct: Float
+  avgOrderValuePct: Float
 }
 
 type TrendPoint {

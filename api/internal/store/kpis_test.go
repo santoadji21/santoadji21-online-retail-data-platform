@@ -322,3 +322,125 @@ func isBadInput(err error) bool {
 	var ge *gqlerror.Error
 	return errors.As(err, &ge) && ge.Extensions["code"] == "BAD_USER_INPUT"
 }
+
+// lyDirect menghitung metrik pada jendela [from,to] dan jendela 364 hari sebelumnya lewat SQL independen
+// (tanggal digeser langsung 364 hari, bukan dari dim_retail_calendar).
+func lyDirect(t *testing.T, pool *pgxpool.Pool, from, to string, country string) (now, ly [4]float64) {
+	t.Helper()
+	q := `
+SELECT COALESCE(SUM(f.revenue),0)::float8, COUNT(DISTINCT f.invoice)::float8, COUNT(DISTINCT f.customer_key)::float8,
+       COALESCE(SUM(f.revenue)/NULLIF(COUNT(DISTINCT f.invoice),0),0)::float8
+FROM marts.fact_sales f JOIN marts.dim_country c USING (country_key)
+WHERE f.date_key BETWEEN $1::date AND $2::date AND ($3 = '' OR c.country = $3)`
+	var a, b [4]float64
+	if err := pool.QueryRow(context.Background(), q, from, to, country).Scan(&a[0], &a[1], &a[2], &a[3]); err != nil {
+		t.Fatal(err)
+	}
+	if err := pool.QueryRow(context.Background(),
+		`WITH w AS (SELECT $1::date - 364 AS a, $2::date - 364 AS b) `+
+			`SELECT COALESCE(SUM(f.revenue),0)::float8, COUNT(DISTINCT f.invoice)::float8, COUNT(DISTINCT f.customer_key)::float8,
+       COALESCE(SUM(f.revenue)/NULLIF(COUNT(DISTINCT f.invoice),0),0)::float8
+FROM w, marts.fact_sales f JOIN marts.dim_country c USING (country_key)
+WHERE f.date_key BETWEEN w.a AND w.b AND ($3 = '' OR c.country = $3)`, from, to, country).Scan(&b[0], &b[1], &b[2], &b[3]); err != nil {
+		t.Fatal(err)
+	}
+	return a, b
+}
+
+func pctWant(now, ly float64) float64 { return (now - ly) / ly * 100 }
+
+func checkYoyPct(t *testing.T, name string, got *float64, now, ly float64) {
+	t.Helper()
+	if ly <= 0 {
+		if got != nil {
+			t.Fatalf("%s: want nil (LY=0), got %v", name, *got)
+		}
+		return
+	}
+	if got == nil {
+		t.Fatalf("%s: nil, want %v", name, pctWant(now, ly))
+	}
+	if diff := *got - pctWant(now, ly); diff > 1e-6 || diff < -1e-6 {
+		t.Fatalf("%s = %v, want %v", name, *got, pctWant(now, ly))
+	}
+}
+
+func TestKpisYoyUnfilteredIsNull(t *testing.T) {
+	s, _ := setup(t)
+	k, err := s.Kpis(context.Background(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k.Yoy == nil {
+		t.Fatal("yoy harus selalu ada")
+	}
+	if k.Yoy.RevenuePct != nil || k.Yoy.OrdersPct != nil || k.Yoy.CustomersPct != nil || k.Yoy.AvgOrderValuePct != nil {
+		t.Fatalf("seluruh data: jendela LY di luar data, semua nil: %+v", k.Yoy)
+	}
+}
+
+func TestKpisYoyMatchesDirect(t *testing.T) {
+	s, pool := setup(t)
+	k, err := s.Kpis(context.Background(), &model.SalesFilter{From: d("2011-01-01"), To: d("2011-11-30")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now, ly := lyDirect(t, pool, "2011-01-01", "2011-11-30", "")
+	if ly[0] <= 0 || ly[2] <= 0 {
+		t.Fatalf("fixture: LY harus berisi data: %v", ly)
+	}
+	checkYoyPct(t, "revenue", k.Yoy.RevenuePct, now[0], ly[0])
+	checkYoyPct(t, "orders", k.Yoy.OrdersPct, now[1], ly[1])
+	checkYoyPct(t, "customers", k.Yoy.CustomersPct, now[2], ly[2])
+	checkYoyPct(t, "aov", k.Yoy.AvgOrderValuePct, now[3], ly[3])
+	t.Logf("yoy revenue=%.4f orders=%.4f customers=%.4f aov=%.4f", *k.Yoy.RevenuePct, *k.Yoy.OrdersPct, *k.Yoy.CustomersPct, *k.Yoy.AvgOrderValuePct)
+}
+
+func TestKpisYoyCountryFilter(t *testing.T) {
+	s, pool := setup(t)
+	k, err := s.Kpis(context.Background(), &model.SalesFilter{From: d("2011-01-01"), To: d("2011-11-30"), Countries: []string{"Germany"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now, ly := lyDirect(t, pool, "2011-01-01", "2011-11-30", "Germany")
+	if ly[0] <= 0 {
+		t.Fatalf("fixture: Germany LY kosong: %v", ly)
+	}
+	checkYoyPct(t, "revenue", k.Yoy.RevenuePct, now[0], ly[0])
+	checkYoyPct(t, "orders", k.Yoy.OrdersPct, now[1], ly[1])
+	checkYoyPct(t, "customers", k.Yoy.CustomersPct, now[2], ly[2])
+	checkYoyPct(t, "aov", k.Yoy.AvgOrderValuePct, now[3], ly[3])
+}
+
+// Negara dengan penjualan di jendela sekarang tetapi tidak di jendela LY -> nil, bukan Inf.
+func TestKpisYoyLyEmptyIsNull(t *testing.T) {
+	s, pool := setup(t)
+	var country string
+	err := pool.QueryRow(context.Background(), `
+SELECT c.country FROM marts.fact_sales f JOIN marts.dim_country c USING (country_key)
+GROUP BY c.country
+HAVING MIN(f.date_key) >= '2011-01-01' AND COUNT(*) FILTER (WHERE f.date_key BETWEEN '2011-06-01' AND '2011-11-30') > 0
+ORDER BY c.country LIMIT 1`).Scan(&country)
+	if err != nil {
+		t.Skipf("tidak ada negara baru di 2011: %v", err)
+	}
+	k, err := s.Kpis(context.Background(), &model.SalesFilter{From: d("2011-06-01"), To: d("2011-11-30"), Countries: []string{country}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k.Revenue == "0.00" {
+		t.Fatalf("%s: fixture harus punya penjualan sekarang", country)
+	}
+	y := k.Yoy
+	if y == nil || y.RevenuePct != nil || y.OrdersPct != nil || y.CustomersPct != nil || y.AvgOrderValuePct != nil {
+		t.Fatalf("%s: LY kosong harus nil: %+v", country, y)
+	}
+}
+
+func TestKpisYoyEmptyResultHasYoy(t *testing.T) {
+	s, _ := setup(t)
+	k, err := s.Kpis(context.Background(), &model.SalesFilter{Countries: []string{"Atlantis"}})
+	if err != nil || k.Yoy == nil {
+		t.Fatalf("yoy harus ada walau kosong: %+v %v", k, err)
+	}
+}
