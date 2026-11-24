@@ -255,8 +255,8 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
   const sideBtn = (on: boolean) => ({
     type: 'button' as const,
     'aria-pressed': on,
-    h: narrow ? '9' : '8',
-    px: narrow ? '2' : '3',
+    h: narrow ? '8' : '7',
+    px: narrow ? '2' : '2.5',
     textAlign: 'left' as const,
     borderRadius: 'lg',
     fontSize: narrow ? '13px' : '14px',
@@ -270,11 +270,11 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
     _focusVisible: focusRing,
   })
   const caption = (txt: string) => (narrow ? null : (
-    <Box fontSize="11px" letterSpacing=".06em" textTransform="uppercase" color="fg.muted" px="3">{txt}</Box>
+    <Box fontSize="11px" letterSpacing=".06em" textTransform="uppercase" color="fg.muted" px="2.5">{txt}</Box>
   ))
 
   const sidebar = (
-    <Flex direction={narrow ? 'row' : 'column'} wrap="wrap" gap={narrow ? '1' : '0.5'} align={narrow ? 'center' : 'stretch'} p={narrow ? '2.5' : '10px 8px'} borderRightWidth={narrow ? '0' : '1px'} borderBottomWidth={narrow ? '1px' : '0'} borderColor="border.subtle" alignContent="flex-start">
+    <Flex direction={narrow ? 'row' : 'column'} wrap="wrap" gap={narrow ? '1' : '0.5'} align={narrow ? 'center' : 'stretch'} p={narrow ? '2' : '8px 6px'} borderRightWidth={narrow ? '0' : '1px'} borderBottomWidth={narrow ? '1px' : '0'} borderColor="border.subtle" alignContent="flex-start">
       <Flex direction={narrow ? 'row' : 'column'} gap={narrow ? '1' : '0.5'} role="group" aria-label={t('datepicker.view')}>
         {caption(t('datepicker.view'))}
         <chakra.button {...sideBtn(view === 'monthly')} onClick={() => setView('monthly')}>{t('datepicker.viewMonthly')}</chakra.button>
@@ -307,7 +307,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
   const yearLabel = cal ? t('datepicker.year') : t('datepicker.fiscalYear')
   const yearHint = cal ? t('datepicker.calendarYearHint') : t('datepicker.retailYearHint')
   const topRow = (
-    <Flex align="center" gap="2" px={narrow ? '3' : '5'} pt="3" minH="9" wrap="wrap">
+    <Flex align="center" gap="2" px={narrow ? '3' : '5'} pt="2.5" minH="9" wrap="wrap">
       <chakra.button {...chip(weekMode)} aria-pressed={weekMode} onClick={() => setWeekMode((v) => !v)}>{t('datepicker.week')}</chakra.button>
       {view === 'monthly' ? (
         <Flex gap="1.5" wrap="wrap" role="group" aria-label={yearLabel} aria-description={yearHint} title={yearHint}>
@@ -352,7 +352,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
       return (
         <Grid key={wkey} gridTemplateColumns={cal ? 'repeat(7, minmax(0, 1fr))' : '36px repeat(7, minmax(0, 1fr))'}>
           {!cal && W.n !== null && (
-            <chakra.button type="button" disabled={!wc} aria-pressed={coversC(W.from, W.to)} aria-label={t('datepicker.selectWeek', { n: W.n })} title={t('datepicker.selectWeek', { n: W.n })} h="9" borderRadius="lg" fontSize="11px" fontWeight="medium" cursor="pointer" bg={full ? 'accent.solid' : 'transparent'} color={full ? 'accent.contrast' : 'fg.muted'} _disabled={{ opacity: 0.4, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => unitPick(W.from, W.to)} onMouseEnter={() => unitHover(W.from, W.to)} onFocus={() => unitHover(W.from, W.to)}>
+            <chakra.button type="button" disabled={!wc} aria-pressed={coversC(W.from, W.to)} aria-label={t('datepicker.selectWeek', { n: W.n })} title={t('datepicker.selectWeek', { n: W.n })} h="8" borderRadius="lg" fontSize="11px" fontWeight="medium" cursor="pointer" bg={full ? 'accent.solid' : 'transparent'} color={full ? 'accent.contrast' : 'fg.muted'} _disabled={{ opacity: 0.4, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => unitPick(W.from, W.to)} onMouseEnter={() => unitHover(W.from, W.to)} onFocus={() => unitHover(W.from, W.to)}>
               {t('datepicker.weekCell', { n: W.n })}
             </chakra.button>
           )}
@@ -371,7 +371,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
             const first = iso.slice(8) === '01'
             const range = weekMode ? { start: W.from, end: W.to } : { start: iso, end: iso }
             return (
-              <chakra.button key={iso} type="button" data-iso={iso} data-dow={i} tabIndex={iso === rovingIso ? 0 : -1} data-datepicker-roving={iso === rovingIso ? 'true' : undefined} disabled={out} aria-label={label} aria-pressed={pressed} position="relative" h="9" borderRadius={edge ? '9px' : inR ? '0' : 'lg'} fontSize="13px" fontWeight={edge ? 'semibold' : 'normal'} cursor="pointer" display="flex" alignItems="center" justifyContent="center" bg={inR ? (edge ? 'accent.solid' : 'range.fill') : i === 0 || i === 6 ? 'bg.subtle' : 'transparent'} color={edge ? 'accent.contrast' : out ? 'fg.muted' : 'fg.default'} boxShadow={iso === today && !edge ? 'inset 0 0 0 1.5px var(--chakra-colors-accent-solid)' : undefined} _disabled={{ opacity: 0.4, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => unitPick(range.start, range.end, weekMode)} onMouseEnter={() => unitHover(range.start, range.end)} onFocus={() => { setFocusIso(iso); unitHover(range.start, range.end) }}>
+              <chakra.button key={iso} type="button" data-iso={iso} data-dow={i} tabIndex={iso === rovingIso ? 0 : -1} data-datepicker-roving={iso === rovingIso ? 'true' : undefined} disabled={out} aria-label={label} aria-pressed={pressed} position="relative" h="8" borderRadius={edge ? '9px' : inR ? '0' : 'lg'} fontSize="13px" fontWeight={edge ? 'semibold' : 'normal'} cursor="pointer" display="flex" alignItems="center" justifyContent="center" bg={inR ? (edge ? 'accent.solid' : 'range.fill') : i === 0 || i === 6 ? 'bg.subtle' : 'transparent'} color={edge ? 'accent.contrast' : out ? 'fg.muted' : 'fg.default'} boxShadow={iso === today && !edge ? 'inset 0 0 0 1.5px var(--chakra-colors-accent-solid)' : undefined} _disabled={{ opacity: 0.4, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => unitPick(range.start, range.end, weekMode)} onMouseEnter={() => unitHover(range.start, range.end)} onFocus={() => { setFocusIso(iso); unitHover(range.start, range.end) }}>
                 <span aria-hidden>{Number(iso.slice(8))}</span>
                 {first && !cal && <Box as="span" aria-hidden position="absolute" bottom="3px" left="50%" ml="-2px" w="4px" h="4px" borderRadius="full" bg={edge ? 'accent.contrast' : 'accent.solid'} />}
               </chakra.button>
@@ -381,7 +381,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
       )
     })
     return (
-      <Grid key={k} p={narrow ? '3' : '10px 18px 4px'} gap="1.5" alignContent="start" minW="0">
+      <Grid key={k} p={narrow ? '3' : '8px 16px 2px'} gap="1" alignContent="start" minW="0">
         <Grid gridTemplateColumns="36px minmax(0, 1fr) 36px" alignItems="center" gap="1">
           {hasPrev ? navBtn('prev', ym > minYm) : <span />}
           <chakra.button type="button" aria-pressed={coversC(mStart, mEnd)} aria-label={cal ? t('datepicker.selectCalMonthFull', { month: name, y: year }) : t('datepicker.selectMonthFull', { month: name, fy: year })} title={t('datepicker.selectMonth')} minH="36px" borderRadius="lg" fontSize="14px" fontWeight="semibold" lineHeight="1.15" cursor="pointer" _hover={{ bg: 'bg.subtle' }} _focusVisible={focusRing} onClick={() => unitPick(mStart, mEnd)} onMouseEnter={() => unitHover(mStart, mEnd)} onFocus={() => unitHover(mStart, mEnd)}>
@@ -457,7 +457,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
   const box = { minH: '9', py: '1.5', minW: narrow ? '0' : '112px', display: 'flex', alignItems: 'center', px: narrow ? '2' : '3', borderWidth: '1px', borderColor: 'border.subtle', borderRadius: 'lg', fontSize: narrow ? '12px' : '13px', whiteSpace: 'nowrap', flex: narrow ? '1' : undefined } as const
 
   return (
-    <Grid gridTemplateColumns={narrow ? 'minmax(0, 1fr)' : '168px minmax(0, 1fr)'} minW="0">
+    <Grid gridTemplateColumns={narrow ? 'minmax(0, 1fr)' : '132px minmax(0, 1fr)'} minW="0">
       {sidebar}
       <Grid minW="0" gridTemplateRows="auto minmax(0, 1fr) auto">
         {topRow}
@@ -466,7 +466,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
             {Array.from({ length: panelCount }, (_, k) => renderPanel(k))}
           </Grid>
         ) : yearly}
-        <Flex align="center" gap="2" px={narrow ? '3' : '5'} py="2.5" borderTopWidth="1px" borderColor="border.subtle" wrap="wrap" position="sticky" bottom="0" bg="bg.panel" zIndex="1">
+        <Flex align="center" gap="2" px={narrow ? '3' : '5'} py="2" borderTopWidth="1px" borderColor="border.subtle" wrap="wrap" position="sticky" bottom="0" bg="bg.panel" zIndex="1">
           <Box {...srOnly} data-testid="picker-summary" role="status" aria-live="polite" aria-atomic>{`${startText} – ${endText}`}</Box>
           <Box {...box} data-testid="picker-start" aria-label={t('datepicker.startDate')} role="group">{startText}</Box>
           <Box as="span" color="fg.muted" aria-hidden>–</Box>
