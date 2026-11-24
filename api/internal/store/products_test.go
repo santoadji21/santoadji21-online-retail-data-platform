@@ -330,7 +330,7 @@ VALUES ('bi-test-sk-null',$1::date,'bi-test-pk-null','bi-test-cust',$2,1,50::num
 // cocok dengan daftar kode layanan Go. Tidak pernah skip diam-diam: pool tes sudah melewati testdb.
 func TestServiceCodesAbsentFromRealMarts(t *testing.T) {
 	_, pool := setup(t)
-	var exact, prefixes = []string{"POST", "DOT", "M", "D", "C2", "S", "B", "AMAZONFEE", "BANK CHARGES", "CRUK"}, []string{"ADJUST", "GIFT_", "DCGS"}
+	exact, prefixes := store.ServiceCodePatterns.Exact, store.ServiceCodePatterns.Prefixes
 	var n int
 	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM marts.dim_product p
 WHERE COALESCE(UPPER(TRIM(p.stock_code)), '') = ANY($1::text[])
