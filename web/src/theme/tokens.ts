@@ -50,7 +50,7 @@ export const semanticColors = {
     loyal: v('#2b6cb0', '#63a4e8'),
     new: v('#b7791f', '#d69e2e'),
     attention: v('#ecc94b', '#f6e05e'),
-    atRisk: v('#285e61', '#81e6d9'),
+    atRisk: v('#285e61', '#3a8a8f'),
     lost: v('#90cdf4', '#3b6a94'),
   },
   // Teks DI ATAS isian segmen RFM (strip proporsi); dipilih agar kontras >= 4.5:1 per mode (contrast.test.ts).
