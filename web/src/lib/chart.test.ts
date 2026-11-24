@@ -79,6 +79,25 @@ describe('tambahan', () => {
   })
 })
 
+describe('lebar batang proporsional', () => {
+  it('tanpa barWidth tetap; barCategoryGap dan barMaxWidth ada, kedua mode', () => {
+    for (const compareLastYear of [false, true]) {
+      for (const s of buildTrendOption(pts, { compareLastYear }).series as any[]) {
+        expect(s.barWidth).toBeUndefined()
+        expect(s.barCategoryGap).toMatch(/%$/)
+        expect(typeof s.barMaxWidth).toBe('number')
+      }
+    }
+  })
+  it('mode banding: celah kategori lebih besar agar dua batang masing-masing ~30% slot', () => {
+    const single = (buildTrendOption(pts, { compareLastYear: false }).series as any[])[0]
+    const both = (buildTrendOption(pts, { compareLastYear: true }).series as any[])[0]
+    expect(single.barCategoryGap).toBe('44%') // 1 batang = 56% slot
+    expect(both.barCategoryGap).toBe('37%') // 2b + 0,1b + 37% = 100% -> b = 30%
+    expect(both.barGap).toBe('10%')
+  })
+})
+
 describe('tema dan rata-rata', () => {
   it('batang revenue bergradien bar.from -> bar.to dan membulat', () => {
     const s = (buildTrendOption(pts, { compareLastYear: false }).series as any[])[0]
@@ -89,7 +108,9 @@ describe('tema dan rata-rata', () => {
   it('seri Tahun lalu hanya bila compareLastYear, lebih tipis, gradien ly', () => {
     const o = buildTrendOption(pts, { compareLastYear: true }).series as any[]
     expect(o[1].itemStyle.color.colorStops.map((c: any) => c.color)).toEqual(['c-ly-from', 'c-ly-to'])
-    expect(o[1].barWidth).toBeLessThan(o[0].barWidth)
+    expect(o.filter((x) => x.type === 'bar')).toHaveLength(2)
+    expect(o[0].barGap).toBeDefined()
+    expect(o[1].barGap).toBe(o[0].barGap)
     expect((buildTrendOption(pts, { compareLastYear: false }).series as any[]).some((x) => x.name === 'Tahun lalu')).toBe(false)
   })
   it('markLine rata-rata putus-putus, nilai sama dengan rata-rata titik, label ringkas', () => {

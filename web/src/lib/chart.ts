@@ -110,13 +110,14 @@ const gradient = (from: string, to: string) => ({
 export function buildTrendOption(points: readonly TrendPointData[], opts: TrendOptions): EChartsCoreOption {
   const { palette: c } = opts
   const avg = averageRevenue(points)
-  const revenueBar = opts.compareLastYear ? 14 : 22
-  const lyBar = 8
+  // Lebar batang proporsional terhadap slot kategori (bukan piksel): 1 batang = 56% slot;
+  // mode banding: 2 batang + celah 10% => masing-masing ~30% slot. barMaxWidth menahan grafik kuartal/tahun.
+  const sizing = { barCategoryGap: opts.compareLastYear ? '37%' : '44%', barGap: '10%', barMaxWidth: 28 }
   const series: Record<string, unknown>[] = [
     {
       name: 'Revenue',
       type: 'bar',
-      barWidth: revenueBar,
+      ...sizing,
       data: points.map((p) =>
         p.isPartial
           ? {
@@ -154,7 +155,7 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
     series.push({
       name: 'Tahun lalu',
       type: 'bar',
-      barWidth: lyBar,
+      ...sizing,
       data: points.map((p) => (p.lastYearRevenue === null ? null : Number(p.lastYearRevenue))), // null = celah, bukan nol
       itemStyle: { color: gradient(c.lyFrom, c.lyTo), borderRadius: [6, 6, 0, 0] },
     })
