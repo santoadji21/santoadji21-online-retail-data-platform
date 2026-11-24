@@ -74,7 +74,7 @@ export function RfmDonut({ rfm, active }: { rfm: RfmSummaryData; active: Readonl
         {rfm.segments.map((r) => {
           const isOn = active.has(r.segment)
           return (
-            <Flex key={r.segment} data-legend={r.segment} align="center" gap="3" py="3" fontSize="md" borderBottomWidth="1px" borderColor="border.subtle" style={{ opacity: isOn ? 1 : 0.35 }}>
+            <Flex key={r.segment} data-legend={r.segment} align="center" gap="3" py="3" fontSize="md" borderBottomWidth="1px" borderColor="divider.line" style={{ opacity: isOn ? 1 : 0.35 }}>
               <Box w="14px" h="14px" borderRadius="full" flexShrink={0} style={{ background: segmentColor(r.segment) }} />
               <Text flex="1">{segmentLabel(t, r.segment)}</Text>
               <Text fontWeight="medium">{isOn ? pct1((r.customers / total) * 100) : '–'}</Text>
