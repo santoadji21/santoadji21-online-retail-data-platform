@@ -1,7 +1,7 @@
 import { Button, Field, Flex, Input, Stack, Switch, Tag, Text } from '@chakra-ui/react'
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
-import { addCountries } from '../lib/countries'
+import { addCountriesDetailed } from '../lib/countries'
 import { GRAIN_LABEL, GRAINS } from '../lib/url'
 import { useFiltersStore } from '../state/filters'
 import { DateRangePicker } from './DateRangePicker'
@@ -20,11 +20,13 @@ export function FilterBar({ min = DATA_FROM, max = DATA_TO }: Props) {
     useShallow((s) => ({ from: s.from, to: s.to, grain: s.grain, countries: s.countries, compareLastYear: s.compareLastYear, set: s.set, reset: s.reset })),
   )
   const [draft, setDraft] = useState('')
+  const [notice, setNotice] = useState<string | null>(null)
   const [resetCount, setResetCount] = useState(0)
 
   const commit = (text: string) => {
     setDraft('')
-    const next = addCountries(countries, text)
+    const { list: next, tooLong } = addCountriesDetailed(countries, text)
+    setNotice(tooLong ? 'Nama negara lebih dari 60 karakter diabaikan.' : null)
     if (next.length !== countries.length) set({ countries: next })
   }
 
@@ -57,7 +59,7 @@ export function FilterBar({ min = DATA_FROM, max = DATA_TO }: Props) {
             size="sm"
             value={draft}
             placeholder="Ketik nama negara (mis. France), tekan Enter"
-            onChange={(e) => (e.target.value.includes(',') ? commit(e.target.value) : setDraft(e.target.value))}
+            onChange={(e) => setDraft(e.target.value)}
             onBlur={() => commit(draft)}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
@@ -66,6 +68,11 @@ export function FilterBar({ min = DATA_FROM, max = DATA_TO }: Props) {
               }
             }}
           />
+          {notice && (
+            <Text role="alert" color="fg.error" fontSize="sm">
+              {notice}
+            </Text>
+          )}
           <Field.HelperText>Nama harus sama dengan data; negara tak dikenal menghasilkan data kosong.</Field.HelperText>
         </Field.Root>
         <Flex gap="2" wrap="wrap">

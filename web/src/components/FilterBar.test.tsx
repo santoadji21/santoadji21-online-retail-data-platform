@@ -87,7 +87,35 @@ describe('FilterBar tambahan', () => {
   })
 })
 
+describe('FilterBar minor', () => {
+  it('koma saat mengetik tidak langsung membuat tag; nama >60 karakter memberi umpan balik', async () => {
+    renderWithProviders(<FilterBar />)
+    const input = screen.getByLabelText('Negara')
+    await userEvent.type(input, 'France,')
+    expect(useFiltersStore.getState().countries).toEqual([])
+    await userEvent.type(input, ' Spain{Enter}')
+    expect(useFiltersStore.getState().countries).toEqual(['France', 'Spain'])
+    fireEvent.change(input, { target: { value: 'x'.repeat(61) } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    expect(useFiltersStore.getState().countries).toEqual(['France', 'Spain'])
+    expect(screen.getByText(/lebih dari 60 karakter/)).toBeInTheDocument()
+  })
+})
+
 describe('DateRangePicker', () => {
+  it('from > to: input yang diedit ditandai aria-invalid dan disebut; mengedit input lain tidak menghapus galat', () => {
+    const onChange = vi.fn()
+    renderWithProviders(<DateRangePicker value={{ to: '2010-01-01' }} onChange={onChange} min="2009-12-01" max="2011-12-09" />)
+    const from = screen.getByLabelText('Dari tanggal')
+    const to = screen.getByLabelText('Sampai tanggal')
+    fireEvent.change(from, { target: { value: '2010-02-01' } })
+    expect(from).toHaveAttribute('aria-invalid', 'true')
+    expect(to).not.toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toHaveTextContent('Dari tanggal: tanggal mulai tidak boleh setelah tanggal akhir')
+    fireEvent.change(to, { target: { value: '2011-01-01' } })
+    expect(from).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+  })
   const setup = (value = {}) => {
     const onChange = vi.fn()
     renderWithProviders(<DateRangePicker value={value} onChange={onChange} min="2009-12-01" max="2011-12-09" />)
@@ -102,7 +130,7 @@ describe('DateRangePicker', () => {
     const onChange = setup({ to: '2010-01-01' })
     fireEvent.change(screen.getByLabelText('Dari tanggal'), { target: { value: '2010-02-01' } })
     expect(onChange).not.toHaveBeenCalled()
-    expect(screen.getByRole('alert')).toHaveTextContent('Tanggal mulai tidak boleh setelah tanggal akhir')
+    expect(screen.getByRole('alert')).toHaveTextContent(/tanggal mulai tidak boleh setelah tanggal akhir/i)
   })
   it('di luar batas data ditolak', () => {
     const onChange = setup()

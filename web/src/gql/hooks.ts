@@ -1,6 +1,7 @@
 // Hook React Query ditulis tangan di atas dokumen bertipe hasil codegen
 // (plugin typescript-react-query belum kompatibel dengan graphql-request v7; lihat codegen.ts).
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import type { Grain } from '../lib/url'
 import { graphqlClient } from './client'
 import {
   DataQualityDocument,
@@ -20,11 +21,19 @@ export const useKpisQuery = (variables: KpisQueryVariables = {}) =>
     queryFn: ({ signal }) => graphqlClient.request({ document: KpisDocument, variables, signal }),
   })
 
+/**
+ * Hasil membawa `request` (grain dan compareLastYear dari permintaan yang menghasilkannya),
+ * supaya label/tabel/tooltip tidak memakai nilai store yang bisa lebih baru dari data
+ * (placeholderData menahan data lama selama permintaan baru berjalan).
+ */
 export const useSalesTrendQuery = (variables: SalesTrendQueryVariables) =>
   useQuery({
     queryKey: ['SalesTrend', variables],
     placeholderData: keepPreviousData,
-    queryFn: ({ signal }) => graphqlClient.request({ document: SalesTrendDocument, variables, signal }),
+    queryFn: async ({ signal }) => {
+      const data = await graphqlClient.request({ document: SalesTrendDocument, variables, signal })
+      return { ...data, request: { grain: variables.grain as Grain /* UI hanya mengirim grain terimplementasi */, compareLastYear: variables.compareLastYear ?? false } }
+    },
   })
 
 export const usePipelineRunsQuery = (variables: PipelineRunsQueryVariables = {}) =>

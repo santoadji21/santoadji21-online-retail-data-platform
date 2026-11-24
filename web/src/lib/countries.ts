@@ -12,3 +12,9 @@ export function addCountries(existing: readonly string[], text: string): string[
   }
   return out
 }
+
+/** Seperti addCountries, tetapi juga melaporkan nama yang dibuang karena terlalu panjang. */
+export function addCountriesDetailed(existing: readonly string[], text: string): { list: string[]; tooLong: boolean } {
+  const tooLong = text.split(',').some((r) => r.trim().length > MAX_COUNTRY_LENGTH)
+  return { list: addCountries(existing, text), tooLong }
+}

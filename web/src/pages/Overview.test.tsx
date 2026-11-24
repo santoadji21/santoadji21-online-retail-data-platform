@@ -120,9 +120,59 @@ describe('Overview', () => {
     await waitFor(() => expect(screen.getByTestId('overview-content')).toHaveAttribute('aria-busy', 'true'))
     expect(screen.getByText('£17.068.582,72')).toBeInTheDocument()
     expect(screen.getByTestId('chart')).toBe(chart)
-    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('Memuat data untuk filter baru')
+    expect(screen.queryByText('Memuat data…')).not.toBeInTheDocument()
     release()
     await waitFor(() => expect(screen.getByTestId('overview-content')).toHaveAttribute('aria-busy', 'false'))
     expect(screen.getByTestId('chart')).toBe(chart)
+  })
+
+  const gated = () => {
+    let release!: () => void
+    const gate = new Promise<void>((r) => (release = r))
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_u: unknown, init?: { body?: string }) => {
+        await gate
+        return new Response(JSON.stringify({ data: ok(JSON.parse(init?.body ?? '{}')) }), { status: 200, headers: { 'content-type': 'application/json' } })
+      }),
+    )
+    return release
+  }
+
+  it('ganti grain saat tertunda: label masih grain lama + penanda data lama; setelah respons label grain baru dan penanda hilang', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    await screen.findByTestId('chart')
+    expect(screen.getByTestId('chart').getAttribute('aria-label')).toContain('Bulanan')
+    expect(screen.queryByText(/Memuat data untuk filter baru/)).not.toBeInTheDocument()
+
+    const release = gated()
+    act(() => useFiltersStore.getState().set({ grain: 'DAY' }))
+    const cue = await screen.findByRole('status')
+    expect(cue).toHaveTextContent('Memuat data untuk filter baru \u2014 angka di bawah masih untuk filter sebelumnya')
+    expect(screen.getByTestId('chart').getAttribute('aria-label')).toContain('Bulanan')
+    expect(screen.getByTestId('chart').getAttribute('aria-label')).not.toContain('Harian')
+
+    release()
+    await waitFor(() => expect(screen.getByTestId('chart').getAttribute('aria-label')).toContain('Harian'))
+    expect(screen.queryByText(/Memuat data untuk filter baru/)).not.toBeInTheDocument()
+  })
+
+  it('toggle bandingkan tahun lalu saat tertunda tidak mengubah kolom LY tabel sampai data tiba', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    await screen.findByTestId('chart')
+    expect(screen.queryByRole('columnheader', { name: 'Tahun lalu' })).not.toBeInTheDocument()
+
+    const release = gated()
+    act(() => useFiltersStore.getState().set({ compareLastYear: true }))
+    await screen.findByRole('status')
+    expect(screen.queryByRole('columnheader', { name: 'Tahun lalu' })).not.toBeInTheDocument()
+    expect(screen.getByTestId('chart')).toHaveTextContent('seri:1')
+
+    release()
+    expect(await screen.findByRole('columnheader', { name: 'Tahun lalu' })).toBeInTheDocument()
+    expect(screen.getByTestId('chart')).toHaveTextContent('seri:2')
   })
 })
