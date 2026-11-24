@@ -107,6 +107,47 @@ describe('RetailDatePicker: pilihan rentang', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
   })
 
+  it('satu klik pada nomor minggu: Terapkan aktif dan memancarkan minggu itu (terpotong)', async () => {
+    const { onApply } = setup()
+    await openPicker()
+    await click('Pilih minggu 5')
+    expect(screen.getByRole('button', { name: 'Terapkan' })).toBeEnabled()
+    expect(startEnd()).toEqual(['28 Feb 2010', '6 Mar 2010'])
+    await click('Terapkan')
+    expect(onApply).toHaveBeenCalledWith({ from: '2010-02-28', to: '2010-03-06' })
+  })
+
+  it('satu klik pada judul bulan dan ubin kuartal/bulan: lengkap; minggu pertama data terpotong', async () => {
+    const { onApply } = setup({ from: MIN, to: '2009-12-20' })
+    await openPicker()
+    await click(/Pilih minggu 44/)
+    expect(startEnd()).toEqual(['1 Des 2009', '5 Des 2009'])
+    await click('Terapkan')
+    expect(onApply).toHaveBeenLastCalledWith({ from: '2009-12-01', to: '2009-12-05' })
+    await openPicker()
+    await click('Tahunan')
+    await click('Pilih kuartal 2')
+    expect(screen.getByRole('button', { name: 'Terapkan' })).toBeEnabled()
+  })
+
+  it('minggu lalu minggu lain: hull; minggu yang sama dua kali: tetap minggu itu', async () => {
+    const { onApply } = setup()
+    await openPicker()
+    await click('Pilih minggu 5')
+    await click('Pilih minggu 7')
+    expect(startEnd()).toEqual(['28 Feb 2010', '20 Mar 2010'])
+    await click('Terapkan')
+    expect(onApply).toHaveBeenLastCalledWith({ from: '2010-02-28', to: '2010-03-20' })
+  })
+
+  it('satu klik hari: Terapkan nonaktif sampai klik kedua', async () => {
+    setup()
+    await openPicker()
+    await click('12 Maret 2010')
+    expect(screen.getByRole('button', { name: 'Terapkan' })).toBeDisabled()
+    expect(startEnd()[1]).toBe('Pilih tanggal akhir')
+  })
+
   it('klik kedua sebelum jangkar membentuk hull terurut', async () => {
     const { onApply } = setup()
     await openPicker()
@@ -416,9 +457,9 @@ describe('RetailDatePicker: perbaikan review (tahunan, fokus, aria, batas)', () 
     await click('Pilih tahun fiskal 2010')
     expect(screen.getByRole('button', { name: 'Terapkan' })).toBeEnabled()
     expect(startEnd()).toEqual(['31 Jan 2010', '29 Jan 2011'])
-    await click('Pilih kuartal 2') // pilihan baru menggantikan: jangkar tertunda
-    expect(screen.getByRole('button', { name: 'Terapkan' })).toBeDisabled()
-    expect(startEnd()[1]).toBe('Pilih tanggal akhir')
+    await click('Pilih kuartal 2') // pilihan baru menggantikan: jangkar unit, sudah lengkap
+    expect(screen.getByRole('button', { name: 'Terapkan' })).toBeEnabled()
+    expect(startEnd()).toEqual([expect.any(String), expect.not.stringContaining('Pilih')])
     await click('Pilih tahun fiskal 2011') // jangkar tertunda: melengkapi sebagai hull
     expect(screen.getByRole('button', { name: 'Terapkan' })).toBeEnabled()
     await click('Terapkan')

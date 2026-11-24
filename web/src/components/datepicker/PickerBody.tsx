@@ -53,6 +53,8 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
   const [weekMode, setWeekMode] = useState(false)
   const [sel, setSel] = useState<Range | null>(initial)
   const [anchor, setAnchor] = useState<Range | null>(null)
+  // Jangkar dari unit (minggu/bulan/kuartal/TF, atau lebih dari satu hari) sudah merupakan pilihan LENGKAP.
+  const [anchorUnit, setAnchorUnit] = useState(false)
   const [hover, setHover] = useState<Range | null>(null)
   const [focusIso, setFocusIso] = useState<string | null>(null) // hari bertabindex 0 (roving)
   const [rawYm, setRawYm] = useState(() => monthIndexFor(initial.from, { pattern: '4-5-4' }))
@@ -82,16 +84,18 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
   // Pilihan yang sudah tersimpan/jangkar; dasar aria-pressed (tidak mengikuti hover atau fokus).
   const committed: Range | null = sel ?? anchor
   const coversC = (from: string, to: string) => coversIn(committed, from, to)
-  const unitPick = (from: string, to: string) => {
+  const unitPick = (from: string, to: string, unit = true) => {
     const c = clip(from, to)
     if (!c) return
     if (!anchor) {
       setAnchor(c)
+      setAnchorUnit(unit || c.from !== c.to)
       setHover(c)
       setSel(null)
     } else {
       setSel(hull(anchor, c))
       setAnchor(null)
+      setAnchorUnit(false)
       setHover(null)
     }
   }
@@ -141,9 +145,11 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
     if (b && !b.disabled) b.focus()
   })
 
-  const complete = sel !== null && anchor === null
-  const startText = sel ? fmtShort(lang, sel.from, true) : anchor ? fmtShort(lang, anchor.from, true) : '—'
-  const endText = sel ? fmtShort(lang, sel.to, true) : anchor ? t('datepicker.pickEnd') : '—'
+  // Pilihan yang berlaku: pilihan final, atau jangkar unit (lengkap dengan sendirinya). Jangkar HARI menunggu klik kedua.
+  const effective: Range | null = sel ?? (anchor && anchorUnit ? anchor : null)
+  const complete = effective !== null
+  const startText = effective ? fmtShort(lang, effective.from, true) : anchor ? fmtShort(lang, anchor.from, true) : '—'
+  const endText = effective ? fmtShort(lang, effective.to, true) : anchor ? t('datepicker.pickEnd') : '—'
 
   const onGridKey = (e: KeyboardEvent<HTMLDivElement>) => {
     const iso = (e.target as HTMLElement).dataset?.iso
@@ -304,7 +310,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
             const first = iso.slice(8) === '01'
             const range = weekMode ? W : { start: iso, end: iso }
             return (
-              <chakra.button key={iso} type="button" data-iso={iso} data-dow={i} tabIndex={iso === rovingIso ? 0 : -1} data-datepicker-roving={iso === rovingIso ? 'true' : undefined} disabled={out} aria-label={label} aria-pressed={pressed} position="relative" h="9" borderRadius={edge ? '9px' : inR ? '0' : 'lg'} fontSize="13px" fontWeight={edge ? 'semibold' : 'normal'} cursor="pointer" display="flex" alignItems="center" justifyContent="center" bg={inR ? (edge ? 'accent.solid' : 'accent.subtle') : i === 0 || i === 6 ? 'bg.subtle' : 'transparent'} color={edge ? 'accent.contrast' : out ? 'fg.muted' : 'fg.default'} boxShadow={iso === today && !edge ? 'inset 0 0 0 1.5px var(--chakra-colors-accent-solid)' : undefined} _disabled={{ opacity: 0.4, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => unitPick(range.start, range.end)} onMouseEnter={() => unitHover(range.start, range.end)} onFocus={() => { setFocusIso(iso); unitHover(range.start, range.end) }}>
+              <chakra.button key={iso} type="button" data-iso={iso} data-dow={i} tabIndex={iso === rovingIso ? 0 : -1} data-datepicker-roving={iso === rovingIso ? 'true' : undefined} disabled={out} aria-label={label} aria-pressed={pressed} position="relative" h="9" borderRadius={edge ? '9px' : inR ? '0' : 'lg'} fontSize="13px" fontWeight={edge ? 'semibold' : 'normal'} cursor="pointer" display="flex" alignItems="center" justifyContent="center" bg={inR ? (edge ? 'accent.solid' : 'accent.subtle') : i === 0 || i === 6 ? 'bg.subtle' : 'transparent'} color={edge ? 'accent.contrast' : out ? 'fg.muted' : 'fg.default'} boxShadow={iso === today && !edge ? 'inset 0 0 0 1.5px var(--chakra-colors-accent-solid)' : undefined} _disabled={{ opacity: 0.4, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => unitPick(range.start, range.end, weekMode)} onMouseEnter={() => unitHover(range.start, range.end)} onFocus={() => { setFocusIso(iso); unitHover(range.start, range.end) }}>
                 <span aria-hidden>{Number(iso.slice(8))}</span>
                 {first && <Box as="span" aria-hidden position="absolute" bottom="3px" left="50%" ml="-2px" w="4px" h="4px" borderRadius="full" bg={edge ? 'accent.contrast' : 'accent.solid'} />}
               </chakra.button>
@@ -392,7 +398,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
           <Box {...box} data-testid="picker-end" aria-label={t('datepicker.endDate')} role="group">{endText}</Box>
           <Flex ml="auto" gap="2">
             <chakra.button type="button" h="9" px="3.5" borderWidth="1px" borderColor="border.subtle" bg="bg.panel" borderRadius="lg" fontSize="13px" fontWeight="medium" cursor="pointer" _hover={{ bg: 'bg.subtle' }} _focusVisible={focusRing} onClick={onCancel}>{t('datepicker.cancel')}</chakra.button>
-            <chakra.button type="button" h="9" px="4" borderRadius="lg" fontSize="13px" fontWeight="medium" bg="accent.solid" color="accent.contrast" cursor="pointer" disabled={!complete} _disabled={{ opacity: 0.45, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => sel && complete && onApply(sel)}>{t('datepicker.apply')}</chakra.button>
+            <chakra.button type="button" h="9" px="4" borderRadius="lg" fontSize="13px" fontWeight="medium" bg="accent.solid" color="accent.contrast" cursor="pointer" disabled={!complete} _disabled={{ opacity: 0.45, cursor: 'not-allowed' }} _focusVisible={focusRing} onClick={() => effective && onApply(effective)}>{t('datepicker.apply')}</chakra.button>
           </Flex>
         </Flex>
       </Grid>
