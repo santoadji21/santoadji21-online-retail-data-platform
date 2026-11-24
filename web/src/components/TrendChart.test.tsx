@@ -1,8 +1,9 @@
-import { cleanup, screen, within } from '@testing-library/react'
+import { act, cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useLangStore } from '../i18n'
 import type { TrendPointData } from '../lib/chart'
-import { renderWithProviders } from '../test/helpers'
+import { renderWithLang, renderWithProviders } from '../test/helpers'
 import { TrendChart } from './TrendChart'
 
 const full: TrendPointData = { period: '2010-12', periodStart: '2010-12-01', periodEnd: '2010-12-31', revenue: '1000.50', orders: 7, units: 2, customers: 5, lastYearRevenue: '900.25', yoyPct: 11.13, isPartial: false }
@@ -110,5 +111,34 @@ describe('TrendChart', () => {
     expect(header.contains(screen.getByRole('heading', { name: 'Revenue per bulan' }))).toBe(true)
     expect(header.contains(screen.getByText('£17,07M'))).toBe(true)
     expect(header.contains(canvas)).toBe(false)
+  })
+
+  it('en: caption, legenda, tabel, dan tombol coba lagi berbahasa Inggris', async () => {
+    renderWithLang(<TrendChart points={[full, partial]} grain="QUARTER" compareLastYear loader={okLoader} />, 'en')
+    expect(screen.getByRole('heading', { name: 'Revenue per quarter' })).toBeInTheDocument()
+    const legend = screen.getByRole('list', { name: 'Chart legend' })
+    for (const l of ['Revenue', 'Partial', 'Average', 'Last year']) expect(within(legend).getByText(l)).toBeInTheDocument()
+    expect(screen.getByText('View data as a table')).toBeInTheDocument()
+    expect(screen.getByRole('table', { name: 'Trend data table', hidden: true })).toBeInTheDocument()
+    expect(screen.getAllByText('not available').length).toBeGreaterThan(0)
+    expect(screen.getAllByText('1,000.50', { exact: false }).length).toBeGreaterThan(0)
+    expect((await screen.findByTestId('canvas')).getAttribute('aria-label')).toBe('Bar chart of Quarterly revenue trend, 2 points, from 2010-12 to 2011-12. Includes a partial period.')
+  })
+
+  it('en: kegagalan memuat grafik', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderWithLang(<TrendChart points={[full]} grain="MONTH" compareLastYear={false} loader={async () => { throw new Error('x') }} />, 'en')
+    expect(await screen.findByRole('alert')).toHaveTextContent('Failed to load the chart')
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
+  })
+
+  it('ganti bahasa saat berjalan merender ulang tanpa remount', async () => {
+    renderWithProviders(<TrendChart points={[full]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
+    const canvas = await screen.findByTestId('canvas')
+    expect(screen.getByRole('heading', { name: 'Revenue per bulan' })).toBeInTheDocument()
+    act(() => useLangStore.getState().setLang('en'))
+    expect(screen.getByRole('heading', { name: 'Revenue per month' })).toBeInTheDocument()
+    expect(screen.getByTestId('canvas')).toBe(canvas)
+    expect(canvas.getAttribute('aria-label')).toContain('Monthly')
   })
 })

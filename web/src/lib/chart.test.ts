@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { useLangStore } from '../i18n'
 import { averageRevenue, buildTrendOption as build, describeTrend, trendTooltip, type TrendPalette, type TrendPointData } from './chart'
 import { readFileSync } from 'node:fs'
 
@@ -148,5 +149,34 @@ describe('tema dan rata-rata', () => {
   it('tidak ada literal warna di berkas chart.ts', () => {
     const src = readFileSync(__dirname + '/chart.ts', 'utf8')
     expect(src).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/)
+  })
+})
+
+describe('bahasa en', () => {
+  const en = (o: { compareLastYear: boolean }) => build(pts, { ...o, palette, lang: 'en' })
+  afterEach(() => useLangStore.getState().setLang('id'))
+
+  it('nama seri, tooltip, dan deskripsi berbahasa Inggris', () => {
+    useLangStore.getState().setLang('en')
+    const series = en({ compareLastYear: true }).series as any[]
+    expect(series.map((s) => s.name)).toEqual(['Revenue', 'Last year'])
+    const tip = trendTooltip(pts[0], true, 'en')
+    expect(tip).toContain('Last year: £900.25')
+    expect(trendTooltip(pts[1], true, 'en')).toContain('Last year: not available')
+    expect(trendTooltip(pts[1], true, 'en')).toContain('Partial period')
+    expect(describeTrend(pts, 'MONTH', 'en')).toBe('Bar chart of Monthly revenue trend, 2 points, from 2010-12 to 2011-12. Includes a partial period.')
+    expect(describeTrend([], 'MONTH', 'en')).toBe('The revenue trend chart is empty')
+  })
+  it('label rata-rata dan sumbu memakai format angka en', () => {
+    useLangStore.getState().setLang('en')
+    const big = [{ ...pts[0], revenue: '683400.00' }]
+    const o = build(big, { compareLastYear: false, palette, lang: 'en' })
+    expect(((o.series as any[])[0].markLine.label.formatter as () => string)()).toBe('Average £683K')
+    const f = (o.yAxis as any).axisLabel.formatter
+    expect(f(1500000)).toBe('1.5M')
+  })
+  it('id tetap default', () => {
+    expect(describeTrend(pts, 'MONTH')).toContain('Bulanan')
+    expect(((buildTrendOption(pts, { compareLastYear: false }).yAxis as any).axisLabel.formatter)(1500000)).toBe('1,5M')
   })
 })

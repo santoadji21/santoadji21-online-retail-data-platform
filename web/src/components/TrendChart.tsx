@@ -3,6 +3,7 @@ import { lazy, Suspense, useMemo, useState, type ComponentType } from 'react'
 import type { EChartsCoreOption } from 'echarts/core'
 import { buildTrendOption, describeTrend, paletteFromColors, TREND_COLOR_TOKENS, type TrendPointData } from '../lib/chart'
 import { formatDecimal, formatPercent } from '../lib/format'
+import { useLocale, useT } from '../i18n'
 import type { Grain } from '../lib/url'
 import { useChartColors } from '../lib/useChartColors'
 import { ErrorBoundary } from './ErrorBoundary'
@@ -25,14 +26,15 @@ interface Props {
   loader?: Loader
 }
 
-const GRAIN_NOUN: Record<Grain, string> = { MONTH: 'bulan', QUARTER: 'kuartal', YEAR: 'tahun' }
 const TOKENS = Object.values(TREND_COLOR_TOKENS)
 
 export function TrendChart({ points, grain, compareLastYear, total, loader = defaultLoader }: Props) {
+  const t = useT()
+  const lang = useLocale()
   const colors = useChartColors(TOKENS)
   const palette = useMemo(() => paletteFromColors(colors), [colors])
-  const option = useMemo(() => buildTrendOption(points, { compareLastYear, palette, grain }), [points, compareLastYear, palette, grain])
-  const label = useMemo(() => describeTrend(points, grain), [points, grain])
+  const option = useMemo(() => buildTrendOption(points, { compareLastYear, palette, grain, lang }), [points, compareLastYear, palette, grain, lang])
+  const label = useMemo(() => describeTrend(points, grain, lang), [points, grain, lang])
   // lazy() menyimpan promise yang gagal; buat ulang tiap percobaan supaya "Coba lagi" memuat ulang chunk.
   const [attempt, setAttempt] = useState(0)
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -43,38 +45,38 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
     <Box>
       <Flex data-testid="trend-header" align="flex-start" justify="space-between" gap="2" wrap="wrap" mb="2">
         <Box>
-          <Heading as="h2" fontSize="sm" fontWeight="normal" color="fg.muted">{`Revenue per ${GRAIN_NOUN[grain]}`}</Heading>
+          <Heading as="h2" fontSize="sm" fontWeight="normal" color="fg.muted">{t('trend.captionPer', { noun: t(`trend.noun.${grain}`) })}</Heading>
           {total && <Text fontSize="2xl" fontWeight="semibold" color="fg.default">{total}</Text>}
         </Box>
-        <Flex as="ul" fontSize="xs" role="list" aria-label="Legenda grafik" gap="3.5" wrap="wrap" listStyleType="none" p="0" m="0">
-          <LegendItem label="Revenue" swatch={{ bgGradient: 'to-b', gradientFrom: 'bar.from', gradientTo: 'bar.to' }} />
+        <Flex as="ul" fontSize="xs" role="list" aria-label={t('trend.legendLabel')} gap="3.5" wrap="wrap" listStyleType="none" p="0" m="0">
+          <LegendItem label={t('trend.revenue')} swatch={{ bgGradient: 'to-b', gradientFrom: 'bar.from', gradientTo: 'bar.to' }} />
           {hasPartial && (
-            <LegendItem label="Parsial" swatch={{ bg: 'partial.fill', borderWidth: '1px', borderStyle: 'dashed', borderColor: 'partial.stroke' }} />
+            <LegendItem label={t('trend.partial')} swatch={{ bg: 'partial.fill', borderWidth: '1px', borderStyle: 'dashed', borderColor: 'partial.stroke' }} />
           )}
           {points.length > 0 && (
-            <LegendItem label="Rata-rata" swatch={{ h: '0', borderTopWidth: '2px', borderStyle: 'dashed', borderColor: 'avgline' }} />
+            <LegendItem label={t('trend.avg')} swatch={{ h: '0', borderTopWidth: '2px', borderStyle: 'dashed', borderColor: 'avgline' }} />
           )}
           {compareLastYear && (
-            <LegendItem label="Tahun lalu" swatch={{ bgGradient: 'to-b', gradientFrom: 'ly.from', gradientTo: 'ly.to' }} />
+            <LegendItem label={t('trend.lastYear')} swatch={{ bgGradient: 'to-b', gradientFrom: 'ly.from', gradientTo: 'ly.to' }} />
           )}
         </Flex>
       </Flex>
-      <ErrorBoundary title="Gagal memuat grafik" onReset={() => setAttempt((a) => a + 1)}>
+      <ErrorBoundary title={t('trend.loadError')} onReset={() => setAttempt((a) => a + 1)}>
         <Suspense fallback={<Skeleton h="360px" />}>
           <Canvas option={option} ariaLabel={label} />
         </Suspense>
       </ErrorBoundary>
       <Box as="details" mt="3">
-        <summary>Lihat data dalam tabel</summary>
-        <Table.Root size="sm" aria-label="Data tren dalam tabel">
+        <summary>{t('trend.tableToggle')}</summary>
+        <Table.Root size="sm" aria-label={t('trend.tableLabel')}>
           <Table.Header>
             <Table.Row>
-              <Table.ColumnHeader>Periode</Table.ColumnHeader>
-              <Table.ColumnHeader>Revenue</Table.ColumnHeader>
-              <Table.ColumnHeader>Order</Table.ColumnHeader>
-              <Table.ColumnHeader>Pelanggan</Table.ColumnHeader>
-              <Table.ColumnHeader>Parsial</Table.ColumnHeader>
-              {compareLastYear && <Table.ColumnHeader>Tahun lalu</Table.ColumnHeader>}
+              <Table.ColumnHeader>{t('trend.colPeriod')}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t('trend.revenue')}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t('trend.colOrders')}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t('trend.colCustomers')}</Table.ColumnHeader>
+              <Table.ColumnHeader>{t('trend.partial')}</Table.ColumnHeader>
+              {compareLastYear && <Table.ColumnHeader>{t('trend.lastYear')}</Table.ColumnHeader>}
               {compareLastYear && <Table.ColumnHeader>YoY</Table.ColumnHeader>}
             </Table.Row>
           </Table.Header>
@@ -85,9 +87,9 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
                 <Table.Cell>{formatDecimal(p.revenue, { prefix: '£' })}</Table.Cell>
                 <Table.Cell>{formatDecimal(String(p.orders), { decimals: 0 })}</Table.Cell>
                 <Table.Cell>{formatDecimal(String(p.customers), { decimals: 0 })}</Table.Cell>
-                <Table.Cell>{p.isPartial ? 'Ya' : 'Tidak'}</Table.Cell>
+                <Table.Cell>{p.isPartial ? t('trend.yes') : t('trend.no')}</Table.Cell>
                 {compareLastYear && (
-                  <Table.Cell>{p.lastYearRevenue === null ? 'tidak tersedia' : formatDecimal(p.lastYearRevenue, { prefix: '£' })}</Table.Cell>
+                  <Table.Cell>{p.lastYearRevenue === null ? t('trend.na') : formatDecimal(p.lastYearRevenue, { prefix: '£' })}</Table.Cell>
                 )}
                 {compareLastYear && <Table.Cell>{formatPercent(p.yoyPct)}</Table.Cell>}
               </Table.Row>
