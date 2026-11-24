@@ -49,7 +49,7 @@ function Card({ n, id, title, value, sub, icon: ic, delta }: { n: 1 | 2 | 3 | 4;
 export function KpiCardsV4({ kpis, championsShare }: { kpis: KpisData; championsShare: { pct: number } | null }) {
   const t = useT()
   return (
-    <SimpleGrid data-testid="kpi-grid" columns={2} gap="4" h="100%" style={{ gridTemplateRows: '1fr 1fr' }}>
+    <SimpleGrid data-testid="kpi-grid" columns={{ base: 1, sm: 2, xl: 4 }} gap="4">
       <Card n={1} title={t('kpi.totalCustomers')} value={formatDecimal(String(kpis.customers), { decimals: 0 })} icon={ICONS.customers} delta={kpis.yoy.customersPct} />
       <Card n={2} title={t('kpi.totalRevenue')} value={formatCompactDecimal(kpis.revenue, { prefix: '£' })} icon={ICONS.revenue} delta={kpis.yoy.revenuePct} />
       <Card n={3} title={t('kpi.avgOrderValue')} value={kpis.avgOrderValue === null ? t('common.notAvailable').toLowerCase() : formatDecimal(kpis.avgOrderValue, { prefix: '£' })} icon={ICONS.aov} delta={kpis.yoy.avgOrderValuePct} />

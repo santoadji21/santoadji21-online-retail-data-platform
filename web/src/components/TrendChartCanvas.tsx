@@ -28,5 +28,5 @@ export default function TrendChartCanvas({ option, ariaLabel }: { option: EChart
     chart.current?.setOption(option, true)
   }, [option])
 
-  return <div ref={ref} style={{ width: '100%', height: 360 }} role="img" aria-label={ariaLabel} />
+  return <div ref={ref} style={{ width: '100%', height: 420 }} role="img" aria-label={ariaLabel} />
 }

@@ -111,13 +111,15 @@ export function Overview() {
         </Text>
       </Box>
       <Stack gap="4" data-testid="overview-content" aria-busy={busy} opacity={stale ? 0.6 : 1} transition="opacity 0.15s">
+        {/* KPI di baris sendiri, lebar penuh, di atas; ruang di bawahnya untuk grafik tren. */}
+        <Box data-testid="kpi-row">
+          <QueryState isLoading={kpis.isPending} error={kpis.error} isEmpty={kpis.data?.kpis.orders === 0} onRetry={retry(kpis)}>
+            {kpis.data && <KpiCardsV4 kpis={kpis.data.kpis} championsShare={championsShare} />}
+          </QueryState>
+        </Box>
+
         <Flex gap="4" wrap="wrap" align="stretch">
-          <Box flex="1 1 400px" minW="0" display="flex" flexDirection="column" css={{ "& > *": { flex: 1 } }}>
-            <QueryState isLoading={kpis.isPending} error={kpis.error} isEmpty={kpis.data?.kpis.orders === 0} onRetry={retry(kpis)}>
-              {kpis.data && <KpiCardsV4 kpis={kpis.data.kpis} championsShare={championsShare} />}
-            </QueryState>
-          </Box>
-          <Card flex="2 1 360px">
+          <Card flex="3 1 520px" minW="0">
             <QueryState isLoading={trend.isPending} error={trend.error} isEmpty={trend.data?.salesTrend.length === 0} onRetry={retry(trend)}>
               {trend.data && (
                 <TrendChart
@@ -133,7 +135,7 @@ export function Overview() {
               {t('overview.partialNote', { from: dataFrom, to: dataTo })}
             </Text>
           </Card>
-          <Card flex="1 1 280px">
+          <Card flex="1 1 300px">
             <CardTitle>{t('overview.rfmCustomers')}</CardTitle>
             <QueryState isLoading={rfm.isPending} error={rfm.error} isEmpty={rfm.data?.rfmSegments.segments.length === 0} onRetry={retry(rfm)}>
               {rfm.data && <RfmDonut rfm={rfm.data.rfmSegments} active={activeSegments} />}

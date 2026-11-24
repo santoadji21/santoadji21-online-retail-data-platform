@@ -85,7 +85,7 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
       </Flex>
       {view === 'chart' ? (
       <ErrorBoundary title={t('trend.loadError')} onReset={() => setAttempt((a) => a + 1)}>
-        <Suspense fallback={<Skeleton h="360px" />}>
+        <Suspense fallback={<Skeleton h="420px" />}>
           <Canvas option={option} ariaLabel={label} />
         </Suspense>
       </ErrorBoundary>

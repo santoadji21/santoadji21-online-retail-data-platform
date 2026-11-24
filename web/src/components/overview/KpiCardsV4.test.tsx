@@ -68,11 +68,11 @@ describe('KpiCardsV4', () => {
       expect(badge.querySelector('svg')?.getAttribute('stroke')).toBe('currentColor')
     }
   })
-  it('blok KPI meregang: grid 2x2 tinggi penuh dengan baris 1fr; kartu label+ikon atas, nilai tengah, delta bawah', () => {
+  it('grid KPI satu baris empat kolom di layar lebar (tanpa tinggi paksa); kartu label+ikon atas, nilai tengah, delta bawah', () => {
     const { container } = renderWithProviders(<KpiCardsV4 kpis={kpis} championsShare={{ pct: 69 }} />)
     const grid = screen.getByTestId('kpi-grid')
-    expect(grid.style.gridTemplateRows).toBe('1fr 1fr')
-    expect(getComputedStyle(grid).height).toBe('100%')
+    expect(grid.style.gridTemplateRows).toBe('')
+    expect(getComputedStyle(grid).height).not.toBe('100%')
     const card = container.querySelector('[data-kpi-card="1"]') as HTMLElement
     const cs = getComputedStyle(card)
     expect(cs.flexDirection).toBe('column')

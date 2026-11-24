@@ -413,10 +413,14 @@ describe('Overview', () => {
     expect(header).toHaveTextContent('total 1 produk')
   })
 
-  it('kolom KPI meregang setinggi baris (flex) agar grid KPI mengisi tinggi kartu tren', async () => {
+  it('KPI berada di baris sendiri di atas kartu tren, bukan di sebelahnya', async () => {
     mockGraphql(ok)
     renderWithProviders(<Overview />)
-    const col = (await screen.findByTestId('kpi-grid')).parentElement as HTMLElement
-    expect(getComputedStyle(col).display).toBe('flex')
+    const grid = await screen.findByTestId('kpi-grid')
+    const row = screen.getByTestId('kpi-row')
+    expect(row).toContainElement(grid)
+    const note = await screen.findByTestId('partial-note')
+    expect(row.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(row).not.toContainElement(note)
   })
 })
