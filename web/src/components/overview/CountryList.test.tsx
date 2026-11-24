@@ -91,4 +91,19 @@ describe('CountryList', () => {
     expect(fr.getAttribute('data-selected')).toBe('false')
     expect(fr.hasAttribute('aria-current')).toBe(false)
   })
+  it.each([['france'], ['FRANCE']])('pilihan %s cocok dengan baris France tanpa peka huruf', (sel) => {
+    const { container } = renderWithProviders(<CountryList rows={[row('France'), row('Germany')]} selected={[sel]} />)
+    const fr = container.querySelector('[data-country="France"]') as HTMLElement
+    const de = container.querySelector('[data-country="Germany"]') as HTMLElement
+    expect(fr.getAttribute('data-selected')).toBe('true')
+    expect(fr.getAttribute('aria-current')).toBe('true')
+    expect(fr.style.opacity).toBe('1')
+    expect(de.getAttribute('data-selected')).toBe('false')
+    expect(de.style.opacity).toBe('0.35')
+  })
+  it('pil netral di baris bg.subtle memakai latar bg.panel agar kontras', () => {
+    const { container } = renderWithProviders(<CountryList rows={[row('France', { yoyPct: null })]} selected={[]} />)
+    const d = container.querySelector('[data-delta="none"]') as HTMLElement
+    expect(d.getAttribute('data-surface')).toBe('subtle')
+  })
 })

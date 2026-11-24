@@ -44,4 +44,16 @@ describe('DeltaPill', () => {
     expect(el).toHaveAttribute('data-delta', 'none')
     expect(el.textContent).toBe('–')
   })
+  it('latar netral kontras dengan permukaan: default panel -> subtle, subtle -> panel', () => {
+    const { container } = renderWithProviders(
+      <>
+        <DeltaPill value={null} />
+        <DeltaPill value={0} surface="subtle" />
+      </>,
+    )
+    const [a, b] = [...container.querySelectorAll('[data-delta]')] as HTMLElement[]
+    expect(a.getAttribute('data-surface')).toBe('panel')
+    expect(b.getAttribute('data-surface')).toBe('subtle')
+    expect(getComputedStyle(a).backgroundColor).not.toBe(getComputedStyle(b).backgroundColor)
+  })
 })

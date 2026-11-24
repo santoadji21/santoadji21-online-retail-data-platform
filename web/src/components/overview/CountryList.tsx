@@ -16,10 +16,11 @@ export function CountryList({ rows, selected }: { rows: readonly CountryRow[]; s
     )
   }
   const hasSel = selected.length > 0
+  const selKeys = new Set(selected.map((c) => c.toLowerCase()))
   return (
     <Flex direction="column" gap="2">
       {rows.slice(0, MAX_ROWS).map((r) => {
-        const isSel = hasSel && selected.includes(r.country)
+        const isSel = hasSel && selKeys.has(r.country.toLowerCase())
         const dim = hasSel && !isSel
         return (
           <Flex
@@ -57,7 +58,7 @@ export function CountryList({ rows, selected }: { rows: readonly CountryRow[]; s
               <Text fontSize="xs" color="fg.muted">Revenue</Text>
               <Text fontWeight="bold" fontSize="sm" color="accent.fg">{formatCompactDecimal(r.revenue, { prefix: '£' })}</Text>
             </Flex>
-            <DeltaPill value={r.yoyPct} unavailableLabel="tidak ada pembanding" />
+            <DeltaPill value={r.yoyPct} unavailableLabel="tidak ada pembanding" surface="subtle" />
           </Flex>
         )
       })}

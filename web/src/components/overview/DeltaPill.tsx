@@ -12,30 +12,34 @@ function look(value: number | null, unavailableLabel: string): Look {
   return { kind: up ? 'up' : 'down', text: `${num}%`, label: `${up ? 'naik' : 'turun'} ${num}% dibanding tahun lalu` }
 }
 
-const STYLE = {
-  up: { bg: 'delta.up.bg', fg: 'delta.up.fg' },
-  down: { bg: 'delta.down.bg', fg: 'delta.down.fg' },
-  flat: { bg: 'bg.subtle', fg: 'fg.muted' },
-  none: { bg: 'bg.subtle', fg: 'fg.muted' },
-} as const
+type Surface = 'panel' | 'subtle'
+
+/** Latar netral berlawanan dengan permukaan tempat pil berada, supaya tetap kontras. */
+function style(kind: Look['kind'], surface: Surface) {
+  if (kind === 'up') return { bg: 'delta.up.bg', fg: 'delta.up.fg' }
+  if (kind === 'down') return { bg: 'delta.down.bg', fg: 'delta.down.fg' }
+  return { bg: surface === 'panel' ? 'bg.subtle' : 'bg.panel', fg: 'fg.muted' }
+}
 
 /** Pil perubahan YoY: satu implementasi untuk kartu KPI dan daftar negara. */
-export function DeltaPill({ value, unavailableLabel = 'tidak tersedia dibanding tahun lalu' }: { value: number | null; unavailableLabel?: string }) {
+export function DeltaPill({ value, unavailableLabel = 'tidak tersedia dibanding tahun lalu', surface = 'panel' }: { value: number | null; unavailableLabel?: string; surface?: Surface }) {
   const l = look(value, unavailableLabel)
+  const st = style(l.kind, surface)
   return (
     <Box
       as="span"
       role="img"
       aria-label={l.label}
       data-delta={l.kind}
+      data-surface={surface}
       px="2"
       py="0.5"
       borderRadius="pill"
       fontSize="xs"
       fontWeight="semibold"
       whiteSpace="nowrap"
-      bg={STYLE[l.kind].bg}
-      color={STYLE[l.kind].fg}
+      bg={st.bg}
+      color={st.fg}
     >
       {l.kind === 'up' || l.kind === 'down' ? (
         <>
