@@ -431,19 +431,22 @@ func TestCacheRfmSegmentsCopiesAndSharesOneKey(t *testing.T) {
 // Kpis dari cache harus salinan dalam: mengubah pointer Yoy hasil baca tidak boleh mengubah isi cache.
 func TestCloneKpisYoyIsDeep(t *testing.T) {
 	r := newRig()
-	pct := 12.5
 	load := func() (*model.Kpis, error) {
 		r.calls.Add(1)
-		v := pct
-		return &model.Kpis{Revenue: "1.00", Yoy: &model.KpiYoy{RevenuePct: &v}}, nil
+		v := func() *float64 { x := 12.5; return &x }
+		return &model.Kpis{Revenue: "1.00", Yoy: &model.KpiYoy{RevenuePct: v(), OrdersPct: v(), CustomersPct: v(), AvgOrderValuePct: v()}}, nil
 	}
 	ctx := context.Background()
 	a, err := r.cache.Kpis(ctx, nil, load)
 	if err != nil {
 		t.Fatal(err)
 	}
-	*a.Yoy.RevenuePct = 999
-	a.Yoy.OrdersPct = &pct
+	ptrs := func(y *model.KpiYoy) []**float64 {
+		return []**float64{&y.RevenuePct, &y.OrdersPct, &y.CustomersPct, &y.AvgOrderValuePct}
+	}
+	for _, p := range ptrs(a.Yoy) {
+		**p = 999 // ubah nilai yang ditunjuk
+	}
 	b, err := r.cache.Kpis(ctx, nil, load)
 	if err != nil {
 		t.Fatal(err)
@@ -451,10 +454,12 @@ func TestCloneKpisYoyIsDeep(t *testing.T) {
 	if r.calls.Load() != 1 {
 		t.Fatalf("bacaan kedua harus dari cache, load dipanggil %d kali", r.calls.Load())
 	}
-	if b.Yoy == a.Yoy || b.Yoy.RevenuePct == a.Yoy.RevenuePct {
-		t.Fatal("Yoy dibagi antar pembaca (salinan dangkal)")
+	if b.Yoy == a.Yoy {
+		t.Fatal("Yoy dibagi antar pembaca")
 	}
-	if *b.Yoy.RevenuePct != 12.5 || b.Yoy.OrdersPct != nil {
-		t.Fatalf("cache ikut berubah: %+v", b.Yoy)
+	for i, p := range ptrs(b.Yoy) {
+		if *p == *ptrs(a.Yoy)[i] || **p != 12.5 {
+			t.Fatalf("yoy[%d] dibagi atau cache ikut berubah: %v", i, **p)
+		}
 	}
 }

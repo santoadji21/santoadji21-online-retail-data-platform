@@ -18,14 +18,16 @@ const (
 // serviceCodePatterns adalah satu-satunya daftar kode non-barang (ongkir, biaya, voucher, penyesuaian)
 // yang dikecualikan dari topProducts bila excludeServiceCodes = true (spec keputusan 4).
 // Pencocokan memakai UPPER(TRIM(stock_code)) di SQL (tidak bergantung pada normalisasi hulu);
-// stock_code NULL diperlakukan sebagai ” sehingga barisnya tetap tampil (bukan hilang diam-diam
+// stock_code NULL diperlakukan sebagai string kosong sehingga barisnya tetap tampil (bukan hilang diam-diam
 // karena NOT(NULL)).
 //
 // PERHATIAN: daftar ini BUKAN salinan NON_PRODUCT_CODES di pipeline Python
 // (pipeline/src/retail_pipeline/clean.py). Daftar Python adalah aturan REJECT pada tahap clean dan
 // juga membuang PADS/TEST001/TEST002; daftar Go ini adalah filter TAMPILAN dan menambah awalan
-// GIFT_*, DCGS*, dan ADJUST*. Marts nyata saat ini tidak berisi kode layanan sama sekali (pipeline
-// sudah menolaknya), jadi filter ini hanya jaring pengaman. Kedua daftar bertujuan berbeda dan
+// GIFT_*, DCGS*, dan ADJUST*. Pada snapshot data 2011-12-09 tidak ada produk di marts.dim_product yang cocok dengan daftar
+// ini (diperiksa dengan query; lihat TestServiceCodesAbsentFromRealMarts). GIFT_*/DCGS* tidak ada di
+// clean.py, tetapi barisnya tidak sampai ke marts. Filter Go ini adalah jaring pengaman defensif yang
+// bisa mulai berpengaruh bila data berubah. Kedua daftar bertujuan berbeda dan
 // TIDAK boleh "direkonsiliasi" secara mekanis (menyamakan keduanya mengubah salah satu perilaku).
 var serviceCodePatterns = struct {
 	Exact    []string // kode persis

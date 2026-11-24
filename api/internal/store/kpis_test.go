@@ -493,7 +493,7 @@ ORDER BY c.country LIMIT 1`).Scan(&country)
 		t.Fatalf("%s: jendela sekarang harus kosong: %+v", country, k)
 	}
 	y := k.Yoy
-	if y == nil || y.RevenuePct == nil || *y.RevenuePct != -100 || y.OrdersPct == nil || *y.OrdersPct != -100 || y.AvgOrderValuePct != nil {
+	if y == nil || y.RevenuePct == nil || *y.RevenuePct != -100 || y.CustomersPct == nil || *y.CustomersPct != -100 || y.OrdersPct == nil || *y.OrdersPct != -100 || y.AvgOrderValuePct != nil {
 		t.Fatalf("%s: want revenuePct=-100 dan aov nil: %+v", country, y)
 	}
 }

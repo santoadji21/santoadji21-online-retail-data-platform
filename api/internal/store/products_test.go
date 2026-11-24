@@ -325,3 +325,20 @@ VALUES ('bi-test-sk-null',$1::date,'bi-test-pk-null','bi-test-cust',$2,1,50::num
 		}
 	}
 }
+
+// Jaga data nyata (read-only, terikat snapshot 2011-12-09): tidak ada produk di marts.dim_product yang
+// cocok dengan daftar kode layanan Go. Tidak pernah skip diam-diam: pool tes sudah melewati testdb.
+func TestServiceCodesAbsentFromRealMarts(t *testing.T) {
+	_, pool := setup(t)
+	var exact, prefixes = []string{"POST", "DOT", "M", "D", "C2", "S", "B", "AMAZONFEE", "BANK CHARGES", "CRUK"}, []string{"ADJUST", "GIFT_", "DCGS"}
+	var n int
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM marts.dim_product p
+WHERE COALESCE(UPPER(TRIM(p.stock_code)), '') = ANY($1::text[])
+   OR EXISTS (SELECT 1 FROM unnest($2::text[]) x WHERE starts_with(COALESCE(UPPER(TRIM(p.stock_code)), ''), x))`,
+		exact, prefixes).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 0 {
+		t.Fatalf("snapshot data berubah: tinjau ulang daftar kode layanan (%d produk cocok)", n)
+	}
+}

@@ -487,15 +487,17 @@ func TestTrendQuarterPartialEdges(t *testing.T) {
 	}
 	pts := trend(t, s, nil, model.TimeGrainQuarter, false)
 	first, last := pts[0], pts[len(pts)-1]
-	if first.Period != quarterLabel(from) || !first.IsPartial {
-		t.Errorf("awal %s partial=%v, want %s partial", first.Period, first.IsPartial, quarterLabel(from))
+	if first.Period != quarterLabel(from) {
+		t.Errorf("awal %s, want %s", first.Period, quarterLabel(from))
 	}
-	if last.Period != quarterLabel(to) || !last.IsPartial {
-		t.Errorf("akhir %s partial=%v, want %s partial", last.Period, last.IsPartial, quarterLabel(to))
+	if last.Period != quarterLabel(to) {
+		t.Errorf("akhir %s, want %s", last.Period, quarterLabel(to))
 	}
-	for _, p := range pts[1 : len(pts)-1] {
-		if p.IsPartial {
-			t.Errorf("%s: kuartal tengah tidak boleh parsial", p.Period)
+	// Parsial = data tidak menutup seluruh kuartal (dihitung dari rentang data, bukan ditetapkan).
+	for _, p := range pts {
+		if want := from.After(p.PeriodStart) || to.Before(p.PeriodEnd); p.IsPartial != want {
+			t.Errorf("%s: isPartial=%v, want %v (data %s..%s, kuartal %s..%s)", p.Period, p.IsPartial, want,
+				ymd(from), ymd(to), ymd(p.PeriodStart), ymd(p.PeriodEnd))
 		}
 	}
 }
@@ -543,5 +545,31 @@ func TestTrendQuarterLastYear(t *testing.T) {
 		if p := by[k]; p == nil || p.LastYearRevenue != nil {
 			t.Errorf("%s: LY harus null", k)
 		}
+	}
+}
+
+// Kasus pembeda: LY kuartal itu BERADA di dalam data, jadi LY null hanya bisa berasal dari aturan
+// parsial. Kontrol tanpa pemotongan pada kuartal yang sama punya LY.
+func TestTrendQuarterCutHasNullLyEvenWhenLyInData(t *testing.T) {
+	s, pool := setup(t)
+	find := func(f *model.SalesFilter) *model.TrendPoint {
+		for _, p := range trend(t, s, f, model.TimeGrainQuarter, true) {
+			if p.Period == "2011-Q1" {
+				return p
+			}
+		}
+		t.Fatal("2011-Q1 tidak ada")
+		return nil
+	}
+	if ly := factSum(t, pool, *d("2010-01-02"), *d("2010-04-01")); ly == "0.00" {
+		t.Fatalf("premis: LY 2011-Q1 harus berisi data, dapat %s", ly)
+	}
+	ctrl := find(&model.SalesFilter{From: d("2011-01-01")})
+	if ctrl.IsPartial || ctrl.LastYearRevenue == nil {
+		t.Fatalf("kontrol 2011-Q1 penuh harus punya LY: partial=%v ly=%s", ctrl.IsPartial, deref(ctrl.LastYearRevenue))
+	}
+	cut := find(&model.SalesFilter{From: d("2011-02-15")})
+	if !cut.IsPartial || cut.LastYearRevenue != nil || cut.YoyPct != nil {
+		t.Fatalf("2011-Q1 terpotong: partial=%v ly=%s yoy=%v", cut.IsPartial, deref(cut.LastYearRevenue), cut.YoyPct)
 	}
 }
