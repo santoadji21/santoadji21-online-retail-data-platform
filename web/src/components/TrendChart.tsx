@@ -52,7 +52,7 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
         <Flex as="ul" fontSize="xs" role="list" aria-label={t('trend.legendLabel')} gap="3.5" wrap="wrap" listStyleType="none" p="0" m="0">
           <LegendItem label={t('trend.revenue')} swatch={{ bgGradient: 'to-b', gradientFrom: 'bar.from', gradientTo: 'bar.to' }} />
           {hasPartial && (
-            <LegendItem label={t('trend.partial')} swatch={{ bg: 'partial.fill', borderWidth: '1px', borderStyle: 'dashed', borderColor: 'partial.stroke' }} />
+            <LegendItem label={t('trend.partial')} swatch={{ bg: 'partial.fill' }} />
           )}
           {points.length > 0 && (
             <LegendItem label={t('trend.avg')} swatch={{ h: '0', borderTopWidth: '2px', borderStyle: 'dashed', borderColor: 'avgline' }} />

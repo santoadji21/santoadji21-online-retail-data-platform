@@ -45,8 +45,8 @@ export const semanticColors = {
     down: { fg: v('#b91c1c', '#f87171'), bg: v('#fee2e2', '#3a1618') },
   },
   partial: {
-    fill: v('#dbe7ff', '#22335f'),
-    stroke: v('#1f5fe0', '#5b8cff'),
+    // Periode parsial: isian solid berwarna sendiri (tanpa garis putus-putus), terpisah dari biru revenue dan kuning tahun lalu.
+    fill: v('#a78bfa', '#8b7cf0'),
   },
   avgline: v('#e53e3e', '#fc8181'),
   avglineText: v('#c53030', '#fc8181'),

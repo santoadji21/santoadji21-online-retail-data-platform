@@ -14,7 +14,7 @@ const PATHS = [
   'bg.canvas', 'bg.panel', 'bg.subtle', 'fg.default', 'fg.muted', 'border.subtle',
   'accent.solid', 'accent.subtle', 'accent.fg', 'accent.contrast',
   'delta.up.fg', 'delta.up.bg', 'delta.down.fg', 'delta.down.bg',
-  'partial.fill', 'partial.stroke', 'avgline', 'avglineText', 'heat.low', 'heat.high', 'map.land',
+  'partial.fill', 'avgline', 'avglineText', 'heat.low', 'heat.high', 'map.land',
   'rfm.champions', 'rfm.loyal', 'rfm.new', 'rfm.attention', 'rfm.atRisk', 'rfm.lost',
   ...['champions', 'loyal', 'new', 'attention', 'atRisk', 'lost'].map((n) => `rfmOn.${n}`),
   'ly.from', 'ly.to', 'bar.from', 'bar.to', 'bar.track',

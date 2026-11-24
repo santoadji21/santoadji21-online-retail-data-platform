@@ -5,7 +5,7 @@ import { buildTrendOption, type TrendPalette, type TrendPointData } from './char
 import { componentsUsedBy, ECHARTS_USED } from './echartsRegistry'
 
 const palette: TrendPalette = {
-  barFrom: 'red', barTo: 'blue', lyFrom: 'red', lyTo: 'blue', partialFill: 'gray', partialStroke: 'gray',
+  barFrom: 'red', barTo: 'blue', lyFrom: 'red', lyTo: 'blue', partialFill: 'x',
   avgline: 'rgb(1, 2, 3)', avglineText: 'rgb(4, 5, 6)', labelBg: 'rgb(7, 8, 9)', fgMuted: 'gray', gridLine: 'gray',
 }
 const pts = ['2011-01', '2011-02', '2011-03'].map((period, i) => ({ period, revenue: String(1000 * (i + 1)), lastYearRevenue: null, yoyPct: null, isPartial: false })) as unknown as TrendPointData[]

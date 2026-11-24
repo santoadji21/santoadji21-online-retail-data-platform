@@ -13,7 +13,6 @@ export interface TrendPalette {
   lyFrom: string
   lyTo: string
   partialFill: string
-  partialStroke: string
   avgline: string
   /** Teks label rata-rata (kontras AA) dan latar solidnya (bg.panel), agar label tak menimpa batang. */
   avglineText: string
@@ -37,7 +36,6 @@ export const TREND_COLOR_TOKENS = {
   lyFrom: 'ly.from',
   lyTo: 'ly.to',
   partialFill: 'partial.fill',
-  partialStroke: 'partial.stroke',
   avgline: 'avgline',
   avglineText: 'avglineText',
   labelBg: 'bg.panel',
@@ -134,9 +132,6 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
               value: Number(p.revenue),
               itemStyle: {
                 color: c.partialFill,
-                borderColor: c.partialStroke,
-                borderType: 'dashed',
-                borderWidth: 1.5,
                 borderRadius: [9, 9, 0, 0],
               },
             }

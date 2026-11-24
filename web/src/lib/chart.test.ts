@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 
 const palette: TrendPalette = {
   barFrom: 'c-bar-from', barTo: 'c-bar-to', lyFrom: 'c-ly-from', lyTo: 'c-ly-to',
-  partialFill: 'c-pfill', partialStroke: 'c-pstroke', avgline: 'c-avg', avglineText: 'c-avgtext', labelBg: 'c-labelbg', fgMuted: 'c-muted', gridLine: 'c-grid',
+  partialFill: 'c-pfill', avgline: 'c-avg', avglineText: 'c-avgtext', labelBg: 'c-labelbg', fgMuted: 'c-muted', gridLine: 'c-grid',
 }
 const buildTrendOption = (points: readonly TrendPointData[], o: { compareLastYear: boolean; grain?: 'MONTH' | 'QUARTER' | 'YEAR' }) => build(points, { ...o, palette, lang: 'id' })
 
@@ -19,9 +19,9 @@ describe('buildTrendOption', () => {
     const o = buildTrendOption(pts, { compareLastYear: false })
     const data = (o.series as any[])[0].data
     expect(data[0].itemStyle).toBeUndefined()
-    expect(data[1].itemStyle.borderType).toBe('dashed')
     expect(data[1].itemStyle.color).toBe('c-pfill')
-    expect(data[1].itemStyle.borderColor).toBe('c-pstroke')
+    expect(data[1].itemStyle.borderType).toBeUndefined()
+    expect(data[1].itemStyle.borderColor).toBeUndefined()
   })
 
   it('tanpa bandingkan tahun lalu: hanya satu seri', () => {
