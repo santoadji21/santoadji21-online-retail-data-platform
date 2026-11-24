@@ -4,7 +4,10 @@ import (
 	"context"
 	"math"
 	"slices"
+	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 
 	"capstone/bi-api/internal/store"
 	"capstone/bi-api/internal/testdb"
@@ -91,6 +94,13 @@ func TestRfmSegmentsAllSixSortedAndMatchSQL(t *testing.T) {
 			t.Logf("segmen %s kosong pada data asli (tetap dikembalikan dengan 0)", g.Segment)
 		}
 	}
+	// Jangkar regresi: snapshot dataset 2011-12-09 (hasil dbt run saat ini). Akan berubah bila
+	// data/aturan segmentasi berubah dengan sengaja; perbarui angkanya bersama perubahan itu.
+	for _, g := range got.Segments {
+		if g.Segment == "Champions" && g.Customers != 1463 {
+			t.Fatalf("Champions = %d, jangkar snapshot 2011-12-09 = 1463", g.Customers)
+		}
+	}
 }
 
 func TestRfmSharesSumTo100(t *testing.T) {
@@ -163,5 +173,50 @@ func TestRfmEmptyTableIsSafe(t *testing.T) {
 		if g.RevenueSharePct != 0 || math.IsNaN(g.RevenueSharePct) {
 			t.Fatalf("share %v", g.RevenueSharePct)
 		}
+	}
+}
+
+func rfmTx(t *testing.T) pgx.Tx {
+	t.Helper()
+	admin := testdb.AdminPool(t)
+	ctx := context.Background()
+	tx, err := admin.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	return tx
+}
+
+// fact_sales kosong -> asOf NULL: error jelas, bukan kegagalan scan.
+func TestRfmEmptyFactSalesIsClearError(t *testing.T) {
+	tx := rfmTx(t)
+	ctx := context.Background()
+	if _, err := tx.Exec(ctx, `DELETE FROM marts.fact_sales`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.RfmSegmentsOn(ctx, tx)
+	if err == nil || got != nil {
+		t.Fatalf("want error, got %+v %v", got, err)
+	}
+	if !strings.Contains(err.Error(), "fact_sales kosong") {
+		t.Fatalf("pesan error tidak jelas: %v", err)
+	}
+}
+
+// Drift segmen: baris customer_rfm dengan nama segmen baru tidak boleh dibuang diam-diam.
+func TestRfmSegmentDriftIsError(t *testing.T) {
+	tx := rfmTx(t)
+	ctx := context.Background()
+	if _, err := tx.Exec(ctx, `INSERT INTO marts.customer_rfm (customer_key, customer_id, last_order, orders, revenue, recency_days, r_score, f_score, m_score, segment)
+VALUES ('bi-test-rfm-drift', -1, '2011-12-09', 1, 1.00, 0, 3, 3, 3, 'Brand New Segment')`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.RfmSegmentsOn(ctx, tx)
+	if err == nil || got != nil {
+		t.Fatalf("drift segmen harus error, got %+v %v", got, err)
+	}
+	if !strings.Contains(err.Error(), "segment drift") || strings.Contains(err.Error(), "Brand New Segment") {
+		t.Fatalf("pesan harus menyebut drift tanpa memuat nama/data baris: %v", err)
 	}
 }

@@ -18,7 +18,7 @@ const (
 // serviceCodePatterns adalah satu-satunya daftar kode non-barang (ongkir, biaya, voucher, penyesuaian)
 // yang dikecualikan dari topProducts bila excludeServiceCodes = true (spec keputusan 4).
 // Pencocokan memakai UPPER(TRIM(stock_code)) di SQL (tidak bergantung pada normalisasi hulu);
-// stock_code NULL diperlakukan sebagai '' sehingga barisnya tetap tampil (bukan hilang diam-diam
+// stock_code NULL diperlakukan sebagai ” sehingga barisnya tetap tampil (bukan hilang diam-diam
 // karena NOT(NULL)).
 //
 // PERHATIAN: daftar ini BUKAN salinan NON_PRODUCT_CODES di pipeline Python
