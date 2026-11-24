@@ -60,6 +60,15 @@ type PipelineRun struct {
 	Rejected   *int    `json:"rejected,omitempty"`
 }
 
+type ProductStat struct {
+	StockCode   string `json:"stockCode"`
+	Description string `json:"description"`
+	Units       int    `json:"units"`
+	Revenue     string `json:"revenue"`
+	// Revenue produk / total revenue seluruh jendela (semua produk, termasuk kode layanan) x 100.
+	SharePct float64 `json:"sharePct"`
+}
+
 type Query struct {
 }
 

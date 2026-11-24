@@ -65,6 +65,15 @@ type CountryStat {
   yoyPct: Float
 }
 
+type ProductStat {
+  stockCode: String!
+  description: String!
+  units: Int!
+  revenue: Decimal!
+  "Revenue produk / total revenue seluruh jendela (semua produk, termasuk kode layanan) x 100."
+  sharePct: Float!
+}
+
 type PipelineRun {
   runId: ID!
   task: String!
@@ -89,6 +98,8 @@ type Query {
   salesTrend(filter: SalesFilter, grain: TimeGrain!, compareLastYear: Boolean = false): [TrendPoint!]!
   "Semua negara di rentang, urut revenue turun. filter.countries diabaikan."
   countrySummary(filter: SalesFilter): [CountryStat!]!
+  "Produk teratas menurut revenue pada jendela filter penuh (termasuk negara). first 1..50; kode layanan (POST, DOT, ...) dikecualikan secara default."
+  topProducts(filter: SalesFilter, first: Int = 8, excludeServiceCodes: Boolean = true): [ProductStat!]!
   pipelineRuns(last: Int = 10): [PipelineRun!]!
   dataQuality(runId: ID): [DqResult!]!
 }

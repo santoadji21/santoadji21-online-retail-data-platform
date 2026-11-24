@@ -41,6 +41,27 @@ func (r *queryResolver) CountrySummary(ctx context.Context, filter *model.SalesF
 	return r.Cache.CountrySummary(ctx, filter, func() ([]*model.CountryStat, error) { return st.CountrySummary(ctx, filter) })
 }
 
+// TopProducts is the resolver for the topProducts field.
+func (r *queryResolver) TopProducts(ctx context.Context, filter *model.SalesFilter, first *int, excludeServiceCodes *bool) ([]*model.ProductStat, error) {
+	n, excl := 8, true
+	if first != nil {
+		n = *first
+	}
+	if excludeServiceCodes != nil {
+		excl = *excludeServiceCodes
+	}
+	if err := store.ValidateFirst(n); err != nil {
+		return nil, err
+	}
+	if err := store.ValidateFilter(filter); err != nil {
+		return nil, err
+	}
+	st := &store.Store{Pool: r.Pool}
+	return r.Cache.TopProducts(ctx, filter, n, excl, func() ([]*model.ProductStat, error) {
+		return st.TopProducts(ctx, filter, n, excl)
+	})
+}
+
 // PipelineRuns is the resolver for the pipelineRuns field.
 func (r *queryResolver) PipelineRuns(ctx context.Context, last *int) ([]*model.PipelineRun, error) {
 	return (&store.Store{Pool: r.Pool}).PipelineRuns(ctx, last)

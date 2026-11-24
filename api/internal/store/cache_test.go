@@ -388,3 +388,26 @@ func TestCacheCountrySummaryCopiesAndIgnoresCountries(t *testing.T) {
 		t.Fatalf("calls=%d %+v", calls, second[0])
 	}
 }
+
+func TestCacheTopProductsKeyAndCopies(t *testing.T) {
+	r := newRig()
+	calls := 0
+	load := func() ([]*model.ProductStat, error) {
+		calls++
+		return []*model.ProductStat{{StockCode: "A", Units: 1}}, nil
+	}
+	ctx := context.Background()
+	first, _ := r.cache.TopProducts(ctx, nil, 8, true, load)
+	first[0].StockCode = "x"
+	second, _ := r.cache.TopProducts(ctx, nil, 8, true, load)
+	if calls != 1 || second[0].StockCode != "A" {
+		t.Fatalf("calls=%d %+v", calls, second[0])
+	}
+	// first, excludeServiceCodes, dan negara membedakan kunci
+	r.cache.TopProducts(ctx, nil, 9, true, load)
+	r.cache.TopProducts(ctx, nil, 8, false, load)
+	r.cache.TopProducts(ctx, &model.SalesFilter{Countries: []string{"Germany"}}, 8, true, load)
+	if calls != 4 {
+		t.Fatalf("calls=%d want 4", calls)
+	}
+}

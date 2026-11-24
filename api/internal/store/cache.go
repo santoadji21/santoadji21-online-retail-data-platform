@@ -328,3 +328,25 @@ func (c *Cache) CountrySummary(ctx context.Context, f *model.SalesFilter, load f
 	}
 	return cacheGet(c, ctx, "country|"+filterKey(&nf), load, cloneCountries)
 }
+
+func cloneProducts(ps []*model.ProductStat) []*model.ProductStat {
+	if ps == nil {
+		return nil
+	}
+	out := make([]*model.ProductStat, len(ps))
+	for i, p := range ps {
+		if p == nil {
+			continue
+		}
+		cp := *p
+		out[i] = &cp
+	}
+	return out
+}
+
+// TopProducts mengembalikan produk teratas dari cache bila ada, selain itu memanggil load.
+// Kunci memuat filter penuh (termasuk negara), first, dan excludeServiceCodes.
+func (c *Cache) TopProducts(ctx context.Context, f *model.SalesFilter, first int, excludeServiceCodes bool,
+	load func() ([]*model.ProductStat, error)) ([]*model.ProductStat, error) {
+	return cacheGet(c, ctx, fmt.Sprintf("products|%s|first=%d|excl=%t", filterKey(f), first, excludeServiceCodes), load, cloneProducts)
+}
