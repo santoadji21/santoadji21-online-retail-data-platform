@@ -1,7 +1,7 @@
 import type { EChartsCoreOption } from 'echarts/core'
 import type { SalesTrendQuery } from '../gql/generated'
 import { formatCompactDecimal, formatDecimal, formatPercent } from './format'
-import { t, DEFAULT_LANG, type Lang } from '../i18n'
+import { t, tn, type Lang } from '../i18n'
 import type { Grain } from './url'
 
 export type TrendPointData = SalesTrendQuery['salesTrend'][number]
@@ -23,8 +23,8 @@ export interface TrendOptions {
   compareLastYear: boolean
   palette: TrendPalette
   grain?: Grain
-  /** Bahasa teks grafik (builder murni; default `id`). Angka terformat tetap mengikuti bahasa aktif lewat lib/format. */
-  lang?: Lang
+  /** Bahasa teks DAN angka grafik; wajib, builder tidak membaca store. */
+  lang: Lang
 }
 
 /** Token semantik yang dibutuhkan grafik tren, berurutan dengan kunci TrendPalette. */
@@ -113,7 +113,7 @@ const gradient = (from: string, to: string) => ({
  */
 export function buildTrendOption(points: readonly TrendPointData[], opts: TrendOptions): EChartsCoreOption {
   const { palette: c } = opts
-  const lang = opts.lang ?? DEFAULT_LANG
+  const { lang } = opts
   const avg = averageRevenue(points)
   // Lebar batang proporsional terhadap slot kategori (bukan piksel): 1 batang = 56% slot;
   // mode banding: 2 batang + celah 10% => masing-masing ~30% slot. barMaxWidth menahan grafik kuartal/tahun.
@@ -150,7 +150,7 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
                 show: true,
                 position: 'insideEndTop',
                 color: c.avgline,
-                formatter: () => t(lang, 'trend.average', { value: formatCompactDecimal(avg, { prefix: '£' }) }),
+                formatter: () => t(lang, 'trend.average', { value: formatCompactDecimal(avg, { prefix: '£', lang }) }),
               },
             },
           }),
@@ -203,12 +203,12 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
 }
 
 /** Teks tooltip (HTML aman: hanya angka terformat dan label tetap). */
-export function trendTooltip(p: TrendPointData, compareLastYear: boolean, lang: Lang = DEFAULT_LANG): string {
-  const lines = [`<b>${escapeHtml(p.period)}</b>`, `${t(lang, 'trend.revenue')}: ${formatDecimal(p.revenue, { prefix: '£' })}`]
+export function trendTooltip(p: TrendPointData, compareLastYear: boolean, lang: Lang): string {
+  const lines = [`<b>${escapeHtml(p.period)}</b>`, `${t(lang, 'trend.revenue')}: ${formatDecimal(p.revenue, { prefix: '£', lang })}`]
   if (compareLastYear) {
     lines.push(
-      `${t(lang, 'trend.lastYear')}: ${p.lastYearRevenue === null ? t(lang, 'trend.na') : formatDecimal(p.lastYearRevenue, { prefix: '£' })}`,
-      `YoY: ${formatPercent(p.yoyPct)}`,
+      `${t(lang, 'trend.lastYear')}: ${p.lastYearRevenue === null ? t(lang, 'trend.na') : formatDecimal(p.lastYearRevenue, { prefix: '£', lang })}`,
+      `YoY: ${formatPercent(p.yoyPct, { lang })}`,
     )
   }
   if (p.isPartial) lines.push(`<i>${t(lang, 'trend.partialPeriod')}</i>`)
@@ -220,11 +220,10 @@ function escapeHtml(s: string): string {
 }
 
 /** Deskripsi teks untuk pembaca layar; hanya label dan jumlah titik, tanpa angka uang. */
-export function describeTrend(points: readonly TrendPointData[], grain: Grain, lang: Lang = DEFAULT_LANG): string {
+export function describeTrend(points: readonly TrendPointData[], grain: Grain, lang: Lang): string {
   if (points.length === 0) return t(lang, 'trend.describeEmpty')
-  return t(lang, points.some((p) => p.isPartial) ? 'trend.describePartial' : 'trend.describe', {
-    grain: t(lang, `trend.grain.${grain}`),
-    count: points.length,
+  return tn(lang, points.some((p) => p.isPartial) ? 'trend.describePartial' : 'trend.describe', points.length, {
+    grain: t(lang, `trend.grainAdj.${grain}`),
     from: points[0].period,
     to: points[points.length - 1].period,
   })

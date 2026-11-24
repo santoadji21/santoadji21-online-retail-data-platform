@@ -5,6 +5,8 @@ export interface FormatDecimalOptions {
   decimals?: number
   /** Awalan mata uang, mis. "£". Tanda minus diletakkan sebelum awalan. */
   prefix?: string
+  /** Bahasa pemisah angka; default bahasa aktif (store). Builder murni (grafik) mengirimnya eksplisit. */
+  lang?: Lang
 }
 
 /** Pemisah per bahasa: id 1.234,56 dan en 1,234.56. */
@@ -20,7 +22,7 @@ const DECIMAL_RE = /^([+-])?(\d+)(?:\.(\d+))?$/
  * tanpa konversi ke float, sehingga presisi penuh terjaga.
  */
 export function formatDecimal(value: string, opts: FormatDecimalOptions = {}): string {
-  const { decimals = 2, prefix = '' } = opts
+  const { decimals = 2, prefix = '', lang = getLang() } = opts
   const m = DECIMAL_RE.exec(value.trim())
   if (!m) return value
 
@@ -40,7 +42,7 @@ export function formatDecimal(value: string, opts: FormatDecimalOptions = {}): s
     frac = frac.padEnd(decimals, '0')
   }
 
-  const sep = SEPARATORS[getLang()]
+  const sep = SEPARATORS[lang]
   const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, sep.group)
   const isZero = /^0*$/.test(intPart + frac)
   const sign = negative && !isZero ? '-' : ''
@@ -48,26 +50,27 @@ export function formatDecimal(value: string, opts: FormatDecimalOptions = {}): s
 }
 
 /** Persen dari API (mis. 12.3 berarti 12,3%). null menjadi "tidak tersedia". */
-export function formatPercent(v: number | null): string {
-  if (v === null || v === undefined || !Number.isFinite(v)) return t(getLang(), 'common.notAvailable').toLowerCase()
+export function formatPercent(v: number | null, opts: { lang?: Lang } = {}): string {
+  const lang = opts.lang ?? getLang()
+  if (v === null || v === undefined || !Number.isFinite(v)) return t(lang, 'common.notAvailable').toLowerCase()
   const text = v.toFixed(2)
-  return `${(text === '-0.00' ? '0.00' : text).replace('.', SEPARATORS[getLang()].decimal)}%`
+  return `${(text === '-0.00' ? '0.00' : text).replace('.', SEPARATORS[lang].decimal)}%`
 }
 
 /**
  * Format ringkas untuk kartu/judul: >= 1.000.000 "£17,07M" (dua desimal), >= 1.000 "£579K"
  * (dibulatkan half-up), di bawah 1.000 formatDecimal biasa. Aritmetika BigInt pada sen, tanpa float.
  */
-export function formatCompactDecimal(value: string, opts: { prefix?: string } = {}): string {
-  const { prefix = '' } = opts
+export function formatCompactDecimal(value: string, opts: { prefix?: string; lang?: Lang } = {}): string {
+  const { prefix = '', lang = getLang() } = opts
   const m = DECIMAL_RE.exec(value.trim())
   if (!m) return value
   const frac = m[3] ?? ''
   // Sen, dibulatkan half-up pada digit ke-3 desimal.
   const cents = BigInt(m[2] + frac.slice(0, 2).padEnd(2, '0')) + (frac.length > 2 && frac.charCodeAt(2) >= 53 ? 1n : 0n)
-  if (cents < 100_000n) return formatDecimal(value, { prefix }) // < 1.000
+  if (cents < 100_000n) return formatDecimal(value, { prefix, lang }) // < 1.000
   const sign = m[1] === '-' ? '-' : ''
-  const sep = SEPARATORS[getLang()]
+  const sep = SEPARATORS[lang]
   const group = (n: bigint) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, sep.group)
   const roundDiv = (n: bigint, d: bigint) => (n + d / 2n) / d
   const thousands = roundDiv(cents, 100_000n) // sen -> ribuan pound

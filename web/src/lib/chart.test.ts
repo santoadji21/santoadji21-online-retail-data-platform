@@ -7,7 +7,7 @@ const palette: TrendPalette = {
   barFrom: 'c-bar-from', barTo: 'c-bar-to', lyFrom: 'c-ly-from', lyTo: 'c-ly-to',
   partialFill: 'c-pfill', partialStroke: 'c-pstroke', avgline: 'c-avg', fgMuted: 'c-muted', gridLine: 'c-grid',
 }
-const buildTrendOption = (points: readonly TrendPointData[], o: { compareLastYear: boolean; grain?: 'MONTH' | 'QUARTER' | 'YEAR' }) => build(points, { ...o, palette })
+const buildTrendOption = (points: readonly TrendPointData[], o: { compareLastYear: boolean; grain?: 'MONTH' | 'QUARTER' | 'YEAR' }) => build(points, { ...o, palette, lang: 'id' })
 
 const pts: TrendPointData[] = [
   { period: '2010-12', periodStart: '2010-12-01', periodEnd: '2010-12-31', revenue: '1000.50', orders: 1, units: 2, customers: 1, lastYearRevenue: '900.25', yoyPct: 11.13, isPartial: false },
@@ -44,13 +44,13 @@ describe('buildTrendOption', () => {
 
 describe('trendTooltip', () => {
   it('memformat dari string asli dan menandai parsial / LY tidak tersedia', () => {
-    const t = trendTooltip(pts[1], true)
+    const t = trendTooltip(pts[1], true, 'id')
     expect(t).toContain('500,00')
     expect(t).toContain('Periode parsial')
     expect(t).toContain('tidak tersedia')
   })
   it('titik penuh: LY dan YoY dari API', () => {
-    const t = trendTooltip(pts[0], true)
+    const t = trendTooltip(pts[0], true, 'id')
     expect(t).toContain('1.000,50')
     expect(t).toContain('900,25')
     expect(t).toContain('11,13%')
@@ -60,7 +60,7 @@ describe('trendTooltip', () => {
 
 describe('tambahan', () => {
   it('period di-escape pada tooltip', () => {
-    const t = trendTooltip({ ...pts[0], period: '<img src=x onerror=1>' }, false)
+    const t = trendTooltip({ ...pts[0], period: '<img src=x onerror=1>' }, false, 'id')
     expect(t).not.toContain('<img')
     expect(t).toContain('&lt;img')
   })
@@ -72,11 +72,11 @@ describe('tambahan', () => {
     expect(f(0)).toBe('0')
   })
   it('describeTrend', () => {
-    const d = describeTrend(pts, 'MONTH')
+    const d = describeTrend(pts, 'MONTH', 'id')
     expect(d).toContain('Bulanan')
     expect(d).toContain('2 titik')
     expect(d).toContain('periode parsial')
-    expect(describeTrend([pts[0]], 'MONTH')).not.toContain('parsial')
+    expect(describeTrend([pts[0]], 'MONTH', 'id')).not.toContain('parsial')
   })
 })
 
@@ -164,7 +164,7 @@ describe('bahasa en', () => {
     expect(tip).toContain('Last year: £900.25')
     expect(trendTooltip(pts[1], true, 'en')).toContain('Last year: not available')
     expect(trendTooltip(pts[1], true, 'en')).toContain('Partial period')
-    expect(describeTrend(pts, 'MONTH', 'en')).toBe('Bar chart of Monthly revenue trend, 2 points, from 2010-12 to 2011-12. Includes a partial period.')
+    expect(describeTrend(pts, 'MONTH', 'en')).toBe('Bar chart of monthly revenue trend, 2 points, from 2010-12 to 2011-12. Includes a partial period.')
     expect(describeTrend([], 'MONTH', 'en')).toBe('The revenue trend chart is empty')
   })
   it('label rata-rata dan sumbu memakai format angka en', () => {
@@ -175,8 +175,24 @@ describe('bahasa en', () => {
     const f = (o.yAxis as any).axisLabel.formatter
     expect(f(1500000)).toBe('1.5M')
   })
-  it('id tetap default', () => {
-    expect(describeTrend(pts, 'MONTH')).toContain('Bulanan')
+  it('id eksplisit: teks dan angka id walau store en', () => {
+    useLangStore.getState().setLang('en')
+    expect(describeTrend(pts, 'MONTH', 'id')).toContain('Bulanan')
+    expect(trendTooltip(pts[0], true, 'id')).toContain('Revenue: £1.000,50')
     expect(((buildTrendOption(pts, { compareLastYear: false }).yAxis as any).axisLabel.formatter)(1500000)).toBe('1,5M')
+  })
+  it('builder murni: lang en dengan store id memberi teks DAN angka en', () => {
+    useLangStore.getState().setLang('id')
+    expect(trendTooltip(pts[0], true, 'en')).toContain('Revenue: £1,000.50')
+    expect(trendTooltip(pts[0], true, 'en')).toContain('YoY: 11.13%')
+    const big = [{ ...pts[0], revenue: '1700000.00' }]
+    const o = build(big, { compareLastYear: false, palette, lang: 'en' })
+    expect(((o.series as any[])[0].markLine.label.formatter as () => string)()).toBe('Average £1.70M')
+  })
+  it('deskripsi: bentuk jamak en untuk 0/1/2 titik, id tetap', () => {
+    expect(describeTrend([], 'YEAR', 'en')).toBe('The revenue trend chart is empty')
+    expect(describeTrend([pts[0]], 'QUARTER', 'en')).toBe('Bar chart of quarterly revenue trend, 1 point, from 2010-12 to 2010-12.')
+    expect(describeTrend(pts, 'YEAR', 'en')).toContain('yearly revenue trend, 2 points')
+    expect(describeTrend([pts[0]], 'QUARTER', 'id')).toBe('Grafik batang tren revenue Kuartal, 1 titik, dari 2010-12 sampai 2010-12.')
   })
 })

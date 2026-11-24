@@ -1,4 +1,4 @@
-import { act, cleanup, screen, within } from '@testing-library/react'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useLangStore } from '../i18n'
@@ -16,6 +16,27 @@ const okLoader = async () => ({
 afterEach(cleanup)
 
 describe('TrendChart', () => {
+  it('ganti bahasa saat berjalan: opsi grafik (nama seri, tooltip, sumbu) dan deskripsi mengikuti', async () => {
+    const seen: any[] = []
+    const loader = async () => ({
+      default: ({ option, ariaLabel }: { option: any; ariaLabel: string }) => {
+        seen.push(option)
+        return <div data-testid="canvas" role="img" aria-label={ariaLabel} />
+      },
+    })
+    renderWithProviders(<TrendChart points={[full, partial]} grain="QUARTER" compareLastYear loader={loader} />)
+    const canvas = await screen.findByTestId('canvas')
+    expect(canvas.getAttribute('aria-label')).toContain('Grafik batang tren revenue Kuartal, 2 titik')
+    expect(seen.at(-1).series.map((s: any) => s.name)).toEqual(['Revenue', 'Tahun lalu'])
+    expect(seen.at(-1).tooltip.formatter([{ dataIndex: 0 }])).toContain('Revenue: £1.000,50')
+    act(() => useLangStore.getState().setLang('en'))
+    await waitFor(() => expect(screen.getByTestId('canvas').getAttribute('aria-label')).toContain('Bar chart of quarterly revenue trend, 2 points'))
+    expect(seen.at(-1).series.map((s: any) => s.name)).toEqual(['Revenue', 'Last year'])
+    const tip = seen.at(-1).tooltip.formatter([{ dataIndex: 0 }])
+    expect(tip).toContain('Last year: £900.25')
+    expect(tip).toContain('Revenue: £1,000.50')
+  })
+
   it('chunk gagal dimuat: ErrorBoundary menampilkan pesan, Coba lagi memuat ulang', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     let fail = true
@@ -122,7 +143,7 @@ describe('TrendChart', () => {
     expect(screen.getByRole('table', { name: 'Trend data table', hidden: true })).toBeInTheDocument()
     expect(screen.getAllByText('not available').length).toBeGreaterThan(0)
     expect(screen.getAllByText('1,000.50', { exact: false }).length).toBeGreaterThan(0)
-    expect((await screen.findByTestId('canvas')).getAttribute('aria-label')).toBe('Bar chart of Quarterly revenue trend, 2 points, from 2010-12 to 2011-12. Includes a partial period.')
+    expect((await screen.findByTestId('canvas')).getAttribute('aria-label')).toBe('Bar chart of quarterly revenue trend, 2 points, from 2010-12 to 2011-12. Includes a partial period.')
   })
 
   it('en: kegagalan memuat grafik', async () => {
@@ -139,6 +160,6 @@ describe('TrendChart', () => {
     act(() => useLangStore.getState().setLang('en'))
     expect(screen.getByRole('heading', { name: 'Revenue per month' })).toBeInTheDocument()
     expect(screen.getByTestId('canvas')).toBe(canvas)
-    expect(canvas.getAttribute('aria-label')).toContain('Monthly')
+    expect(canvas.getAttribute('aria-label')).toContain('monthly')
   })
 })

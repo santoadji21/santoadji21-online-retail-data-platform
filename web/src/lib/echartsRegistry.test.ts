@@ -13,7 +13,7 @@ const registered = Object.keys(ECHARTS_USED)
 
 describe('registri ECharts', () => {
   it('setiap komponen yang dipakai opsi tren terdaftar (markLine dst.)', () => {
-    const used = componentsUsedBy(buildTrendOption(pts, { compareLastYear: true, palette }))
+    const used = componentsUsedBy(buildTrendOption(pts, { compareLastYear: true, palette, lang: 'id' }))
     expect(used.has('MarkLineComponent')).toBe(true)
     expect(used.has('GridComponent')).toBe(true)
     expect(used.has('LegacyGridContainLabel')).toBe(true) // grid.containLabel butuh fitur ini
@@ -23,7 +23,7 @@ describe('registri ECharts', () => {
   it('render SVG sungguhan menggambar garis rata-rata putus-putus', () => {
     echarts.use([...Object.values(ECHARTS_USED), SVGRenderer])
     const chart = echarts.init(null, null, { renderer: 'svg', ssr: true, width: 600, height: 300 })
-    chart.setOption(buildTrendOption(pts, { compareLastYear: false, palette }))
+    chart.setOption(buildTrendOption(pts, { compareLastYear: false, palette, lang: 'id' }))
     const svg = (chart as unknown as { renderToSVGString: () => string }).renderToSVGString()
     chart.dispose()
     expect(svg).toMatch(/stroke="rgb\(1, 2, 3\)"[^>]*stroke-dasharray/)
