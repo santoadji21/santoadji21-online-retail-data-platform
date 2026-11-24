@@ -27,6 +27,18 @@ describe('RfmSummaryPanel', () => {
     const r = renderWithProviders(<RfmSummaryPanel rfm={RFM} active={new Set(['Loyal Customers', 'At Risk'])} />)
     expect([...r.container.querySelectorAll('[data-badge="terbesar"]')].map((e) => e.closest('[data-card]')?.getAttribute('data-card'))).toEqual(['Loyal Customers'])
   })
+  it('pill Terbesar ada di baris header kartu, berbentuk pill ber-token', () => {
+    const { container } = renderWithProviders(<RfmSummaryPanel rfm={RFM} active={ALL} />)
+    const badge = container.querySelector('[data-badge="terbesar"]') as HTMLElement
+    const card = badge.closest('[data-card]') as HTMLElement
+    expect(badge.parentElement).toBe(card.firstElementChild)
+    expect(badge.parentElement).toHaveTextContent('Champions')
+    const css = getComputedStyle(badge)
+    expect(css.borderRadius).toBe('99px')
+    expect(css.backgroundColor).not.toBe('')
+    expect(css.backgroundColor).not.toBe(getComputedStyle(card).backgroundColor)
+    expect(css.whiteSpace).toBe('nowrap')
+  })
   it('perbandingan revenue memakai BigInt (selisih sen tidak hilang)', () => {
     const rfm = { ...RFM, segments: [
       { ...RFM.segments[0], revenue: '9007199254740993.01' },

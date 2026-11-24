@@ -51,24 +51,22 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
               direction="column"
               gap="1"
               p="3"
-              bg={isOn && r.segment === biggest ? 'accent.subtle' : 'bg.subtle'}
+              bg="bg.subtle"
               borderRadius="md"
               borderWidth="1px"
-              borderColor="border.subtle"
+              borderColor={isOn && r.segment === biggest ? 'accent.solid' : 'border.subtle'}
               style={{ opacity: isOn ? 1 : 0.35 }}
             >
               <Flex align="center" gap="2" fontSize="sm">
                 <Box w="8px" h="8px" borderRadius="full" style={{ background: segmentColor(r.segment) }} />
                 <Text flex="1" truncate>{segmentLabel(t, r.segment)}</Text>
                 {!isOn ? <Text as="span" fontSize="xs">{t('rfm.inactive')}</Text> : null}
-              </Flex>
-              <Text fontSize="lg" fontWeight="bold">{formatCompactDecimal(r.revenue, { prefix: '£' })}</Text>
-              <Flex align="center" gap="2" wrap="wrap" fontSize="xs" color="fg.muted">
-                <Text>{t('rfm.shareOfAll', { pct: pct1(r.revenueSharePct) })}</Text>
                 {isOn && r.segment === biggest ? (
-                  <Box data-badge="terbesar" px="2" borderRadius="full" bg="bg.panel" color="fg.default" fontSize="xs">{t('rfm.biggest')}</Box>
+                  <Box data-badge="terbesar" px="2" py="0.5" borderRadius="pill" bg="accent.subtle" color="accent.fg" fontSize="xs" fontWeight="bold" whiteSpace="nowrap">{t('rfm.biggest')}</Box>
                 ) : null}
               </Flex>
+              <Text fontSize="lg" fontWeight="bold">{formatCompactDecimal(r.revenue, { prefix: '£' })}</Text>
+              <Text fontSize="xs" color="fg.muted">{t('rfm.shareOfAll', { pct: pct1(r.revenueSharePct) })}</Text>
               <Flex justify="space-between" fontSize="xs" color="fg.muted" mt="auto" pt="2" borderTopWidth="1px" borderColor="border.subtle">
                 <Text>{t.n('rfm.perCustomerCount', r.customers, { n: formatDecimal(String(r.customers), { decimals: 0 }) })}</Text>
                 <Text>{t('rfm.perCustomerRev', { v: formatDecimal(r.revenuePerCustomer, { prefix: '£' }) })}</Text>
