@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { useLangStore } from '../i18n'
 import { formatCompactDecimal, formatDecimal, formatPercent } from './format'
 
 describe('formatDecimal', () => {
@@ -96,5 +97,30 @@ describe('formatCompactDecimal', () => {
   })
   it('input tak valid dikembalikan apa adanya', () => {
     expect(formatCompactDecimal('abc')).toBe('abc')
+  })
+})
+
+describe('format bahasa en', () => {
+  beforeEach(() => useLangStore.getState().setLang('en'))
+  afterEach(() => useLangStore.getState().setLang('id'))
+
+  it('formatDecimal: 1,234.56 tanpa kehilangan presisi', () => {
+    expect(formatDecimal('1234.56')).toBe('1,234.56')
+    expect(formatDecimal('17068582.72', { prefix: '£' })).toBe('£17,068,582.72')
+    expect(formatDecimal('9007199254740993.01')).toBe('9,007,199,254,740,993.01')
+    expect(formatDecimal('-1234567.5')).toBe('-1,234,567.50')
+    expect(formatDecimal('1234.5', { decimals: 0 })).toBe('1,235')
+  })
+  it('formatPercent: 68.9%', () => {
+    expect(formatPercent(68.9)).toBe('68.90%')
+    expect(formatPercent(-0.001)).toBe('0.00%')
+    expect(formatPercent(null)).toBe('not available')
+  })
+  it('formatCompactDecimal: £17.07M, £579K', () => {
+    expect(formatCompactDecimal('17068582.72', { prefix: '£' })).toBe('£17.07M')
+    expect(formatCompactDecimal('1234567.89')).toBe('1.23M')
+    expect(formatCompactDecimal('579400.00', { prefix: '£' })).toBe('£579K')
+    expect(formatCompactDecimal('1234.5')).toBe('1K')
+    expect(formatCompactDecimal('999.5')).toBe('999.50')
   })
 })

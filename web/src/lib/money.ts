@@ -1,5 +1,7 @@
-/** Persen gaya Indonesia, satu desimal: 12,3%. */
-export const pct1 = (v: number) => `${v.toFixed(1).replace('.', ',')}%`
+import { getLang } from '../i18n'
+
+/** Persen satu desimal menurut bahasa aktif: id 12,3% dan en 12.3%. */
+export const pct1 = (v: number) => `${v.toFixed(1).replace('.', getLang() === 'id' ? ',' : '.')}%`
 
 /** Revenue string Decimal -> sen (BigInt), tanpa float. */
 export function toCents(v: string): bigint {

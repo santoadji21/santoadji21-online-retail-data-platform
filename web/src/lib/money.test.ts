@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
+import { useLangStore } from '../i18n'
 import { centsToDecimal, pct1, toCents } from './money'
 
 describe('money', () => {
+  afterEach(() => useLangStore.getState().setLang('id'))
+  it('pct1 en: 12.3%', () => {
+    useLangStore.getState().setLang('en')
+    expect(pct1(12.34)).toBe('12.3%')
+  })
   it('pct1: persen gaya Indonesia, satu desimal', () => {
     expect(pct1(12.34)).toBe('12,3%')
     expect(pct1(0)).toBe('0,0%')

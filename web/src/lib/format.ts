@@ -1,8 +1,16 @@
+import { getLang, t, type Lang } from '../i18n'
+
 export interface FormatDecimalOptions {
   /** Jumlah digit desimal (default 2). Pembulatan half-up dilakukan pada string. */
   decimals?: number
   /** Awalan mata uang, mis. "£". Tanda minus diletakkan sebelum awalan. */
   prefix?: string
+}
+
+/** Pemisah per bahasa: id 1.234,56 dan en 1,234.56. */
+const SEPARATORS: Record<Lang, { group: string; decimal: string }> = {
+  id: { group: '.', decimal: ',' },
+  en: { group: ',', decimal: '.' },
 }
 
 const DECIMAL_RE = /^([+-])?(\d+)(?:\.(\d+))?$/
@@ -32,17 +40,18 @@ export function formatDecimal(value: string, opts: FormatDecimalOptions = {}): s
     frac = frac.padEnd(decimals, '0')
   }
 
-  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  const sep = SEPARATORS[getLang()]
+  const grouped = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, sep.group)
   const isZero = /^0*$/.test(intPart + frac)
   const sign = negative && !isZero ? '-' : ''
-  return `${sign}${prefix}${grouped}${decimals > 0 ? ',' + frac : ''}`
+  return `${sign}${prefix}${grouped}${decimals > 0 ? sep.decimal + frac : ''}`
 }
 
 /** Persen dari API (mis. 12.3 berarti 12,3%). null menjadi "tidak tersedia". */
 export function formatPercent(v: number | null): string {
-  if (v === null || v === undefined || !Number.isFinite(v)) return 'tidak tersedia'
+  if (v === null || v === undefined || !Number.isFinite(v)) return t(getLang(), 'common.notAvailable').toLowerCase()
   const text = v.toFixed(2)
-  return `${(text === '-0.00' ? '0.00' : text).replace('.', ',')}%`
+  return `${(text === '-0.00' ? '0.00' : text).replace('.', SEPARATORS[getLang()].decimal)}%`
 }
 
 /**
@@ -58,11 +67,12 @@ export function formatCompactDecimal(value: string, opts: { prefix?: string } = 
   const cents = BigInt(m[2] + frac.slice(0, 2).padEnd(2, '0')) + (frac.length > 2 && frac.charCodeAt(2) >= 53 ? 1n : 0n)
   if (cents < 100_000n) return formatDecimal(value, { prefix }) // < 1.000
   const sign = m[1] === '-' ? '-' : ''
-  const group = (n: bigint) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.')
+  const sep = SEPARATORS[getLang()]
+  const group = (n: bigint) => n.toString().replace(/\B(?=(\d{3})+(?!\d))/g, sep.group)
   const roundDiv = (n: bigint, d: bigint) => (n + d / 2n) / d
   const thousands = roundDiv(cents, 100_000n) // sen -> ribuan pound
   if (thousands < 1000n) return `${sign}${prefix}${thousands}K`
   const hundredths = roundDiv(cents, 1_000_000n) // sen -> 0,01 juta pound
   const frac2 = (hundredths % 100n).toString().padStart(2, '0')
-  return `${sign}${prefix}${group(hundredths / 100n)},${frac2}M`
+  return `${sign}${prefix}${group(hundredths / 100n)}${sep.decimal}${frac2}M`
 }
