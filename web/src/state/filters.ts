@@ -18,19 +18,39 @@ function toFilters(s: FiltersState): FiltersState {
   return { from: s.from, to: s.to, grain: s.grain, countries: s.countries, compareLastYear: s.compareLastYear }
 }
 
-/** Sinkron dua arah store <-> URL. Dipanggil sekali saat modul dimuat di browser. */
-function startUrlSync(): void {
+let stopSync: (() => void) | undefined
+
+/**
+ * Sinkron dua arah store <-> URL. Idempoten: pemanggilan ulang (mis. HMR) melepas
+ * sinkron sebelumnya lebih dulu. Mengembalikan disposer.
+ */
+export function startUrlSync(): () => void {
+  stopSync?.()
+
   // Store -> URL: replaceState (bukan push) supaya riwayat browser tidak penuh.
-  useFiltersStore.subscribe((state) => {
+  // Hanya menulis bila berbeda, sehingga tidak ada loop dengan popstate.
+  const unsubscribe = useFiltersStore.subscribe((state) => {
     const search = serializeFilters(toFilters(state))
     if (search !== window.location.search) {
       window.history.replaceState(window.history.state, '', `${window.location.pathname}${search}${window.location.hash}`)
     }
   })
   // URL -> store: back/forward membaca ulang query string.
-  window.addEventListener('popstate', () => {
+  const onPopState = () => {
     useFiltersStore.setState({ ...DEFAULT_FILTERS, from: undefined, to: undefined, ...parseFilters(window.location.search) })
-  })
+  }
+  window.addEventListener('popstate', onPopState)
+
+  const stop = () => {
+    unsubscribe()
+    window.removeEventListener('popstate', onPopState)
+    if (stopSync === stop) stopSync = undefined
+  }
+  stopSync = stop
+  return stop
 }
 
-if (typeof window !== 'undefined') startUrlSync()
+if (typeof window !== 'undefined') {
+  startUrlSync()
+  import.meta.hot?.dispose(() => stopSync?.())
+}

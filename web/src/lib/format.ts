@@ -40,6 +40,7 @@ export function formatDecimal(value: string, opts: FormatDecimalOptions = {}): s
 
 /** Persen dari API (mis. 12.3 berarti 12,3%). null menjadi "tidak tersedia". */
 export function formatPercent(v: number | null): string {
-  if (v === null) return 'tidak tersedia'
-  return `${v.toFixed(2).replace('.', ',')}%`
+  if (v === null || v === undefined || !Number.isFinite(v)) return 'tidak tersedia'
+  const text = v.toFixed(2)
+  return `${(text === '-0.00' ? '0.00' : text).replace('.', ',')}%`
 }

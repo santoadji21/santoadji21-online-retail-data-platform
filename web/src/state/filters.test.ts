@@ -50,3 +50,34 @@ describe('useFiltersStore', () => {
     expect(useFiltersStore.getState().countries).toEqual(['EIRE'])
   })
 })
+
+describe('startUrlSync', () => {
+  beforeEach(() => {
+    useFiltersStore.getState().reset()
+  })
+  it('disposer melepas listener popstate dan subscription', async () => {
+    const { startUrlSync } = await import('./filters')
+    const stop = startUrlSync()
+    stop()
+    window.history.replaceState(null, '', '/?grain=YEAR')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    expect(useFiltersStore.getState().grain).toBe('MONTH') // popstate tidak lagi didengar
+    useFiltersStore.getState().set({ grain: 'DAY' })
+    expect(window.location.search).toBe('?grain=YEAR') // store -> URL juga berhenti
+    startUrlSync() // pulihkan sinkron untuk tes lain
+  })
+  it('idempoten: start ulang mengganti listener lama, bukan menambah', async () => {
+    const add = vi.spyOn(window, 'addEventListener')
+    const { startUrlSync } = await import('./filters')
+    const stop1 = startUrlSync()
+    const stop2 = startUrlSync()
+    expect(add.mock.calls.filter((c) => c[0] === 'popstate').length).toBe(2)
+    const remove = vi.spyOn(window, 'removeEventListener')
+    stop2()
+    stop1() // disposer lama aman dipanggil ulang
+    expect(remove.mock.calls.filter((c) => c[0] === 'popstate').length).toBeGreaterThanOrEqual(1)
+    add.mockRestore()
+    remove.mockRestore()
+    startUrlSync()
+  })
+})

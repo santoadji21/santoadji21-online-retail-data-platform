@@ -7,7 +7,7 @@ describe('url filters', () => {
       from: '2010-01-01',
       to: '2010-12-31',
       grain: 'WEEK_RETAIL' as const,
-      countries: ['United Kingdom', 'EIRE'],
+      countries: ['EIRE', 'United Kingdom'], // sudah ternormalisasi (terurut)
       compareLastYear: true,
     }
     expect(parseFilters(serializeFilters(s))).toEqual(s)
@@ -39,5 +39,15 @@ describe('url filters', () => {
   })
   it('nilai country kosong dibuang', () => {
     expect(parseFilters('?country=&country=EIRE').countries).toEqual(['EIRE'])
+  })
+  it('countries di-dedupe dan diurutkan saat parse', () => {
+    expect(parseFilters('?country=EIRE&country=EIRE&country=France').countries).toEqual(['EIRE', 'France'])
+    expect(parseFilters('?country=France&country=EIRE').countries).toEqual(['EIRE', 'France'])
+  })
+  it('serialize menormalkan urutan dan duplikat countries', () => {
+    const a = serializeFilters({ ...DEFAULT_FILTERS, countries: ['France', 'EIRE', 'EIRE'] })
+    const b = serializeFilters({ ...DEFAULT_FILTERS, countries: ['EIRE', 'France'] })
+    expect(a).toBe(b)
+    expect(a).toBe('?country=EIRE&country=France')
   })
 })

@@ -16,23 +16,23 @@ import {
 export const useKpisQuery = (variables: KpisQueryVariables = {}) =>
   useQuery({
     queryKey: ['Kpis', variables],
-    queryFn: () => graphqlClient.request(KpisDocument, variables),
+    queryFn: ({ signal }) => graphqlClient.request({ document: KpisDocument, variables, signal }),
   })
 
 export const useSalesTrendQuery = (variables: SalesTrendQueryVariables) =>
   useQuery({
     queryKey: ['SalesTrend', variables],
-    queryFn: () => graphqlClient.request(SalesTrendDocument, variables),
+    queryFn: ({ signal }) => graphqlClient.request({ document: SalesTrendDocument, variables, signal }),
   })
 
 export const usePipelineRunsQuery = (variables: PipelineRunsQueryVariables = {}) =>
   useQuery({
     queryKey: ['PipelineRuns', variables],
-    queryFn: () => graphqlClient.request(PipelineRunsDocument, variables),
+    queryFn: ({ signal }) => graphqlClient.request({ document: PipelineRunsDocument, variables, signal }),
   })
 
 export const useDataQualityQuery = (variables: DataQualityQueryVariables = {}) =>
   useQuery({
     queryKey: ['DataQuality', variables],
-    queryFn: () => graphqlClient.request(DataQualityDocument, variables),
+    queryFn: ({ signal }) => graphqlClient.request({ document: DataQualityDocument, variables, signal }),
   })

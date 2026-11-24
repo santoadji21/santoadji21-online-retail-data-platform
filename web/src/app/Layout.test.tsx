@@ -1,19 +1,72 @@
-import { render, screen } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
 import { ChakraProvider, defaultSystem } from '@chakra-ui/react'
-import { describe, expect, it } from 'vitest'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { BrowserRouter } from 'react-router-dom'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { useFiltersStore } from '../state/filters'
 import { App } from './App'
 
+function mount() {
+  return render(
+    <ChakraProvider value={defaultSystem}>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </ChakraProvider>,
+  )
+}
+
 describe('shell', () => {
-  it('menampilkan hanya navigasi Overview dan Pipeline & DQ', () => {
-    render(
-      <ChakraProvider value={defaultSystem}>
-        <MemoryRouter>
-          <App />
-        </MemoryRouter>
-      </ChakraProvider>,
-    )
-    const links = screen.getAllByRole('link').map((a) => a.textContent)
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/')
+    useFiltersStore.getState().reset()
+  })
+  afterEach(cleanup)
+
+  it('menampilkan hanya navigasi Overview dan Pipeline & DQ di landmark nav', () => {
+    mount()
+    const nav = screen.getByRole('navigation', { name: 'Navigasi utama' })
+    const links = Array.from(nav.querySelectorAll('a')).map((a) => a.textContent)
     expect(links).toEqual(['Overview', 'Pipeline & DQ'])
+  })
+
+  it('tautan aktif memakai aria-current="page"', async () => {
+    mount()
+    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Pipeline & DQ' })).not.toHaveAttribute('aria-current')
+    await userEvent.click(screen.getByRole('link', { name: 'Pipeline & DQ' }))
+    expect(screen.getByRole('link', { name: 'Pipeline & DQ' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
+  })
+
+  it('filter bertahan saat berpindah halaman, termasuk back/forward', async () => {
+    mount()
+    act(() => useFiltersStore.getState().set({ grain: 'DAY', countries: ['EIRE'], compareLastYear: true }))
+    const expected = '?grain=DAY&country=EIRE&yoy=1'
+    expect(window.location.search).toBe(expected)
+
+    await userEvent.click(screen.getByRole('link', { name: 'Pipeline & DQ' }))
+    expect(window.location.pathname).toBe('/pipeline')
+    expect(window.location.search).toBe(expected)
+    expect(useFiltersStore.getState().grain).toBe('DAY')
+    expect(useFiltersStore.getState().countries).toEqual(['EIRE'])
+
+    act(() => window.history.back())
+    await waitFor(() => expect(window.location.pathname).toBe('/'))
+    expect(window.location.search).toBe(expected)
+    expect(useFiltersStore.getState().grain).toBe('DAY')
+    expect(useFiltersStore.getState().compareLastYear).toBe(true)
+
+    act(() => window.history.forward())
+    await waitFor(() => expect(window.location.pathname).toBe('/pipeline'))
+    expect(useFiltersStore.getState().grain).toBe('DAY')
+  })
+
+  it('tautan mengikuti perubahan filter setelah render', async () => {
+    mount()
+    act(() => useFiltersStore.getState().set({ grain: 'YEAR' }))
+    await waitFor(() =>
+      expect(screen.getByRole('link', { name: 'Pipeline & DQ' })).toHaveAttribute('href', '/pipeline?grain=YEAR'),
+    )
   })
 })

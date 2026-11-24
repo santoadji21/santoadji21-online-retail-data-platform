@@ -27,7 +27,33 @@ describe('formatDecimal', () => {
   })
 })
 
+describe('formatDecimal edge cases', () => {
+  it('nol dan nol negatif kecil tidak bertanda minus', () => {
+    expect(formatDecimal('0.00')).toBe('0,00')
+    expect(formatDecimal('-0.001')).toBe('0,00')
+  })
+  it('tanda plus dan pembulatan ke nol desimal', () => {
+    expect(formatDecimal('+5')).toBe('5,00')
+    expect(formatDecimal('0.5', { decimals: 0 })).toBe('1')
+  })
+  it('teks bukan angka dikembalikan apa adanya', () => {
+    expect(formatDecimal('abc')).toBe('abc')
+    expect(formatDecimal('')).toBe('')
+    expect(formatDecimal('1e5')).toBe('1e5')
+  })
+})
+
 describe('formatPercent', () => {
+  it('nilai tidak hingga atau undefined menjadi "tidak tersedia"', () => {
+    expect(formatPercent(NaN)).toBe('tidak tersedia')
+    expect(formatPercent(Infinity)).toBe('tidak tersedia')
+    expect(formatPercent(-Infinity)).toBe('tidak tersedia')
+    expect(formatPercent(undefined as unknown as null)).toBe('tidak tersedia')
+  })
+  it('tidak menampilkan -0,00%', () => {
+    expect(formatPercent(-0)).toBe('0,00%')
+    expect(formatPercent(-0.001)).toBe('0,00%')
+  })
   it('null menjadi "tidak tersedia"', () => {
     expect(formatPercent(null)).toBe('tidak tersedia')
   })

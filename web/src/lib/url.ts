@@ -27,6 +27,10 @@ export const DEFAULT_FILTERS: FiltersState = {
   compareLastYear: false,
 }
 
+function normalizeCountries(list: readonly string[]): string[] {
+  return [...new Set(list.filter((c) => c.trim() !== ''))].sort()
+}
+
 function parseDate(v: string | null): string | undefined {
   if (!v) return undefined
   return dayjs(v, 'YYYY-MM-DD', true).isValid() ? v : undefined
@@ -43,7 +47,7 @@ export function parseFilters(search: string): FiltersState {
   }
   const g = p.get('grain')
   const grain = (GRAINS as readonly string[]).includes(g ?? '') ? (g as Grain) : DEFAULT_FILTERS.grain
-  const countries = p.getAll('country').filter((c) => c.trim() !== '')
+  const countries = normalizeCountries(p.getAll('country'))
   return {
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
@@ -59,7 +63,7 @@ export function serializeFilters(state: FiltersState): string {
   if (state.from) p.set('from', state.from)
   if (state.to) p.set('to', state.to)
   if (state.grain !== DEFAULT_FILTERS.grain) p.set('grain', state.grain)
-  for (const c of state.countries) p.append('country', c)
+  for (const c of normalizeCountries(state.countries)) p.append('country', c)
   if (state.compareLastYear) p.set('yoy', '1')
   const s = p.toString()
   return s ? `?${s}` : ''
