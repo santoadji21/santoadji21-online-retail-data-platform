@@ -70,7 +70,17 @@ describe('grain DAY dan WEEK_RETAIL', () => {
   })
 })
 
+/** Teks polos tooltip: buang tag HTML (nilai ditebalkan dengan <b>). */
+const plain = (h: string) => h.replace(/<[^>]+>/g, '')
+
 describe('trendTooltip', () => {
+  it('judul tidak tebal dan nilai tebal', () => {
+    const h = trendTooltip(pts[0], true, 'id', palette)
+    expect(h).toContain('font-weight:400')
+    expect(h).not.toContain('font-weight:600;padding')
+    expect(h).toMatch(/Revenue: <b style="font-weight:600">£1\.000,50<\/b>/)
+    expect(h).toMatch(/YoY: <b style="font-weight:600">/)
+  })
   it('dengan palet: judul bergaris pemisah dan kotak warna seri; tanpa palet tetap teks polos', () => {
     const styled = trendTooltip(pts[1], true, 'id', palette)
     expect(styled).toContain('border-bottom:1px solid c-grid')
@@ -202,10 +212,10 @@ describe('bahasa en', () => {
     useLangStore.getState().setLang('en')
     const series = en({ compareLastYear: true }).series as any[]
     expect(series.map((s) => s.name)).toEqual(['Revenue', 'Last year'])
-    const tip = trendTooltip(pts[0], true, 'en')
+    const tip = plain(trendTooltip(pts[0], true, 'en'))
     expect(tip).toContain('Last year: £900.25')
-    expect(trendTooltip(pts[1], true, 'en')).toContain('Last year: not available')
-    expect(trendTooltip(pts[1], true, 'en')).toContain('Partial period')
+    expect(plain(trendTooltip(pts[1], true, 'en'))).toContain('Last year: not available')
+    expect(plain(trendTooltip(pts[1], true, 'en'))).toContain('Partial period')
     expect(describeTrend(pts, 'MONTH', 'en')).toBe('Bar chart of monthly revenue trend, 2 points, from 2010-12 to 2011-12. Includes a partial period.')
     expect(describeTrend([], 'MONTH', 'en')).toBe('The revenue trend chart is empty')
   })
@@ -220,13 +230,13 @@ describe('bahasa en', () => {
   it('id eksplisit: teks dan angka id walau store en', () => {
     useLangStore.getState().setLang('en')
     expect(describeTrend(pts, 'MONTH', 'id')).toContain('Bulanan')
-    expect(trendTooltip(pts[0], true, 'id')).toContain('Revenue: £1.000,50')
+    expect(plain(trendTooltip(pts[0], true, 'id'))).toContain('Revenue: £1.000,50')
     expect(((buildTrendOption(pts, { compareLastYear: false }).yAxis as any).axisLabel.formatter)(1500000)).toBe('1,5M')
   })
   it('builder murni: lang en dengan store id memberi teks DAN angka en', () => {
     useLangStore.getState().setLang('id')
-    expect(trendTooltip(pts[0], true, 'en')).toContain('Revenue: £1,000.50')
-    expect(trendTooltip(pts[0], true, 'en')).toContain('YoY: 11.13%')
+    expect(plain(trendTooltip(pts[0], true, 'en'))).toContain('Revenue: £1,000.50')
+    expect(plain(trendTooltip(pts[0], true, 'en'))).toContain('YoY: 11.13%')
     const big = [{ ...pts[0], revenue: '1700000.00' }]
     const o = build(big, { compareLastYear: false, palette, lang: 'en' })
     expect(((o.series as any[])[0].markLine.label.formatter as () => string)()).toBe('Average £1.70M')

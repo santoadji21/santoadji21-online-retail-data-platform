@@ -1,7 +1,7 @@
-import { Box, Button, Flex, Heading, Skeleton, Table, Text } from '@chakra-ui/react'
+import { Box, Button, chakra, Flex, Heading, Skeleton, Table, Text } from '@chakra-ui/react'
 import { lazy, Suspense, useMemo, useState, type ComponentType } from 'react'
 import type { EChartsCoreOption } from 'echarts/core'
-import { buildTrendOption, describeTrend, paletteFromColors, TREND_COLOR_TOKENS, type TrendPointData } from '../lib/chart'
+import { buildTrendOption, describeTrend, paletteFromColors, TREND_COLOR_TOKENS, type LegendKey, type TrendPointData } from '../lib/chart'
 import { formatDecimal, formatPercent } from '../lib/format'
 import { useLocale, useT } from '../i18n'
 import type { Grain } from '../lib/url'
@@ -33,7 +33,9 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
   const lang = useLocale()
   const colors = useChartColors(TOKENS)
   const palette = useMemo(() => paletteFromColors(colors), [colors])
-  const option = useMemo(() => buildTrendOption(points, { compareLastYear, palette, grain, lang }), [points, compareLastYear, palette, grain, lang])
+  const [hidden, setHidden] = useState<ReadonlySet<LegendKey>>(() => new Set())
+  const toggle = (k: LegendKey) => setHidden((prev) => { const n = new Set(prev); if (!n.delete(k)) n.add(k); return n })
+  const option = useMemo(() => buildTrendOption(points, { compareLastYear, palette, grain, lang, hidden }), [points, compareLastYear, palette, grain, lang, hidden])
   const label = useMemo(() => describeTrend(points, grain, lang), [points, grain, lang])
   // lazy() menyimpan promise yang gagal; buat ulang tiap percobaan supaya "Coba lagi" memuat ulang chunk.
   const [attempt, setAttempt] = useState(0)
@@ -50,15 +52,15 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
           {total && <Text fontSize="2xl" fontWeight="semibold" color="fg.default">{total}</Text>}
         </Box>
         <Flex as="ul" fontSize="xs" role="list" aria-label={t('trend.legendLabel')} gap="3.5" wrap="wrap" listStyleType="none" p="0" m="0">
-          <LegendItem label={t('trend.revenue')} swatch={{ bgGradient: 'to-b', gradientFrom: 'bar.from', gradientTo: 'bar.to' }} />
+          <LegendItem label={t('trend.revenue')} off={hidden.has('revenue')} onToggle={() => toggle('revenue')} swatch={{ bgGradient: 'to-b', gradientFrom: 'bar.from', gradientTo: 'bar.to' }} />
           {hasPartial && (
-            <LegendItem label={t('trend.partial')} swatch={{ bg: 'partial.fill' }} />
+            <LegendItem label={t('trend.partial')} off={hidden.has('partial')} onToggle={() => toggle('partial')} swatch={{ bg: 'partial.fill' }} />
           )}
           {points.length > 0 && (
-            <LegendItem label={t('trend.avg')} swatch={{ h: '0', borderTopWidth: '2px', borderStyle: 'dashed', borderColor: 'avgline' }} />
+            <LegendItem label={t('trend.avg')} off={hidden.has('avg')} onToggle={() => toggle('avg')} swatch={{ h: '0', borderTopWidth: '2px', borderStyle: 'dashed', borderColor: 'avgline' }} />
           )}
           {compareLastYear && (
-            <LegendItem label={t('trend.lastYear')} swatch={{ bgGradient: 'to-b', gradientFrom: 'ly.from', gradientTo: 'ly.to' }} />
+            <LegendItem label={t('trend.lastYear')} off={hidden.has('lastYear')} onToggle={() => toggle('lastYear')} swatch={{ bgGradient: 'to-b', gradientFrom: 'ly.from', gradientTo: 'ly.to' }} />
           )}
         </Flex>
         <Flex role="group" aria-label={t('trend.viewGroup')} gap="0.5" p="1" bg="bg.subtle" borderRadius="chip">
@@ -87,12 +89,12 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
       </Flex>
       {view === 'chart' ? (
       <ErrorBoundary title={t('trend.loadError')} onReset={() => setAttempt((a) => a + 1)}>
-        <Suspense fallback={<Skeleton h="420px" />}>
+        <Suspense fallback={<Skeleton h="480px" />}>
           <Canvas option={option} ariaLabel={label} />
         </Suspense>
       </ErrorBoundary>
       ) : (
-      <Box data-testid="trend-table-scroll" flex="1" minH="420px" overflow="auto" tabIndex={0} role="region" aria-label={t('trend.tableLabel')} borderRadius="chip" _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '2px' }}>
+      <Box data-testid="trend-table-scroll" flex="1" minH="480px" overflow="auto" tabIndex={0} role="region" aria-label={t('trend.tableLabel')} borderRadius="chip" _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '2px' }}>
         <Table.Root size="sm" aria-label={t('trend.tableLabel')} data-striped bg="transparent" css={{ '& thead tr, & tbody tr': { background: 'transparent' }, '& tbody tr:nth-of-type(even) > td': { background: 'var(--chakra-colors-bg-subtle)' } }}>
           <Table.Header css={{ '& th': { position: 'sticky', top: 0, zIndex: 1, background: 'var(--chakra-colors-bg-panel)' } }}>
             <Table.Row>
@@ -143,11 +145,31 @@ function ViewIcon({ kind }: { kind: 'chart' | 'table' }) {
   )
 }
 
-function LegendItem({ label, swatch }: { label: string; swatch: Record<string, string> }) {
+function LegendItem({ label, swatch, off, onToggle }: { label: string; swatch: Record<string, string>; off: boolean; onToggle: () => void }) {
   return (
-    <Flex as="li" gap="2" align="center">
-      <Box aria-hidden w="4" h="3" borderRadius="sm" {...swatch} />
-      <Text fontSize="xs" color="fg.muted">{label}</Text>
+    <Flex as="li" align="center">
+      <chakra.button
+        type="button"
+        data-legend-item
+        aria-pressed={!off}
+        onClick={onToggle}
+        display="inline-flex"
+        alignItems="center"
+        gap="2"
+        px="1.5"
+        py="0.5"
+        borderRadius="chip"
+        cursor="pointer"
+        opacity={off ? 0.45 : 1}
+        transitionProperty="opacity, background-color"
+        transitionDuration="faster"
+        _hover={{ bg: 'bg.subtle' }}
+        _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '1px' }}
+        _motionReduce={{ transition: 'none' }}
+      >
+        <Box aria-hidden w="4" h="3" borderRadius="sm" {...swatch} />
+        <Text fontSize="xs" color="fg.muted" textDecoration={off ? 'line-through' : 'none'}>{label}</Text>
+      </chakra.button>
     </Flex>
   )
 }

@@ -23,8 +23,13 @@ export interface TrendPalette {
   gridLine: string
 }
 
+/** Entri legenda yang bisa disembunyikan pengguna. */
+export type LegendKey = 'revenue' | 'partial' | 'avg' | 'lastYear'
+
 export interface TrendOptions {
   compareLastYear: boolean
+  /** Entri legenda yang disembunyikan; sumbu Y tetap dihitung dari seluruh data agar tidak melompat. */
+  hidden?: ReadonlySet<LegendKey>
   palette: TrendPalette
   grain?: Grain
   /** Bahasa teks DAN angka grafik; wajib, builder tidak membaca store. */
@@ -124,6 +129,7 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
   // Lebar batang proporsional terhadap slot kategori (bukan piksel): 1 batang = 56% slot;
   // mode banding: 2 batang + celah 10% => masing-masing ~30% slot. barMaxWidth menahan grafik kuartal/tahun.
   // DAY (~600 batang) dan WEEK_RETAIL (~100): celah sempit, batang tipis tanpa sudut membulat.
+  const hidden = opts.hidden ?? new Set<LegendKey>()
   const dense = opts.grain === 'DAY' || opts.grain === 'WEEK_RETAIL'
   const sizing = dense
     ? { barCategoryGap: opts.grain === 'DAY' ? '15%' : '25%', barGap: '0%', barMaxWidth: 28 }
@@ -135,7 +141,9 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
       type: 'bar',
       ...sizing,
       data: points.map((p) =>
-        p.isPartial
+        hidden.has(p.isPartial ? 'partial' : 'revenue')
+          ? null // disembunyikan lewat legenda: celah, bukan nol
+          : p.isPartial
           ? {
               value: Number(p.revenue),
               itemStyle: {
@@ -146,7 +154,7 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
           : { value: Number(p.revenue) },
       ),
       itemStyle: { color: gradient(c.barFrom, c.barTo), borderRadius: [radius(9), radius(9), 0, 0] },
-      ...(avg === null
+      ...(avg === null || hidden.has('avg')
         ? {}
         : {
             markLine: {
@@ -169,7 +177,7 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
           }),
     },
   ]
-  if (opts.compareLastYear) {
+  if (opts.compareLastYear && !hidden.has('lastYear')) {
     series.push({
       name: t(lang, 'trend.lastYear'),
       type: 'bar',
@@ -226,6 +234,7 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
 
 /** Teks tooltip (HTML aman: hanya angka terformat dan label tetap). Dengan `palette`: judul bergaris pemisah dan kotak warna seri. */
 export function trendTooltip(p: TrendPointData, compareLastYear: boolean, lang: Lang, palette?: TrendPalette, grain?: Grain): string {
+  const val = (s: string) => `<b style="font-weight:600">${s}</b>`
   const row = (swatch: string | undefined, text: string) =>
     `<div style="display:flex;align-items:center;gap:8px;line-height:1.7">${
       palette && swatch ? `<span style="width:10px;height:10px;border-radius:3px;flex:none;background:${escapeHtml(swatch)}"></span>` : ''
@@ -233,13 +242,13 @@ export function trendTooltip(p: TrendPointData, compareLastYear: boolean, lang: 
   // Minggu retail: label API ("2011-W45") ditambah rentang Minggu-Sabtu; harian: periode sudah berupa tanggal.
   const title = grain === 'WEEK_RETAIL' ? `${p.period} (${p.periodStart} – ${p.periodEnd})` : p.period
   const head = palette
-    ? `<div style="font-weight:600;padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid ${escapeHtml(palette.gridLine)}">${escapeHtml(title)}</div>`
-    : `<b>${escapeHtml(title)}</b>`
-  const rows = [row(p.isPartial ? palette?.partialFill : palette?.barTo, `${t(lang, 'trend.revenue')}: ${formatDecimal(p.revenue, { prefix: '£', lang })}`)]
+    ? `<div style="font-weight:400;padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid ${escapeHtml(palette.gridLine)}">${escapeHtml(title)}</div>`
+    : `<div>${escapeHtml(title)}</div>`
+  const rows = [row(p.isPartial ? palette?.partialFill : palette?.barTo, `${t(lang, 'trend.revenue')}: ${val(formatDecimal(p.revenue, { prefix: '£', lang }))}`)]
   if (compareLastYear) {
     rows.push(
-      row(palette?.lyTo, `${t(lang, 'trend.lastYear')}: ${p.lastYearRevenue === null ? t(lang, 'trend.na') : formatDecimal(p.lastYearRevenue, { prefix: '£', lang })}`),
-      row(undefined, `YoY: ${formatPercent(p.yoyPct, { lang })}`),
+      row(palette?.lyTo, `${t(lang, 'trend.lastYear')}: ${val(p.lastYearRevenue === null ? t(lang, 'trend.na') : formatDecimal(p.lastYearRevenue, { prefix: '£', lang }))}`),
+      row(undefined, `YoY: ${val(formatPercent(p.yoyPct, { lang }))}`),
     )
   }
   if (p.isPartial) rows.push(row(undefined, `<i>${t(lang, 'trend.partialPeriod')}</i>`))
