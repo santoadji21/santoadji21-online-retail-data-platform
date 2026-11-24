@@ -34,15 +34,37 @@ describe('buildHexCells', () => {
     const b = buildHexCells(JSON.parse(JSON.stringify(ATLAS_FIXTURE)))
     expect(b.cells).toEqual(a.cells)
   })
-  it('atlas sungguhan: ribuan sel (R=5.6 ~1,4 ribu sel darat), dalam waktu wajar', () => {
-    const real = JSON.parse(readFileSync('node_modules/world-atlas/countries-110m.json', 'utf8'))
+  it('topologi bukan objek -> galat yang jelas', () => {
+    expect(() => buildHexCells(null)).toThrow(/TopoJSON/)
+    expect(() => buildHexCells('x')).toThrow(/TopoJSON/)
+  })
+})
+
+describe('buildHexCells pada atlas sungguhan', () => {
+  const real = JSON.parse(readFileSync('node_modules/world-atlas/countries-110m.json', 'utf8'))
+  let ms = 0
+  const grid = (() => {
     const t0 = performance.now()
-    const { cells } = buildHexCells(real)
-    const ms = performance.now() - t0
-    console.log(`hex build: ${cells.length} sel, ${ms.toFixed(0)} ms`)
-    expect(cells.length).toBeGreaterThan(1000)
-    expect(cells.some((c) => c.country === 'Antarctica')).toBe(false)
-    expect(cells.some((c) => c.country === 'Germany')).toBe(true)
+    const g = buildHexCells(real)
+    ms = performance.now() - t0
+    return g
+  })()
+
+  it('ribuan sel darat, Antartika dibuang, waktu wajar', () => {
+    expect(grid.cells.length).toBeGreaterThan(1000)
+    expect(grid.cells.some((c) => c.country === 'Antarctica')).toBe(false)
     expect(ms).toBeLessThan(5000)
+  })
+  it('setiap negara penting (juga yang kecil) punya >= 1 sel', () => {
+    for (const n of ['United Kingdom', 'Ireland', 'Netherlands', 'Germany', 'France', 'Australia', 'Spain', 'Switzerland', 'Denmark', 'Belgium', 'Czechia', 'Fiji']) {
+      expect(grid.byCountry.get(n)?.length ?? 0, n).toBeGreaterThanOrEqual(1)
+    }
+  })
+  it('tidak ada sel yang dipakai dua negara', () => {
+    const keys = grid.cells.map((c) => `${c.x.toFixed(3)},${c.y.toFixed(3)}`)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+  it('deterministik pada atlas yang sama', () => {
+    expect(buildHexCells(JSON.parse(JSON.stringify(real))).cells).toEqual(grid.cells)
   })
 })

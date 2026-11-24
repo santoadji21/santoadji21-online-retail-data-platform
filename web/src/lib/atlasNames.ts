@@ -6,6 +6,12 @@ const ALIAS: Record<string, string | null> = {
   'Channel Islands': null,
   Unspecified: null,
   'European Community': null,
+  'Czech Republic': 'Czechia',
+  // Tidak ada di atlas 110m (terlalu kecil).
+  'Hong Kong': null,
+  Singapore: null,
+  Malta: null,
+  Bahrain: null,
 }
 
 export function atlasName(country: string): string | null {

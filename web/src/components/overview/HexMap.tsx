@@ -19,19 +19,19 @@ const mix = (fraction: number) =>
 
 const CALLOUTS = 4
 /** Offset kartu callout dari penanda (satuan viewBox), per nama atlas. */
-const OFFSETS: Record<string, { dx: number; dy: number }> = {
-  'United Kingdom': { dx: -170, dy: -25 },
-  Germany: { dx: 100, dy: -80 },
-  France: { dx: -130, dy: 70 },
+export const OFFSETS: Record<string, { dx: number; dy: number }> = {
+  'United Kingdom': { dx: -170, dy: -35 },
+  Ireland: { dx: -200, dy: 40 },
+  Netherlands: { dx: 10, dy: -70 },
+  Germany: { dx: 140, dy: -10 },
+  France: { dx: -90, dy: 90 },
   Australia: { dx: -90, dy: -90 },
-  Netherlands: { dx: -20, dy: -100 },
-  Ireland: { dx: -150, dy: 45 },
 }
-const DEFAULT_OFFSET = { dx: 70, dy: -70 }
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
+export const DEFAULT_OFFSET = { dx: 70, dy: -70 }
+export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 /** Sel terdekat dari pusat massa semua sel negara, supaya penanda selalu jatuh di atas heksagon negaranya. */
-function anchorOf(cells: readonly HexCell[]): HexCell {
+export function anchorOf(cells: readonly HexCell[]): HexCell {
   const mx = cells.reduce((s, c) => s + c.x, 0) / cells.length
   const my = cells.reduce((s, c) => s + c.y, 0) / cells.length
   return cells.reduce((best, c) => (Math.hypot(c.x - mx, c.y - my) < Math.hypot(best.x - mx, best.y - my) ? c : best))

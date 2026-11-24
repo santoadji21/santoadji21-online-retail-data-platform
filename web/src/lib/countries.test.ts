@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addCountries } from './countries'
+import { addCountries, countryIso } from './countries'
 
 describe('addCountries', () => {
   it('trim, pisah koma, dedupe tanpa peduli huruf, abaikan kosong', () => {
@@ -10,8 +10,6 @@ describe('addCountries', () => {
     expect(addCountries([], 'x'.repeat(60))).toHaveLength(1)
   })
 })
-
-import { countryIso } from './countries'
 
 describe('countryIso', () => {
   it('memetakan nama dataset ke kode ISO alfa-2 huruf kecil', () => {

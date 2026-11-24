@@ -1,7 +1,8 @@
 import { cleanup, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/helpers'
-import { HexMap } from './HexMap'
+import { buildHexCells } from '../../lib/hex'
+import { anchorOf, clamp, DEFAULT_OFFSET, HexMap, OFFSETS } from './HexMap'
 
 vi.mock('world-atlas/countries-110m.json', async () => {
   const { ATLAS_FIXTURE: f } = await import('../../test/atlasFixture')
@@ -54,5 +55,41 @@ describe('HexMap', () => {
   it('gagal memuat atlas menampilkan pesan', async () => {
     renderWithProviders(<HexMap rows={ROWS} loadAtlas={() => Promise.reject(new Error('x'))} />)
     expect(await screen.findByText('Peta gagal dimuat')).toBeInTheDocument()
+  })
+
+  it('atlas sungguhan: Irlandia dan Belanda (negara kecil) berwarna dan masuk callout', async () => {
+    const { readFileSync } = await import('node:fs')
+    const real = JSON.parse(readFileSync('node_modules/world-atlas/countries-110m.json', 'utf8'))
+    const rows = [
+      { country: 'United Kingdom', revenue: '14000000.00' },
+      { country: 'EIRE', revenue: '600000.00' },
+      { country: 'Netherlands', revenue: '550000.00' },
+      { country: 'Germany', revenue: '400000.00' },
+      { country: 'Australia', revenue: '10000.00' },
+    ]
+    const { container } = renderWithProviders(<HexMap rows={rows} loadAtlas={() => Promise.resolve(real)} />)
+    await waitFor(() => expect(container.querySelector('[data-country="Ireland"]')).not.toBeNull())
+    expect(fillOf(container, 'Ireland')).toMatch(/^color-mix/)
+    expect(fillOf(container, 'Netherlands')).toMatch(/^color-mix/)
+    const cards = [...container.querySelectorAll('[data-callout]')].map((e) => e.getAttribute('data-callout'))
+    expect(cards).toEqual(['United Kingdom', 'Ireland', 'Netherlands', 'Germany'])
+  })
+
+  it('kartu callout negara kecil tidak saling menutupi dan tetap di dalam viewBox', async () => {
+    const { readFileSync } = await import('node:fs')
+    const grid = buildHexCells(JSON.parse(readFileSync('node_modules/world-atlas/countries-110m.json', 'utf8')))
+    const names = Object.keys(OFFSETS)
+    const boxes = names.map((n) => {
+      const a = anchorOf(grid.byCountry.get(n)!)
+      const o = OFFSETS[n] ?? DEFAULT_OFFSET
+      return { n, x: clamp(a.x + o.dx, 75, 925), y: clamp(a.y + o.dy, 22, 478) }
+    })
+    for (let i = 0; i < boxes.length; i++) {
+      expect(boxes[i].x - 75).toBeGreaterThanOrEqual(0)
+      for (let j = i + 1; j < boxes.length; j++) {
+        const apart = Math.abs(boxes[i].x - boxes[j].x) >= 150 || Math.abs(boxes[i].y - boxes[j].y) >= 50
+        expect(apart, `${boxes[i].n} vs ${boxes[j].n}`).toBe(true)
+      }
+    }
   })
 })
