@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"math/big"
 	"regexp"
@@ -471,20 +472,54 @@ func TestTrendQuarterMatchesFact(t *testing.T) {
 	}
 }
 
+// quarterLabel memformat tanggal menjadi label kuartal kalender "YYYY-Qn".
+func quarterLabel(x time.Time) string {
+	return fmt.Sprintf("%d-Q%d", x.Year(), (int(x.Month())-1)/3+1)
+}
+
+// Kuartal pertama/terakhir parsial karena data mulai/berakhir di tengah kuartal; labelnya diturunkan
+// dari DataRange store (bukan ditulis tangan) dan keparsialan diperiksa terhadap batas kuartal.
 func TestTrendQuarterPartialEdges(t *testing.T) {
 	s, _ := setup(t)
+	from, to, err := s.DataRange(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
 	pts := trend(t, s, nil, model.TimeGrainQuarter, false)
 	first, last := pts[0], pts[len(pts)-1]
-	if first.Period != "2009-Q4" || !first.IsPartial {
-		t.Errorf("awal %s partial=%v", first.Period, first.IsPartial)
+	if first.Period != quarterLabel(from) || !first.IsPartial {
+		t.Errorf("awal %s partial=%v, want %s partial", first.Period, first.IsPartial, quarterLabel(from))
 	}
-	if last.Period != "2011-Q4" || !last.IsPartial {
-		t.Errorf("akhir %s partial=%v", last.Period, last.IsPartial)
+	if last.Period != quarterLabel(to) || !last.IsPartial {
+		t.Errorf("akhir %s partial=%v, want %s partial", last.Period, last.IsPartial, quarterLabel(to))
 	}
 	for _, p := range pts[1 : len(pts)-1] {
 		if p.IsPartial {
 			t.Errorf("%s: kuartal tengah tidak boleh parsial", p.Period)
 		}
+	}
+}
+
+// Filter di tengah data memotong kuartal: kuartal itu parsial dan LY null; kuartal penuh sesudahnya
+// tetap punya LY (jendela LY dihitung dari seluruh data, bukan dari filter).
+func TestTrendQuarterCutByFilter(t *testing.T) {
+	s, pool := setup(t)
+	pts := trend(t, s, &model.SalesFilter{From: d("2010-02-15")}, model.TimeGrainQuarter, true)
+	by := map[string]*model.TrendPoint{}
+	for _, p := range pts {
+		by[p.Period] = p
+	}
+	cut := by["2010-Q1"]
+	if cut == nil || pts[0] != cut {
+		t.Fatalf("kuartal pertama harus 2010-Q1, dapat %+v", pts[0])
+	}
+	if !cut.IsPartial || cut.LastYearRevenue != nil || cut.YoyPct != nil {
+		t.Errorf("2010-Q1 terpotong: partial=%v ly=%s yoy=%v", cut.IsPartial, deref(cut.LastYearRevenue), cut.YoyPct)
+	}
+	if full := by["2011-Q1"]; full == nil || full.IsPartial || full.LastYearRevenue == nil {
+		t.Errorf("2011-Q1 penuh harus punya LY: %+v", full)
+	} else {
+		checkYoY(t, "QUARTER", full, lyOracle(t, pool, full.PeriodStart, full.PeriodEnd, nil))
 	}
 }
 
