@@ -2,7 +2,7 @@ import { cleanup } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import { renderWithProviders } from '../../test/helpers'
 import { RFM_SEGMENTS } from '../../lib/rfm'
-import { RfmDonut } from './RfmDonut'
+import { arcGap, RfmDonut } from './RfmDonut'
 import { ALL, RFM } from './rfmFixture'
 
 afterEach(cleanup)
@@ -46,5 +46,36 @@ describe('RfmDonut', () => {
     const rfm = { ...RFM, segments: RFM_SEGMENTS.map((s) => ({ segment: s.name, customers: 10, revenue: '1.00', revenueSharePct: 1, revenuePerCustomer: '0.10' })) }
     const { container } = renderWithProviders(<RfmDonut rfm={rfm} active={new Set(RFM_SEGMENTS.map((s) => s.name))} />)
     expect(container.querySelector('[data-arc="At Risk"]')?.getAttribute('stroke')).toBe('var(--chakra-colors-rfm-at-risk)')
+  })
+  it('celah per busur dibatasi 25% panjang busur; busur besar tetap memakai celah penuh', () => {
+    const C = 2 * Math.PI * 70
+    const rfm = { ...RFM, segments: RFM.segments.map((s, i) => ({ ...s, customers: [920, 40, 40, 0][i] ?? 0 })) }
+    const { container } = renderWithProviders(<RfmDonut rfm={rfm} active={new Set(rfm.segments.filter((s) => s.customers > 0).map((s) => s.segment))} />)
+    const list = arcs(container)
+    expect(list.length).toBe(3)
+    for (const a of list) {
+      const arcLen = Number(a.getAttribute('data-fraction')) * C
+      const gap = Number(a.getAttribute('data-gap'))
+      const len = Number(a.getAttribute('data-len'))
+      expect(gap).toBeLessThanOrEqual(arcLen * 0.25 + 1e-9)
+      expect(len + gap).toBeCloseTo(arcLen, 6)
+      expect(len).toBeGreaterThan(0)
+    }
+    expect(Number(list[0].getAttribute('data-gap'))).toBe(30)
+    expect(Number(list[1].getAttribute('data-gap'))).toBeCloseTo(0.04 * C * 0.25, 6)
+    expect(arcGap(1000)).toBe(30)
+  })
+  it('legenda di bawah donat, label penuh tanpa ellipsis', () => {
+    const { container } = renderWithProviders(<RfmDonut rfm={RFM} active={ALL} />)
+    const svg = container.querySelector('svg') as SVGElement
+    const row = container.querySelector('[data-legend="Champions"]') as HTMLElement
+    expect(svg.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const root = container.firstElementChild as HTMLElement
+    expect(getComputedStyle(root).flexDirection).toBe('column')
+    for (const el of container.querySelectorAll('[data-legend] p')) {
+      const cs = getComputedStyle(el)
+      expect(cs.textOverflow).not.toBe('ellipsis')
+      expect(cs.overflow).not.toBe('hidden')
+    }
   })
 })

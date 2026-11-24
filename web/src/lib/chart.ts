@@ -182,7 +182,7 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
       data: points.map((p) => p.period),
       axisLine: { lineStyle: { color: c.gridLine } },
       axisTick: { show: false },
-      axisLabel: { color: c.fgMuted, interval: opts.grain === 'MONTH' ? 2 : 0 },
+      axisLabel: { color: c.fgMuted, interval: opts.grain === 'MONTH' ? 2 : 0, hideOverlap: true },
     },
     yAxis: {
       type: 'value',

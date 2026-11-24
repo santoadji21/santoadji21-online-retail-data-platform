@@ -122,6 +122,7 @@ describe('tema dan rata-rata', () => {
   it('label x: tiap ke-3 untuk bulanan, semua untuk grain lain', () => {
     expect((buildTrendOption(pts, { compareLastYear: false, grain: 'MONTH' }).xAxis as any).axisLabel.interval).toBe(2)
     expect((buildTrendOption(pts, { compareLastYear: false, grain: 'YEAR' }).xAxis as any).axisLabel.interval).toBe(0)
+    for (const grain of ['MONTH', 'YEAR'] as const) expect((buildTrendOption(pts, { compareLastYear: false, grain }).xAxis as any).axisLabel.hideOverlap).toBe(true)
   })
   it('tidak ada literal warna di berkas chart.ts', () => {
     const src = readFileSync(__dirname + '/chart.ts', 'utf8')
