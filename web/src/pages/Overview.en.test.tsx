@@ -35,7 +35,7 @@ describe('Overview en', () => {
     expect(screen.getByRole('heading', { name: 'Top Products' })).toBeInTheDocument()
     expect(screen.getByText('Top 8 products by revenue')).toBeInTheDocument()
     expect(screen.getByText('Customer insights, sales performance, and revenue analytics.')).toBeInTheDocument()
-    expect(screen.getByText(/Partial period: .* \(data 2009-12-01 to 2011-12-09\)/)).toBeInTheDocument()
+    expect(screen.getByTestId('partial-note')).toHaveTextContent(/Partial periods: not fully covered by the data \(2009-12-01 to 2011-12-09\)/)
     await waitFor(() => expect(screen.getByText('total 1 product')).toBeInTheDocument())
   })
   it('ganti bahasa saat berjalan memperbarui judul', async () => {

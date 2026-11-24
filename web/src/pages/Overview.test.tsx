@@ -66,11 +66,9 @@ describe('Overview', () => {
     mockGraphql(ok)
     renderWithProviders(<Overview />)
     await screen.findByTestId('chart')
-    expect(
-      screen.getByText(
-        'Periode parsial: periode belum seluruhnya tercakup oleh data (data 2009-12-01 s/d 2011-12-09) atau terpotong filter.',
-      ),
-    ).toBeInTheDocument()
+    expect(screen.getByTestId('partial-note')).toHaveTextContent(
+      'Periode parsial: belum seluruhnya tercakup data (2009-12-01 s/d 2011-12-09) atau terpotong filter.',
+    )
     // kalimat geseran 364 hari kini hanya tooltip + aria-description (desain pemilik), bukan teks terlihat
     const toggle = screen.getByRole('checkbox', { name: 'Bandingkan tahun lalu' })
     expect(toggle).toHaveAttribute('aria-description', 'Perbandingan tahun lalu memakai geseran 364 hari (kalender retail)')
@@ -198,7 +196,7 @@ describe('Overview', () => {
     mockGraphql(ok)
     renderWithProviders(<Overview />)
     await screen.findAllByText('£17,07M')
-    expect(screen.getByText(new RegExp(`data ${KPIS.dataFrom} s/d ${KPIS.dataTo}`))).toBeInTheDocument()
+    expect(screen.getByTestId('partial-note')).toHaveTextContent(`(${KPIS.dataFrom} s/d ${KPIS.dataTo})`)
   })
 
   it('tren kosong menampilkan pesan kosong', async () => {
