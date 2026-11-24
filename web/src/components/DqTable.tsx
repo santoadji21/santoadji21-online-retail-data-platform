@@ -1,4 +1,5 @@
 import { Table } from '@chakra-ui/react'
+import { useT } from '../i18n'
 import { formatDecimal } from '../lib/format'
 import { StatusBadge } from './StatusBadge'
 
@@ -25,18 +26,20 @@ const fracLen = (v?: string | null) => {
  */
 const rowDecimals = (r: DqRow) => Math.min(MAX_DECIMALS, Math.max(fracLen(r.expected), fracLen(r.actual)))
 
-const val = (v: string | null | undefined, decimals: number) =>
-  v == null || v === '' ? 'tidak tersedia' : formatDecimal(v, { decimals })
+const val = (v: string | null | undefined, decimals: number, na: string) =>
+  v == null || v === '' ? na : formatDecimal(v, { decimals })
 
 export function DqTable({ rows }: { rows: DqRow[] }) {
+  const t = useT()
+  const na = t('pipeline.na')
   return (
-    <Table.Root size="sm" aria-label="Hasil kualitas data">
+    <Table.Root size="sm" aria-label={t('pipeline.dqTableLabel')}>
       <Table.Header>
         <Table.Row>
-          <Table.ColumnHeader>Pengecekan</Table.ColumnHeader>
-          <Table.ColumnHeader>Status</Table.ColumnHeader>
-          <Table.ColumnHeader textAlign="end">Diharapkan</Table.ColumnHeader>
-          <Table.ColumnHeader textAlign="end">Aktual</Table.ColumnHeader>
+          <Table.ColumnHeader>{t('pipeline.colCheck')}</Table.ColumnHeader>
+          <Table.ColumnHeader>{t('pipeline.colStatus')}</Table.ColumnHeader>
+          <Table.ColumnHeader textAlign="end">{t('pipeline.colExpected')}</Table.ColumnHeader>
+          <Table.ColumnHeader textAlign="end">{t('pipeline.colActual')}</Table.ColumnHeader>
         </Table.Row>
       </Table.Header>
       <Table.Body>
@@ -44,8 +47,8 @@ export function DqTable({ rows }: { rows: DqRow[] }) {
           <Table.Row key={`${r.checkName}-${i}`}>
             <Table.Cell wordBreak="break-word">{r.checkName}</Table.Cell>
             <Table.Cell><StatusBadge status={r.status} /></Table.Cell>
-            <Table.Cell textAlign="end">{val(r.expected, rowDecimals(r))}</Table.Cell>
-            <Table.Cell textAlign="end">{val(r.actual, rowDecimals(r))}</Table.Cell>
+            <Table.Cell textAlign="end">{val(r.expected, rowDecimals(r), na)}</Table.Cell>
+            <Table.Cell textAlign="end">{val(r.actual, rowDecimals(r), na)}</Table.Cell>
           </Table.Row>
         ))}
       </Table.Body>

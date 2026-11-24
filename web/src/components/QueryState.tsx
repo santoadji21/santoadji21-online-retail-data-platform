@@ -1,6 +1,7 @@
 import { Alert, Button, Spinner, Stack, Text } from '@chakra-ui/react'
 import type { ReactNode } from 'react'
 import { useT } from '../i18n'
+import { errorMessageKey } from '../lib/errors'
 
 interface Props {
   isLoading: boolean
@@ -10,7 +11,7 @@ interface Props {
   children: ReactNode
 }
 
-/** Status umum query: memuat, galat (Indonesia + Coba lagi), kosong, atau isi. Dipakai ulang halaman lain. */
+/** Status umum query: memuat, galat (pesan terlokalisasi per kode + Coba lagi), kosong, atau isi. Dipakai ulang halaman lain. */
 export function QueryState({ isLoading, error, isEmpty, onRetry, children }: Props) {
   const t = useT()
   if (isLoading) {
@@ -22,13 +23,15 @@ export function QueryState({ isLoading, error, isEmpty, onRetry, children }: Pro
     )
   }
   if (error) {
-    // Pesan galat mentah sengaja tidak ditampilkan (bisa memuat detail internal).
+    // Pesan galat mentah sengaja tidak ditampilkan (bisa memuat detail internal); dipetakan lewat extensions.code.
+    const key = errorMessageKey(error)
+    const showHint = key === 'errors.network' || key === 'errors.generic'
     return (
       <Alert.Root role="alert" status="error">
         <Alert.Indicator />
         <Alert.Content>
           <Alert.Title>{t('common.errorTitle')}</Alert.Title>
-          <Alert.Description>{t('common.errorHint')}</Alert.Description>
+          <Alert.Description>{showHint ? `${t(key)}. ${t('common.errorHint')}` : t(key)}</Alert.Description>
         </Alert.Content>
         <Button size="sm" onClick={onRetry}>
           {t('common.retry')}

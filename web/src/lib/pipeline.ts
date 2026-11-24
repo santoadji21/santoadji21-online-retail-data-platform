@@ -1,6 +1,8 @@
 import dayjs from 'dayjs'
 import 'dayjs/locale/id'
+import 'dayjs/locale/en'
 import utc from 'dayjs/plugin/utc'
+import { getLang, t } from '../i18n'
 import { formatDecimal } from './format'
 
 dayjs.extend(utc)
@@ -104,10 +106,11 @@ export function groupRuns(rows: RunRow[]): RunGroup[] {
 }
 
 export function formatTime(iso: string | null | undefined): string {
-  if (!iso) return 'tidak tersedia'
+  const na = t(getLang(), 'pipeline.na')
+  if (!iso) return na
   const d = dayjs.utc(iso)
-  if (!d.isValid()) return 'tidak tersedia'
-  return d.locale('id').format('D MMM YYYY, HH:mm:ss [UTC]')
+  if (!d.isValid()) return na
+  return d.locale(getLang()).format('D MMM YYYY, HH:mm:ss [UTC]')
 }
 
 /** Durasi hanya bila kedua waktu ada dan valid. */
@@ -119,7 +122,12 @@ export function formatDuration(start: string | null | undefined, end: string | n
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
   const sec = s % 60
-  return [h ? `${h} jam` : '', h || m ? `${m} menit` : '', `${sec} detik`].filter(Boolean).join(' ')
+  const lang = getLang()
+  return [
+    h ? t(lang, 'pipeline.durHour', { n: h }) : '',
+    h || m ? t(lang, 'pipeline.durMinute', { n: m }) : '',
+    t(lang, 'pipeline.durSecond', { n: sec }),
+  ].filter(Boolean).join(' ')
 }
 
 export const count = (n: number) => formatDecimal(String(n), { decimals: 0 })

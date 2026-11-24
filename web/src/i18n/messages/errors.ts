@@ -1,7 +1,20 @@
 import { defineMessages } from '../core'
 
-/** Diisi penerjemah: tambah kunci di `id` dan `en` sekaligus. */
 export const messages = defineMessages({
-  id: {},
-  en: {},
+  id: {
+    badInput: 'Filter tidak valid',
+    tooHeavy: 'Permintaan terlalu berat',
+    timeout: 'Waktu habis; coba lagi',
+    notImplemented: 'Fitur ini belum tersedia',
+    network: 'Tidak bisa menghubungi server',
+    generic: 'Terjadi kesalahan',
+  },
+  en: {
+    badInput: 'Invalid filter',
+    tooHeavy: 'Request too heavy',
+    timeout: 'Timed out; try again',
+    notImplemented: 'This feature is not available yet',
+    network: 'Cannot reach the server',
+    generic: 'Something went wrong',
+  },
 })
