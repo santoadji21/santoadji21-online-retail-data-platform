@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0;background:#f4f4f6}a{color:#0b5cab}a:hover{color:#083f77}</style>
+</helmet>
+<div style="font-family:'Inter Tight',system-ui,sans-serif;color:#18181b;display:flex;justify-content:center;padding:32px 16px">
+  <div style="width:100%;max-width:800px;background:#fff;border:1px solid #e4e4e7;border-radius:14px;box-shadow:0 8px 28px rgba(24,24,27,.10);display:grid;grid-template-columns:168px minmax(0,1fr);overflow:hidden">
+
+    <div style="padding:14px 10px;display:grid;gap:2px;align-content:start;border-right:1px solid #eeeef0">
+      <sc-for list="{{ side }}" as="x" hint-placeholder-count="6">
+        <div style="{{ x.wrap }}">
+          <div style="font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:#8a8a93;padding:0 12px">{{ x.heading }}</div>
+          <button onClick="{{ x.on }}" style="{{ x.style }}">{{ x.label }}</button>
+        </div>
+      </sc-for>
+    </div>
+
+    <div style="min-width:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto">
+      <div style="display:flex;align-items:center;gap:8px;padding:14px 20px 0;min-height:36px;flex-wrap:wrap">
+        <button onClick="{{ toggleWeek }}" aria-pressed="{{ weekMode }}" style="{{ weekStyle }}">Week</button>
+
+        <sc-if value="{{ isMonthly }}" hint-placeholder-val="{{ true }}">
+          <select value="{{ fy }}" onChange="{{ onFy }}" aria-label="Fiscal year" style="height:34px;padding:0 10px;border:1px solid #e4e4e7;border-radius:8px;background:#fff;font:inherit;font-size:13px;font-weight:500;color:#18181b;cursor:pointer">
+            <sc-for list="{{ years }}" as="y" hint-placeholder-count="5"><option value="{{ y.v }}">FY {{ y.v }}</option></sc-for>
+          </select>
+        </sc-if>
+        <sc-if value="{{ isYearly }}" hint-placeholder-val="{{ false }}">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <sc-for list="{{ years }}" as="y" hint-placeholder-count="5"><button onClick="{{ y.on }}" onMouseEnter="{{ y.hover }}" style="{{ y.style }}">{{ y.v }}</button></sc-for>
+          </div>
+        </sc-if>
+        <div style="margin-left:auto;font-size:12px;color:#8a8a93">{{ fyMeta }}</div>
+      </div>
+
+      <sc-if value="{{ isMonthly }}" hint-placeholder-val="{{ true }}">
+        <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));min-width:0">
+          <sc-for list="{{ panels }}" as="p" hint-placeholder-count="2">
+            <div style="padding:14px 18px 6px;display:grid;gap:8px;align-content:start;min-width:0">
+              <div style="display:grid;grid-template-columns:34px minmax(0,1fr) 34px;align-items:center;gap:4px">
+                <button onClick="{{ p.prev }}" aria-label="Previous period" style="{{ p.prevStyle }}">‹</button>
+                <button onClick="{{ p.pickMonth }}" onMouseEnter="{{ p.hoverMonth }}" title="Select full month" style="min-height:34px;border:0;background:none;border-radius:8px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;color:#18181b;line-height:1.15" style-hover="background:#f4f4f5">{{ p.title }}<span style="display:block;font-size:11px;font-weight:400;color:#8a8a93">{{ p.span }}</span></button>
+                <button onClick="{{ p.next }}" aria-label="Next period" style="{{ p.nextStyle }}">›</button>
+              </div>
+              <div style="display:grid;grid-template-columns:34px repeat(7,minmax(0,1fr));font-size:12px;color:#8a8a93;text-align:center">
+                <div style="padding:4px 0">Wk</div><div style="padding:4px 0">Su</div><div style="padding:4px 0">Mo</div><div style="padding:4px 0">Tu</div><div style="padding:4px 0">We</div><div style="padding:4px 0">Th</div><div style="padding:4px 0">Fr</div><div style="padding:4px 0">Sa</div>
+              </div>
+              <div style="display:grid;gap:2px">
+                <sc-for list="{{ p.rows }}" as="w" hint-placeholder-count="5">
+                  <div style="display:grid;grid-template-columns:34px repeat(7,minmax(0,1fr))">
+                    <button onClick="{{ w.on }}" onMouseEnter="{{ w.hover }}" title="Select week" style="{{ w.style }}">W{{ w.n }}</button>
+                    <sc-for list="{{ w.days }}" as="d" hint-placeholder-count="7">
+                      <button onClick="{{ d.on }}" onMouseEnter="{{ d.hover }}" style="{{ d.style }}"><span>{{ d.n }}</span><span style="{{ d.dot }}"></span></button>
+                    </sc-for>
+                  </div>
+                </sc-for>
+              </div>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{ isYearly }}" hint-placeholder-val="{{ false }}">
+        <div style="padding:16px 20px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-content:start">
+          <sc-for list="{{ quarters }}" as="q" hint-placeholder-count="4">
+            <div style="display:grid;gap:6px;align-content:start">
+              <button onClick="{{ q.on }}" onMouseEnter="{{ q.hover }}" style="{{ q.style }}"><span>Q{{ q.n }}</span><span style="font-weight:400;font-size:11px;opacity:.75">13 wks</span></button>
+              <sc-for list="{{ q.months }}" as="m" hint-placeholder-count="3">
+                <button onClick="{{ m.on }}" onMouseEnter="{{ m.hover }}" style="{{ m.style }}"><span style="font-weight:500">{{ m.name }}</span><span style="font-size:11px;opacity:.7">{{ m.weeks }} wks · {{ m.span }}</span></button>
+              </sc-for>
+            </div>
+          </sc-for>
+        </div>
+      </sc-if>
+
+      <div style="display:flex;align-items:center;gap:8px;padding:12px 20px;border-top:1px solid #eeeef0;flex-wrap:wrap">
+        <div style="{{ boxStyle }}">{{ startText }}</div><span style="color:#8a8a93">–</span><div style="{{ boxStyle }}">{{ endText }}</div><span style="font-size:12px;color:#0b5cab;font-weight:500">{{ countText }}</span>
+        <div style="margin-left:auto;display:flex;gap:8px">
+          <button onClick="{{ cancel }}" style="height:36px;padding:0 14px;border:1px solid #d4d4d8;background:#fff;border-radius:8px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;color:#18181b" style-hover="background:#f4f4f5">Cancel</button>
+          <button onClick="{{ apply }}" style="{{ applyStyle }}">Apply</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;$preview&quot;:{&quot;width&quot;:820,&quot;height&quot;:620},&quot;pattern&quot;:{&quot;editor&quot;:&quot;enum&quot;,&quot;options&quot;:[&quot;4-5-4&quot;,&quot;4-4-5&quot;,&quot;5-4-4&quot;],&quot;default&quot;:&quot;4-5-4&quot;,&quot;tsType&quot;:&quot;'4-5-4'|'4-4-5'|'5-4-4'&quot;},&quot;fiscalStartMonth&quot;:{&quot;editor&quot;:&quot;int&quot;,&quot;default&quot;:2,&quot;min&quot;:1,&quot;max&quot;:12,&quot;tsType&quot;:&quot;number&quot;},&quot;value&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;{startDate:string,endDate:string}|null&quot;},&quot;onChange&quot;:{&quot;editor&quot;:null,&quot;tsType&quot;:&quot;(p:{startDate:string,endDate:string,fiscalYear:number,quarter:number|{from:number,to:number},retailMonth:{name:string,weeks:number},retailWeeks:number[]})=&gt;void&quot;}}">
+class Component extends DCLogic {
+  state = { E: null, view: 'monthly', pattern: null, weekMode: false, ym: null, anchor: null, hover: null, sel: [], applied: [] };
+  ACC = '#0b5cab';
+  async componentDidMount() {
+    const E = await import('./retailCalendar.js');
+    const v = this.val(), o = this.opts(), ref = v ? v[0] : this.today();
+    this.setState({ E, sel: v ? [v] : [], applied: v ? [v] : [], ym: this.locate(E, ref, o) });
+  }
+  today() { return new Date().toISOString().slice(0, 10); }
+  pat() { return this.state.pattern || this.props.pattern || '4-5-4'; }
+  opts() { return { pattern: this.pat(), fiscalStartMonth: this.props.fiscalStartMonth ?? 2 }; }
+  val() { const v = this.props.value; if (!v) return null; const a = Array.isArray(v) ? v : [v.startDate, v.endDate]; return a[0] && a[1] ? a : null; }
+  locate(E, iso, o) {
+    const fy = E.getFiscalYearForDate(iso, o), Y = E.getFiscalYear(fy, o);
+    return fy * 12 + Y.months.find(m => m.start <= iso && m.end >= iso).index;
+  }
+  componentDidUpdate(prev) {
+    const s = this.state; if (!s.E) return;
+    if (prev.pattern !== this.props.pattern && s.pattern) this.setState({ pattern: null });
+    if (prev.value !== this.props.value) { const v = this.val(); if (v && JSON.stringify([v]) !== JSON.stringify(s.applied)) this.setState({ sel: [v], applied: [v], ym: this.locate(s.E, v[0], this.opts()) }); }
+  }
+  // plain click replaces; multi toggle / Shift / Ctrl / Cmd adds or removes
+  pick(a, b, e, unit) {
+    const r = a <= b ? [a, b] : [b, a], s = this.state;
+    const add = unit || (e && (e.shiftKey || e.metaKey || e.ctrlKey));
+    let sel = [r];
+    if (add) { const has = s.sel.some(x => x[0] === r[0] && x[1] === r[1]); sel = has ? s.sel.filter(x => !(x[0] === r[0] && x[1] === r[1])) : [...s.sel, r]; }
+    this.setState({ sel, anchor: null, hover: null });
+  }
+  unitPick(us, ue) {
+    const a = this.state.anchor;
+    if (!a) this.setState({ anchor: [us, ue], hover: [us, ue], sel: [] });
+    else this.setState({ sel: [[a[0] < us ? a[0] : us, a[1] > ue ? a[1] : ue]], anchor: null, hover: null });
+  }
+  unitHover(us, ue) { if (this.state.anchor) this.setState({ hover: [us, ue] }); }
+  fmt(iso, y) {
+    const d = new Date(iso + 'T00:00:00Z');
+    return d.toLocaleString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) + (y ? ', ' + d.getUTCFullYear() : '');
+  }
+  renderVals() {
+    const s = this.state, E = s.E, A = this.ACC;
+    const item = on => `width:100%;text-align:left;height:36px;padding:0 12px;border:0;border-radius:8px;font:inherit;font-size:14px;cursor:pointer;font-weight:${on ? 600 : 500};background:${on ? '#f4f4f5' : 'none'};color:#18181b`;
+    const pat = this.pat();
+    const side = [
+      { heading: 'View', label: 'Monthly', on: () => this.setState({ view: 'monthly' }), style: item(s.view === 'monthly') },
+      { label: 'Yearly', on: () => this.setState({ view: 'yearly' }), style: item(s.view === 'yearly') },
+      ...['4-4-5', '4-5-4', '5-4-4'].map((p, i) => ({ heading: i ? '' : 'Pattern', label: p, on: () => this.setState({ pattern: p }), style: item(pat === p) })),
+    ].map((x, i) => ({ ...x, heading: x.heading || '', wrap: x.heading ? 'display:grid;gap:4px;' + (i ? 'margin-top:12px' : '') : 'display:grid' }));
+    const chip = on => `height:34px;padding:0 14px;border-radius:8px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;border:1px solid ${on ? A + ';background:' + A + ';color:#fff' : '#e4e4e7;background:#fff;color:#18181b'}`;
+    const base = { side, isMonthly: s.view === 'monthly', isYearly: s.view === 'yearly', weekMode: s.weekMode,
+      toggleWeek: () => this.setState({ weekMode: !s.weekMode }), weekStyle: chip(s.weekMode),
+      boxStyle: 'height:36px;min-width:112px;display:flex;align-items:center;padding:0 12px;border:1px solid #d4d4d8;border-radius:8px;font-size:13px;box-sizing:border-box' };
+    if (!E || s.ym == null) return { ...base, fy: 0, years: [], panels: [], quarters: [], fyMeta: '', startText: '', endText: '', countText: '', cancel() {}, apply() {}, applyStyle: '', onFy() {} };
+
+    const o = this.opts(), today = this.today(), fy = Math.floor(s.ym / 12);
+    const prev = s.anchor && s.hover ? [s.anchor[0] < s.hover[0] ? s.anchor[0] : s.hover[0], s.anchor[1] > s.hover[1] ? s.anchor[1] : s.hover[1]] : null;
+    const ranges = prev ? [...s.sel, prev] : s.sel;
+    const inR = iso => ranges.some(r => iso >= r[0] && iso <= r[1]);
+    const isEdge = iso => ranges.some(r => iso === r[0] || iso === r[1]);
+    const same = (x, y) => ranges.some(r => x >= r[0] && y <= r[1]);
+    const fyToday = E.getFiscalYearForDate(today, o);
+    const years = Array.from({ length: 6 }, (_, i) => fyToday - 3 + i).map(v => {
+      const Yv = E.getFiscalYear(v, o), on = same(Yv.start, Yv.end);
+      return { v, on: () => { this.unitPick(Yv.start, Yv.end); this.setState({ ym: v * 12 }); }, hover: () => this.unitHover(Yv.start, Yv.end),
+        style: `height:34px;padding:0 14px;border-radius:17px;font:inherit;font-size:13px;font-weight:500;cursor:pointer;border:1px solid ${on ? A + ';background:' + A + ';color:#fff' : v === fy ? A + ';background:#fff;color:' + A : '#e4e4e7;background:#fff;color:#18181b'}` };
+    });
+    const Y = E.getFiscalYear(fy, o);
+    const navBtn = vis => `height:34px;border:1px solid #e4e4e7;background:#fff;border-radius:8px;font:inherit;font-size:16px;cursor:pointer;color:#18181b;visibility:${vis ? 'visible' : 'hidden'}`;
+    const panels = [0, 1].map(k => {
+      const ym = s.ym + k, py = Math.floor(ym / 12), PY = E.getFiscalYear(py, o), m = PY.months[ym % 12], rows = [];
+      for (let w = m.firstWeek; w <= m.lastWeek; w++) {
+        const W = E.getWeekRange(PY, w), full = ranges.some(r => W.start >= r[0] && W.end <= r[1]);
+        const days = Array.from({ length: 7 }, (_, i) => {
+          const iso = E.addDays(W.start, i), inr = inR(iso), edge = isEdge(iso), first = iso.slice(8) === '01';
+          return {
+            n: Number(iso.slice(8)),
+            style: `position:relative;height:36px;border:0;border-radius:${edge ? 9 : inr ? 0 : 8}px;font:inherit;font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;background:${inr ? (edge ? A : '#e7eef7') : i === 0 || i === 6 ? '#fafafa' : 'none'};color:${edge ? '#fff' : '#18181b'};font-weight:${edge ? 600 : 400};${iso === today && !edge ? 'box-shadow:inset 0 0 0 1.5px ' + A + ';' : ''}`,
+            dot: first ? `position:absolute;bottom:3px;left:50%;margin-left:-2px;width:4px;height:4px;border-radius:2px;background:${edge ? '#fff' : A}` : 'display:none',
+            on: () => s.weekMode ? this.unitPick(W.start, W.end) : this.unitPick(iso, iso),
+            hover: () => s.weekMode ? this.unitHover(W.start, W.end) : this.unitHover(iso, iso),
+          };
+        });
+        rows.push({ n: w, days, on: () => this.unitPick(W.start, W.end), hover: () => this.unitHover(W.start, W.end),
+          style: 'height:36px;border:0;border-radius:8px;font:inherit;font-size:11px;font-weight:500;cursor:pointer;' + (full ? `background:${A};color:#fff` : 'background:none;color:#8a8a93') });
+      }
+      return { title: `${m.name} (${m.weeks} wks) · FY ${py}`, span: `${this.fmt(m.start)} – ${this.fmt(m.end, true)}`, rows,
+        prev: () => this.setState({ ym: s.ym - 1 }), next: () => this.setState({ ym: s.ym + 1 }),
+        prevStyle: navBtn(k === 0), nextStyle: navBtn(k === 1), pickMonth: () => this.unitPick(m.start, m.end), hoverMonth: () => this.unitHover(m.start, m.end) };
+    });
+    const tile = on => `display:flex;flex-direction:column;gap:2px;text-align:left;padding:8px 10px;border:1px solid ${on ? A : '#e4e4e7'};border-radius:8px;font:inherit;font-size:13px;cursor:pointer;background:${on ? A : '#fff'};color:${on ? '#fff' : '#18181b'}`;
+    const quarters = Y.quarters.map(q => ({
+      n: q.quarter, on: () => this.unitPick(q.start, q.end), hover: () => this.unitHover(q.start, q.end), style: tile(same(q.start, q.end)) + ';font-weight:600',
+      months: q.months.map(m => ({ name: m.name, weeks: m.weeks, span: `${this.fmt(m.start)} – ${this.fmt(m.end)}`, on: () => this.unitPick(m.start, m.end), hover: () => this.unitHover(m.start, m.end), style: tile(same(m.start, m.end)) })),
+    }));
+    const n = s.sel.length, ok = n > 0 && !s.anchor;
+    const lo = n ? s.sel.map(r => r[0]).sort()[0] : null, hi = n ? s.sel.map(r => r[1]).sort().pop() : null;
+    return { ...base, fy, years, panels, quarters, fyMeta: `${Y.weeks} weeks${Y.is53 ? ' · 53-week year' : ''}`,
+      onFy: e => this.setState({ ym: Number(e.target.value) * 12 }),
+      startText: n ? this.fmt(lo, true) : '—', endText: n ? this.fmt(hi, true) : s.anchor ? 'Pick end date' : '—',
+      countText: '',
+      cancel: () => this.setState({ sel: s.applied, anchor: null, hover: null }),
+      apply: () => {
+        if (!ok) return;
+        const ps = s.sel.map(r => E.buildPayload(r[0], r[1], o));
+        const first = E.buildPayload(lo, hi, o);
+        const weeks = [...new Set(ps.flatMap(p => p.retailWeeks))].sort((x, y) => x - y);
+        const out = { startDate: lo, endDate: hi, fiscalYear: first.fiscalYear, quarter: first.quarter, retailMonth: first.retailMonth, retailWeeks: weeks };
+        if (n > 1) out.ranges = s.sel.map(r => ({ startDate: r[0], endDate: r[1] }));
+        this.setState({ applied: s.sel });
+        this.props.onChange && this.props.onChange(out);
+      },
+      applyStyle: `height:36px;padding:0 16px;border:0;border-radius:8px;font:inherit;font-size:13px;font-weight:500;color:#fff;background:${A};cursor:${ok ? 'pointer' : 'not-allowed'};opacity:${ok ? 1 : .45}` };
+  }
+}
+</script>
+</body>
+</html>
