@@ -413,16 +413,20 @@ func TestKpisYoyCountryFilter(t *testing.T) {
 }
 
 // Negara dengan penjualan di jendela sekarang tetapi tidak di jendela LY -> nil, bukan Inf.
+// Premis diturunkan langsung dari fakta (bukan "negara pertama muncul 2011"): jendela LY = jendela
+// sekarang digeser 364 hari. Bila data tidak punya negara seperti itu, tes GAGAL keras (t.Fatalf)
+// supaya perubahan data tidak diam-diam mematikan cakupan.
 func TestKpisYoyLyEmptyIsNull(t *testing.T) {
 	s, pool := setup(t)
 	var country string
 	err := pool.QueryRow(context.Background(), `
 SELECT c.country FROM marts.fact_sales f JOIN marts.dim_country c USING (country_key)
 GROUP BY c.country
-HAVING MIN(f.date_key) >= '2011-01-01' AND COUNT(*) FILTER (WHERE f.date_key BETWEEN '2011-06-01' AND '2011-11-30') > 0
+HAVING COUNT(*) FILTER (WHERE f.date_key BETWEEN '2011-06-01' AND '2011-11-30') > 0
+   AND COUNT(*) FILTER (WHERE f.date_key BETWEEN '2011-06-01'::date - 364 AND '2011-11-30'::date - 364) = 0
 ORDER BY c.country LIMIT 1`).Scan(&country)
 	if err != nil {
-		t.Skipf("tidak ada negara baru di 2011: %v", err)
+		t.Fatalf("premis hilang: harus ada negara dengan penjualan sekarang tetapi tanpa penjualan LY: %v", err)
 	}
 	k, err := s.Kpis(context.Background(), &model.SalesFilter{From: d("2011-06-01"), To: d("2011-11-30"), Countries: []string{country}})
 	if err != nil {
@@ -434,6 +438,63 @@ ORDER BY c.country LIMIT 1`).Scan(&country)
 	y := k.Yoy
 	if y == nil || y.RevenuePct != nil || y.OrdersPct != nil || y.CustomersPct != nil || y.AvgOrderValuePct != nil {
 		t.Fatalf("%s: LY kosong harus nil: %+v", country, y)
+	}
+}
+
+// Batas: jendela yang awal LY-nya tepat sehari sebelum DataFrom -> semua yoy nil; kontrol: tepat
+// pada DataFrom (From = DataFrom + 364) -> yoy tersedia.
+func TestKpisYoyLyStartBeforeDataFromIsNull(t *testing.T) {
+	s, _ := setup(t)
+	ctx := context.Background()
+	from, _, err := s.DataRange(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edge := from.AddDate(0, 0, 363) // LY start = DataFrom - 1
+	k, err := s.Kpis(ctx, &model.SalesFilter{From: &edge, To: ptr(edge.AddDate(0, 0, 30))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k.Orders == 0 {
+		t.Fatalf("fixture: jendela sekarang harus berisi data")
+	}
+	y := k.Yoy
+	if y == nil || y.RevenuePct != nil || y.OrdersPct != nil || y.CustomersPct != nil || y.AvgOrderValuePct != nil {
+		t.Fatalf("LY mulai sebelum DataFrom harus semua nil: %+v", y)
+	}
+	ok := from.AddDate(0, 0, 364) // LY start = DataFrom
+	k, err = s.Kpis(ctx, &model.SalesFilter{From: &ok, To: ptr(ok.AddDate(0, 0, 30))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k.Yoy == nil || k.Yoy.RevenuePct == nil {
+		t.Fatalf("LY mulai tepat di DataFrom harus tersedia: %+v", k.Yoy)
+	}
+}
+
+// Jendela sekarang tanpa order tetapi LY > 0: revenuePct = -100, avgOrderValuePct nil (tak ada AOV sekarang).
+func TestKpisYoyCurrentZeroLyPositive(t *testing.T) {
+	s, pool := setup(t)
+	var country string
+	err := pool.QueryRow(context.Background(), `
+SELECT c.country FROM marts.fact_sales f JOIN marts.dim_country c USING (country_key)
+GROUP BY c.country
+HAVING COUNT(*) FILTER (WHERE f.date_key BETWEEN '2011-06-01' AND '2011-11-30') = 0
+   AND COUNT(*) FILTER (WHERE f.date_key BETWEEN '2011-06-01'::date - 364 AND '2011-11-30'::date - 364) > 0
+ORDER BY c.country LIMIT 1`).Scan(&country)
+	if err != nil {
+		t.Fatalf("premis hilang: harus ada negara tanpa penjualan sekarang tetapi dengan penjualan LY: %v", err)
+	}
+	k, err := s.Kpis(context.Background(), &model.SalesFilter{From: d("2011-06-01"), To: d("2011-11-30"), Countries: []string{country}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if k.Orders != 0 || k.Revenue != "0.00" {
+		t.Fatalf("%s: jendela sekarang harus kosong: %+v", country, k)
+	}
+	y := k.Yoy
+	if y == nil || y.RevenuePct == nil || *y.RevenuePct != -100 || y.OrdersPct == nil || *y.OrdersPct != -100 || y.AvgOrderValuePct != nil {
+		t.Fatalf("%s: want revenuePct=-100 dan aov nil: %+v", country, y)
 	}
 }
 

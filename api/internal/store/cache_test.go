@@ -427,3 +427,34 @@ func TestCacheRfmSegmentsCopiesAndSharesOneKey(t *testing.T) {
 		t.Fatalf("calls=%d customers=%d (harus hit dan salinan)", calls, second.Segments[0].Customers)
 	}
 }
+
+// Kpis dari cache harus salinan dalam: mengubah pointer Yoy hasil baca tidak boleh mengubah isi cache.
+func TestCloneKpisYoyIsDeep(t *testing.T) {
+	r := newRig()
+	pct := 12.5
+	load := func() (*model.Kpis, error) {
+		r.calls.Add(1)
+		v := pct
+		return &model.Kpis{Revenue: "1.00", Yoy: &model.KpiYoy{RevenuePct: &v}}, nil
+	}
+	ctx := context.Background()
+	a, err := r.cache.Kpis(ctx, nil, load)
+	if err != nil {
+		t.Fatal(err)
+	}
+	*a.Yoy.RevenuePct = 999
+	a.Yoy.OrdersPct = &pct
+	b, err := r.cache.Kpis(ctx, nil, load)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if r.calls.Load() != 1 {
+		t.Fatalf("bacaan kedua harus dari cache, load dipanggil %d kali", r.calls.Load())
+	}
+	if b.Yoy == a.Yoy || b.Yoy.RevenuePct == a.Yoy.RevenuePct {
+		t.Fatal("Yoy dibagi antar pembaca (salinan dangkal)")
+	}
+	if *b.Yoy.RevenuePct != 12.5 || b.Yoy.OrdersPct != nil {
+		t.Fatalf("cache ikut berubah: %+v", b.Yoy)
+	}
+}

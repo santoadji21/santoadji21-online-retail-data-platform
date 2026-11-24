@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"strconv"
 
 	"github.com/jackc/pgx/v5"
 
@@ -81,8 +82,10 @@ WHERE w.lys >= $4::date AND w.lye <= $5::date`
 		v := (now - ly) / ly * 100
 		return &v
 	}
-	var nowRev float64
-	if err := s.Pool.QueryRow(ctx, `SELECT $1::numeric::float8`, out.Revenue).Scan(&nowRev); err != nil {
+	// out.Revenue adalah numeric(14,2) berbentuk teks desimal; ParseFloat setara dengan ::numeric::float8
+	// tanpa satu round trip DB tambahan.
+	nowRev, err := strconv.ParseFloat(out.Revenue, 64)
+	if err != nil {
 		return err
 	}
 	y := out.Yoy
