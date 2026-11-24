@@ -5,20 +5,17 @@ import { useT } from '../../i18n'
 import { useFiltersStore } from '../../state/filters'
 import { RetailDatePicker } from '../RetailDatePicker'
 import { CountryMenu } from './CountryMenu'
-import { RfmMenu } from './RfmMenu'
 
 interface Props {
   min: string
   max: string
   countryOptions: readonly string[]
-  activeSegments: ReadonlySet<string>
-  onToggleSegment: (name: string) => void
   onResetSegments: () => void
 }
 
 const GRAIN_KEY = { DAY: 'filters.grainDay', WEEK_RETAIL: 'filters.grainWeek', MONTH: 'filters.grainMonth', QUARTER: 'filters.grainQuarter', YEAR: 'filters.grainYear' } as const satisfies Record<Grain, string>
 
-export function FilterBarV4({ min, max, countryOptions, activeSegments, onToggleSegment, onResetSegments }: Props) {
+export function FilterBarV4({ min, max, countryOptions, onResetSegments }: Props) {
   const { from, to, grain, countries, compareLastYear, set, reset } = useFiltersStore(
     useShallow((s) => ({ from: s.from, to: s.to, grain: s.grain, countries: s.countries, compareLastYear: s.compareLastYear, set: s.set, reset: s.reset })),
   )
@@ -49,7 +46,6 @@ export function FilterBarV4({ min, max, countryOptions, activeSegments, onToggle
         )}
       </Flex>
       <CountryMenu options={countryOptions} selected={countries} onChange={(next) => set({ countries: next })} />
-      <RfmMenu active={activeSegments} onToggle={onToggleSegment} />
       <Flex align="center" columnGap="4" rowGap="2" wrap="wrap">
         <Box title={helper}>
           <Switch.Root size="sm" colorPalette="accent" checked={compareLastYear} onCheckedChange={(e) => set({ compareLastYear: e.checked })}>

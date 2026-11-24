@@ -2,13 +2,12 @@ import { Box, Switch } from '@chakra-ui/react'
 import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RFM_SEGMENTS } from '../../lib/rfm'
 import { useFiltersStore } from '../../state/filters'
 import { renderWithLang, renderWithProviders } from '../../test/helpers'
 import { FilterBarV4 } from './FilterBarV4'
 
 const OPTIONS = ['France', 'Germany', 'United Kingdom']
-const base = { min: '2009-12-01', max: '2011-12-09', countryOptions: OPTIONS, activeSegments: new Set(['Champions']), onToggleSegment: () => {}, onResetSegments: () => {} }
+const base = { min: '2009-12-01', max: '2011-12-09', countryOptions: OPTIONS, onResetSegments: () => {} }
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/')
@@ -59,57 +58,6 @@ describe('FilterBarV4', () => {
     await userEvent.click(screen.getByRole('button', { name: /Negara/ }))
     await userEvent.click(screen.getByText('luar'))
     expect(screen.queryByPlaceholderText('Cari negara…')).toBeNull()
-  })
-  it('menu RFM: pemicu "Semua", baris bertitik warna, centang memanggil callback, Selesai menutup', async () => {
-    const onToggle = vi.fn()
-    const all = new Set(RFM_SEGMENTS.map((s) => s.name))
-    renderWithProviders(<FilterBarV4 {...base} activeSegments={all} onToggleSegment={onToggle} />)
-    const trigger = screen.getByRole('button', { name: /RFM/ })
-    expect(trigger).toHaveTextContent('Semua')
-    expect(screen.queryByRole('checkbox', { name: 'Champions' })).toBeNull()
-    await userEvent.click(trigger)
-    expect(trigger).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getAllByTestId('rfm-dot')).toHaveLength(6)
-    expect(screen.getAllByRole('checkbox')).toHaveLength(6 + 1) // 6 segmen + switch bandingkan
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Hilang' }))
-    expect(onToggle).toHaveBeenCalledWith('Lost')
-    await userEvent.click(screen.getByRole('button', { name: 'Selesai' }))
-    expect(screen.queryByTestId('rfm-panel')).toBeNull()
-  })
-  it('menu RFM: "Hapus pilihan" mematikan semua segmen aktif dan tersembunyi bila tidak ada yang aktif; baris punya jarak', async () => {
-    const onToggle = vi.fn()
-    const some = new Set(['Champions', 'Lost'])
-    const { unmount } = renderWithProviders(<FilterBarV4 {...base} activeSegments={some} onToggleSegment={onToggle} />)
-    await userEvent.click(screen.getByRole('button', { name: /RFM/ }))
-    const group = screen.getByRole('group', { name: 'Segmen RFM' })
-    expect(getComputedStyle(group).rowGap).not.toBe('')
-    expect(getComputedStyle(group).rowGap).not.toBe('normal')
-    await userEvent.click(screen.getByRole('button', { name: 'Hapus pilihan' }))
-    expect(onToggle).toHaveBeenCalledTimes(2)
-    expect(onToggle).toHaveBeenCalledWith('Champions')
-    expect(onToggle).toHaveBeenCalledWith('Lost')
-    unmount()
-    renderWithProviders(<FilterBarV4 {...base} activeSegments={new Set()} onToggleSegment={onToggle} />)
-    await userEvent.click(screen.getByRole('button', { name: /RFM/ }))
-    expect(screen.queryByRole('button', { name: 'Hapus pilihan' })).toBeNull()
-  })
-  it('menu RFM: pemicu menampilkan "n dari 6"; Escape menutup; centang sesuai activeSegments', async () => {
-    renderWithProviders(<FilterBarV4 {...base} />)
-    const trigger = screen.getByRole('button', { name: /RFM/ })
-    expect(trigger).toHaveTextContent('1 dari 6')
-    await userEvent.click(trigger)
-    expect(screen.getByRole('checkbox', { name: 'Champions' })).toBeChecked()
-    expect(screen.getByRole('checkbox', { name: 'Hilang' })).not.toBeChecked()
-    await userEvent.keyboard('{Escape}')
-    expect(screen.queryByTestId('rfm-panel')).toBeNull()
-  })
-  it('menu RFM: tidak ada permintaan jaringan saat membuka dan mencentang', async () => {
-    const fetchSpy = vi.spyOn(globalThis, 'fetch')
-    renderWithProviders(<FilterBarV4 {...base} />)
-    await userEvent.click(screen.getByRole('button', { name: /RFM/ }))
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Hilang' }))
-    expect(fetchSpy).not.toHaveBeenCalled()
-    fetchSpy.mockRestore()
   })
   it('toggle bandingkan tahun lalu dan Atur ulang berada di baris filter yang sama (bukan terpisah ke kanan)', () => {
     renderWithProviders(<FilterBarV4 {...base} />)
@@ -181,7 +129,7 @@ describe('FilterBarV4', () => {
     expect(useFiltersStore.getState().from).toBeUndefined()
     expect(useFiltersStore.getState().to).toBeUndefined()
   })
-  it('bahasa Inggris: label filter, pemicu tanggal, menu negara, menu RFM', async () => {
+  it('bahasa Inggris: label filter, pemicu tanggal, menu negara', async () => {
     useFiltersStore.getState().set({ from: '2010-03-01', to: '2010-06-30' })
     renderWithLang(<FilterBarV4 {...base} />, 'en')
     expect(screen.getByRole('group', { name: 'Granularity' })).toBeInTheDocument()
@@ -189,15 +137,12 @@ describe('FilterBarV4', () => {
     expect(screen.getByRole('button', { name: /Date range/ })).toHaveTextContent('Mar 1, 2010 – Jun 30, 2010')
     expect(screen.getByRole('button', { name: 'Clear range' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /Countries/ })).toHaveTextContent('All')
-    expect(screen.getByRole('button', { name: /RFM/ })).toHaveTextContent('1 of 6')
     expect(screen.getByRole('checkbox', { name: 'Compare with last year' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: /Countries/ }))
     expect(screen.getByPlaceholderText('Search countries…')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: /RFM/ }))
-    expect(screen.getByRole('checkbox', { name: 'Lost' })).toBeInTheDocument()
-    expect(screen.getByText('1 of 6', { selector: 'p' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: /RFM/ })).toBeNull() // menu RFM pindah ke kartu donat
   })
   it('switch bandingkan tahun lalu memakai palet aksen (bukan palet bawaan hitam)', () => {
     const { container } = renderWithProviders(

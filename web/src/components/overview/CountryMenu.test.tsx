@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/helpers'
 import { CountryMenu, PANEL_WIDTH } from './CountryMenu'
-import { FilterBarV4 } from './FilterBarV4'
+import { RfmMenu } from './RfmMenu'
 
 afterEach(cleanup)
 const OPTIONS = ['France', 'Germany']
@@ -57,9 +57,9 @@ describe('CountryMenu', () => {
   })
 })
 
-describe('FilterBarV4 menu RFM', () => {
+describe('RfmMenu tombol', () => {
   it('pemicu dan Selesai RFM berupa <button type="button">', async () => {
-    renderWithProviders(<FilterBarV4 min="2009-12-01" max="2011-12-09" countryOptions={OPTIONS} activeSegments={new Set()} onToggleSegment={() => {}} onResetSegments={() => {}} />)
+    renderWithProviders(<RfmMenu active={new Set()} onToggle={() => {}} />)
     const trigger = screen.getByRole('button', { name: /RFM/ })
     expect(trigger).toHaveAttribute('type', 'button')
     await userEvent.click(trigger)

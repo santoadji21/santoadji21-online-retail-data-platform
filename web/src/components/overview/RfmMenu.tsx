@@ -7,6 +7,8 @@ import { RFM_SEGMENTS, segmentLabel } from '../../lib/rfm'
 interface Props {
   active: ReadonlySet<string>
   onToggle: (name: string) => void
+  /** Sisi tempat panel menempel pada pemicu; `right` untuk pemicu di tepi kanan kartu. */
+  align?: 'left' | 'right'
 }
 
 const WIDTH = 328
@@ -24,7 +26,7 @@ function CheckIcon() {
 }
 
 /** Menu segmen RFM: titik warna, kotak centang, "Selesai". Hanya mengubah state lokal; tanpa permintaan jaringan. */
-export function RfmMenu({ active, onToggle }: Props) {
+export function RfmMenu({ active, onToggle, align = 'left' }: Props) {
   const t = useT()
   const [open, setOpen] = useState(false)
   const [shift, setShift] = useState(0)
@@ -104,7 +106,7 @@ export function RfmMenu({ active, onToggle }: Props) {
           zIndex="dropdown"
           top="100%"
           mt="2"
-          style={{ left: shift, width: PANEL_WIDTH }}
+          style={align === 'right' ? { right: 0, width: PANEL_WIDTH } : { left: shift, width: PANEL_WIDTH }}
           bg="bg.panel"
           borderWidth="1px"
           borderColor="border.subtle"

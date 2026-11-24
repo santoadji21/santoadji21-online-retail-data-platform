@@ -6,6 +6,7 @@ import { TrendChart } from '../components/TrendChart'
 import { CountryList } from '../components/overview/CountryList'
 import { FilterBarV4 } from '../components/overview/FilterBarV4'
 import { HexMap } from '../components/overview/HexMap'
+import { RfmMenu } from '../components/overview/RfmMenu'
 import { KpiCardsV4 } from '../components/overview/KpiCardsV4'
 import { RfmDonut } from '../components/overview/RfmDonut'
 import { RfmSummaryPanel, RfmSummaryTotals } from '../components/overview/RfmSummaryPanel'
@@ -90,8 +91,6 @@ export function Overview() {
           min={dataFrom}
           max={dataTo}
           countryOptions={countryOptions}
-          activeSegments={activeSegments}
-          onToggleSegment={toggleSegment}
           onResetSegments={resetSegments}
         />
         {/* Overlay: tidak memakai ruang tata letak saat idle. */}
@@ -136,7 +135,10 @@ export function Overview() {
             </Text>
           </Card>
           <Card flex="1 1 300px">
-            <CardTitle>{t('overview.rfmCustomers')}</CardTitle>
+            <Flex align="flex-start" justify="space-between" gap="3" wrap="wrap">
+              <CardTitle>{t('overview.rfmCustomers')}</CardTitle>
+              <RfmMenu active={activeSegments} onToggle={toggleSegment} align="right" />
+            </Flex>
             <QueryState isLoading={rfm.isPending} error={rfm.error} isEmpty={rfm.data?.rfmSegments.segments.length === 0} onRetry={retry(rfm)}>
               {rfm.data && <RfmDonut rfm={rfm.data.rfmSegments} active={activeSegments} />}
             </QueryState>
