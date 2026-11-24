@@ -1,0 +1,81 @@
+import { Box, Flex, Grid, Text } from '@chakra-ui/react'
+import { formatCompactDecimal, formatDecimal } from '../../lib/format'
+import type { RfmSummaryData } from './rfmTypes'
+import { activeRows, pct1, segmentLook, toCents } from './rfmUtil'
+
+export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: ReadonlySet<string> }) {
+  const on = activeRows(rfm.segments, active)
+  if (on.length === 0) {
+    return (
+      <Flex align="center" justify="center" minH="120px" color="fg.muted" fontSize="sm">
+        Tidak ada segmen dipilih
+      </Flex>
+    )
+  }
+
+  const biggest = on.reduce((a, b) => (toCents(b.revenue) > toCents(a.revenue) ? b : a)).segment
+
+  return (
+    <Flex direction="column" gap="4">
+      <Flex justify="space-between" align="baseline" wrap="wrap" gap="2">
+        <Text fontSize="xl" fontWeight="bold">{formatCompactDecimal(rfm.totalRevenue, { prefix: '£' })}</Text>
+        <Text fontSize="sm" color="fg.muted">{formatDecimal(String(rfm.totalCustomers), { decimals: 0 })} pelanggan</Text>
+      </Flex>
+
+      <Flex h="28px" gap="2px" borderRadius="md" overflow="hidden">
+        {on.map((r) => (
+          <Flex
+            key={r.segment}
+            data-strip={r.segment}
+            align="center"
+            justify="center"
+            fontSize="xs"
+            fontWeight="medium"
+            style={{ flex: Number(toCents(r.revenue)) || 0, background: segmentLook(r.segment).color }}
+          >
+            {r.revenueSharePct >= 8 ? pct1(r.revenueSharePct) : null}
+          </Flex>
+        ))}
+      </Flex>
+
+      <Grid templateColumns="repeat(auto-fill, minmax(180px, 1fr))" gap="3">
+        {rfm.segments.map((r) => {
+          const look = segmentLook(r.segment)
+          const isOn = active.has(r.segment)
+          return (
+            <Flex
+              key={r.segment}
+              data-card={r.segment}
+              direction="column"
+              gap="1"
+              p="3"
+              bg="bg.subtle"
+              borderRadius="md"
+              borderWidth="1px"
+              borderColor="border.subtle"
+              style={{ opacity: isOn ? 1 : 0.35 }}
+            >
+              <Flex align="center" gap="2" fontSize="sm">
+                <Box w="8px" h="8px" borderRadius="full" style={{ background: look.color }} />
+                <Text flex="1" truncate>{look.label}</Text>
+                {isOn && r.segment === biggest ? (
+                  <Box data-badge="terbesar" px="2" borderRadius="full" bg="accent.subtle" fontSize="xs">Terbesar</Box>
+                ) : null}
+              </Flex>
+              <Text fontSize="lg" fontWeight="bold">{formatCompactDecimal(r.revenue, { prefix: '£' })}</Text>
+              <Text fontSize="xs" color="fg.muted">{pct1(r.revenueSharePct)} dari total</Text>
+              <Flex justify="space-between" fontSize="xs" color="fg.muted">
+                <Text>{r.customers} plg</Text>
+                <Text>{formatDecimal(r.revenuePerCustomer, { prefix: '£' })}/plg</Text>
+              </Flex>
+            </Flex>
+          )
+        })}
+      </Grid>
+
+      <Text fontSize="xs" color="fg.muted">
+        Segmentasi dihitung atas seluruh data per {rfm.asOf} dan tidak mengikuti filter tanggal/negara; hanya pelanggan teridentifikasi.
+      </Text>
+    </Flex>
+  )
+}

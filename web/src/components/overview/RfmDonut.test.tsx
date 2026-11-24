@@ -1,0 +1,44 @@
+import { cleanup } from '@testing-library/react'
+import { afterEach, describe, expect, it } from 'vitest'
+import { renderWithProviders } from '../../test/helpers'
+import { RfmDonut } from './RfmDonut'
+import { ALL, RFM } from './rfmFixture'
+
+afterEach(cleanup)
+const arcs = (c: HTMLElement) => [...c.querySelectorAll('[data-arc]')]
+const sum = (c: HTMLElement) => arcs(c).reduce((s, a) => s + Number(a.getAttribute('data-fraction')), 0)
+
+describe('RfmDonut', () => {
+  it('busur segmen aktif berjumlah satu lingkaran penuh, total di tengah', () => {
+    const { container, getByText, getAllByText } = renderWithProviders(<RfmDonut rfm={RFM} active={ALL} />)
+    expect(arcs(container)).toHaveLength(4)
+    expect(sum(container)).toBeCloseTo(1, 6)
+    expect(getByText('Total Pelanggan')).toBeInTheDocument()
+    expect(getByText('1.000')).toBeInTheDocument()
+    expect(arcs(container)[0].getAttribute('stroke')).toBe('var(--chakra-colors-rfm-champions)')
+    expect(getAllByText('20,0%')).toHaveLength(2)
+    expect(getByText('30,0%', { selector: '[data-legend="Loyal Customers"] p' })).toBeInTheDocument()
+  })
+  it('satu segmen nonaktif mengubah total dan persen; legenda redup dengan "–"', () => {
+    const { container, getByText, getAllByText } = renderWithProviders(<RfmDonut rfm={RFM} active={new Set(['Champions', 'Loyal Customers', 'At Risk'])} />)
+    expect(getByText('800')).toBeInTheDocument()
+    expect(getByText('25,0%')).toBeInTheDocument()
+    expect(getAllByText('37,5%')).toHaveLength(2)
+    expect(arcs(container)).toHaveLength(3)
+    expect(sum(container)).toBeCloseTo(1, 6)
+    const row = container.querySelector('[data-legend="Lost"]') as HTMLElement
+    expect(row.textContent).toContain('–')
+    expect(getComputedStyle(row).opacity).toBe('0.35')
+  })
+  it('semua mati: pesan kosong tanpa NaN', () => {
+    const { container, getByText } = renderWithProviders(<RfmDonut rfm={RFM} active={new Set()} />)
+    expect(getByText('Tidak ada segmen dipilih')).toBeInTheDocument()
+    expect(container.innerHTML).not.toMatch(/NaN|Infinity/)
+  })
+  it('segmen tak dikenal tidak crash: token netral dan nama mentah', () => {
+    const rfm = { ...RFM, segments: [...RFM.segments, { segment: 'Baru X', customers: 100, revenue: '1.00', revenueSharePct: 0, revenuePerCustomer: '0.01' }] }
+    const { container, getByText } = renderWithProviders(<RfmDonut rfm={rfm} active={new Set([...ALL, 'Baru X'])} />)
+    expect(getByText('Baru X')).toBeInTheDocument()
+    expect(container.querySelector('[data-arc="Baru X"]')?.getAttribute('stroke')).toBe('var(--chakra-colors-bg-subtle)')
+  })
+})
