@@ -39,6 +39,7 @@ export function RfmDonut({ rfm, active }: { rfm: RfmSummaryData; active: Readonl
       <Box position="relative" w="200px" h="200px" flexShrink={0}>
         <svg viewBox="0 0 200 200" width="200" height="200" role="img" aria-label={t('rfm.donutLabel')}>
           <circle cx="100" cy="100" r="50" fill="none" stroke="var(--chakra-colors-border-subtle)" strokeWidth="1" strokeDasharray="1 5" />
+          <circle data-ring="dotted" aria-hidden="true" cx="100" cy="100" r="66" fill="none" stroke="var(--chakra-colors-border-subtle)" strokeWidth="6" strokeDasharray="2 5.2" />
           <g transform="rotate(-90 100 100)">
             {arcs.map(({ r, fraction, start }) => {
               const gap = arcGap(fraction * C)
