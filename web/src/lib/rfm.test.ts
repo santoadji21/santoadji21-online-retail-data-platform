@@ -4,6 +4,7 @@ import { RFM_SEGMENTS } from './rfm'
 describe('RFM_SEGMENTS', () => {
   it('memetakan nama API ke token rfm.* dan label UI', () => {
     expect(RFM_SEGMENTS.map((s) => s.name)).toEqual(['Champions', 'Loyal Customers', 'New Customers', 'Needs Attention', 'At Risk', 'Lost'])
+    expect(RFM_SEGMENTS.map((s) => s.onToken)).toEqual(['rfmOn.champions', 'rfmOn.loyal', 'rfmOn.new', 'rfmOn.attention', 'rfmOn.atRisk', 'rfmOn.lost'])
     expect(RFM_SEGMENTS.map((s) => s.token)).toEqual([
       'rfm.champions', 'rfm.loyal', 'rfm.new', 'rfm.attention', 'rfm.atRisk', 'rfm.lost',
     ])

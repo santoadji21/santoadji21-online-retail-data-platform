@@ -37,6 +37,7 @@ export const semanticColors = {
     stroke: v('#1f5fe0', '#5b8cff'),
   },
   avgline: v('#e53e3e', '#fc8181'),
+  avglineText: v('#c53030', '#fc8181'),
   heat: {
     low: v('#dbe7ff', '#1b2a52'),
     high: v('#1d4ed8', '#7aa2ff'),
@@ -51,6 +52,15 @@ export const semanticColors = {
     attention: v('#ecc94b', '#f6e05e'),
     atRisk: v('#285e61', '#81e6d9'),
     lost: v('#90cdf4', '#3b6a94'),
+  },
+  // Teks DI ATAS isian segmen RFM (strip proporsi); dipilih agar kontras >= 4.5:1 per mode (contrast.test.ts).
+  rfmOn: {
+    champions: v('#0b1020', '#0b1020'),
+    loyal: v('#ffffff', '#0b1020'),
+    new: v('#0b1020', '#0b1020'),
+    attention: v('#0b1020', '#0b1020'),
+    atRisk: v('#ffffff', '#0b1020'),
+    lost: v('#0b1020', '#ffffff'),
   },
   ly: {
     from: v('#fbbf24', '#fcd34d'),
