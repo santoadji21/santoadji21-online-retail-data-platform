@@ -10,3 +10,17 @@ describe('addCountries', () => {
     expect(addCountries([], 'x'.repeat(60))).toHaveLength(1)
   })
 })
+
+import { countryIso } from './countries'
+
+describe('countryIso', () => {
+  it('memetakan nama dataset ke kode ISO alfa-2 huruf kecil', () => {
+    expect(countryIso('United Kingdom')).toBe('gb')
+    expect(countryIso('EIRE')).toBe('ie')
+    expect(countryIso('USA')).toBe('us')
+    expect(countryIso('RSA')).toBe('za')
+  })
+  it('tanpa bendera -> null', () => {
+    for (const n of ['Channel Islands', 'Unspecified', 'European Community', 'Atlantis']) expect(countryIso(n)).toBeNull()
+  })
+})

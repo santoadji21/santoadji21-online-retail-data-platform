@@ -18,3 +18,17 @@ export function addCountriesDetailed(existing: readonly string[], text: string):
   const tooLong = text.split(',').some((r) => r.trim().length > MAX_COUNTRY_LENGTH)
   return { list: addCountries(existing, text), tooLong }
 }
+
+/** Kode ISO 3166-1 alfa-2 (huruf kecil) untuk nama negara pada dataset UCI Online Retail II; null bila tidak ada bendera. */
+const ISO: Record<string, string | null> = {
+  'United Kingdom': 'gb', EIRE: 'ie', Germany: 'de', France: 'fr', Netherlands: 'nl', Spain: 'es', Belgium: 'be',
+  Switzerland: 'ch', Portugal: 'pt', Australia: 'au', Norway: 'no', Italy: 'it', 'Channel Islands': null,
+  Finland: 'fi', Cyprus: 'cy', Sweden: 'se', Unspecified: null, Austria: 'at', Denmark: 'dk', Japan: 'jp',
+  Poland: 'pl', Israel: 'il', USA: 'us', 'Hong Kong': 'hk', Singapore: 'sg', Iceland: 'is', Canada: 'ca',
+  Greece: 'gr', Malta: 'mt', 'United Arab Emirates': 'ae', 'European Community': null, RSA: 'za', Lebanon: 'lb',
+  Lithuania: 'lt', Brazil: 'br', 'Czech Republic': 'cz', Bahrain: 'bh', 'Saudi Arabia': 'sa',
+}
+
+export function countryIso(name: string): string | null {
+  return Object.prototype.hasOwnProperty.call(ISO, name) ? ISO[name] : null
+}
