@@ -48,7 +48,7 @@ Struktur komponen, jumlah berkas, detail animasi, navigasi panah antar-hari (nil
 
 ## Belum terbukti dan terbuka
 
-Pada pemeriksaan browser terakhir, kotak tanggal di footer membungkus ke dua baris pada 390 px (kosmetik, diketahui). Kegunaan di ponsel di luar itu, kontras sorotan rentang, dan FY2012 terhadap `dim_retail_calendar` belum dibuktikan.
+Kotak tanggal di footer yang sempat membungkus ke dua baris pada 390 px sudah diperbaiki (diperiksa di browser: satu baris, 72×36 px). Kegunaan di ponsel selain itu, kontras sorotan rentang, dan FY2012 terhadap `dim_retail_calendar` belum dibuktikan.
 
 ## Belum terbukti pada saat penulisan (arsip)
 
