@@ -88,4 +88,16 @@ describe('TrendChart', () => {
     await screen.findByTestId('canvas')
     expect(screen.getByRole('heading', { name: 'Revenue per tahun' })).toBeInTheDocument()
   })
+
+  it('legenda: role list eksplisit; "Rata-rata" hanya bila ada titik', async () => {
+    const { unmount } = renderWithProviders(<TrendChart points={[full]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
+    await screen.findByTestId('canvas')
+    const ul = screen.getByRole('list', { name: 'Legenda grafik' })
+    expect(ul.getAttribute('role')).toBe('list')
+    expect(within(ul).getByText('Rata-rata')).toBeInTheDocument()
+    unmount()
+    renderWithProviders(<TrendChart points={[]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
+    const ul2 = screen.getByRole('list', { name: 'Legenda grafik' })
+    expect(within(ul2).queryByText('Rata-rata')).not.toBeInTheDocument()
+  })
 })

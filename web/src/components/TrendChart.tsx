@@ -50,12 +50,14 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
           <Canvas option={option} ariaLabel={label} />
         </Suspense>
       </ErrorBoundary>
-      <Flex as="ul" aria-label="Legenda grafik" mt="2" gap="4" wrap="wrap" listStyleType="none" p="0" m="0">
+      <Flex as="ul" role="list" aria-label="Legenda grafik" mt="2" gap="4" wrap="wrap" listStyleType="none" p="0" m="0">
         <LegendItem label="Revenue" swatch={{ bgGradient: 'to-b', gradientFrom: 'bar.from', gradientTo: 'bar.to' }} />
         {hasPartial && (
           <LegendItem label="Parsial" swatch={{ bg: 'partial.fill', borderWidth: '1px', borderStyle: 'dashed', borderColor: 'partial.stroke' }} />
         )}
-        <LegendItem label="Rata-rata" swatch={{ h: '0', borderTopWidth: '2px', borderStyle: 'dashed', borderColor: 'avgline' }} />
+        {points.length > 0 && (
+          <LegendItem label="Rata-rata" swatch={{ h: '0', borderTopWidth: '2px', borderStyle: 'dashed', borderColor: 'avgline' }} />
+        )}
         {compareLastYear && (
           <LegendItem label="Tahun lalu" swatch={{ bgGradient: 'to-b', gradientFrom: 'ly.from', gradientTo: 'ly.to' }} />
         )}

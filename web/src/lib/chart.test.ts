@@ -105,6 +105,13 @@ describe('tema dan rata-rata', () => {
     expect(averageRevenue([])).toBeNull()
     expect(averageRevenue([{ ...pts[0], revenue: '0.01' }, { ...pts[0], revenue: '0.02' }])).toBe('0.02')
   })
+  it('averageRevenue membulatkan setengah menjauhi nol, simetris untuk negatif', () => {
+    const r = (...v: string[]) => averageRevenue(v.map((revenue) => ({ ...pts[0], revenue })))
+    expect(r('0.01', '0.02')).toBe('0.02')
+    expect(r('-0.01', '-0.02')).toBe('-0.02')
+    expect(r('-0.01', '0.00')).toBe('-0.01')
+    expect(r('-1.00', '-2.00', '-0.01')).toBe('-1.00')
+  })
   it('sumbu y: langkah 1/2/5 x 10^k, maksimal 5 garis grid', () => {
     const big = pts.map((p) => ({ ...p, revenue: '1800000.00', lastYearRevenue: null }))
     const y = buildTrendOption(big, { compareLastYear: false }).yAxis as any

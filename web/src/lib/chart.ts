@@ -62,10 +62,12 @@ export function averageRevenue(points: readonly TrendPointData[]): string | null
     n += 1n
   }
   if (n === 0n) return null
-  const q = (sum + n / 2n) / n
-  const abs = q < 0n ? -q : q
+  // Setengah menjauhi nol: bulatkan nilai mutlak, lalu pasang kembali tandanya.
+  const absSum = sum < 0n ? -sum : sum
+  const abs = (absSum + n / 2n) / n
+  const neg = sum < 0n && abs !== 0n
   const s = abs.toString().padStart(3, '0')
-  return `${q < 0n ? '-' : ''}${s.slice(0, -2)}.${s.slice(-2)}`
+  return `${neg ? '-' : ''}${s.slice(0, -2)}.${s.slice(-2)}`
 }
 
 /** Langkah sumbu Y (1/2/5 x 10^k) terkecil yang menjaga garis grid <= 5. */
