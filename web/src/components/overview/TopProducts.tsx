@@ -3,7 +3,7 @@ import { formatCompactDecimal } from '../../lib/format'
 import { titleCase } from '../../lib/titleCase'
 import { colorVar } from '../../lib/tokenVar'
 import type { ProductRow } from './overviewTypes'
-import { pct1, toCents } from './rfmUtil'
+import { pct1, toCents } from '../../lib/money'
 
 const MAX_ROWS = 8
 
@@ -23,7 +23,7 @@ function barPct(cents: bigint, ref: bigint): number {
   return Math.min(100, p)
 }
 
-export function TopProducts({ rows, scope }: { rows: readonly ProductRow[]; scope?: string }) {
+export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {
   if (rows.length === 0) {
     return (
       <Flex align="center" justify="center" minH="120px" color="fg.muted" fontSize="sm">
@@ -42,7 +42,7 @@ export function TopProducts({ rows, scope }: { rows: readonly ProductRow[]; scop
   const heights: Record<number, string> = { 1: '190px', 2: '165px', 3: '150px' }
 
   return (
-    <Flex direction="column" gap="4" data-scope={scope}>
+    <Flex direction="column" gap="4">
       <Flex justify="space-between" align="baseline" wrap="wrap" gap="2">
         <Text fontSize="xl" fontWeight="bold">{totalText}</Text>
         <Text fontSize="sm" color="fg.muted">total {shown.length} produk</Text>

@@ -3,7 +3,7 @@ import { Flag } from '../Flag'
 import { formatCompactDecimal } from '../../lib/format'
 import type { CountryRow } from './overviewTypes'
 import { DeltaPill } from './DeltaPill'
-import { pct1 } from './rfmUtil'
+import { pct1 } from '../../lib/money'
 
 const MAX_ROWS = 8
 

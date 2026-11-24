@@ -1,7 +1,8 @@
 import { Box, Flex, Grid, Text } from '@chakra-ui/react'
 import { formatCompactDecimal, formatDecimal } from '../../lib/format'
 import type { RfmSummaryData } from './rfmTypes'
-import { activeRows, activeSharePct, pct1, segmentLook, toCents } from './rfmUtil'
+import { pct1, toCents } from '../../lib/money'
+import { activeRows, activeSharePct, segmentLook } from './rfmUtil'
 
 export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: ReadonlySet<string> }) {
   const on = activeRows(rfm.segments, active)

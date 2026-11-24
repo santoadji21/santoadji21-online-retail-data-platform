@@ -13,17 +13,17 @@ const eight = () => Array.from({ length: 8 }, (_, i) => prod(i + 1, String(80000
 
 describe('TopProducts', () => {
   it('daftar kosong -> keadaan kosong', () => {
-    const { container } = renderWithProviders(<TopProducts rows={[]} scope="x" />)
+    const { container } = renderWithProviders(<TopProducts rows={[]} />)
     expect(container.textContent).toContain('Belum ada data produk')
   })
   it('podium tampil urutan 2-1-3 dengan peringkat 1 di tengah', () => {
-    const { container } = renderWithProviders(<TopProducts rows={eight()} scope="x" />)
+    const { container } = renderWithProviders(<TopProducts rows={eight()} />)
     const ranks = [...container.querySelectorAll('[data-podium]')].map((e) => e.getAttribute('data-podium'))
     expect(ranks).toEqual(['2', '1', '3'])
     expect(container.querySelectorAll('[data-prow]').length).toBe(5)
   })
   it('nama title case, title penuh, share "dari revenue"', () => {
-    const { container } = renderWithProviders(<TopProducts rows={eight()} scope="x" />)
+    const { container } = renderWithProviders(<TopProducts rows={eight()} />)
     const first = container.querySelector('[data-podium="1"]') as HTMLElement
     expect(first.textContent).toContain('Product Number 1')
     expect(first.querySelector('[title="PRODUCT NUMBER 1"]')).toBeTruthy()
@@ -32,18 +32,18 @@ describe('TopProducts', () => {
   })
   it('total 8 produk dari string desimal tepat dengan BigInt', () => {
     const rows = [prod(1, '310000.10'), prod(2, '305000.20')]
-    const { container } = renderWithProviders(<TopProducts rows={rows} scope="x" />)
+    const { container } = renderWithProviders(<TopProducts rows={rows} />)
     expect(container.textContent).toContain('total 2 produk')
     expect(container.textContent).toContain('£615K')
   })
   it('bilah proporsional terhadap peringkat 1 (persen bulat)', () => {
-    const { container } = renderWithProviders(<TopProducts rows={eight()} scope="x" />)
+    const { container } = renderWithProviders(<TopProducts rows={eight()} />)
     const bars = [...container.querySelectorAll('[data-bar]')].map((e) => (e as HTMLElement).style.width)
     expect(bars).toEqual(['62%', '50%', '37%', '25%', '12%'])
   })
   it('kurang dari tiga atau delapan produk tidak crash', () => {
     for (const n of [1, 2, 3, 5]) {
-      const { container } = renderWithProviders(<TopProducts rows={eight().slice(0, n)} scope="x" />)
+      const { container } = renderWithProviders(<TopProducts rows={eight().slice(0, n)} />)
       expect(container.querySelectorAll('[data-podium]').length).toBe(Math.min(n, 3))
       expect(container.querySelectorAll('[data-prow]').length).toBe(Math.max(0, n - 3))
       cleanup()
@@ -51,7 +51,7 @@ describe('TopProducts', () => {
   })
   it('nama 80 karakter terpotong (clamp/ellipsis) dan teks aneh bukan HTML', () => {
     const rows = [prod(1, '100.00', { description: '<B>' + 'X'.repeat(80) + '</B>' }), ...eight().slice(1, 5)]
-    const { container } = renderWithProviders(<TopProducts rows={rows} scope="x" />)
+    const { container } = renderWithProviders(<TopProducts rows={rows} />)
     expect(container.querySelector('b')).toBeNull()
     const t = container.querySelector('[data-podium="1"] [title]') as HTMLElement
     expect(t.getAttribute('title')).toBe('<B>' + 'X'.repeat(80) + '</B>')
@@ -60,7 +60,7 @@ describe('TopProducts', () => {
     expect(getComputedStyle(row).textOverflow).toBe('ellipsis')
   })
   it('catatan kode non-produk', () => {
-    const { container } = renderWithProviders(<TopProducts rows={eight()} scope="x" />)
+    const { container } = renderWithProviders(<TopProducts rows={eight()} />)
     expect(container.textContent).toContain('Kode ongkir/biaya/voucher disembunyikan dari daftar produk')
   })
 })

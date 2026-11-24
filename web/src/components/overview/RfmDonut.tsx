@@ -1,7 +1,8 @@
 import { Box, Flex, Text } from '@chakra-ui/react'
 import { formatDecimal } from '../../lib/format'
 import type { RfmSummaryData } from './rfmTypes'
-import { activeRows, pct1, segmentLook } from './rfmUtil'
+import { pct1 } from '../../lib/money'
+import { activeRows, segmentLook } from './rfmUtil'
 
 const R = 70
 const C = 2 * Math.PI * R
