@@ -285,17 +285,18 @@ describe('Overview', () => {
     useFiltersStore.getState().set({ compareLastYear: false })
     renderWithProviders(<Overview />)
     await screen.findByTestId('chart')
+    await userEvent.click(screen.getByRole('button', { name: 'Tabel' }))
     expect(screen.queryByRole('columnheader', { name: 'Tahun lalu' })).not.toBeInTheDocument()
 
     const release = gated()
     act(() => useFiltersStore.getState().set({ compareLastYear: true }))
     await screen.findByText(/Memuat data untuk filter baru/)
     expect(screen.queryByRole('columnheader', { name: 'Tahun lalu' })).not.toBeInTheDocument()
-    expect(screen.getByTestId('chart')).toHaveTextContent('seri:1')
 
     release()
     expect(await screen.findByRole('columnheader', { name: 'Tahun lalu' })).toBeInTheDocument()
-    expect(screen.getByTestId('chart')).toHaveTextContent('seri:2')
+    await userEvent.click(screen.getByRole('button', { name: 'Grafik' }))
+    expect(await screen.findByTestId('chart')).toHaveTextContent('seri:2')
   })
 
   it('kelima hook dipanggil dengan variabel benar: countrySummary tanpa countries, rfmSegments tanpa variabel', async () => {

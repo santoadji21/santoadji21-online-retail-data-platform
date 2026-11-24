@@ -76,6 +76,7 @@ describe('TrendChart', () => {
   it('tabel data alternatif: revenue, order, pelanggan, parsial, LY dan YoY', async () => {
     renderWithProviders(<TrendChart points={[full, partial]} grain="MONTH" compareLastYear loader={okLoader} />)
     await screen.findByTestId('canvas')
+    await userEvent.click(screen.getByRole('button', { name: 'Tabel' }))
     const table = screen.getByRole('table', { name: 'Data tren dalam tabel' })
     const rows = within(table).getAllByRole('row')
     expect(rows).toHaveLength(3)
@@ -85,6 +86,24 @@ describe('TrendChart', () => {
     expect(rows[1]).toHaveTextContent('Tidak')
     expect(rows[2]).toHaveTextContent('Ya')
     expect(rows[2]).toHaveTextContent('tidak tersedia')
+  })
+
+  it('toggle Grafik/Tabel: bawaan grafik, tabel menggantikan grafik, aria-pressed mengikuti, kembali ke grafik', async () => {
+    renderWithProviders(<TrendChart points={[full, partial]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
+    await screen.findByTestId('canvas')
+    const group = screen.getByRole('group', { name: 'Tampilan data' })
+    const chartBtn = within(group).getByRole('button', { name: 'Grafik' })
+    const tableBtn = within(group).getByRole('button', { name: 'Tabel' })
+    expect(chartBtn).toHaveAttribute('aria-pressed', 'true')
+    expect(tableBtn).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.queryByRole('table')).toBeNull()
+    await userEvent.click(tableBtn)
+    expect(screen.getByRole('table')).toBeInTheDocument()
+    expect(screen.queryByTestId('canvas')).toBeNull()
+    expect(tableBtn).toHaveAttribute('aria-pressed', 'true')
+    await userEvent.click(chartBtn)
+    expect(await screen.findByTestId('canvas')).toBeInTheDocument()
+    expect(screen.queryByRole('table')).toBeNull()
   })
 
   it('legenda Revenue, Rata-rata, dan Tahun lalu hanya saat toggle aktif', async () => {
@@ -139,11 +158,11 @@ describe('TrendChart', () => {
     expect(screen.getByRole('heading', { name: 'Revenue per quarter' })).toBeInTheDocument()
     const legend = screen.getByRole('list', { name: 'Chart legend' })
     for (const l of ['Revenue', 'Partial', 'Average', 'Last year']) expect(within(legend).getByText(l)).toBeInTheDocument()
-    expect(screen.getByText('View data as a table')).toBeInTheDocument()
-    expect(screen.getByRole('table', { name: 'Trend data table', hidden: true })).toBeInTheDocument()
+    expect((await screen.findByTestId('canvas')).getAttribute('aria-label')).toBe('Bar chart of quarterly revenue trend, 2 points, from 2010-12 to 2011-12. Includes a partial period.')
+    await userEvent.click(screen.getByRole('button', { name: 'Table' }))
+    expect(screen.getByRole('table', { name: 'Trend data table' })).toBeInTheDocument()
     expect(screen.getAllByText('not available').length).toBeGreaterThan(0)
     expect(screen.getAllByText('1,000.50', { exact: false }).length).toBeGreaterThan(0)
-    expect((await screen.findByTestId('canvas')).getAttribute('aria-label')).toBe('Bar chart of quarterly revenue trend, 2 points, from 2010-12 to 2011-12. Includes a partial period.')
   })
 
   it('en: kegagalan memuat grafik', async () => {

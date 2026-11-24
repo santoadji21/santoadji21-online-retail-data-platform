@@ -1,4 +1,4 @@
-import { Box, Flex, Heading, Skeleton, Table, Text } from '@chakra-ui/react'
+import { Box, Button, Flex, Heading, Skeleton, Table, Text } from '@chakra-ui/react'
 import { lazy, Suspense, useMemo, useState, type ComponentType } from 'react'
 import type { EChartsCoreOption } from 'echarts/core'
 import { buildTrendOption, describeTrend, paletteFromColors, TREND_COLOR_TOKENS, type TrendPointData } from '../lib/chart'
@@ -40,6 +40,7 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const Canvas = useMemo(() => lazy(loader), [loader, attempt])
   const hasPartial = points.some((p) => p.isPartial)
+  const [view, setView] = useState<'chart' | 'table'>('chart')
 
   return (
     <Box>
@@ -60,14 +61,36 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
             <LegendItem label={t('trend.lastYear')} swatch={{ bgGradient: 'to-b', gradientFrom: 'ly.from', gradientTo: 'ly.to' }} />
           )}
         </Flex>
+        <Flex role="group" aria-label={t('trend.viewGroup')} gap="0.5" p="1" bg="bg.subtle" borderRadius="chip">
+          {(['chart', 'table'] as const).map((v) => (
+            <Button
+              key={v}
+              data-view={v}
+              size="xs"
+              h="7"
+              px="3"
+              fontSize="13px"
+              fontWeight="normal"
+              borderRadius="chip"
+              variant="ghost"
+              aria-pressed={view === v}
+              bg={view === v ? 'accent.subtle' : 'transparent'}
+              color={view === v ? 'accent.fg' : 'fg.muted'}
+              onClick={() => setView(v)}
+            >
+              {t(v === 'chart' ? 'trend.viewChart' : 'trend.viewTable')}
+            </Button>
+          ))}
+        </Flex>
       </Flex>
+      {view === 'chart' ? (
       <ErrorBoundary title={t('trend.loadError')} onReset={() => setAttempt((a) => a + 1)}>
         <Suspense fallback={<Skeleton h="360px" />}>
           <Canvas option={option} ariaLabel={label} />
         </Suspense>
       </ErrorBoundary>
-      <Box as="details" mt="3">
-        <summary>{t('trend.tableToggle')}</summary>
+      ) : (
+      <Box overflowX="auto">
         <Table.Root size="sm" aria-label={t('trend.tableLabel')}>
           <Table.Header>
             <Table.Row>
@@ -97,6 +120,7 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
           </Table.Body>
         </Table.Root>
       </Box>
+      )}
     </Box>
   )
 }
