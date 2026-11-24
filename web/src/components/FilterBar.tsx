@@ -1,20 +1,13 @@
 import { Button, Field, Flex, Input, Stack, Switch, Tag, Text } from '@chakra-ui/react'
 import { useState } from 'react'
-import { GRAINS, type Grain } from '../lib/url'
+import { useShallow } from 'zustand/react/shallow'
+import { addCountries } from '../lib/countries'
+import { GRAIN_LABEL, GRAINS } from '../lib/url'
 import { useFiltersStore } from '../state/filters'
 import { DateRangePicker } from './DateRangePicker'
 
 export const DATA_FROM = '2009-12-01'
 export const DATA_TO = '2011-12-09'
-
-const GRAIN_LABEL: Record<Grain, string> = {
-  DAY: 'Harian',
-  WEEK_RETAIL: 'Pekan retail',
-  PERIOD_RETAIL: 'Periode retail',
-  MONTH: 'Bulanan',
-  YEAR: 'Tahunan',
-  RETAIL_YEAR: 'Tahun retail',
-}
 
 interface Props {
   /** Batas rentang data; jatuh ke konstanta bila KPI belum dimuat. */
@@ -23,14 +16,16 @@ interface Props {
 }
 
 export function FilterBar({ min = DATA_FROM, max = DATA_TO }: Props) {
-  const { from, to, grain, countries, compareLastYear, set, reset } = useFiltersStore()
+  const { from, to, grain, countries, compareLastYear, set, reset } = useFiltersStore(
+    useShallow((s) => ({ from: s.from, to: s.to, grain: s.grain, countries: s.countries, compareLastYear: s.compareLastYear, set: s.set, reset: s.reset })),
+  )
   const [draft, setDraft] = useState('')
+  const [resetCount, setResetCount] = useState(0)
 
-  const addCountry = () => {
-    const name = draft.trim()
+  const commit = (text: string) => {
     setDraft('')
-    if (!name || countries.includes(name)) return
-    set({ countries: [...countries, name] })
+    const next = addCountries(countries, text)
+    if (next.length !== countries.length) set({ countries: next })
   }
 
   return (
@@ -53,7 +48,7 @@ export function FilterBar({ min = DATA_FROM, max = DATA_TO }: Props) {
         </Switch.Root>
       </Flex>
 
-      <DateRangePicker value={{ from, to }} onChange={(r) => set({ from: r.from, to: r.to })} min={min} max={max} />
+      <DateRangePicker key={resetCount} value={{ from, to }} onChange={(r) => set({ from: r.from, to: r.to })} min={min} max={max} />
 
       <Stack gap="2">
         <Field.Root maxW="sm">
@@ -62,11 +57,12 @@ export function FilterBar({ min = DATA_FROM, max = DATA_TO }: Props) {
             size="sm"
             value={draft}
             placeholder="Ketik nama negara (mis. France), tekan Enter"
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={(e) => (e.target.value.includes(',') ? commit(e.target.value) : setDraft(e.target.value))}
+            onBlur={() => commit(draft)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
                 e.preventDefault()
-                addCountry()
+                commit(draft)
               }
             }}
           />
@@ -84,7 +80,10 @@ export function FilterBar({ min = DATA_FROM, max = DATA_TO }: Props) {
         </Flex>
       </Stack>
 
-      <Button size="sm" variant="ghost" alignSelf="flex-start" onClick={reset}>
+      <Button size="sm" variant="ghost" alignSelf="flex-start" onClick={() => {
+          reset()
+          setResetCount((n) => n + 1)
+        }}>
         Atur ulang filter
       </Button>
     </Stack>

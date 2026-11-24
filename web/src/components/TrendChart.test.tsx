@@ -1,0 +1,67 @@
+import { cleanup, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { TrendPointData } from '../lib/chart'
+import { renderWithProviders } from '../test/helpers'
+import { TrendChart } from './TrendChart'
+
+const full: TrendPointData = { period: '2010-12', periodStart: '2010-12-01', periodEnd: '2010-12-31', revenue: '1000.50', orders: 7, units: 2, customers: 5, lastYearRevenue: '900.25', yoyPct: 11.13, isPartial: false }
+const partial: TrendPointData = { period: '2011-12', periodStart: '2011-12-01', periodEnd: '2011-12-31', revenue: '500.00', orders: 3, units: 2, customers: 2, lastYearRevenue: null, yoyPct: null, isPartial: true }
+
+const okLoader = async () => ({
+  default: ({ ariaLabel }: { option: unknown; ariaLabel: string }) => <div data-testid="canvas" role="img" aria-label={ariaLabel} />,
+})
+
+afterEach(cleanup)
+
+describe('TrendChart', () => {
+  it('chunk gagal dimuat: ErrorBoundary menampilkan pesan, Coba lagi memuat ulang', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    let fail = true
+    const loader = vi.fn(async () => {
+      if (fail) throw new Error('ChunkLoadError')
+      return okLoader()
+    })
+    renderWithProviders(<TrendChart points={[full]} grain="MONTH" compareLastYear={false} loader={loader} />)
+    expect(await screen.findByRole('alert')).toHaveTextContent('Gagal memuat grafik')
+    fail = false
+    await userEvent.click(screen.getByRole('button', { name: 'Coba lagi' }))
+    expect(await screen.findByTestId('canvas')).toBeInTheDocument()
+    expect(loader).toHaveBeenCalledTimes(2)
+  })
+
+  it('keterangan parsial hanya muncul bila ada titik parsial', async () => {
+    const { unmount } = renderWithProviders(<TrendChart points={[full]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
+    await screen.findByTestId('canvas')
+    expect(screen.queryByText(/pudar\/putus-putus/)).not.toBeInTheDocument()
+    unmount()
+    renderWithProviders(<TrendChart points={[full, partial]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
+    await screen.findByTestId('canvas')
+    expect(screen.getByText('Batang pudar/putus-putus = periode parsial')).toBeInTheDocument()
+  })
+
+  it('aria-label deskriptif dari data', async () => {
+    renderWithProviders(<TrendChart points={[full, partial]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
+    const img = await screen.findByTestId('canvas')
+    const label = img.getAttribute('aria-label')!
+    expect(label).toContain('Bulanan')
+    expect(label).toContain('2 titik')
+    expect(label).toContain('2010-12')
+    expect(label).toContain('2011-12')
+    expect(label).toContain('periode parsial')
+  })
+
+  it('tabel data alternatif: revenue, order, pelanggan, parsial, LY dan YoY', async () => {
+    renderWithProviders(<TrendChart points={[full, partial]} grain="MONTH" compareLastYear loader={okLoader} />)
+    await screen.findByTestId('canvas')
+    const table = screen.getByRole('table', { name: 'Data tren dalam tabel' })
+    const rows = within(table).getAllByRole('row')
+    expect(rows).toHaveLength(3)
+    expect(rows[1]).toHaveTextContent('£1.000,50')
+    expect(rows[1]).toHaveTextContent('£900,25')
+    expect(rows[1]).toHaveTextContent('11,13%')
+    expect(rows[1]).toHaveTextContent('Tidak')
+    expect(rows[2]).toHaveTextContent('Ya')
+    expect(rows[2]).toHaveTextContent('tidak tersedia')
+  })
+})

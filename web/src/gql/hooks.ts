@@ -1,6 +1,6 @@
 // Hook React Query ditulis tangan di atas dokumen bertipe hasil codegen
 // (plugin typescript-react-query belum kompatibel dengan graphql-request v7; lihat codegen.ts).
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { graphqlClient } from './client'
 import {
   DataQualityDocument,
@@ -16,12 +16,14 @@ import {
 export const useKpisQuery = (variables: KpisQueryVariables = {}) =>
   useQuery({
     queryKey: ['Kpis', variables],
+    placeholderData: keepPreviousData,
     queryFn: ({ signal }) => graphqlClient.request({ document: KpisDocument, variables, signal }),
   })
 
 export const useSalesTrendQuery = (variables: SalesTrendQueryVariables) =>
   useQuery({
     queryKey: ['SalesTrend', variables],
+    placeholderData: keepPreviousData,
     queryFn: ({ signal }) => graphqlClient.request({ document: SalesTrendDocument, variables, signal }),
   })
 

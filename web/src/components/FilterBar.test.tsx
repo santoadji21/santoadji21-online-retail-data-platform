@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useFiltersStore } from '../state/filters'
@@ -48,6 +48,42 @@ describe('FilterBar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Atur ulang filter' }))
     expect(useFiltersStore.getState().from).toBeUndefined()
     expect(window.location.search).toBe('')
+  })
+})
+
+describe('FilterBar tambahan', () => {
+  it('negara: pisah koma, Enter saat IME composing diabaikan, blur menyimpan teks', async () => {
+    renderWithProviders(<FilterBar />)
+    const input = screen.getByLabelText('Negara')
+    await userEvent.type(input, 'France, Germany{Enter}')
+    expect(useFiltersStore.getState().countries).toEqual(['France', 'Germany'])
+    fireEvent.change(input, { target: { value: 'Spain' } })
+    fireEvent.keyDown(input, { key: 'Enter', isComposing: true })
+    expect(useFiltersStore.getState().countries).toEqual(['France', 'Germany'])
+    fireEvent.blur(input)
+    expect(useFiltersStore.getState().countries).toEqual(['France', 'Germany', 'Spain'])
+  })
+  it('entri tanggal bertahap: nilai antara ditolak tanpa dikembalikan, lalu lengkap dikomit', () => {
+    renderWithProviders(<FilterBar />)
+    const from = screen.getByLabelText('Dari tanggal') as HTMLInputElement
+    fireEvent.change(from, { target: { value: '0002-01-01' } })
+    expect(from.value).toBe('0002-01-01')
+    expect(screen.getByRole('alert')).toHaveTextContent('di luar rentang data')
+    expect(useFiltersStore.getState().from).toBeUndefined()
+    fireEvent.change(from, { target: { value: '2010-01-01' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(useFiltersStore.getState().from).toBe('2010-01-01')
+  })
+  it('Atur ulang filter mengosongkan draft dan galat lokal; perubahan eksternal menyinkronkan input', async () => {
+    renderWithProviders(<FilterBar />)
+    const from = screen.getByLabelText('Dari tanggal') as HTMLInputElement
+    fireEvent.change(from, { target: { value: '2008-01-01' } })
+    expect(screen.getByRole('alert')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Atur ulang filter' }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect((screen.getByLabelText('Dari tanggal') as HTMLInputElement).value).toBe('')
+    act(() => useFiltersStore.getState().set({ to: '2010-05-05' }))
+    expect((screen.getByLabelText('Sampai tanggal') as HTMLInputElement).value).toBe('2010-05-05')
   })
 })
 

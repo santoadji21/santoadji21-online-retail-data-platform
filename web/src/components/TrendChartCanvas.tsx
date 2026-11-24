@@ -8,7 +8,7 @@ import { useEffect, useRef } from 'react'
 echarts.use([BarChart, LineChart, GridComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
 /** Pembungkus tipis ECharts (di-lazy-load; tidak dirender di jsdom, tes memock modul ini). */
-export default function TrendChartCanvas({ option }: { option: EChartsCoreOption }) {
+export default function TrendChartCanvas({ option, ariaLabel }: { option: EChartsCoreOption; ariaLabel: string }) {
   const ref = useRef<HTMLDivElement>(null)
   const chart = useRef<echarts.ECharts | null>(null)
 
@@ -29,5 +29,5 @@ export default function TrendChartCanvas({ option }: { option: EChartsCoreOption
     chart.current?.setOption(option, true)
   }, [option])
 
-  return <div ref={ref} style={{ width: '100%', height: 360 }} role="img" aria-label="Grafik tren revenue" />
+  return <div ref={ref} style={{ width: '100%', height: 360 }} role="img" aria-label={ariaLabel} />
 }

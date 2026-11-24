@@ -1,13 +1,16 @@
-import { Heading, Stack } from '@chakra-ui/react'
+import { Box, Heading, Progress, Stack } from '@chakra-ui/react'
 import { FilterBar } from '../components/FilterBar'
 import { KpiCards } from '../components/KpiCards'
 import { QueryState } from '../components/QueryState'
 import { TrendChart } from '../components/TrendChart'
 import { useKpisQuery, useSalesTrendQuery } from '../gql/hooks'
+import { useShallow } from 'zustand/react/shallow'
 import { useFiltersStore } from '../state/filters'
 
 export function Overview() {
-  const { from, to, grain, countries, compareLastYear } = useFiltersStore()
+  const { from, to, grain, countries, compareLastYear } = useFiltersStore(
+    useShallow((s) => ({ from: s.from, to: s.to, grain: s.grain, countries: s.countries, compareLastYear: s.compareLastYear })),
+  )
   const filter = {
     ...(from ? { from } : {}),
     ...(to ? { to } : {}),
@@ -16,11 +19,16 @@ export function Overview() {
   const kpis = useKpisQuery({ filter })
   const trend = useSalesTrendQuery({ filter, grain, compareLastYear })
 
+  const busy = kpis.isFetching || trend.isFetching
+  const stale = kpis.isPlaceholderData || trend.isPlaceholderData
+
   return (
     <Stack gap="6">
       <Heading size="lg">Overview</Heading>
       <FilterBar min={kpis.data?.kpis.dataFrom} max={kpis.data?.kpis.dataTo} />
-      <QueryState isLoading={kpis.isPending} error={kpis.error} isEmpty={false} onRetry={() => void kpis.refetch()}>
+      <Box h="1">{busy && <Progress.Root value={null} size="xs" aria-label="Memuat pembaruan"><Progress.Track><Progress.Range /></Progress.Track></Progress.Root>}</Box>
+      <Stack gap="6" data-testid="overview-content" aria-busy={busy} opacity={stale ? 0.6 : 1} transition="opacity 0.15s">
+      <QueryState isLoading={kpis.isPending} error={kpis.error} isEmpty={kpis.data?.kpis.orders === 0} onRetry={() => void kpis.refetch()}>
         {kpis.data && <KpiCards kpis={kpis.data.kpis} />}
       </QueryState>
       <QueryState
@@ -29,8 +37,9 @@ export function Overview() {
         isEmpty={trend.data?.salesTrend.length === 0}
         onRetry={() => void trend.refetch()}
       >
-        {trend.data && <TrendChart points={trend.data.salesTrend} compareLastYear={compareLastYear} />}
+        {trend.data && <TrendChart points={trend.data.salesTrend} grain={grain} compareLastYear={compareLastYear} />}
       </QueryState>
+      </Stack>
     </Stack>
   )
 }

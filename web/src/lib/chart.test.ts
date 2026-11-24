@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildTrendOption, trendTooltip, type TrendPointData } from './chart'
+import { buildTrendOption, describeTrend, trendTooltip, type TrendPointData } from './chart'
 
 const pts: TrendPointData[] = [
   { period: '2010-12', periodStart: '2010-12-01', periodEnd: '2010-12-31', revenue: '1000.50', orders: 1, units: 2, customers: 1, lastYearRevenue: '900.25', yoyPct: 11.13, isPartial: false },
@@ -45,5 +45,25 @@ describe('trendTooltip', () => {
     expect(t).toContain('900,25')
     expect(t).toContain('11,13%')
     expect(t).not.toContain('Periode parsial')
+  })
+})
+
+describe('tambahan', () => {
+  it('period di-escape pada tooltip', () => {
+    const t = trendTooltip({ ...pts[0], period: '<img src=x onerror=1>' }, false)
+    expect(t).not.toContain('<img')
+    expect(t).toContain('&lt;img')
+  })
+  it('label sumbu y memakai format Indonesia', () => {
+    const f = (buildTrendOption(pts, { compareLastYear: false }).yAxis as any).axisLabel.formatter
+    expect(f(1200000)).toBe('1.200.000')
+    expect(f(0)).toBe('0')
+  })
+  it('describeTrend', () => {
+    const d = describeTrend(pts, 'MONTH')
+    expect(d).toContain('Bulanan')
+    expect(d).toContain('2 titik')
+    expect(d).toContain('periode parsial')
+    expect(describeTrend([pts[0]], 'MONTH')).not.toContain('parsial')
   })
 })

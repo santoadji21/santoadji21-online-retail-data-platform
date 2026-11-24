@@ -13,6 +13,15 @@ dayjs.extend(customParseFormat)
 export const GRAINS = ['DAY', 'WEEK_RETAIL', 'PERIOD_RETAIL', 'MONTH', 'YEAR', 'RETAIL_YEAR'] as const satisfies readonly TimeGrain[]
 export type Grain = (typeof GRAINS)[number]
 
+export const GRAIN_LABEL: Record<Grain, string> = {
+  DAY: 'Harian',
+  WEEK_RETAIL: 'Pekan retail',
+  PERIOD_RETAIL: 'Periode retail',
+  MONTH: 'Bulanan',
+  YEAR: 'Tahunan',
+  RETAIL_YEAR: 'Tahun retail',
+}
+
 export interface FiltersState {
   from?: string
   to?: string

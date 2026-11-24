@@ -1,6 +1,7 @@
 import type { EChartsCoreOption } from 'echarts/core'
 import type { SalesTrendQuery } from '../gql/generated'
 import { formatDecimal, formatPercent } from './format'
+import { GRAIN_LABEL, type Grain } from './url'
 
 export type TrendPointData = SalesTrendQuery['salesTrend'][number]
 
@@ -56,14 +57,18 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
       },
     },
     xAxis: { type: 'category', data: points.map((p) => p.period) },
-    yAxis: { type: 'value' },
+    yAxis: {
+      type: 'value',
+      // Posisi tick adalah angka plot; hanya dirender ke teks Indonesia, tanpa aritmetika uang.
+      axisLabel: { formatter: (v: number) => (Number.isFinite(v) ? formatDecimal(v.toFixed(0), { decimals: 0 }) : '') },
+    },
     series,
   }
 }
 
 /** Teks tooltip (HTML aman: hanya angka terformat dan label tetap). */
 export function trendTooltip(p: TrendPointData, compareLastYear: boolean): string {
-  const lines = [`<b>${p.period}</b>`, `Revenue: ${formatDecimal(p.revenue, { prefix: '£' })}`]
+  const lines = [`<b>${escapeHtml(p.period)}</b>`, `Revenue: ${formatDecimal(p.revenue, { prefix: '£' })}`]
   if (compareLastYear) {
     lines.push(
       `Tahun lalu: ${p.lastYearRevenue === null ? 'tidak tersedia' : formatDecimal(p.lastYearRevenue, { prefix: '£' })}`,
@@ -72,4 +77,15 @@ export function trendTooltip(p: TrendPointData, compareLastYear: boolean): strin
   }
   if (p.isPartial) lines.push('<i>Periode parsial</i>')
   return lines.join('<br/>')
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;')
+}
+
+/** Deskripsi teks untuk pembaca layar; hanya label dan jumlah titik, tanpa angka uang. */
+export function describeTrend(points: readonly TrendPointData[], grain: Grain): string {
+  if (points.length === 0) return 'Grafik tren revenue kosong'
+  const partial = points.some((p) => p.isPartial) ? ' Ada periode parsial.' : ''
+  return `Grafik batang tren revenue ${GRAIN_LABEL[grain]}, ${points.length} titik, dari ${points[0].period} sampai ${points[points.length - 1].period}.${partial}`
 }
