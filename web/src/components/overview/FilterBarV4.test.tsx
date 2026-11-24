@@ -1,9 +1,9 @@
 import { Box, Switch } from '@chakra-ui/react'
-import { cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useFiltersStore } from '../../state/filters'
-import { renderWithProviders } from '../../test/helpers'
+import { renderWithLang, renderWithProviders } from '../../test/helpers'
 import { FilterBarV4 } from './FilterBarV4'
 
 const OPTIONS = ['France', 'Germany', 'United Kingdom']
@@ -91,31 +91,57 @@ describe('FilterBarV4', () => {
     expect(cs.boxShadow).not.toMatch(/\d+px/) // tanpa bayangan nyata (jsdom mengembalikan "currentcolor none")
     expect(cs.backgroundColor === '' || cs.backgroundColor === 'transparent' || cs.backgroundColor === 'rgba(0, 0, 0, 0)').toBe(true)
   })
-  it('caption "RFM" mendahului chip segmen dan pemisah "–" di antara dua tanggal', () => {
+  it('caption "RFM" mendahului chip segmen', () => {
     renderWithProviders(<FilterBarV4 {...base} />)
     const group = screen.getByRole('group', { name: 'Segmen RFM' })
     expect(within(group).getByText('RFM')).toBeInTheDocument()
     expect(group.firstElementChild?.textContent).toBe('RFM')
-    expect(screen.getByTestId('filter-bar').textContent).toContain('–')
   })
   it('kompak: font dasar 13px; "Hapus rentang" tersembunyi tanpa rentang dan muncul saat rentang diset', () => {
     renderWithProviders(<FilterBarV4 {...base} />)
     expect(getComputedStyle(screen.getByTestId('filter-bar')).fontSize).toBe('13px')
     expect(screen.queryByRole('button', { name: 'Hapus rentang' })).toBeNull()
-    expect((screen.getByLabelText('Dari tanggal') as HTMLInputElement).value).toBe('2009-12-01')
-    expect((screen.getByLabelText('Sampai tanggal') as HTMLInputElement).value).toBe('2011-12-09')
-    expect(screen.queryByText('Dari tanggal')).toBeNull()
+    expect(screen.getByRole('button', { name: /Rentang tanggal/ })).toHaveTextContent('Seluruh data')
   })
-  it('mengubah tanggal mengisi store dengan pasangan penuh; kembali ke batas -> store undefined', () => {
+  it('"Hapus rentang" muncul bila rentang diset dan mengosongkan store', async () => {
+    useFiltersStore.getState().set({ from: '2010-03-01', to: '2010-06-30' })
     renderWithProviders(<FilterBarV4 {...base} />)
-    fireEvent.change(screen.getByLabelText('Dari tanggal'), { target: { value: '2010-03-01' } })
-    fireEvent.blur(screen.getByLabelText('Dari tanggal'))
-    expect(useFiltersStore.getState().from).toBe('2010-03-01')
-    expect(useFiltersStore.getState().to).toBe('2011-12-09')
-    fireEvent.change(screen.getByLabelText('Dari tanggal'), { target: { value: '2009-12-01' } })
-    fireEvent.blur(screen.getByLabelText('Dari tanggal'))
+    expect(screen.getByRole('button', { name: /Rentang tanggal/ })).toHaveTextContent('1 Mar 2010 – 30 Jun 2010')
+    await userEvent.click(screen.getByRole('button', { name: 'Hapus rentang' }))
     expect(useFiltersStore.getState().from).toBeUndefined()
     expect(useFiltersStore.getState().to).toBeUndefined()
+    expect(screen.queryByRole('button', { name: 'Hapus rentang' })).toBeNull()
+  })
+  it('Terapkan di pemilih tanggal mengisi store; rentang sama dengan batas data -> store undefined', async () => {
+    renderWithProviders(<FilterBarV4 {...base} />)
+    await userEvent.click(screen.getByRole('button', { name: /Rentang tanggal/ }))
+    await userEvent.click(screen.getByRole('button', { name: '15 Desember 2009' }))
+    await userEvent.click(screen.getByRole('button', { name: '20 Desember 2009' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Terapkan' }))
+    expect(useFiltersStore.getState().from).toBe('2009-12-15')
+    expect(useFiltersStore.getState().to).toBe('2009-12-20')
+    await userEvent.click(screen.getByRole('button', { name: /Rentang tanggal/ }))
+    await userEvent.click(screen.getByRole('button', { name: 'Tahunan' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Pilih tahun fiskal 2009' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Pilih tahun fiskal 2011' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Terapkan' }))
+    expect(useFiltersStore.getState().from).toBeUndefined()
+    expect(useFiltersStore.getState().to).toBeUndefined()
+  })
+  it('bahasa Inggris: label filter, pemicu tanggal, menu negara, chip RFM', async () => {
+    useFiltersStore.getState().set({ from: '2010-03-01', to: '2010-06-30' })
+    renderWithLang(<FilterBarV4 {...base} />, 'en')
+    expect(screen.getByRole('group', { name: 'Granularity' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Quarterly' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Date range/ })).toHaveTextContent('Mar 1, 2010 – Jun 30, 2010')
+    expect(screen.getByRole('button', { name: 'Clear range' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Countries/ })).toHaveTextContent('All')
+    expect(screen.getByRole('group', { name: 'RFM segments' })).toBeInTheDocument()
+    expect(screen.getByRole('checkbox', { name: 'Compare with last year' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Reset' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: /Countries/ }))
+    expect(screen.getByPlaceholderText('Search countries…')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Done' })).toBeInTheDocument()
   })
   it('switch bandingkan tahun lalu memakai palet aksen (bukan palet bawaan hitam)', () => {
     const { container } = renderWithProviders(

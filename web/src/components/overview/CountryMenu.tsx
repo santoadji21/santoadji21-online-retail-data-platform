@@ -1,5 +1,6 @@
 import { Box, chakra, Flex, Input, Text } from '@chakra-ui/react'
 import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useT } from '../../i18n'
 import { Flag } from '../Flag'
 
 interface Props {
@@ -10,6 +11,7 @@ interface Props {
 
 /** Menu negara: pencarian, kotak centang dengan bendera, badge jumlah terpilih atau "Semua". */
 export function CountryMenu({ options, selected, onChange }: Props) {
+  const t = useT()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   const root = useRef<HTMLDivElement>(null)
@@ -79,17 +81,17 @@ export function CountryMenu({ options, selected, onChange }: Props) {
         fontSize="13px"
         cursor="pointer"
       >
-        <span>Negara</span>
+        <span>{t('filters.countries')}</span>
         <Box as="span" px="2" borderRadius="pill" bg="accent.subtle" color="accent.fg" fontSize="xs" fontWeight="semibold">
-          {selected.length === 0 ? 'Semua' : selected.length}
+          {selected.length === 0 ? t('filters.countriesAll') : selected.length}
         </Box>
       </chakra.button>
       {open && (
         <Box id={panelId} position="absolute" zIndex="dropdown" mt="2" w="64" p="3" bg="bg.panel" borderRadius="chip" boxShadow="pop">
-          <Input size="sm" placeholder="Cari negara…" aria-label="Cari negara" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
-          <Box role="group" aria-label="Daftar negara" mt="2" maxH="56" overflowY="auto">
+          <Input size="sm" placeholder={t('filters.countrySearch')} aria-label={t('filters.countrySearchLabel')} value={query} onChange={(e) => setQuery(e.target.value)} autoFocus />
+          <Box role="group" aria-label={t('filters.countryList')} mt="2" maxH="56" overflowY="auto">
             {shown.length === 0 ? (
-              <Text fontSize="sm" color="fg.muted" py="2">Negara tidak ditemukan</Text>
+              <Text fontSize="sm" color="fg.muted" py="2">{t('filters.countryNone')}</Text>
             ) : (
               shown.map((c) => (
                 <Flex as="label" key={c} align="center" gap="2" py="1" px="1" fontSize="sm" cursor="pointer" borderRadius="chip" _hover={{ bg: 'bg.subtle' }}>
@@ -102,7 +104,7 @@ export function CountryMenu({ options, selected, onChange }: Props) {
           </Box>
           <Flex justify="flex-end" mt="2">
             <chakra.button type="button" onClick={() => close(true)} px="3" py="1" borderRadius="pill" bg="accent.subtle" color="accent.fg" fontSize="sm" fontWeight="medium">
-              Selesai
+              {t('filters.done')}
             </chakra.button>
           </Flex>
         </Box>
