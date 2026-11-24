@@ -20,29 +20,38 @@ func newStore(t *testing.T) *store.Store {
 	return &store.Store{Pool: pool}
 }
 
-// fixtureRun menyisipkan baris sebagai admin pada run_id uji ("bi-test-..."), dibuat di masa depan
-// supaya jadi yang terbaru, dan dihapus saat tes selesai. Tidak pernah menyentuh baris run nyata.
+// fixtureRun menyisipkan baris sebagai admin pada run_id uji ("bi-test-..."), dan menghapusnya saat
+// tes selesai (sisa run yang terputus disapu TestMain). Tidak pernah menyentuh baris run nyata.
+//
+// started_at = now() + (1 + offset) DETIK. Offset masa depan kecil ini perlu: tes memeriksa bahwa
+// fixture menjadi run terbaru (urutan pipelineRuns dan pilihan default dataQuality) di atas baris run
+// nyata, yang started_at-nya <= now(). offset (detik) mengatur urutan antar-fixture dalam satu tes.
+// Sebelumnya offset 60+ menit: sisa baris yang tidak terhapus tampil sebagai "Run terbaru" palsu dan
+// RUNNING palsu mematikan cache berjam-jam.
 type logRow struct {
 	task, status, details string
 	finished              bool
-	offsetMin             int
+	offsetSec             int
 }
 
 func fixtureRun(t *testing.T, admin *pgxpool.Pool, name string, rows []logRow, dq [][3]string) string {
 	t.Helper()
-	runID := fmt.Sprintf("bi-test-%s-%d", name, time.Now().UnixNano())
+	runID := fmt.Sprintf("%s%s-%d", testdb.FixturePrefix, name, time.Now().UnixNano())
 	ctx := context.Background()
 	t.Cleanup(func() {
 		c := context.Background()
-		_, _ = admin.Exec(c, "DELETE FROM ops.pipeline_run_log WHERE run_id = $1", runID)
-		_, _ = admin.Exec(c, "DELETE FROM ops.dq_results WHERE run_id = $1", runID)
+		for _, tbl := range []string{"ops.pipeline_run_log", "ops.dq_results"} {
+			if _, err := admin.Exec(c, "DELETE FROM "+tbl+" WHERE run_id = $1", runID); err != nil {
+				t.Errorf("cleanup fixture %s gagal: %v", tbl, err)
+			}
+		}
 	})
 	for _, r := range rows {
 		_, err := admin.Exec(ctx,
 			`INSERT INTO ops.pipeline_run_log(run_id, task, status, started_at, finished_at, details)
-			 VALUES ($1, $2, $3, now() + make_interval(mins => 60 + $4::int),
-			         CASE WHEN $5 THEN now() + make_interval(mins => 61 + $4::int) END, $6::jsonb)`,
-			runID, r.task, r.status, r.offsetMin, r.finished, r.details)
+			 VALUES ($1, $2, $3, now() + make_interval(secs => 1 + $4::int),
+			         CASE WHEN $5 THEN now() + make_interval(secs => 2 + $4::int) END, $6::jsonb)`,
+			runID, r.task, r.status, r.offsetSec, r.finished, r.details)
 		if err != nil {
 			t.Fatalf("fixture log: %v", err)
 		}
@@ -193,7 +202,7 @@ func TestDataQualityDefaultsToLatestRunWithRows(t *testing.T) {
 		{"notify", "RUNNING", `{}`, false, 5}, // run lebih baru tanpa baris DQ tidak boleh dipilih
 	}, [][3]string{{"revenue_match", "PASS", "123.45"}, {"row_count", "FAIL", ""}})
 	// run tanpa baris DQ yang lebih baru
-	fixtureRun(t, admin, "nodq", []logRow{{"reconcile", "RUNNING", `{}`, false, 30}}, nil)
+	fixtureRun(t, admin, "nodq", []logRow{{"reconcile", "RUNNING", `{}`, false, 10}}, nil)
 
 	got, err := s.DataQuality(ctx, nil)
 	if err != nil {
@@ -241,9 +250,9 @@ func TestLatestRunRunningOrFailedDoesNotBreak(t *testing.T) {
 	s := newStore(t)
 	admin := testdb.AdminPool(t)
 	ctx := context.Background()
-	running := fixtureRun(t, admin, "run", []logRow{{"extract_to_raw", "RUNNING", `{}`, false, 90}}, nil)
+	running := fixtureRun(t, admin, "run", []logRow{{"extract_to_raw", "RUNNING", `{}`, false, 5}}, nil)
 	failed := fixtureRun(t, admin, "fail", []logRow{
-		{"clean_to_processed", "FAILED", `{"error": "StageFailed: x"}`, true, 100}}, nil)
+		{"clean_to_processed", "FAILED", `{"error": "StageFailed: x"}`, true, 6}}, nil)
 
 	got, err := s.PipelineRuns(ctx, intp(100))
 	if err != nil {
