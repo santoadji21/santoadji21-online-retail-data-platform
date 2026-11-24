@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithLang, renderWithProviders } from '../../test/helpers'
 import { useLangStore } from '../../i18n'
 import { buildHexCells } from '../../lib/hex'
-import { anchorOf, CALLOUT_Y_MAX, CALLOUT_Y_MIN, clamp, DEFAULT_OFFSET, HexMap, MAP_FRAME_H, OFFSETS } from './HexMap'
+import { anchorOf, CALLOUTS, CALLOUT_Y_MAX, CALLOUT_Y_MIN, CARD_H, CARD_W, HexMap, layoutCallouts, MAP_FRAME_H, segmentsCross } from './HexMap'
 
 vi.mock('world-atlas/countries-110m.json', async () => {
   const { ATLAS_FIXTURE: f } = await import('../../test/atlasFixture')
@@ -73,45 +73,83 @@ describe('HexMap', () => {
     expect(fillOf(container, 'Ireland')).toMatch(/^color-mix/)
     expect(fillOf(container, 'Netherlands')).toMatch(/^color-mix/)
     const cards = [...container.querySelectorAll('[data-callout]')].map((e) => e.getAttribute('data-callout'))
-    expect(cards).toEqual(['United Kingdom', 'Ireland', 'Netherlands', 'Germany'])
+    expect(cards).toEqual(['United Kingdom', 'Ireland', 'Netherlands', 'Germany', 'Australia'])
   })
 
-  it('kartu callout negara kecil tidak saling menutupi dan tetap di dalam viewBox', async () => {
+  const TOP8 = ['United Kingdom', 'Netherlands', 'Ireland', 'Germany', 'France', 'Spain', 'Switzerland', 'Australia']
+  const realLayout = async () => {
     const { readFileSync } = await import('node:fs')
-    const grid = buildHexCells(JSON.parse(readFileSync('node_modules/world-atlas/countries-110m.json', 'utf8')))
-    const names = Object.keys(OFFSETS)
-    const boxes = names.map((n) => {
+    const real = JSON.parse(readFileSync('node_modules/world-atlas/countries-110m.json', 'utf8'))
+    const grid = buildHexCells(real)
+    const anchors = TOP8.map((n) => {
       const a = anchorOf(grid.byCountry.get(n)!)
-      const o = OFFSETS[n] ?? DEFAULT_OFFSET
-      return { n, x: clamp(a.x + o.dx, 75, 925), y: clamp(a.y + o.dy, CALLOUT_Y_MIN, CALLOUT_Y_MAX), ax: a.x, ay: a.y }
+      return { name: n, ax: a.x, ay: a.y }
     })
-    for (let i = 0; i < boxes.length; i++) {
-      expect(boxes[i].x - 75).toBeGreaterThanOrEqual(0)
-      for (let j = i + 1; j < boxes.length; j++) {
-        const apart = Math.abs(boxes[i].x - boxes[j].x) >= 150 || Math.abs(boxes[i].y - boxes[j].y) >= 50
-        expect(apart, `${boxes[i].n} vs ${boxes[j].n}`).toBe(true)
-      }
+    return { real, placed: layoutCallouts(anchors) }
+  }
+  it('8 kartu callout: tidak saling menutupi dan tetap di dalam bingkai terpangkas', async () => {
+    const { placed } = await realLayout()
+    expect(CALLOUTS).toBe(8)
+    expect(placed).toHaveLength(8)
+    for (const p of placed) {
+      expect(p.cx - CARD_W / 2).toBeGreaterThanOrEqual(0)
+      expect(p.cx + CARD_W / 2).toBeLessThanOrEqual(1000)
+      expect(p.cy).toBeGreaterThanOrEqual(CALLOUT_Y_MIN)
+      expect(p.cy).toBeLessThanOrEqual(CALLOUT_Y_MAX)
+    }
+    for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) {
+      const apart = Math.abs(placed[i].cx - placed[j].cx) >= CARD_W || Math.abs(placed[i].cy - placed[j].cy) >= CARD_H
+      expect(apart, `${placed[i].name} vs ${placed[j].name}`).toBe(true)
     }
   })
-  it('garis callout Eropa tidak saling berpotongan dan tidak menembus kartu callout lain', async () => {
-    const { readFileSync } = await import('node:fs')
-    const grid = buildHexCells(JSON.parse(readFileSync('node_modules/world-atlas/countries-110m.json', 'utf8')))
-    const names = ['United Kingdom', 'Ireland', 'Netherlands', 'Germany', 'France']
-    const segs = names.map((n) => {
-      const a = anchorOf(grid.byCountry.get(n)!)
-      const o = OFFSETS[n]
-      return { n, x1: a.x, y1: a.y, x2: clamp(a.x + o.dx, 75, 925), y2: clamp(a.y + o.dy, CALLOUT_Y_MIN, CALLOUT_Y_MAX) }
-    })
-    const orient = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax))
-    const cross = (p: (typeof segs)[number], q: (typeof segs)[number]) =>
-      orient(p.x1, p.y1, p.x2, p.y2, q.x1, q.y1) !== orient(p.x1, p.y1, p.x2, p.y2, q.x2, q.y2) &&
-      orient(q.x1, q.y1, q.x2, q.y2, p.x1, p.y1) !== orient(q.x1, q.y1, q.x2, q.y2, p.x2, p.y2)
-    for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) expect(cross(segs[i], segs[j]), `${segs[i].n} x ${segs[j].n}`).toBe(false)
-    // Titik tengah garis tidak boleh jatuh di dalam kartu callout negara lain (kartu ~150x44).
-    for (const s of segs) for (const o of segs) {
-      if (s.n === o.n) continue
-      const mx = (s.x1 + s.x2) / 2, my = (s.y1 + s.y2) / 2
-      expect(Math.abs(mx - o.x2) < 75 && Math.abs(my - o.y2) < 22, `${s.n} melintasi kartu ${o.n}`).toBe(false)
+  it('8 garis callout tidak saling berpotongan dan tidak menembus kartu lain', async () => {
+    const { placed } = await realLayout()
+    const segs = placed.map((p) => ({ n: p.name, x1: p.ax, y1: p.ay, x2: p.lx, y2: p.ly }))
+    for (let i = 0; i < segs.length; i++) for (let j = i + 1; j < segs.length; j++) expect(segmentsCross(segs[i], segs[j]), `${segs[i].n} x ${segs[j].n}`).toBe(false)
+    // Garis tidak boleh memotong tepi mana pun dari kartu negara lain.
+    for (const s of segs) for (const o of placed) {
+      if (s.n === o.name) continue
+      const [l, r, t, b] = [o.cx - CARD_W / 2, o.cx + CARD_W / 2, o.cy - CARD_H / 2, o.cy + CARD_H / 2]
+      const edges = [[l, t, r, t], [r, t, r, b], [r, b, l, b], [l, b, l, t]].map(([x1, y1, x2, y2]) => ({ x1, y1, x2, y2 }))
+      for (const e of edges) expect(segmentsCross(s, e), `${s.n} menembus kartu ${o.name}`).toBe(false)
+    }
+  })
+  it('atlas sungguhan: tepat 8 negara berpendapatan tertinggi yang punya bentuk atlas dapat callout; sisanya dilewati', async () => {
+    const { real } = await realLayout()
+    const rows = [
+      { country: 'United Kingdom', revenue: '9000000' },
+      { country: 'Channel Islands', revenue: '8000000' },
+      { country: 'EIRE', revenue: '700000' },
+      { country: 'Netherlands', revenue: '600000' },
+      { country: 'Germany', revenue: '500000' },
+      { country: 'France', revenue: '400000' },
+      { country: 'Unspecified', revenue: '390000' },
+      { country: 'Spain', revenue: '300000' },
+      { country: 'Switzerland', revenue: '200000' },
+      { country: 'Australia', revenue: '100000' },
+      { country: 'Sweden', revenue: '50000' },
+    ]
+    const { container } = renderWithProviders(<HexMap rows={rows} loadAtlas={() => Promise.resolve(real)} />)
+    await waitFor(() => expect(container.querySelector('[data-callout]')).not.toBeNull())
+    const cards = [...container.querySelectorAll('[data-callout]')].map((e) => e.getAttribute('data-callout'))
+    expect(cards.sort()).toEqual([...TOP8].sort().map((n) => n))
+    expect(cards).not.toContain('Sweden')
+  })
+  it('lebar sempit: daftar peringkat di bawah peta menggantikan kartu callout', async () => {
+    const { real } = await realLayout()
+    const rows = TOP8.map((n, i) => ({ country: n === 'Ireland' ? 'EIRE' : n, revenue: String(1000000 - i * 1000) }))
+    const orig = globalThis.ResizeObserver
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ width: 390 } as DOMRect)
+    globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver
+    try {
+      const { container } = renderWithProviders(<HexMap rows={rows} loadAtlas={() => Promise.resolve(real)} />)
+      await waitFor(() => expect(screen.getByTestId('map-ranking')).toBeInTheDocument())
+      expect(container.querySelectorAll('[data-callout]')).toHaveLength(0)
+      expect(container.querySelectorAll('[data-ranking]')).toHaveLength(8)
+      expect(screen.getByLabelText('8 negara dengan revenue tertinggi')).toBeInTheDocument()
+    } finally {
+      spy.mockRestore()
+      globalThis.ResizeObserver = orig
     }
   })
   it('bingkai peta dipangkas: tinggi viewBox tidak lebih dari 440 satuan (rasio <= 1000:440)', async () => {

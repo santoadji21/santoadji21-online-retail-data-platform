@@ -1,5 +1,5 @@
 import { Box, Flex, Text } from '@chakra-ui/react'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocale, useT } from '../../i18n'
 import { atlasName } from '../../lib/atlasNames'
 import { formatCompactDecimal } from '../../lib/format'
@@ -33,17 +33,70 @@ export const MAP_FRAME_H = 440
 /** Batas vertikal tengah kartu callout (satuan viewBox) agar tetap di dalam bingkai terpangkas. */
 export const CALLOUT_Y_MIN = (MAP_H - MAP_FRAME_H) / 2 + 22
 export const CALLOUT_Y_MAX = MAP_H - (MAP_H - MAP_FRAME_H) / 2 - 22
-const CALLOUTS = 4
-/** Offset kartu callout dari penanda (satuan viewBox), per nama atlas. */
-export const OFFSETS: Record<string, { dx: number; dy: number }> = {
-  'United Kingdom': { dx: -170, dy: -35 },
-  Ireland: { dx: -200, dy: 40 },
-  Netherlands: { dx: 10, dy: -70 },
-  Germany: { dx: 150, dy: 30 },
-  France: { dx: -90, dy: 90 },
-  Australia: { dx: -90, dy: -90 },
+export const CALLOUTS = 8
+/** Ukuran kartu callout (satuan viewBox) dan jarak minimum antar kartu dalam satu kolom. */
+export const CARD_W = 150
+export const CARD_H = 44
+export const CARD_GAP = 8
+/** Di bawah lebar ini (px) kartu callout tidak muat: tampilkan daftar peringkat di bawah peta. */
+export const NARROW_PX = 900
+/** Pusat horizontal kolom kartu di tepi kiri dan kanan bingkai. */
+export const COL_X = { left: CARD_W / 2 + 6, right: MAP_W - CARD_W / 2 - 6 }
+
+export interface CalloutAnchor { name: string; ax: number; ay: number }
+export interface CalloutPlacement extends CalloutAnchor { side: 'left' | 'right'; cx: number; cy: number; lx: number; ly: number }
+
+type Seg = { x1: number; y1: number; x2: number; y2: number }
+const orient = (ax: number, ay: number, bx: number, by: number, cx: number, cy: number) => Math.sign((bx - ax) * (cy - ay) - (by - ay) * (cx - ax))
+export const segmentsCross = (p: Seg, q: Seg) =>
+  orient(p.x1, p.y1, p.x2, p.y2, q.x1, q.y1) !== orient(p.x1, p.y1, p.x2, p.y2, q.x2, q.y2) &&
+  orient(q.x1, q.y1, q.x2, q.y2, p.x1, p.y1) !== orient(q.x1, q.y1, q.x2, q.y2, p.x2, p.y2)
+
+function permutations<T>(xs: T[]): T[][] {
+  if (xs.length <= 1) return [xs]
+  return xs.flatMap((x, i) => permutations([...xs.slice(0, i), ...xs.slice(i + 1)]).map((r) => [x, ...r]))
 }
-export const DEFAULT_OFFSET = { dx: 70, dy: -70 }
+
+/**
+ * Tata letak otomatis: setengah jangkar paling kiri ke kolom kiri, sisanya ke kolom kanan.
+ * Dalam kolom, slot y dibuat rata (jarak minimum antar kartu) dekat y jangkar, lalu urutan
+ * penempatan dipilih dari semua permutasi: tanpa garis berpotongan, dengan total jarak terpendek.
+ */
+export function layoutCallouts(anchors: readonly CalloutAnchor[]): CalloutPlacement[] {
+  const byX = [...anchors].sort((a, b) => a.ax - b.ax)
+  const half = Math.ceil(byX.length / 2)
+  const out: CalloutPlacement[] = []
+  for (const side of ['left', 'right'] as const) {
+    const group = side === 'left' ? byX.slice(0, half) : byX.slice(half)
+    if (!group.length) continue
+    const step = CARD_H + CARD_GAP
+    const sorted = [...group].sort((a, b) => a.ay - b.ay)
+    // Slot y: dekati y jangkar terurut, dorong agar berjarak >= step, lalu geser ke dalam batas.
+    const ys: number[] = []
+    sorted.forEach((a, i) => ys.push(Math.max(clamp(a.ay, CALLOUT_Y_MIN, CALLOUT_Y_MAX), i ? ys[i - 1] + step : -Infinity)))
+    const over = ys[ys.length - 1] - CALLOUT_Y_MAX
+    if (over > 0) for (let i = 0; i < ys.length; i++) ys[i] -= over
+    const cx = COL_X[side]
+    const lx = side === 'left' ? cx + CARD_W / 2 : cx - CARD_W / 2
+    const place = (order: CalloutAnchor[]) => order.map((a, i): CalloutPlacement => ({ ...a, side, cx, cy: ys[i], lx, ly: ys[i] }))
+    let best: CalloutPlacement[] | null = null
+    let bestCost = Infinity
+    let bestAny: CalloutPlacement[] = place(sorted)
+    let bestAnyCost = Infinity
+    for (const perm of permutations(sorted)) {
+      const pl = place(perm)
+      const cost = pl.reduce((c, p) => c + Math.abs(p.cy - p.ay), 0)
+      let crosses = false
+      for (let i = 0; i < pl.length && !crosses; i++) for (let j = i + 1; j < pl.length; j++) {
+        if (segmentsCross({ x1: pl[i].ax, y1: pl[i].ay, x2: pl[i].lx, y2: pl[i].ly }, { x1: pl[j].ax, y1: pl[j].ay, x2: pl[j].lx, y2: pl[j].ly })) { crosses = true; break }
+      }
+      if (cost < bestAnyCost) { bestAny = pl; bestAnyCost = cost }
+      if (!crosses && cost < bestCost) { best = pl; bestCost = cost }
+    }
+    out.push(...(best ?? bestAny))
+  }
+  return out
+}
 export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 /** Sel terdekat dari pusat massa semua sel negara, supaya penanda selalu jatuh di atas heksagon negaranya. */
@@ -70,6 +123,22 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
     }
   }, [loadAtlas])
 
+  const frameRef = useRef<HTMLDivElement>(null)
+  const [narrow, setNarrow] = useState(false)
+  const ready = atlas.status === 'ready'
+  useEffect(() => {
+    const el = frameRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const measure = () => {
+      const w = el.getBoundingClientRect().width
+      setNarrow(w > 0 && w < NARROW_PX)
+    }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [ready])
+
   const grid = useMemo(() => (atlas.status === 'ready' ? buildHexCells(atlas.data) : null), [atlas])
 
   const view = useMemo(() => {
@@ -89,14 +158,15 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
         title: sale ? t('map.cellTitle', { name, value: formatCompactDecimal(sale.revenue, { prefix: '£' }) }) : name,
       }
     })
-    const top = [...byAtlas.entries()]
+    const ranked = [...byAtlas.entries()]
       .sort((a, b) => Number(b[1].revenue) - Number(a[1].revenue))
       .slice(0, CALLOUTS)
-      .map(([name, s]) => {
+      .map(([name, s], i) => {
         const a = anchorOf(grid.byCountry.get(name)!)
-        const o = OFFSETS[name] ?? DEFAULT_OFFSET
-        return { name, original: s.original, value: formatCompactDecimal(s.revenue, { prefix: '£' }), ax: a.x, ay: a.y, cx: clamp(a.x + o.dx, 75, MAP_W - 75), cy: clamp(a.y + o.dy, CALLOUT_Y_MIN, CALLOUT_Y_MAX) }
+        return { name, original: s.original, rank: i + 1, value: formatCompactDecimal(s.revenue, { prefix: '£' }), ax: a.x, ay: a.y }
       })
+    const placed = new Map(layoutCallouts(ranked).map((p) => [p.name, p]))
+    const top = ranked.map((r) => ({ ...r, ...placed.get(r.name)! }))
     return { countries, top }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [grid, rows, lang])
@@ -106,7 +176,9 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
 
   const PAD = (MAP_FRAME_H - MAP_H) / 2
   return (
+    <>
     <Box
+      ref={frameRef}
       position="relative"
       w="100%"
       aria-label={t('map.groupLabel')}
@@ -125,17 +197,18 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
         ))}
         {view.top.map((co) => (
           <g key={co.name} pointerEvents="none">
-            <line x1={co.ax} y1={co.ay} x2={co.cx} y2={co.cy} stroke={colorVar(T.callout)} strokeWidth={1} strokeDasharray="3 3" />
+            {!narrow && <line x1={co.ax} y1={co.ay} x2={co.lx} y2={co.ly} stroke={colorVar(T.callout)} strokeWidth={1} strokeDasharray="3 3" />}
             <circle cx={co.ax} cy={co.ay} r={HEX_R} fill={colorVar(T.marker)} stroke={colorVar(T.markerRing)} strokeWidth={1.5} />
           </g>
         ))}
       </svg>
-      {view.top.map((co) => (
+      {!narrow && view.top.map((co) => (
         <Flex
           key={co.name}
           data-callout={co.name}
           position="absolute"
           left={`${(co.cx / MAP_W) * 100}%`}
+          w={`${(CARD_W / MAP_W) * 100}%`}
           top={`${((co.cy + PAD) / MAP_FRAME_H) * 100}%`}
           transform="translate(-50%, -50%)"
           align="center"
@@ -160,5 +233,18 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
         <Text as="span">{t('map.high')}</Text>
       </Flex>
     </Box>
+    {narrow && (
+      <Box as="ol" data-testid="map-ranking" aria-label={t('map.rankingLabel')} listStyleType="none" m="0" mt="2" p="0" display="grid" gridTemplateColumns="1fr" rowGap="1.5">
+        {view.top.map((co) => (
+          <Flex as="li" key={co.name} data-ranking={co.name} align="center" gap="2" minW="0" fontSize="xs">
+            <Text as="span" color="fg.muted" w="3" flexShrink={0}>{co.rank}</Text>
+            <Flag country={co.original} />
+            <Text as="span" color="fg.muted" truncate flex="1" minW="0">{co.name}</Text>
+            <Text as="span" fontWeight="semibold" flexShrink={0}>{co.value}</Text>
+          </Flex>
+        ))}
+      </Box>
+    )}
+    </>
   )
 }

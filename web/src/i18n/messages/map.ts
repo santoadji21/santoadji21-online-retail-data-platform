@@ -9,6 +9,7 @@ export const messages = defineMessages({
     cellTitle: '{name} · {value}',
     low: 'Rendah',
     high: 'Tinggi, revenue per negara',
+    rankingLabel: '8 negara dengan revenue tertinggi',
   },
   en: {
     loading: 'Loading map…',
@@ -18,5 +19,6 @@ export const messages = defineMessages({
     cellTitle: '{name} · {value}',
     low: 'Low',
     high: 'High, revenue by country',
+    rankingLabel: 'Top 8 countries by revenue',
   },
 })
