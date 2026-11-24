@@ -21,11 +21,12 @@ export function renderWithLang(ui: ReactNode, lang: Lang) {
 export function renderWithProviders(ui: ReactNode, lang: Lang = 'id') {
   resetLang(lang)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
-  return render(
+  const result = render(
     <ChakraProvider value={system}>
       <QueryClientProvider client={client}>{ui}</QueryClientProvider>
     </ChakraProvider>,
   )
+  return Object.assign(result, { queryClient: client })
 }
 
 type Handler = (body: { query: string; variables?: Record<string, unknown> }) => unknown

@@ -94,17 +94,17 @@ describe('Header', () => {
     mount({ dataFrom: '2009-12-01', dataTo: '2011-12-09', isPartial: true })
     const group = screen.getByRole('group', { name: 'Bahasa' })
     expect(group).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Bahasa Indonesia' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByRole('button', { name: 'ID – Bahasa Indonesia' })).toHaveAttribute('aria-pressed', 'true')
     expect(await screen.findByText('Pipeline sehat')).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'English' }))
-    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
-    expect(screen.getByText('Healthy pipeline')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'EN – English' }))
+    expect(screen.getByRole('button', { name: 'EN – English' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Pipeline healthy')).toBeInTheDocument()
     expect(screen.getByText('Partial period')).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
     expect(JSON.parse(window.localStorage.getItem('retail-bi-lang')!).state.lang).toBe('en')
-    await userEvent.click(screen.getByRole('button', { name: 'Bahasa Indonesia' }))
+    await userEvent.click(screen.getByRole('button', { name: 'ID – Bahasa Indonesia' }))
     expect(screen.getByText('Periode parsial')).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('id')
   })
@@ -112,8 +112,37 @@ describe('Header', () => {
   it('toggle bisa dioperasikan dengan keyboard', async () => {
     mockGraphql(() => ({ pipelineRuns: [] }))
     mount()
-    screen.getByRole('button', { name: 'English' }).focus()
+    screen.getByRole('button', { name: 'EN – English' }).focus()
     await userEvent.keyboard('{Enter}')
     expect(document.documentElement.lang).toBe('en')
+  })
+
+  it('nama aksesibel tombol bahasa memuat teks yang tampak (WCAG 2.5.3)', () => {
+    mockGraphql(() => ({ pipelineRuns: [] }))
+    mount()
+    for (const [visible, name] of [['ID', 'ID – Bahasa Indonesia'], ['EN', 'EN – English']]) {
+      const b = screen.getByRole('button', { name })
+      expect(b).toHaveTextContent(visible)
+      expect(name.startsWith(visible)).toBe(true)
+    }
+  })
+
+  it('live region status: tidak mengumumkan pemuatan awal maupun pergantian bahasa, hanya perubahan status', async () => {
+    let status = 'SUCCESS'
+    mockGraphql(() => ({ pipelineRuns: [row(status)] }))
+    const { queryClient } = mount()
+    expect(await screen.findByText('Pipeline sehat')).toBeInTheDocument()
+    const live = screen.getByRole('status')
+    expect(live).toHaveTextContent('')
+    await userEvent.click(screen.getByRole('button', { name: 'EN – English' }))
+    expect(screen.getByText('Pipeline healthy')).toBeInTheDocument()
+    expect(screen.getByRole('status')).toHaveTextContent('')
+    status = 'FAILED'
+    await act(async () => {
+      await queryClient.invalidateQueries()
+    })
+    await vi.waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Pipeline failing'))
+    await userEvent.click(screen.getByRole('button', { name: 'ID – Bahasa Indonesia' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Pipeline failing') // tidak ditulis ulang saat bahasa berganti
   })
 })

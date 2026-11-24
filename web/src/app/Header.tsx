@@ -1,7 +1,7 @@
 import { Box, Flex, Text, chakra } from '@chakra-ui/react'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { LANGS, useLangStore, useT, type Lang, type MessageKey } from '../i18n'
+import { LANGS, getLang, t as translate, useLangStore, useT, type Lang, type MessageKey } from '../i18n'
 import { PartialBadge } from '../components/PartialBadge'
 import { usePipelineRunsQuery } from '../gql/hooks'
 import { RUNS_FETCH_ROWS, groupRuns } from '../lib/pipeline'
@@ -85,13 +85,37 @@ export function Header({ dataFrom, dataTo, isPartial }: HeaderProps) {
           <Text fontSize="sm" color="fg.muted">{t('layout.dataRange', { from: dataFrom, to: dataTo })}</Text>
         )}
         {isPartial && <PartialBadge />}
-        <Flex align="center" gap="2" role="status">
+        <Flex align="center" gap="2">
           <Box aria-hidden w="2" h="2" borderRadius="pill" bg={TONE_COLOR[status.tone]} />
           <Text fontSize="sm" color="fg.default">{t(status.text)}</Text>
         </Flex>
+        <StatusAnnouncer textKey={status.text} />
         <LanguageToggle />
       </Flex>
     </Flex>
+  )
+}
+
+/**
+ * Live region tersembunyi: hanya mengumumkan PERUBAHAN status (mis. sehat -> bermasalah), bukan
+ * pemuatan awal dan bukan pergantian bahasa (teks tampak yang berganti bahasa tidak ada di live region).
+ */
+function StatusAnnouncer({ textKey }: { textKey: MessageKey }) {
+  const [message, setMessage] = useState('')
+  const prev = useRef<MessageKey | null>(null)
+  useEffect(() => {
+    const was = prev.current
+    prev.current = textKey
+    if (was !== null && was !== textKey && was !== 'layout.statusChecking') setMessage(translate(getLang(), textKey))
+  }, [textKey])
+  return (
+    <Box
+      role="status"
+      data-testid="status-announcer"
+      style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}
+    >
+      {message}
+    </Box>
   )
 }
 
