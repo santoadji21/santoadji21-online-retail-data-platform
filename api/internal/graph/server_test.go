@@ -143,9 +143,11 @@ func (q failingQuery) Kpis(ctx context.Context, _ *model.SalesFilter) (*model.Kp
 }
 
 func (q failingQuery) SalesTrend(ctx context.Context, _ *model.SalesFilter, _ model.TimeGrain, _ *bool) ([]*model.TrendPoint, error) {
-	_, err := q.pool.Exec(ctx, "SELECT pg_sleep(5)")
+	_, err := q.pool.Exec(ctx, "SELECT pg_sleep(5) /* "+sleepMarker+" */")
 	return nil, err
 }
+
+const sleepMarker = "bi_timeout_probe"
 
 func TestErrorMessageIsGeneric(t *testing.T) {
 	pool, _ := testdb.Pool(t)
@@ -204,14 +206,38 @@ func TestRequestTimeout(t *testing.T) {
 	h := graph.NewServer(opts, generated.NewExecutableSchema(generated.Config{Resolvers: failingRoot{&graph.Resolver{Pool: pool}, pool}}), nil)
 	start := time.Now()
 	rec, _ := post(t, h, `{ salesTrend(grain: DAY) { period } }`, nil)
-	if el := time.Since(start); el > 3*time.Second {
-		t.Fatalf("request memakan %v; timeout tidak bekerja", el)
+	if el := time.Since(start); el > 2*time.Second {
+		t.Fatalf("request memakan %v; pg_sleep(5) tidak dibatalkan oleh timeout", el)
 	}
-	if rec.Code != http.StatusServiceUnavailable && !strings.Contains(rec.Body.String(), "terjadi kesalahan") {
-		t.Fatalf("status %d body %s", rec.Code, rec.Body.String())
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("status = %d, want 503; body %s", rec.Code, rec.Body.String())
+	}
+	var resp gqlResp
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil || len(resp.Errors) != 1 {
+		t.Fatalf("body bukan error GraphQL tunggal: %v %s", err, rec.Body.String())
+	}
+	if resp.Errors[0].Message != "terjadi kesalahan" || resp.Errors[0].Extensions["code"] != "TIMEOUT" {
+		t.Fatalf("error = %+v, want pesan generik dengan code TIMEOUT", resp.Errors[0])
 	}
 	if strings.Contains(rec.Body.String(), "pg_sleep") {
 		t.Fatalf("respons membocorkan SQL: %s", rec.Body.String())
+	}
+	// Pembatalan konteks harus sampai ke DB: backend pg_sleep hilang dalam waktu singkat.
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		var n int
+		err := pool.QueryRow(context.Background(),
+			"SELECT count(*) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND state = 'active' AND query LIKE '%"+sleepMarker+"%'").Scan(&n)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("query pg_sleep masih aktif di DB (%d) setelah timeout; ctx tidak dibatalkan", n)
+		}
+		time.Sleep(50 * time.Millisecond)
 	}
 }
 
@@ -255,21 +281,30 @@ func TestReadOnlyRole(t *testing.T) {
 		"CREATE TABLE marts.x_bi_probe (a int)",
 		"INSERT INTO ops.pipeline_run_log DEFAULT VALUES",
 		"UPDATE ops.pipeline_run_log SET status = 'x'",
+		"DELETE FROM ops.pipeline_run_log",
 		"DROP TABLE ops.pipeline_run_log",
+		"TRUNCATE ops.pipeline_run_log",
+		"CREATE TABLE ops.x_bi_probe (a int)",
 	}
+	// 1) Pool apa adanya (default_transaction_read_only=on): setiap tulis ditolak.
 	for _, s := range stmts {
 		_, err := pool.Exec(ctx, s)
-		assertDenied(t, s, err)
+		assertDenied(t, "pool read-only: "+s, err, "42501", "25006")
 	}
-	// Mencoba membuka transaksi read-write tetap tidak memberi hak tulis.
-	tx, err := pool.Begin(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, "SET TRANSACTION READ WRITE"); err == nil {
-		_, err = tx.Exec(ctx, "INSERT INTO marts.fact_sales DEFAULT VALUES")
-		assertDenied(t, "INSERT setelah READ WRITE", err)
+	// 2) Role itu sendiri tidak punya hak tulis: di transaksi READ WRITE (yang harus berhasil dibuka,
+	// melewati default read-only pool), setiap tulis harus gagal 42501 (permission denied/must be owner).
+	for _, s := range stmts {
+		tx, err := pool.Begin(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tx.Exec(ctx, "SET TRANSACTION READ WRITE"); err != nil {
+			_ = tx.Rollback(ctx)
+			t.Fatalf("SET TRANSACTION READ WRITE harus berhasil agar tes hak role bermakna: %v", err)
+		}
+		_, err = tx.Exec(ctx, s)
+		assertDenied(t, "READ WRITE: "+s, err, "42501")
+		_ = tx.Rollback(ctx)
 	}
 	// Baca tetap boleh.
 	var n int
@@ -278,16 +313,17 @@ func TestReadOnlyRole(t *testing.T) {
 	}
 }
 
-func assertDenied(t *testing.T, what string, err error) {
+func assertDenied(t *testing.T, what string, err error, codes ...string) {
 	t.Helper()
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) {
 		t.Errorf("%s: harapkan error Postgres, dapat %v", what, err)
 		return
 	}
-	switch pgErr.Code {
-	case "42501", "25006": // insufficient_privilege, read_only_sql_transaction
-	default:
-		t.Errorf("%s: SQLSTATE %s (%s), harapkan 42501 atau 25006", what, pgErr.Code, pgErr.Message)
+	for _, c := range codes {
+		if pgErr.Code == c {
+			return
+		}
 	}
+	t.Errorf("%s: SQLSTATE %s (%s), harapkan salah satu dari %v", what, pgErr.Code, pgErr.Message, codes)
 }

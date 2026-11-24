@@ -30,6 +30,7 @@ func NewPool(ctx context.Context, cfg config.Config) (*pgxpool.Pool, error) {
 	cc.Password = cfg.DBPassword
 	cc.ConnectTimeout = connectTimeout
 	cc.TLSConfig = nil
+	cc.Fallbacks = nil
 	cc.RuntimeParams["statement_timeout"] = statementTimeout
 	cc.RuntimeParams["default_transaction_read_only"] = "on"
 	cc.RuntimeParams["application_name"] = "bi-api"
