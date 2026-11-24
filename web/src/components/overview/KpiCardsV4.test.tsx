@@ -19,7 +19,7 @@ describe('KpiCardsV4', () => {
     expect(screen.getByText('£17,07M')).toBeInTheDocument()
     expect(screen.getByText('£425,50')).toBeInTheDocument()
     expect(screen.getByText('69,0%')).toBeInTheDocument()
-    expect(screen.getByText('pelanggan teridentifikasi')).toBeInTheDocument()
+    expect(screen.getByText('pelanggan teridentifikasi · seluruh data, tidak mengikuti filter')).toBeInTheDocument()
   })
   it('delta naik, turun, dan null', () => {
     renderWithProviders(<KpiCardsV4 kpis={kpis} championsShare={{ pct: 69 }} />)
@@ -44,5 +44,16 @@ describe('KpiCardsV4', () => {
     expect(screen.getAllByLabelText('tidak berubah dibanding tahun lalu')).toHaveLength(2)
     expect(screen.getByLabelText('naik 0,1% dibanding tahun lalu')).toBeInTheDocument()
     expect(screen.queryByLabelText(/turun 0,0%|naik 0,0%/)).toBeNull()
+  })
+  it('baris delta: label tidak membungkus dan tinggi baris tetap (– maupun delta nyata)', () => {
+    renderWithProviders(<KpiCardsV4 kpis={kpis} championsShare={{ pct: 69 }} />)
+    const rows = screen.getAllByTestId('kpi-delta')
+    expect(rows).toHaveLength(3)
+    for (const row of rows) {
+      const cs = getComputedStyle(row)
+      expect(cs.flexWrap).toBe('wrap')
+      expect(cs.minHeight).toBe('24px')
+      expect(getComputedStyle(row.querySelector('[data-testid="kpi-delta-label"]')!).whiteSpace).toBe('nowrap')
+    }
   })
 })

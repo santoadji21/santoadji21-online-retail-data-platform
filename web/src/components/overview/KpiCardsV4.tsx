@@ -6,9 +6,9 @@ import type { KpisData } from './overviewTypes'
 
 function Delta({ value }: { value: number | null }) {
   return (
-    <Flex align="center" gap="2" mt="2" fontSize="xs">
+    <Flex data-testid="kpi-delta" align="center" flexWrap="wrap" columnGap="2" rowGap="1" mt="2" minH="24px" fontSize="xs">
       <DeltaPill value={value} />
-      <Text as="span" color="fg.muted">vs tahun lalu</Text>
+      <Text data-testid="kpi-delta-label" as="span" color="fg.muted" whiteSpace="nowrap">vs tahun lalu</Text>
     </Flex>
   )
 }
@@ -45,7 +45,7 @@ export function KpiCardsV4({ kpis, championsShare }: { kpis: KpisData; champions
       <Card title="Total Pelanggan" value={formatDecimal(String(kpis.customers), { decimals: 0 })} icon={ICONS.customers} delta={kpis.yoy.customersPct} />
       <Card title="Total Revenue" value={formatCompactDecimal(kpis.revenue, { prefix: '£' })} icon={ICONS.revenue} delta={kpis.yoy.revenuePct} />
       <Card title="Rata-rata Nilai Order" value={kpis.avgOrderValue === null ? 'tidak tersedia' : formatDecimal(kpis.avgOrderValue, { prefix: '£' })} icon={ICONS.aov} delta={kpis.yoy.avgOrderValuePct} />
-      <Card id="kpi-champions" title="Porsi Revenue Champions" value={championsShare ? `${championsShare.pct.toFixed(1).replace('.', ',')}%` : '–'} sub="pelanggan teridentifikasi" icon={ICONS.champions} />
+      <Card id="kpi-champions" title="Porsi Revenue Champions" value={championsShare ? `${championsShare.pct.toFixed(1).replace('.', ',')}%` : '–'} sub="pelanggan teridentifikasi · seluruh data, tidak mengikuti filter" icon={ICONS.champions} />
     </SimpleGrid>
   )
 }
