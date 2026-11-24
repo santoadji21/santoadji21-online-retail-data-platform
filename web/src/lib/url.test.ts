@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_FILTERS, GRAIN_LABEL, GRAINS, parseFilters, serializeFilters } from './url'
+import { DEFAULT_FILTERS, GRAINS, parseFilters, serializeFilters } from './url'
 
 describe('url filters', () => {
   it('round-trip serialize lalu parse', () => {
@@ -37,9 +37,8 @@ describe('url filters', () => {
     expect(parseFilters('?grain=QUARTER').grain).toBe('QUARTER')
     expect(parseFilters('?grain=YEAR').grain).toBe('YEAR')
   })
-  it('GRAINS dan label', () => {
+  it('GRAINS', () => {
     expect([...GRAINS]).toEqual(['MONTH', 'QUARTER', 'YEAR'])
-    expect(GRAIN_LABEL).toEqual({ MONTH: 'Bulanan', QUARTER: 'Kuartal', YEAR: 'Tahunan' })
   })
   it('format tanggal harus ISO ketat', () => {
     expect(parseFilters('?from=2010-1-1').from).toBeUndefined()

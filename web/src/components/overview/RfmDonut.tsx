@@ -3,7 +3,8 @@ import { useT } from '../../i18n'
 import { formatDecimal } from '../../lib/format'
 import type { RfmSummaryData } from './rfmTypes'
 import { pct1 } from '../../lib/money'
-import { activeRows, segmentLook } from './rfmUtil'
+import { segmentLabel } from '../../lib/rfm'
+import { activeRows, segmentColor } from './rfmUtil'
 
 const R = 70
 const C = 2 * Math.PI * R
@@ -53,7 +54,7 @@ export function RfmDonut({ rfm, active }: { rfm: RfmSummaryData; active: Readonl
                   cy="100"
                   r={R}
                   fill="none"
-                  stroke={segmentLook(r.segment).color}
+                  stroke={segmentColor(r.segment)}
                   strokeWidth="26"
                   strokeLinecap="round"
                   strokeDasharray={`${len} ${C - len}`}
@@ -70,12 +71,11 @@ export function RfmDonut({ rfm, active }: { rfm: RfmSummaryData; active: Readonl
       </Box>
       <Flex direction="column" gap="2" w="100%">
         {rfm.segments.map((r) => {
-          const look = segmentLook(r.segment, t)
           const isOn = active.has(r.segment)
           return (
             <Flex key={r.segment} data-legend={r.segment} align="center" gap="2" fontSize="sm" style={{ opacity: isOn ? 1 : 0.35 }}>
-              <Box w="10px" h="10px" borderRadius="full" flexShrink={0} style={{ background: look.color }} />
-              <Text flex="1">{look.label}</Text>
+              <Box w="10px" h="10px" borderRadius="full" flexShrink={0} style={{ background: segmentColor(r.segment) }} />
+              <Text flex="1">{segmentLabel(t, r.segment)}</Text>
               <Text fontWeight="medium">{isOn ? pct1((r.customers / total) * 100) : '–'}</Text>
             </Flex>
           )

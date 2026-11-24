@@ -33,7 +33,7 @@ describe('DeltaPill en', () => {
     expect(screen.getByLabelText('unchanged vs last year')).toHaveTextContent('0.0%')
     cleanup()
     renderWithLang(<DeltaPill value={null} />, 'en')
-    expect(screen.getByLabelText('not available vs last year')).toBeInTheDocument()
+    expect(screen.getByLabelText('no comparison with last year')).toBeInTheDocument()
     cleanup()
     renderWithLang(<DeltaPill value={null} unavailableLabel="x" />, 'en')
     expect(screen.getByLabelText('x')).toBeInTheDocument()

@@ -31,12 +31,12 @@ describe('Overview en', () => {
     mockGraphql(ok)
     renderWithLang(<Overview />, 'en')
     expect(await screen.findByRole('heading', { name: 'Revenue by Country' })).toBeInTheDocument()
-    expect(screen.getByText('Top eight countries')).toBeInTheDocument()
+    expect(screen.getByText('Top 8 countries')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Top Products' })).toBeInTheDocument()
     expect(screen.getByText('Top 8 products by revenue')).toBeInTheDocument()
     expect(screen.getByText('Customer insights, sales performance, and revenue analytics.')).toBeInTheDocument()
     expect(screen.getByText(/Partial period: .* \(data 2009-12-01 to 2011-12-09\)/)).toBeInTheDocument()
-    await waitFor(() => expect(screen.getByText('total 1 products')).toBeInTheDocument())
+    await waitFor(() => expect(screen.getByText('total 1 product')).toBeInTheDocument())
   })
   it('ganti bahasa saat berjalan memperbarui judul', async () => {
     mockGraphql(ok)
@@ -44,5 +44,23 @@ describe('Overview en', () => {
     expect(await screen.findByRole('heading', { name: 'Revenue per Negara' })).toBeInTheDocument()
     act(() => useLangStore.getState().setLang('en'))
     expect(screen.getByRole('heading', { name: 'Revenue by Country' })).toBeInTheDocument()
+  })
+  it('ganti bahasa saat berjalan: total produk dan total peta berganti', async () => {
+    mockGraphql(ok)
+    renderWithLang(<Overview />, 'id')
+    expect(await screen.findByText('total 1 produk')).toBeInTheDocument()
+    expect(screen.getAllByText('£500K').length).toBeGreaterThan(0)
+    act(() => useLangStore.getState().setLang('en'))
+    expect(screen.getByText('total 1 product')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Overview' })).toBeInTheDocument()
+  })
+  it('bentuk jamak total produk: 1, 2', async () => {
+    const product = (i: number) => ({ stockCode: `S${i}`, description: `P${i}`, units: 1, revenue: '10.00', sharePct: 1 })
+    for (const [n, text] of [[1, 'total 1 product'], [2, 'total 2 products']] as const) {
+      mockGraphql((b) => (b.query.includes('topProducts') ? { topProducts: Array.from({ length: n }, (_, i) => product(i)) } : ok(b)))
+      renderWithLang(<Overview />, 'en')
+      await waitFor(() => expect(screen.getByText(text)).toBeInTheDocument())
+      cleanup()
+    }
   })
 })

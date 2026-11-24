@@ -10,12 +10,6 @@ dayjs.extend(customParseFormat)
 export const GRAINS = ['MONTH', 'QUARTER', 'YEAR'] as const
 export type Grain = (typeof GRAINS)[number]
 
-export const GRAIN_LABEL: Record<Grain, string> = {
-  MONTH: 'Bulanan',
-  QUARTER: 'Kuartal',
-  YEAR: 'Tahunan',
-}
-
 export interface FiltersState {
   from?: string
   to?: string

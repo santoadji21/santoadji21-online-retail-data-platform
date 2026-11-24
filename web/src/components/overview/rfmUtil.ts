@@ -1,23 +1,13 @@
-import { getLang, type MessageKey } from '../../i18n'
-import { RFM_SEGMENTS, segmentLabel } from '../../lib/rfm'
+import { getLang } from '../../i18n'
+import { RFM_SEGMENTS } from '../../lib/rfm'
 import { colorVar } from '../../lib/tokenVar'
 import { pct1 } from '../../lib/money'
 import type { RfmSegmentRow } from './rfmTypes'
 
-export interface SegmentLook {
-  label: string
-  /** Nilai CSS var token warna (tanpa hex). */
-  color: string
-}
-
-/**
- * Segmen tak dikenal dari API: token netral bg.subtle dan nama mentah sebagai label.
- * Dengan `tr` label mengikuti bahasa aktif; tanpa `tr` label bahasa Indonesia.
- */
-export function segmentLook(name: string, tr?: (key: MessageKey) => string): SegmentLook {
+/** Warna token segmen (CSS var); segmen tak dikenal dari API: token netral bg.subtle. Label: `segmentLabel(t, name)`. */
+export function segmentColor(name: string): string {
   const m = RFM_SEGMENTS.find((s) => s.name === name)
-  if (!m) return { label: name, color: colorVar('bg.subtle') }
-  return { label: tr ? segmentLabel(tr, name) : m.label, color: colorVar(m.token) }
+  return colorVar(m ? m.token : 'bg.subtle')
 }
 
 export function activeRows(segments: readonly RfmSegmentRow[], active: ReadonlySet<string>) {

@@ -133,4 +133,12 @@ describe('HexMap', () => {
     expect(container.querySelector('[data-callout="Germany"]')).toHaveTextContent('£1.23M')
     expect(container.querySelector('svg')).toBe(svg)
   })
+
+  it('ganti bahasa saat berjalan: angka pada <title> sel ikut berganti', async () => {
+    const { container } = renderWithProviders(<HexMap rows={[{ country: 'Germany', revenue: '1234567.00' }]} />)
+    await waitFor(() => expect(container.querySelector('svg')).not.toBeNull())
+    expect(container.querySelector('[data-country="Germany"] title')?.textContent).toBe('Germany · £1,23M')
+    act(() => useLangStore.getState().setLang('en'))
+    expect(container.querySelector('[data-country="Germany"] title')?.textContent).toBe('Germany · £1.23M')
+  })
 })

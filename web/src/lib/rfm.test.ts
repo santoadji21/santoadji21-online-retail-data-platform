@@ -7,7 +7,8 @@ describe('RFM_SEGMENTS', () => {
     expect(RFM_SEGMENTS.map((s) => s.token)).toEqual([
       'rfm.champions', 'rfm.loyal', 'rfm.new', 'rfm.attention', 'rfm.atRisk', 'rfm.lost',
     ])
-    for (const s of RFM_SEGMENTS) expect(s.label.length).toBeGreaterThan(0)
+    for (const s of RFM_SEGMENTS) expect(s.labelKey).toMatch(/^rfm\.seg\./)
+    for (const s of RFM_SEGMENTS) expect(s).not.toHaveProperty('label')
   })
 })
 

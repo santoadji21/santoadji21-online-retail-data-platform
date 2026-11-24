@@ -81,7 +81,7 @@ describe('RfmDonut', () => {
   })
   it('en: total, legenda, persen, dan aria-label berbahasa Inggris', () => {
     const { container, getByText, getByRole } = renderWithLang(<RfmDonut rfm={RFM} active={ALL} />, 'en')
-    expect(getByText('Total customers')).toBeInTheDocument()
+    expect(getByText('Total Customers')).toBeInTheDocument()
     expect(getByText('1,000')).toBeInTheDocument()
     expect(getByRole('img', { name: 'RFM segment donut' })).toBeInTheDocument()
     expect(getByText('30.0%', { selector: '[data-legend="Loyal Customers"] p' })).toBeInTheDocument()

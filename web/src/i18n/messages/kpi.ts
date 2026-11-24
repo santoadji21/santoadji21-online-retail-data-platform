@@ -19,7 +19,7 @@ export const messages = defineMessages({
     deltaUp: 'up {pct} vs last year',
     deltaDown: 'down {pct} vs last year',
     deltaFlat: 'unchanged vs last year',
-    deltaUnavailable: 'not available vs last year',
+    deltaUnavailable: 'no comparison with last year',
     deltaNoBaseline: 'no comparison',
     totalCustomers: 'Total Customers',
     totalRevenue: 'Total Revenue',

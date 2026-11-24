@@ -69,8 +69,8 @@ describe('RfmSummaryPanel', () => {
     expect(champ.getByText('Champions')).toBeInTheDocument()
     expect(champ.getByText('Largest')).toBeInTheDocument()
     expect(champ.getByText('60.0% of all segments')).toBeInTheDocument()
-    expect(champ.getByText('200 cust.')).toBeInTheDocument()
-    expect(champ.getByText('£3,000.00/cust.')).toBeInTheDocument()
+    expect(champ.getByText('200 customers')).toBeInTheDocument()
+    expect(champ.getByText('£3,000.00/customer')).toBeInTheDocument()
     expect(within(container.querySelector('[data-card="Loyal Customers"]') as HTMLElement).getByText('Loyal customers')).toBeInTheDocument()
     expect(container.querySelector('[data-card="Lost"]')?.textContent).toContain('inactive')
     expect(getByText('1,000 customers')).toBeInTheDocument()
@@ -86,5 +86,26 @@ describe('RfmSummaryPanel', () => {
     act(() => useLangStore.getState().setLang('en'))
     expect(getByText('1,000 customers')).toBeInTheDocument()
     expect(container.querySelector('[data-card="At Risk"]')?.textContent).toContain('At risk')
+  })
+  it('ganti bahasa saat berjalan: teks strip memakai pemisah desimal bahasa baru', () => {
+    const { container } = renderWithProviders(<RfmSummaryPanel rfm={RFM} active={new Set(['Champions', 'Loyal Customers'])} />)
+    const strip = () => [...container.querySelectorAll('[data-strip]')].map((e) => e.textContent ?? '')
+    expect(strip()).toEqual(['70,6%', '29,4%'])
+    act(() => useLangStore.getState().setLang('en'))
+    expect(strip()).toEqual(['70.6%', '29.4%'])
+  })
+  it('en: bentuk jamak pelanggan 0/1/2', () => {
+    const one = { ...RFM, totalCustomers: 1, segments: [{ ...RFM.segments[0], customers: 1 }] }
+    const { getAllByText, rerender } = renderWithLang(<RfmSummaryPanel rfm={one} active={new Set(['Champions'])} />, 'en')
+    expect(getAllByText('1 customer').length).toBe(2) // header + kartu
+    cleanup()
+    const two = { ...RFM, totalCustomers: 2, segments: [{ ...RFM.segments[0], customers: 2 }] }
+    const r2 = renderWithLang(<RfmSummaryPanel rfm={two} active={new Set(['Champions'])} />, 'en')
+    expect(r2.getAllByText('2 customers').length).toBe(2)
+    cleanup()
+    const zero = { ...RFM, totalCustomers: 0, segments: [{ ...RFM.segments[0], customers: 0 }] }
+    const r0 = renderWithLang(<RfmSummaryPanel rfm={zero} active={new Set(['Champions'])} />, 'en')
+    expect(r0.getAllByText('0 customers').length).toBe(2)
+    void rerender
   })
 })

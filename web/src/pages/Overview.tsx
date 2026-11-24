@@ -82,7 +82,7 @@ export function Overview() {
   return (
     <Stack gap="4">
       <Box>
-        <Heading as="h1" size="lg">Overview</Heading>
+        <Heading as="h1" size="lg">{t('layout.navOverview')}</Heading>
         <Text color="fg.muted">{t('overview.subtitle')}</Text>
       </Box>
       <Box position="relative">
@@ -153,7 +153,7 @@ export function Overview() {
               {productsSummary && (
                 <Box textAlign="right">
                   <Text fontSize="xl" fontWeight="semibold">{productsSummary.totalText}</Text>
-                  <Text fontSize="xs" color="fg.muted">{t('overview.productsTotal', { count: productsSummary.count })}</Text>
+                  <Text fontSize="xs" color="fg.muted">{t.n('overview.productsTotal', productsSummary.count)}</Text>
                 </Box>
               )}
             </Flex>

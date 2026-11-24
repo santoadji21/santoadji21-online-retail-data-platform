@@ -24,7 +24,7 @@ function LatestRun({ run }: { run: RunGroup }) {
     <Box data-testid="latest-run" bg="bg.subtle" borderRadius="chip" p="4">
       <Stack gap="2">
         <Text>
-          {t('pipeline.runLabel')} <b>{run.runId}</b> <StatusBadge status={run.status} />{running && run.status !== 'RUNNING' ? t('pipeline.runningSuffix') : ''}
+          {t('pipeline.runLabel')} <b>{run.runId}</b> <StatusBadge status={run.status} />{running && run.status !== 'RUNNING' ? ` ${t('pipeline.runningSuffix')}` : ''}
         </Text>
         <Text>{t('pipeline.started', { time: formatTime(run.startedAt) })}</Text>
         <Text data-testid="finished">{t('pipeline.finished', { time: running ? t('pipeline.running') : formatTime(run.finishedAt) })}</Text>
@@ -32,7 +32,11 @@ function LatestRun({ run }: { run: RunGroup }) {
         {run.status === 'FAILED' && run.failedTasks.length > 0 && <Text color="delta.down.fg">{t('pipeline.failedTasks', { tasks: run.failedTasks.join(', ') })}</Text>}
         {duration && (
           <Text data-testid="span">
-            {t('pipeline.span', { duration, rows: run.taskRows, retries: run.retries })}
+            {t('pipeline.span', {
+              duration,
+              rows: t.n('pipeline.taskRows', run.taskRows),
+              retries: t.n('pipeline.retries', run.retries),
+            })}
           </Text>
         )}
         {run.incomplete && <Text color="fg.muted">{t('pipeline.incompleteNote')}</Text>}

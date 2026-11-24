@@ -3,7 +3,8 @@ import { useT } from '../../i18n'
 import { formatCompactDecimal, formatDecimal } from '../../lib/format'
 import type { RfmSummaryData } from './rfmTypes'
 import { pct1, toCents } from '../../lib/money'
-import { activeRows, activeSharePct, segmentLook } from './rfmUtil'
+import { segmentLabel } from '../../lib/rfm'
+import { activeRows, activeSharePct, segmentColor } from './rfmUtil'
 
 export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: ReadonlySet<string> }) {
   const t = useT()
@@ -23,7 +24,7 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
     <Flex direction="column" gap="4">
       <Flex justify="space-between" align="baseline" wrap="wrap" gap="2">
         <Text fontSize="xl" fontWeight="bold">{formatCompactDecimal(rfm.totalRevenue, { prefix: '£' })}</Text>
-        <Text fontSize="sm" color="fg.muted">{t('rfm.customersCount', { n: formatDecimal(String(rfm.totalCustomers), { decimals: 0 }) })}</Text>
+        <Text fontSize="sm" color="fg.muted">{t.n('rfm.customersCount', rfm.totalCustomers, { n: formatDecimal(String(rfm.totalCustomers), { decimals: 0 }) })}</Text>
       </Flex>
 
       <Flex h="28px" gap="2px" borderRadius="md" overflow="hidden">
@@ -35,7 +36,7 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
             justify="center"
             fontSize="xs"
             fontWeight="medium"
-            style={{ flex: Number(toCents(r.revenue)) || 0, background: segmentLook(r.segment).color }}
+            style={{ flex: Number(toCents(r.revenue)) || 0, background: segmentColor(r.segment) }}
           >
             {(() => {
               const sh = activeSharePct(toCents(r.revenue), totalCents)
@@ -47,7 +48,6 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
 
       <Grid templateColumns="repeat(auto-fill, minmax(180px, 1fr))" gap="3">
         {rfm.segments.map((r) => {
-          const look = segmentLook(r.segment, t)
           const isOn = active.has(r.segment)
           return (
             <Flex
@@ -63,8 +63,8 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
               style={{ opacity: isOn ? 1 : 0.35 }}
             >
               <Flex align="center" gap="2" fontSize="sm">
-                <Box w="8px" h="8px" borderRadius="full" style={{ background: look.color }} />
-                <Text flex="1" truncate>{look.label}</Text>
+                <Box w="8px" h="8px" borderRadius="full" style={{ background: segmentColor(r.segment) }} />
+                <Text flex="1" truncate>{segmentLabel(t, r.segment)}</Text>
                 {!isOn ? <Text as="span" fontSize="xs">{t('rfm.inactive')}</Text> : null}
                 {isOn && r.segment === biggest ? (
                   <Box data-badge="terbesar" px="2" borderRadius="full" bg="accent.subtle" fontSize="xs">{t('rfm.biggest')}</Box>
@@ -73,7 +73,7 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
               <Text fontSize="lg" fontWeight="bold">{formatCompactDecimal(r.revenue, { prefix: '£' })}</Text>
               <Text fontSize="xs" color="fg.muted">{t('rfm.shareOfAll', { pct: pct1(r.revenueSharePct) })}</Text>
               <Flex justify="space-between" fontSize="xs" color="fg.muted">
-                <Text>{t('rfm.perCustomerCount', { n: formatDecimal(String(r.customers), { decimals: 0 }) })}</Text>
+                <Text>{t.n('rfm.perCustomerCount', r.customers, { n: formatDecimal(String(r.customers), { decimals: 0 }) })}</Text>
                 <Text>{t('rfm.perCustomerRev', { v: formatDecimal(r.revenuePerCustomer, { prefix: '£' }) })}</Text>
               </Flex>
             </Flex>

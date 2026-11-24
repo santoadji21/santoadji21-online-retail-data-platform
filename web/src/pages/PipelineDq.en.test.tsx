@@ -49,8 +49,32 @@ describe('PipelineDq (en)', () => {
     mockGraphql(ok([run({ status: 'RUNNING', finishedAt: null })]))
     renderWithLang(<PipelineDq />, 'en')
     const latest = await screen.findByTestId('latest-run')
-    expect(within(latest).getByTestId('finished')).toHaveTextContent('Finished: running')
-    expect(latest).toHaveTextContent('RUNNING (running)')
+    expect(within(latest).getByTestId('finished')).toHaveTextContent('Finished: in progress')
+    expect(latest).toHaveTextContent('RUNNING (in progress)')
+  })
+
+  it('plurals: 1 task row / 1 retry vs 2 task rows / 0 retries', async () => {
+    mockGraphql(ok([
+      run({ task: 'extract_to_raw', startedAt: '2026-11-23T13:10:00Z', finishedAt: '2026-11-23T13:10:05Z' }),
+      run({ task: 'extract_to_raw', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
+    ]))
+    renderWithLang(<PipelineDq />, 'en')
+    const latest = await screen.findByTestId('latest-run')
+    expect(within(latest).getByTestId('span')).toHaveTextContent('(2 task rows, 1 retry)')
+    cleanup()
+    mockGraphql(ok([run({ startedAt: '2026-11-23T14:10:00Z', finishedAt: '2026-11-23T14:10:05Z' })]))
+    renderWithLang(<PipelineDq />, 'en')
+    expect(within(await screen.findByTestId('latest-run')).getByTestId('span')).toHaveTextContent('(1 task row, 0 retries)')
+  })
+
+  it('FAILED run with another task running: suffix is separated by a space', async () => {
+    mockGraphql(ok([
+      run({ task: 'dbt_build', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T14:00:00Z' }),
+      run({ task: 'extract_to_raw', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
+    ]))
+    renderWithLang(<PipelineDq />, 'en')
+    const latest = await screen.findByTestId('latest-run')
+    expect(latest.querySelector('p')?.textContent).toMatch(/FAILED in progress$/)
   })
 
   it('empty states in English', async () => {
