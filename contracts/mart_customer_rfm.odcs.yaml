@@ -13,9 +13,9 @@ dataProduct: online_retail
 
 description:
   purpose: Segmentasi RFM per pelanggan teridentifikasi (skor ntile 1-5 dan segmen).
-  usage: Dibaca API BI (rfmSegments) (role Postgres read-only pada schema marts).
+  usage: Dibaca API BI (rfmSegments) lewat role Postgres read-only pada schema marts.
   limitations: >-
-    Data hanya 2009-12-01 s/d 2011-12-09; periode parsial ditandai di tabel ini. Tanggal acuan recency = hari terakhir fact_sales (2011-12-09), bukan hari ini. Pelanggan tanpa Customer ID tidak punya baris. RFM statis atas seluruh data.
+    Data hanya 2009-12-01 s/d 2011-12-09. Tanggal acuan recency = hari terakhir fact_sales (2011-12-09), bukan hari ini. Pelanggan tanpa Customer ID tidak punya baris. RFM statis atas seluruh data.
 
 team:
   name: Group 1 DE Advanced
