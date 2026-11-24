@@ -21,6 +21,16 @@ describe('CountryList', () => {
     const names = [...container.querySelectorAll('[data-country]')].map((e) => e.getAttribute('data-country'))
     expect(names).toEqual(['N0', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7'])
   })
+  it('negara terpilih di luar delapan teratas tetap tampil (ditambahkan di akhir) dan tidak diredupkan', () => {
+    const rows = Array.from({ length: 10 }, (_, i) => row(`N${i}`))
+    const { container } = renderWithProviders(<CountryList rows={rows} selected={['n9']} />)
+    const els = [...container.querySelectorAll<HTMLElement>('[data-country]')]
+    expect(els.map((e) => e.getAttribute('data-country'))).toEqual(['N0', 'N1', 'N2', 'N3', 'N4', 'N5', 'N6', 'N7', 'N9'])
+    const sel = els[8]
+    expect(sel.getAttribute('data-selected')).toBe('true')
+    expect(sel.style.opacity).toBe('1')
+    expect(els[0].style.opacity).toBe('0.35')
+  })
   it('porsi, revenue ringkas, dan delta', () => {
     const { container } = renderWithProviders(<CountryList rows={[row('France')]} selected={[]} />)
     expect(container.textContent).toContain('Porsi : 12,3%')
