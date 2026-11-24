@@ -10,6 +10,12 @@ export function segmentColor(name: string): string {
   return colorVar(m ? m.token : 'bg.subtle')
 }
 
+/** Warna teks yang terbaca di atas isian `segmentColor(name)` (token rfmOn.*). */
+export function segmentOnColor(name: string): string {
+  const m = RFM_SEGMENTS.find((s) => s.name === name)
+  return colorVar(m ? m.onToken : 'fg.default')
+}
+
 export function activeRows(segments: readonly RfmSegmentRow[], active: ReadonlySet<string>) {
   return segments.filter((s) => active.has(s.segment))
 }

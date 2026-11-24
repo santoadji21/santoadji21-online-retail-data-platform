@@ -4,7 +4,7 @@ import { formatCompactDecimal, formatDecimal } from '../../lib/format'
 import type { RfmSummaryData } from './rfmTypes'
 import { pct1, toCents } from '../../lib/money'
 import { segmentLabel } from '../../lib/rfm'
-import { activeRows, activeSharePct, segmentColor } from './rfmUtil'
+import { activeRows, activeSharePct, segmentColor, segmentOnColor } from './rfmUtil'
 
 export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: ReadonlySet<string> }) {
   const t = useT()
@@ -31,7 +31,7 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
             justify="center"
             fontSize="xs"
             fontWeight="medium"
-            style={{ flex: Number(toCents(r.revenue)) || 0, background: segmentColor(r.segment) }}
+            style={{ flex: Number(toCents(r.revenue)) || 0, background: segmentColor(r.segment), color: segmentOnColor(r.segment) }}
           >
             {(() => {
               const sh = activeSharePct(toCents(r.revenue), totalCents)
