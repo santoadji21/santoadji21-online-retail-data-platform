@@ -21,6 +21,7 @@ import (
 	"capstone/bi-api/internal/graph"
 	"capstone/bi-api/internal/graph/generated"
 	"capstone/bi-api/internal/graph/model"
+	"capstone/bi-api/internal/store"
 	"capstone/bi-api/internal/testdb"
 )
 
@@ -454,4 +455,38 @@ func assertDenied(t *testing.T, what string, err error, codes ...string) {
 		}
 	}
 	t.Errorf("%s: SQLSTATE %s (%s), harapkan salah satu dari %v", what, pgErr.Code, pgErr.Message, codes)
+}
+
+type staticStatus struct{ st store.RunState }
+
+func (s staticStatus) RunState(context.Context) (store.RunState, error) { return s.st, nil }
+
+// Query kedua yang identik dalam TTL harus dilayani dari cache (tanpa menyentuh DB); filter berbeda tidak.
+func TestKpisCachedViaGraphQL(t *testing.T) {
+	pool, _ := testdb.Pool(t)
+	cache := store.NewCache(staticStatus{store.RunState{LatestSuccess: "test-run"}})
+	h := graph.NewServer(testOpts(), graph.NewSchema(&graph.Resolver{Pool: pool, Cache: cache}), nil)
+	const q = `query($f: SalesFilter){ kpis(filter:$f) { revenue orders } }`
+	stats := func() (int64, int64) { h, m, _ := cache.Stats(); return h, m }
+
+	rec1, resp := post(t, h, q, nil)
+	if len(resp.Errors) != 0 {
+		t.Fatalf("%+v", resp.Errors)
+	}
+	if hits, misses := stats(); hits != 0 || misses != 1 {
+		t.Fatalf("query pertama: hits=%d misses=%d", hits, misses)
+	}
+	rec2, _ := post(t, h, q, nil)
+	if hits, misses := stats(); hits != 1 || misses != 1 {
+		t.Fatalf("query kedua harus hit tanpa DB: hits=%d misses=%d", hits, misses)
+	}
+	if rec1.Body.String() != rec2.Body.String() {
+		t.Fatalf("respons hit berbeda: %s vs %s", rec1.Body.String(), rec2.Body.String())
+	}
+	if _, resp := post(t, h, q, map[string]any{"f": map[string]any{"countries": []string{"France"}}}); len(resp.Errors) != 0 {
+		t.Fatalf("%+v", resp.Errors)
+	}
+	if hits, misses := stats(); hits != 1 || misses != 2 {
+		t.Fatalf("filter berbeda harus miss: hits=%d misses=%d", hits, misses)
+	}
 }

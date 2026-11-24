@@ -15,6 +15,7 @@ import (
 	"capstone/bi-api/internal/config"
 	"capstone/bi-api/internal/db"
 	"capstone/bi-api/internal/graph"
+	"capstone/bi-api/internal/store"
 )
 
 func main() {
@@ -38,7 +39,7 @@ func run() error {
 	defer pool.Close()
 
 	opts := graph.DefaultOptions(cfg)
-	h := graph.NewServer(opts, graph.NewSchema(&graph.Resolver{Pool: pool}),
+	h := graph.NewServer(opts, graph.NewSchema(&graph.Resolver{Pool: pool, Cache: store.NewCache(store.PgRunStatus{Pool: pool})}),
 		func(ctx context.Context) error { return pool.Ping(ctx) })
 
 	srv := &http.Server{

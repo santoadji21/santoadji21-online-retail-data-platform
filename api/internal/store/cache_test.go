@@ -1,0 +1,251 @@
+package store_test
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"sync"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"capstone/bi-api/internal/graph/model"
+	"capstone/bi-api/internal/store"
+)
+
+type fakeStatus struct {
+	mu    sync.Mutex
+	state store.RunState
+	err   error
+}
+
+func (f *fakeStatus) RunState(context.Context) (store.RunState, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.state, f.err
+}
+func (f *fakeStatus) set(s store.RunState, err error) {
+	f.mu.Lock()
+	f.state, f.err = s, err
+	f.mu.Unlock()
+}
+
+type fakeClock struct {
+	mu sync.Mutex
+	t  time.Time
+}
+
+func (c *fakeClock) now() time.Time { c.mu.Lock(); defer c.mu.Unlock(); return c.t }
+func (c *fakeClock) advance(d time.Duration) {
+	c.mu.Lock()
+	c.t = c.t.Add(d)
+	c.mu.Unlock()
+}
+
+type rig struct {
+	cache *store.Cache
+	clk   *fakeClock
+	st    *fakeStatus
+	calls atomic.Int64
+}
+
+func newRig() *rig {
+	r := &rig{clk: &fakeClock{t: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)}, st: &fakeStatus{state: store.RunState{LatestSuccess: "run1"}}}
+	r.cache = store.NewCache(r.st)
+	r.cache.Now = r.clk.now
+	return r
+}
+
+func (r *rig) kpis(f *model.SalesFilter) (*model.Kpis, error) {
+	return r.cache.Kpis(context.Background(), f, func() (*model.Kpis, error) {
+		n := r.calls.Add(1)
+		return &model.Kpis{Revenue: fmt.Sprint(n)}, nil
+	})
+}
+
+func mustKpis(t *testing.T, r *rig, f *model.SalesFilter) string {
+	t.Helper()
+	k, err := r.kpis(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return k.Revenue
+}
+
+func TestCacheHitWithinTTL(t *testing.T) {
+	r := newRig()
+	a := mustKpis(t, r, nil)
+	r.clk.advance(59 * time.Second)
+	b := mustKpis(t, r, nil)
+	if a != b || r.calls.Load() != 1 {
+		t.Fatalf("query kedua harus hit: a=%s b=%s calls=%d", a, b, r.calls.Load())
+	}
+}
+
+func TestCacheExpiresAfterTTL(t *testing.T) {
+	r := newRig()
+	mustKpis(t, r, nil)
+	r.clk.advance(60 * time.Second)
+	mustKpis(t, r, nil)
+	if r.calls.Load() != 2 {
+		t.Fatalf("setelah TTL harus miss, calls=%d", r.calls.Load())
+	}
+}
+
+func TestCacheInvalidatedByNewSuccessfulRun(t *testing.T) {
+	r := newRig()
+	mustKpis(t, r, nil)
+	r.st.set(store.RunState{LatestSuccess: "run2"}, nil)
+	mustKpis(t, r, nil)
+	if r.calls.Load() != 2 {
+		t.Fatalf("run sukses baru harus miss, calls=%d", r.calls.Load())
+	}
+}
+
+func TestCacheBypassedWhileRunning(t *testing.T) {
+	r := newRig()
+	mustKpis(t, r, nil) // tersimpan
+	r.st.set(store.RunState{LatestSuccess: "run1", Running: true}, nil)
+	mustKpis(t, r, nil) // tidak dibaca
+	mustKpis(t, r, nil)
+	if r.calls.Load() != 3 {
+		t.Fatalf("saat RUNNING tidak boleh membaca cache, calls=%d", r.calls.Load())
+	}
+	// Tidak disimpan: kosongkan dulu lalu cek dengan kunci baru.
+	r2 := newRig()
+	r2.st.set(store.RunState{LatestSuccess: "run1", Running: true}, nil)
+	mustKpis(t, r2, nil)
+	if r2.cache.Len() != 0 {
+		t.Fatal("saat RUNNING tidak boleh menyimpan")
+	}
+	r2.st.set(store.RunState{LatestSuccess: "run1"}, nil)
+	mustKpis(t, r2, nil)
+	if r2.calls.Load() != 2 {
+		t.Fatalf("hasil saat RUNNING tidak boleh dipakai ulang, calls=%d", r2.calls.Load())
+	}
+}
+
+func TestCacheKeyDistinguishesFilters(t *testing.T) {
+	r := newRig()
+	d := time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)
+	fy := 2010
+	filters := []*model.SalesFilter{
+		nil, {}, {From: &d}, {To: &d}, {Countries: []string{"France"}}, {Countries: []string{"France", "Germany"}}, {FiscalYear: &fy}, {RetailYear: &fy},
+	}
+	seen := map[string]bool{}
+	for _, f := range filters {
+		seen[mustKpis(t, r, f)] = true
+	}
+	// nil dan {} boleh berbagi entri (sama-sama tanpa filter); sisanya masing-masing unik.
+	if len(seen) < len(filters)-1 {
+		t.Fatalf("filter berbeda berbagi entri: %d hasil unik dari %d", len(seen), len(filters))
+	}
+	// Negara: urutan dan duplikat dinormalisasi.
+	before := r.calls.Load()
+	mustKpis(t, r, &model.SalesFilter{Countries: []string{"Germany", "France", "France"}})
+	if r.calls.Load() != before {
+		t.Fatal("urutan/duplikat negara harus dinormalisasi ke kunci yang sama")
+	}
+	// Resolver kind dan grain/compare membedakan kunci.
+	ctx := context.Background()
+	var tcalls int
+	trend := func(g model.TimeGrain, cmp bool) {
+		_, _ = r.cache.SalesTrend(ctx, nil, g, cmp, func() ([]*model.TrendPoint, error) { tcalls++; return nil, nil })
+	}
+	trend(model.TimeGrainMonth, false)
+	trend(model.TimeGrainMonth, false)
+	trend(model.TimeGrainDay, false)
+	trend(model.TimeGrainMonth, true)
+	if tcalls != 3 {
+		t.Fatalf("trend: tcalls=%d, want 3", tcalls)
+	}
+}
+
+func TestCacheStatusFailureServesUncached(t *testing.T) {
+	r := newRig()
+	mustKpis(t, r, nil) // tersimpan
+	r.st.set(store.RunState{LatestSuccess: "run1"}, errors.New("db down"))
+	a := mustKpis(t, r, nil)
+	b := mustKpis(t, r, nil)
+	if a == b || r.calls.Load() != 3 {
+		t.Fatalf("gagal-terbuka: harus ke DB tiap kali, tanpa data basi (a=%s b=%s calls=%d)", a, b, r.calls.Load())
+	}
+}
+
+func TestCacheErrorsNotCached(t *testing.T) {
+	r := newRig()
+	ctx := context.Background()
+	boom := errors.New("boom")
+	n := 0
+	load := func() (*model.Kpis, error) {
+		n++
+		if n == 1 {
+			return nil, boom
+		}
+		return &model.Kpis{Revenue: "ok"}, nil
+	}
+	if _, err := r.cache.Kpis(ctx, nil, load); !errors.Is(err, boom) {
+		t.Fatalf("err=%v", err)
+	}
+	k, err := r.cache.Kpis(ctx, nil, load)
+	if err != nil || k.Revenue != "ok" || n != 2 {
+		t.Fatalf("error tidak boleh di-cache: k=%v err=%v n=%d", k, err, n)
+	}
+}
+
+func TestCacheSizeBounded(t *testing.T) {
+	r := newRig()
+	r.cache.MaxEntries = 5
+	for i := range 50 {
+		c := fmt.Sprintf("C%d", i)
+		mustKpis(t, r, &model.SalesFilter{Countries: []string{c}})
+		if r.cache.Len() > 5 {
+			t.Fatalf("cache melebihi batas: %d", r.cache.Len())
+		}
+	}
+}
+
+func TestCacheReturnsCopies(t *testing.T) {
+	r := newRig()
+	avg := "1.00"
+	load := func() (*model.Kpis, error) { return &model.Kpis{Revenue: "10", AvgOrderValue: &avg}, nil }
+	ctx := context.Background()
+	first, _ := r.cache.Kpis(ctx, nil, load)
+	*first.AvgOrderValue = "mutated"
+	first.Revenue = "mutated"
+	avg = "changed"
+	second, _ := r.cache.Kpis(ctx, nil, load)
+	if second.Revenue != "10" || *second.AvgOrderValue != "1.00" {
+		t.Fatalf("cache tercemar mutasi pemanggil: %+v %s", second, *second.AvgOrderValue)
+	}
+	second.Revenue = "x"
+	third, _ := r.cache.Kpis(ctx, nil, load)
+	if third.Revenue != "10" {
+		t.Fatal("nilai yang dikembalikan harus salinan")
+	}
+}
+
+func TestCacheIsConcurrencySafe(t *testing.T) {
+	r := newRig()
+	r.cache.MaxEntries = 8
+	var wg sync.WaitGroup
+	for g := range 16 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for i := range 200 {
+				f := &model.SalesFilter{Countries: []string{fmt.Sprint((g + i) % 20)}}
+				if _, err := r.kpis(f); err != nil {
+					t.Error(err)
+					return
+				}
+				if i%50 == 0 {
+					r.clk.advance(time.Second)
+					r.st.set(store.RunState{LatestSuccess: fmt.Sprint(i), Running: i%100 == 0}, nil)
+				}
+				r.cache.Len()
+			}
+		}()
+	}
+	wg.Wait()
+}

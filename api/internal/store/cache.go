@@ -1,0 +1,241 @@
+package store
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"capstone/bi-api/internal/graph/model"
+)
+
+const (
+	// DefaultCacheTTL umur entri cache agregat.
+	DefaultCacheTTL = 60 * time.Second
+	// DefaultCacheMaxEntries batas jumlah entri; variasi argumen tidak boleh menumbuhkan memori tanpa batas.
+	DefaultCacheMaxEntries = 256
+	// runningStaleAfter: baris RUNNING lebih tua dari ini dianggap sisa run yang mati, bukan run aktif.
+	runningStaleAfter = 6 * time.Hour
+)
+
+// RunState adalah ringkasan ops.pipeline_run_log yang menentukan boleh-tidaknya cache dipakai.
+type RunState struct {
+	LatestSuccess string // token run sukses terbaru ("" bila belum ada)
+	Running       bool   // ada run RUNNING yang belum basi: mart mungkin setengah tertulis
+}
+
+// RunStatus adalah sumber status run (diinjeksi agar tes deterministik).
+type RunStatus interface {
+	RunState(ctx context.Context) (RunState, error)
+}
+
+// PgRunStatus membaca status run dengan SATU query ringan ke ops.pipeline_run_log.
+// "Run sukses terbaru" = baris status 'SUCCESS' dengan finished_at terbesar (task apa pun: tiap tahap
+// mencatat SUCCESS sendiri, dan run_all/DAG mencatat satu baris per task). Tokennya run_id@finished_at,
+// sehingga run ulang dengan run_id sama (retry) tetap menginvalidasi cache.
+type PgRunStatus struct{ Pool *pgxpool.Pool }
+
+func (p PgRunStatus) RunState(ctx context.Context) (RunState, error) {
+	const q = `
+SELECT
+  (SELECT run_id || '@' || finished_at::text FROM ops.pipeline_run_log
+    WHERE status = 'SUCCESS' AND finished_at IS NOT NULL
+    ORDER BY finished_at DESC, run_id DESC, task DESC LIMIT 1),
+  EXISTS (SELECT 1 FROM ops.pipeline_run_log
+    WHERE status = 'RUNNING' AND started_at > now() - $1::interval)`
+	var latest *string
+	var st RunState
+	if err := p.Pool.QueryRow(ctx, q, fmt.Sprintf("%d seconds", int(runningStaleAfter.Seconds()))).Scan(&latest, &st.Running); err != nil {
+		return RunState{}, err
+	}
+	if latest != nil {
+		st.LatestSuccess = *latest
+	}
+	return st, nil
+}
+
+type cacheEntry struct {
+	value   any
+	expires time.Time
+}
+
+// Cache adalah cache in-memory ber-TTL untuk resolver kpis dan salesTrend. Kunci = argumen
+// ternormalisasi + token run sukses terbaru. Selama ada run RUNNING, cache dilewati (tidak dibaca,
+// tidak disimpan). Bila status run gagal dibaca, cache gagal-terbuka: query langsung ke DB.
+// Error tidak pernah di-cache; nilai disalin saat disimpan dan saat dibaca.
+type Cache struct {
+	TTL        time.Duration
+	MaxEntries int
+	Now        func() time.Time
+	Status     RunStatus
+
+	mu      sync.Mutex
+	entries map[string]cacheEntry
+
+	hits, misses, bypasses atomic.Int64
+}
+
+// NewCache membuat cache dengan TTL dan batas default.
+func NewCache(status RunStatus) *Cache {
+	return &Cache{TTL: DefaultCacheTTL, MaxEntries: DefaultCacheMaxEntries, Now: time.Now, Status: status}
+}
+
+// Stats mengembalikan jumlah hit, miss (dimuat dari DB lalu disimpan), dan bypass (dilayani tanpa cache).
+func (c *Cache) Stats() (hits, misses, bypasses int64) {
+	return c.hits.Load(), c.misses.Load(), c.bypasses.Load()
+}
+
+// Len jumlah entri tersimpan (termasuk yang kedaluwarsa dan belum dibersihkan).
+func (c *Cache) Len() int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return len(c.entries)
+}
+
+func (c *Cache) now() time.Time {
+	if c.Now != nil {
+		return c.Now()
+	}
+	return time.Now()
+}
+
+func cacheGet[T any](c *Cache, ctx context.Context, key string, load func() (T, error), clone func(T) T) (T, error) {
+	if c == nil || c.Status == nil {
+		return load()
+	}
+	st, err := c.Status.RunState(ctx)
+	if err != nil || st.Running {
+		c.bypasses.Add(1)
+		return load()
+	}
+	full := st.LatestSuccess + "\x00" + key
+	now := c.now()
+
+	c.mu.Lock()
+	e, ok := c.entries[full]
+	if ok && now.Before(e.expires) {
+		c.mu.Unlock()
+		c.hits.Add(1)
+		return clone(e.value.(T)), nil
+	}
+	if ok {
+		delete(c.entries, full)
+	}
+	c.mu.Unlock()
+
+	v, err := load() // tanpa lock: query DB tidak boleh menahan request lain
+	if err != nil {
+		var zero T
+		return zero, err
+	}
+	c.misses.Add(1)
+	c.put(full, clone(v), now)
+	return v, nil
+}
+
+func (c *Cache) put(key string, v any, now time.Time) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.entries == nil {
+		c.entries = map[string]cacheEntry{}
+	}
+	if _, exists := c.entries[key]; !exists && len(c.entries) >= max(c.MaxEntries, 1) {
+		c.evictLocked(now)
+	}
+	c.entries[key] = cacheEntry{value: v, expires: now.Add(c.TTL)}
+}
+
+// evictLocked membuang semua entri kedaluwarsa; bila masih penuh, membuang entri yang paling cepat kedaluwarsa.
+func (c *Cache) evictLocked(now time.Time) {
+	for k, e := range c.entries {
+		if !now.Before(e.expires) {
+			delete(c.entries, k)
+		}
+	}
+	if len(c.entries) < max(c.MaxEntries, 1) {
+		return
+	}
+	var oldest string
+	var oldestAt time.Time
+	for k, e := range c.entries {
+		if oldest == "" || e.expires.Before(oldestAt) {
+			oldest, oldestAt = k, e.expires
+		}
+	}
+	delete(c.entries, oldest)
+}
+
+func filterKey(f *model.SalesFilter) string {
+	if f == nil {
+		return "-"
+	}
+	var b strings.Builder
+	ts := func(t *time.Time) string {
+		if t == nil {
+			return "-"
+		}
+		return t.UTC().Format(time.RFC3339Nano)
+	}
+	num := func(n *int) string {
+		if n == nil {
+			return "-"
+		}
+		return fmt.Sprint(*n)
+	}
+	cs := slices.Clone(f.Countries)
+	slices.Sort(cs)
+	cs = slices.Compact(cs)
+	fmt.Fprintf(&b, "from=%s;to=%s;fy=%s;ry=%s;c=%q", ts(f.From), ts(f.To), num(f.FiscalYear), num(f.RetailYear), cs)
+	return b.String()
+}
+
+func cloneKpis(k *model.Kpis) *model.Kpis {
+	if k == nil {
+		return nil
+	}
+	out := *k
+	if k.AvgOrderValue != nil {
+		s := *k.AvgOrderValue
+		out.AvgOrderValue = &s
+	}
+	return &out
+}
+
+func cloneTrend(ps []*model.TrendPoint) []*model.TrendPoint {
+	if ps == nil {
+		return nil
+	}
+	out := make([]*model.TrendPoint, len(ps))
+	for i, p := range ps {
+		if p == nil {
+			continue
+		}
+		cp := *p
+		if p.LastYearRevenue != nil {
+			s := *p.LastYearRevenue
+			cp.LastYearRevenue = &s
+		}
+		if p.YoyPct != nil {
+			y := *p.YoyPct
+			cp.YoyPct = &y
+		}
+		out[i] = &cp
+	}
+	return out
+}
+
+// Kpis mengembalikan KPI dari cache bila ada, selain itu memanggil load.
+func (c *Cache) Kpis(ctx context.Context, f *model.SalesFilter, load func() (*model.Kpis, error)) (*model.Kpis, error) {
+	return cacheGet(c, ctx, "kpis|"+filterKey(f), load, cloneKpis)
+}
+
+// SalesTrend mengembalikan tren dari cache bila ada, selain itu memanggil load.
+func (c *Cache) SalesTrend(ctx context.Context, f *model.SalesFilter, grain model.TimeGrain, cmp bool,
+	load func() ([]*model.TrendPoint, error)) ([]*model.TrendPoint, error) {
+	return cacheGet(c, ctx, fmt.Sprintf("trend|%s|grain=%s|cmp=%t", filterKey(f), grain, cmp), load, cloneTrend)
+}

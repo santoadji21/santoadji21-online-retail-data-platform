@@ -13,18 +13,23 @@ import (
 
 // Resolver memegang dependensi bersama. Pool memakai role bi_readonly.
 type Resolver struct {
-	Pool *pgxpool.Pool
+	Pool  *pgxpool.Pool
+	Cache *store.Cache // opsional (nil = tanpa cache); hanya untuk kpis dan salesTrend
 }
 
 // Kpis is the resolver for the kpis field.
 func (r *queryResolver) Kpis(ctx context.Context, filter *model.SalesFilter) (*model.Kpis, error) {
-	return (&store.Store{Pool: r.Pool}).Kpis(ctx, filter)
+	st := &store.Store{Pool: r.Pool}
+	return r.Cache.Kpis(ctx, filter, func() (*model.Kpis, error) { return st.Kpis(ctx, filter) })
 }
 
 // SalesTrend is the resolver for the salesTrend field.
 func (r *queryResolver) SalesTrend(ctx context.Context, filter *model.SalesFilter, grain model.TimeGrain, compareLastYear *bool) ([]*model.TrendPoint, error) {
 	cmp := compareLastYear != nil && *compareLastYear
-	return (&store.Store{Pool: r.Pool}).SalesTrend(ctx, filter, grain, cmp)
+	st := &store.Store{Pool: r.Pool}
+	return r.Cache.SalesTrend(ctx, filter, grain, cmp, func() ([]*model.TrendPoint, error) {
+		return st.SalesTrend(ctx, filter, grain, cmp)
+	})
 }
 
 // PipelineRuns is the resolver for the pipelineRuns field.
