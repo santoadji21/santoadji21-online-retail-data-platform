@@ -2,7 +2,7 @@ SHELL := /bin/bash
 include .env
 export
 
-.PHONY: data up down db-init db-bi-role test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test web-test bi-up bi-down web-dev
+.PHONY: data up down db-init db-bi-role test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev
 
 # Siapkan data/online_retail_II.csv dari nol (idempotent: langkah yang keluarannya sudah ada dilewati).
 data:
@@ -69,6 +69,10 @@ airflow-dag-test:
 # Tes API Go (fase 10). Memakai Postgres proyek lewat role bi_readonly; variabel dari .env diekspor oleh make.
 api-test:
 	cd api && go test -count=1 -p 1 $(GOFLAGS) ./...
+
+# Regenerasi kode GraphQL dari api/graph/schema.graphqls (struct Resolver di deps.go tidak ditimpa).
+api-gen:
+	cd api && go tool gqlgen generate
 
 web-test:
 	cd web && npm test
