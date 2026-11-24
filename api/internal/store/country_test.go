@@ -3,9 +3,12 @@ package store_test
 import (
 	"context"
 	"math"
+	"slices"
 	"testing"
 
 	"capstone/bi-api/internal/graph/model"
+	"capstone/bi-api/internal/store"
+	"capstone/bi-api/internal/testdb"
 )
 
 type countryWant struct {
@@ -21,12 +24,12 @@ func directCountries(t *testing.T, from, to string) []countryWant {
 	t.Helper()
 	_, pool := setup(t)
 	rows, err := pool.Query(context.Background(), `
-SELECT c.country, SUM(f.revenue)::numeric(14,2)::text, COUNT(DISTINCT f.invoice), COUNT(DISTINCT f.customer_key), SUM(f.revenue)::float8,
+SELECT COALESCE(c.country, 'Unknown'), SUM(f.revenue)::numeric(14,2)::text, COUNT(DISTINCT f.invoice), COUNT(DISTINCT f.customer_key), SUM(f.revenue)::float8,
        (SELECT COALESCE(SUM(g.revenue),0)::float8 FROM marts.fact_sales g WHERE g.country_key = f.country_key
           AND g.date_key BETWEEN $1::date - 364 AND $2::date - 364)
-FROM marts.fact_sales f JOIN marts.dim_country c USING (country_key)
+FROM marts.fact_sales f LEFT JOIN marts.dim_country c USING (country_key)
 WHERE f.date_key BETWEEN $1::date AND $2::date
-GROUP BY c.country, f.country_key ORDER BY 5 DESC, 1`, from, to)
+GROUP BY COALESCE(c.country, 'Unknown'), f.country_key ORDER BY 5 DESC, 1`, from, to)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -179,5 +182,54 @@ func TestCountrySummaryYoy(t *testing.T) {
 		if g.YoyPct != nil {
 			t.Fatalf("tanpa filter yoy harus nil: %s", g.Country)
 		}
+	}
+}
+
+// Fixture di transaksi yang selalu di-rollback: jendela 2030-06 hanya berisi baris fixture.
+// Dua negara dengan revenue sama harus terurut menurut nama, dan baris fakta tanpa baris dim_country
+// (country_key yatim) harus muncul sebagai 'Unknown' (cabang COALESCE + LEFT JOIN), bukan hilang.
+func TestCountrySummaryTieBreakAndUnknownFallback(t *testing.T) {
+	admin := testdb.AdminPool(t)
+	ctx := context.Background()
+	tx, err := admin.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tx.Rollback(ctx) })
+	if _, err := tx.Exec(ctx, `INSERT INTO marts.dim_product VALUES ('bi-test-pk-cs','bi-test-cs','x')`); err != nil {
+		t.Fatal(err)
+	}
+	// country_key 'bi-test-orphan' sengaja tidak punya baris di dim_country.
+	rows := []struct{ country, key, rev string }{
+		{"bi-test-b-land", "bi-test-b-land", "50.00"},
+		{"bi-test-a-land", "bi-test-a-land", "50.00"},
+		{"bi-test-c-land", "bi-test-c-land", "80.00"},
+		{"", "bi-test-orphan", "10.00"},
+	}
+	for i, r := range rows {
+		if r.country != "" {
+			if _, err := tx.Exec(ctx, `INSERT INTO marts.dim_country VALUES ($1,$1)`, r.country); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := tx.Exec(ctx, `INSERT INTO marts.fact_sales (sales_key,date_key,product_key,customer_key,country_key,quantity,revenue,invoice)
+VALUES ($1,$2::date,'bi-test-pk-cs','bi-test-cust',$3,1,$4::numeric,$5)`, "bi-test-cs-sk-"+r.key, fxFrom, r.key, r.rev, "bi-test-cs-inv-"+string(rune('a'+i))); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := store.CountrySummaryOn(ctx, tx, fxResolved())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, c := range got {
+		names = append(names, c.Country)
+	}
+	want := []string{"bi-test-c-land", "bi-test-a-land", "bi-test-b-land", "Unknown"}
+	if !slices.Equal(names, want) {
+		t.Fatalf("urutan %v want %v", names, want)
+	}
+	if got[3].Revenue != "10.00" {
+		t.Fatalf("Unknown revenue %s", got[3].Revenue)
 	}
 }

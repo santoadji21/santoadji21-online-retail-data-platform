@@ -22,10 +22,16 @@ func (s *Store) CountrySummary(ctx context.Context, f *model.SalesFilter) ([]*mo
 	if err != nil {
 		return nil, err
 	}
-	out := []*model.CountryStat{}
 	if r.Empty {
-		return out, nil
+		return []*model.CountryStat{}, nil
 	}
+	return CountrySummaryOn(ctx, s.Pool, r)
+}
+
+// CountrySummaryOn menjalankan query pada filter yang sudah diresolusi (countries diabaikan), lewat
+// db (pool atau transaksi tes).
+func CountrySummaryOn(ctx context.Context, db Querier, r ResolvedFilter) ([]*model.CountryStat, error) {
+	out := []*model.CountryStat{}
 	const q = `
 WITH w AS (
   SELECT (SELECT ly_date FROM marts.dim_retail_calendar WHERE date_key = GREATEST($1::date, $3::date)) AS lys,
@@ -49,7 +55,7 @@ FROM cur CROSS JOIN tot
 LEFT JOIN marts.dim_country c ON c.country_key = cur.country_key
 LEFT JOIN ly ON ly.country_key = cur.country_key
 ORDER BY cur.revenue DESC, 1`
-	rows, err := s.Pool.Query(ctx, q, r.From, r.To, r.DataFrom, r.DataTo)
+	rows, err := db.Query(ctx, q, r.From, r.To, r.DataFrom, r.DataTo)
 	if err != nil {
 		return nil, err
 	}
