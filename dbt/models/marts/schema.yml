@@ -489,3 +489,43 @@ models:
           - accepted_values:
               arguments:
                 values: [Champions, New Customers, Loyal Customers, At Risk, Lost, Needs Attention]
+
+  - name: weekly_sales
+    description: "Curated: revenue dan pesanan per (tahun retail, minggu retail), termasuk minggu tanpa penjualan (revenue 0). is_partial_week menandai minggu yang melewati batas data."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [retail_year, retail_week]
+    columns:
+      - name: retail_year
+        data_tests: [not_null]
+      - name: retail_week
+        data_tests: [not_null]
+      - name: week_start
+        data_tests: [not_null]
+      - name: week_end
+        data_tests: [not_null]
+      - name: revenue
+        data_tests: [not_null]
+      - name: orders
+        data_tests: [not_null]
+      - name: is_partial_week
+        data_tests: [not_null]
+
+  - name: customer_rfm_quarterly
+    description: "Curated: potret RFM per akhir kuartal retail, 1 baris per (potret, pelanggan). Aturan identik customer_rfm."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [snapshot_date, customer_key]
+    columns:
+      - name: snapshot_date
+        data_tests: [not_null]
+      - name: customer_key
+        data_tests: [not_null]
+      - name: segment
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['Champions', 'New Customers', 'Loyal Customers', 'At Risk', 'Lost', 'Needs Attention']

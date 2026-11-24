@@ -9,6 +9,7 @@ import (
 	"capstone/bi-api/internal/graph/model"
 	"capstone/bi-api/internal/store"
 	"context"
+	"time"
 )
 
 // Kpis is the resolver for the kpis field.
@@ -76,6 +77,32 @@ func (r *queryResolver) PipelineRuns(ctx context.Context, last *int) ([]*model.P
 // DataQuality is the resolver for the dataQuality field.
 func (r *queryResolver) DataQuality(ctx context.Context, runID *string) ([]*model.DqResult, error) {
 	return (&store.Store{Pool: r.Pool}).DataQuality(ctx, runID)
+}
+
+// YearForecast is the resolver for the yearForecast field.
+func (r *queryResolver) YearForecast(ctx context.Context) (*model.YearForecast, error) {
+	st := &store.Store{Pool: r.Pool}
+	return r.Cache.YearForecast(ctx, func() (*model.YearForecast, error) { return st.YearForecast(ctx) })
+}
+
+// GrowthBridge is the resolver for the growthBridge field.
+func (r *queryResolver) GrowthBridge(ctx context.Context) (*model.GrowthBridge, error) {
+	st := &store.Store{Pool: r.Pool}
+	return r.Cache.GrowthBridge(ctx, func() (*model.GrowthBridge, error) { return st.GrowthBridge(ctx) })
+}
+
+// RfmSnapshots is the resolver for the rfmSnapshots field.
+func (r *queryResolver) RfmSnapshots(ctx context.Context) ([]*model.SnapshotInfo, error) {
+	st := &store.Store{Pool: r.Pool}
+	return r.Cache.RfmSnapshots(ctx, func() ([]*model.SnapshotInfo, error) { return st.RfmSnapshots(ctx) })
+}
+
+// SegmentTransitions is the resolver for the segmentTransitions field.
+func (r *queryResolver) SegmentTransitions(ctx context.Context, from time.Time, to time.Time) (*model.SegmentTransitions, error) {
+	st := &store.Store{Pool: r.Pool}
+	return r.Cache.SegmentTransitions(ctx, from, to, func() (*model.SegmentTransitions, error) {
+		return st.SegmentTransitions(ctx, from, to)
+	})
 }
 
 // Query returns generated.QueryResolver implementation.

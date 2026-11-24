@@ -77,6 +77,10 @@ func NewSchema(r *Resolver) graphql.ExecutableSchema {
 		return ExpensiveFieldCost + child
 	}
 	cfg.Complexity.Query.RfmSegments = func(child int) int { return ExpensiveFieldCost + child }
+	cfg.Complexity.Query.YearForecast = func(child int) int { return ExpensiveFieldCost + child }
+	cfg.Complexity.Query.GrowthBridge = func(child int) int { return ExpensiveFieldCost + child }
+	cfg.Complexity.Query.SegmentTransitions = func(child int, _ time.Time, _ time.Time) int { return ExpensiveFieldCost + child }
+	cfg.Complexity.Query.RfmSnapshots = func(child int) int { return OpsFieldCost + child }
 	cfg.Complexity.Query.PipelineRuns = func(child int, _ *int) int { return OpsFieldCost + child }
 	cfg.Complexity.Query.DataQuality = func(child int, _ *string) int { return OpsFieldCost + child }
 	return generated.NewExecutableSchema(cfg)

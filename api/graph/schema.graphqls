@@ -123,4 +123,72 @@ type Query {
   rfmSegments: RfmSummary!
   pipelineRuns(last: Int = 10): [PipelineRun!]!
   dataQuality(runId: ID): [DqResult!]!
+  "Prakiraan total tahun retail berjalan dari satu tahun basis penuh; null bila data tidak cukup (kurang dari 8 minggu teramati, tanpa tahun basis penuh)."
+  yearForecast: YearForecast
+  "Jembatan pertumbuhan YoY (LMDI) minggu 1..k tahun berjalan vs basis; null bila tidak cukup data atau R0/R1 <= 0."
+  growthBridge: GrowthBridge
+  "Potret RFM kuartalan yang tersedia, urut tanggal naik."
+  rfmSnapshots: [SnapshotInfo!]!
+  "Matriks transisi segmen RFM antara dua potret yang ada (from <= to); selain itu BAD_USER_INPUT."
+  segmentTransitions(from: Date!, to: Date!): SegmentTransitions!
+}
+
+type ForecastPoint {
+  retailWeek: Int!
+  weekStart: Date!
+  actual: Decimal
+  projected: Decimal
+  low: Decimal
+  high: Decimal
+}
+
+type YearForecast {
+  year: Int!
+  basisYear: Int!
+  weeksObserved: Int!
+  growthRatio: Float!
+  sigma: Float!
+  actualToDate: Decimal!
+  projectedTotal: Decimal!
+  low: Decimal!
+  high: Decimal!
+  points: [ForecastPoint!]!
+}
+
+type BridgeEffect {
+  "customers | frequency | unitsPerOrder | pricePerUnit"
+  key: String!
+  amount: Decimal!
+  "amount / revenueFrom x 100"
+  pct: Float!
+}
+
+type GrowthBridge {
+  yearFrom: Int!
+  yearTo: Int!
+  throughWeek: Int!
+  revenueFrom: Decimal!
+  revenueTo: Decimal!
+  effects: [BridgeEffect!]!
+}
+
+type SegmentFlow {
+  "Nama segmen asal, atau NEW_ENTRANT bila pelanggan belum ada pada potret awal."
+  from: String!
+  to: String!
+  customers: Int!
+}
+
+type SegmentTransitions {
+  fromLabel: String!
+  toLabel: String!
+  "Enam nama segmen (A-Z) lalu NEW_ENTRANT."
+  segments: [String!]!
+  flows: [SegmentFlow!]!
+}
+
+type SnapshotInfo {
+  snapshotDate: Date!
+  retailYear: Int!
+  retailQuarter: Int!
 }

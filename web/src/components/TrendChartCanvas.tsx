@@ -7,7 +7,7 @@ import { ECHARTS_USED } from '../lib/echartsRegistry'
 echarts.use([...Object.values(ECHARTS_USED), CanvasRenderer])
 
 /** Pembungkus tipis ECharts (di-lazy-load; tidak dirender di jsdom, tes memock modul ini). */
-export default function TrendChartCanvas({ option, ariaLabel }: { option: EChartsCoreOption; ariaLabel: string }) {
+export default function TrendChartCanvas({ option, ariaLabel, height = 480 }: { option: EChartsCoreOption; ariaLabel: string; height?: number }) {
   const ref = useRef<HTMLDivElement>(null)
   const chart = useRef<echarts.ECharts | null>(null)
 
@@ -28,5 +28,5 @@ export default function TrendChartCanvas({ option, ariaLabel }: { option: EChart
     chart.current?.setOption(option, true)
   }, [option])
 
-  return <div ref={ref} style={{ width: '100%', height: 480 }} role="img" aria-label={ariaLabel} />
+  return <div ref={ref} style={{ width: '100%', height }} role="img" aria-label={ariaLabel} />
 }

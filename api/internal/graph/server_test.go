@@ -505,6 +505,10 @@ func TestAliasedExpensiveFieldsRejected(t *testing.T) {
 		{"countrySummary { country }", 150},
 		{"topProducts { stockCode }", 150},
 		{"rfmSegments { asOf }", 150},
+		{"yearForecast { year }", 150},
+		{"growthBridge { yearTo }", 150},
+		{"segmentTransitions(from: \"2010-01-30\", to: \"2011-12-09\") { fromLabel }", 150},
+		{"rfmSnapshots { retailYear }", 60},
 		// bobot ops 10 + seleksi 1: 40 alias = 440 > 400
 		{"pipelineRuns(last: 1) { runId }", 40},
 		{"dataQuality { runId }", 40},
@@ -587,5 +591,89 @@ func TestCountriesLimits(t *testing.T) {
 				t.Fatalf("%s: want BAD_USER_INPUT, got %+v", name, resp.Errors)
 			}
 		}
+	}
+}
+
+const insightDoc = `query Insight($from: Date!, $to: Date!) {
+  yearForecast { year basisYear weeksObserved growthRatio sigma actualToDate projectedTotal low high
+    points { retailWeek weekStart actual projected low high } }
+  growthBridge { yearFrom yearTo throughWeek revenueFrom revenueTo effects { key amount pct } }
+  rfmSnapshots { snapshotDate retailYear retailQuarter }
+  segmentTransitions(from: $from, to: $to) { fromLabel toLabel segments flows { from to customers } }
+}`
+
+// Dokumen halaman Insight penuh muat dalam batas kompleksitas (3 x 50 + 10 + 38 field kurang dari 400).
+func TestInsightDocumentWithinComplexity(t *testing.T) {
+	_, resp := post(t, noDBServer(), insightDoc, map[string]any{"from": "2010-01-30", "to": "2011-12-09"})
+	for _, e := range resp.Errors {
+		switch e.Extensions["code"] {
+		case "COMPLEXITY_LIMIT_EXCEEDED", "DEPTH_LIMIT_EXCEEDED", "GRAPHQL_PARSE_FAILED", "GRAPHQL_VALIDATION_FAILED":
+			t.Fatalf("dokumen insight ditolak batas: %+v", e)
+		}
+	}
+}
+
+// Keempat query insight lewat server + cache nyata terhadap data asli; potret tanpa tanggal valid = BAD_USER_INPUT.
+func TestInsightViaGraphQL(t *testing.T) {
+	pool, _ := testdb.Pool(t)
+	h := graph.NewServer(testOpts(), graph.NewSchema(&graph.Resolver{Pool: pool, Cache: store.NewCache(store.PgRunStatus{Pool: pool})}), nil)
+	st := &store.Store{Pool: pool}
+	snaps, err := st.RfmSnapshots(context.Background())
+	if err != nil || len(snaps) < 2 {
+		t.Fatalf("potret %v %v", snaps, err)
+	}
+	from, to := snaps[0].SnapshotDate.Format("2006-01-02"), snaps[len(snaps)-1].SnapshotDate.Format("2006-01-02")
+	for i := 0; i < 2; i++ { // kedua kali (kedua dari cache) hasil sama
+		_, resp := post(t, h, insightDoc, map[string]any{"from": from, "to": to})
+		if len(resp.Errors) > 0 {
+			t.Fatalf("galat: %+v", resp.Errors)
+		}
+		var d struct {
+			YearForecast *struct {
+				Year, WeeksObserved int
+				ActualToDate        string
+				Points              []struct {
+					RetailWeek int
+					Actual     *string
+				}
+			}
+			GrowthBridge *struct {
+				RevenueFrom, RevenueTo string
+				Effects                []struct{ Key, Amount string }
+			}
+			RfmSnapshots       []struct{ SnapshotDate string }
+			SegmentTransitions struct {
+				Segments []string
+				Flows    []struct {
+					From, To  string
+					Customers int
+				}
+			}
+		}
+		if err := json.Unmarshal(resp.Data, &d); err != nil {
+			t.Fatal(err)
+		}
+		if d.YearForecast == nil || len(d.YearForecast.Points) < 52 || d.YearForecast.WeeksObserved < 8 {
+			t.Fatalf("yearForecast %+v", d.YearForecast)
+		}
+		if d.GrowthBridge == nil || len(d.GrowthBridge.Effects) != 4 {
+			t.Fatalf("growthBridge %+v", d.GrowthBridge)
+		}
+		if len(d.RfmSnapshots) != len(snaps) || d.RfmSnapshots[0].SnapshotDate != from {
+			t.Fatalf("rfmSnapshots %+v", d.RfmSnapshots)
+		}
+		if len(d.SegmentTransitions.Segments) != 7 || len(d.SegmentTransitions.Flows) == 0 {
+			t.Fatalf("segmentTransitions %+v", d.SegmentTransitions)
+		}
+	}
+	// tanggal bukan potret -> BAD_USER_INPUT (pesan aman dikirim ke klien)
+	_, resp := post(t, h, `{ segmentTransitions(from: "2010-01-31", to: "2011-12-09") { fromLabel } }`, nil)
+	if len(resp.Errors) != 1 || resp.Errors[0].Extensions["code"] != "BAD_USER_INPUT" {
+		t.Fatalf("want BAD_USER_INPUT, got %+v", resp.Errors)
+	}
+	// format tanggal salah ditolak scalar
+	_, resp = post(t, h, `{ segmentTransitions(from: "x", to: "2011-12-09") { fromLabel } }`, nil)
+	if len(resp.Errors) == 0 {
+		t.Fatal("tanggal tidak valid harus ditolak")
 	}
 }

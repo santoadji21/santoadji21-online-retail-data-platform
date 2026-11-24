@@ -103,3 +103,20 @@ describe('date picker: sidebar terpilih (accent.fg di atas accent.subtle)', () =
     })
   }
 })
+
+describe('matriks transisi: teks di atas isian intensitas', () => {
+  for (const mode of MODES) {
+    const name = mode === 'base' ? 'terang' : 'gelap'
+    for (const n of [1, 2, 3, 4]) {
+      it(`matrixOn.${n} di atas matrix.${n} >= 4.5:1 (${name})`, () => {
+        expect(contrast(hex(`matrixOn.${n}`, mode), hex(`matrix.${n}`, mode))).toBeGreaterThanOrEqual(4.5)
+      })
+    }
+    it(`fg.default di atas bg.panel dan sel tanpa aliran (bg.subtle) >= 4.5:1 (${name})`, () => {
+      expect(contrast(hex('fg.default', mode), hex('bg.subtle', mode))).toBeGreaterThanOrEqual(4.5)
+    })
+    it(`tingkat 4 terpisah dari panel (>= 3:1, ${name})`, () => {
+      expect(contrast(hex('matrix.4', mode), hex('bg.panel', mode))).toBeGreaterThanOrEqual(3)
+    })
+  }
+})

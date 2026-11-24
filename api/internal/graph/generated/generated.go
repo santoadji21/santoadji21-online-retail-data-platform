@@ -47,6 +47,12 @@ type DirectiveRoot struct {
 }
 
 type ComplexityRoot struct {
+	BridgeEffect struct {
+		Amount func(childComplexity int) int
+		Key    func(childComplexity int) int
+		Pct    func(childComplexity int) int
+	}
+
 	CountryStat struct {
 		Country   func(childComplexity int) int
 		Customers func(childComplexity int) int
@@ -62,6 +68,24 @@ type ComplexityRoot struct {
 		Expected  func(childComplexity int) int
 		RunID     func(childComplexity int) int
 		Status    func(childComplexity int) int
+	}
+
+	ForecastPoint struct {
+		Actual     func(childComplexity int) int
+		High       func(childComplexity int) int
+		Low        func(childComplexity int) int
+		Projected  func(childComplexity int) int
+		RetailWeek func(childComplexity int) int
+		WeekStart  func(childComplexity int) int
+	}
+
+	GrowthBridge struct {
+		Effects     func(childComplexity int) int
+		RevenueFrom func(childComplexity int) int
+		RevenueTo   func(childComplexity int) int
+		ThroughWeek func(childComplexity int) int
+		YearFrom    func(childComplexity int) int
+		YearTo      func(childComplexity int) int
 	}
 
 	KpiYoy struct {
@@ -103,13 +127,17 @@ type ComplexityRoot struct {
 	}
 
 	Query struct {
-		CountrySummary func(childComplexity int, filter *model.SalesFilter) int
-		DataQuality    func(childComplexity int, runID *string) int
-		Kpis           func(childComplexity int, filter *model.SalesFilter) int
-		PipelineRuns   func(childComplexity int, last *int) int
-		RfmSegments    func(childComplexity int) int
-		SalesTrend     func(childComplexity int, filter *model.SalesFilter, grain model.TimeGrain, compareLastYear *bool) int
-		TopProducts    func(childComplexity int, filter *model.SalesFilter, first *int, excludeServiceCodes *bool) int
+		CountrySummary     func(childComplexity int, filter *model.SalesFilter) int
+		DataQuality        func(childComplexity int, runID *string) int
+		GrowthBridge       func(childComplexity int) int
+		Kpis               func(childComplexity int, filter *model.SalesFilter) int
+		PipelineRuns       func(childComplexity int, last *int) int
+		RfmSegments        func(childComplexity int) int
+		RfmSnapshots       func(childComplexity int) int
+		SalesTrend         func(childComplexity int, filter *model.SalesFilter, grain model.TimeGrain, compareLastYear *bool) int
+		SegmentTransitions func(childComplexity int, from time.Time, to time.Time) int
+		TopProducts        func(childComplexity int, filter *model.SalesFilter, first *int, excludeServiceCodes *bool) int
+		YearForecast       func(childComplexity int) int
 	}
 
 	RfmSegment struct {
@@ -127,6 +155,25 @@ type ComplexityRoot struct {
 		TotalRevenue   func(childComplexity int) int
 	}
 
+	SegmentFlow struct {
+		Customers func(childComplexity int) int
+		From      func(childComplexity int) int
+		To        func(childComplexity int) int
+	}
+
+	SegmentTransitions struct {
+		Flows     func(childComplexity int) int
+		FromLabel func(childComplexity int) int
+		Segments  func(childComplexity int) int
+		ToLabel   func(childComplexity int) int
+	}
+
+	SnapshotInfo struct {
+		RetailQuarter func(childComplexity int) int
+		RetailYear    func(childComplexity int) int
+		SnapshotDate  func(childComplexity int) int
+	}
+
 	TrendPoint struct {
 		Customers       func(childComplexity int) int
 		IsPartial       func(childComplexity int) int
@@ -139,6 +186,19 @@ type ComplexityRoot struct {
 		Units           func(childComplexity int) int
 		YoyPct          func(childComplexity int) int
 	}
+
+	YearForecast struct {
+		ActualToDate   func(childComplexity int) int
+		BasisYear      func(childComplexity int) int
+		GrowthRatio    func(childComplexity int) int
+		High           func(childComplexity int) int
+		Low            func(childComplexity int) int
+		Points         func(childComplexity int) int
+		ProjectedTotal func(childComplexity int) int
+		Sigma          func(childComplexity int) int
+		WeeksObserved  func(childComplexity int) int
+		Year           func(childComplexity int) int
+	}
 }
 
 type QueryResolver interface {
@@ -149,6 +209,10 @@ type QueryResolver interface {
 	RfmSegments(ctx context.Context) (*model.RfmSummary, error)
 	PipelineRuns(ctx context.Context, last *int) ([]*model.PipelineRun, error)
 	DataQuality(ctx context.Context, runID *string) ([]*model.DqResult, error)
+	YearForecast(ctx context.Context) (*model.YearForecast, error)
+	GrowthBridge(ctx context.Context) (*model.GrowthBridge, error)
+	RfmSnapshots(ctx context.Context) ([]*model.SnapshotInfo, error)
+	SegmentTransitions(ctx context.Context, from time.Time, to time.Time) (*model.SegmentTransitions, error)
 }
 
 type executableSchema struct {
@@ -169,6 +233,25 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 	ec := executionContext{nil, e, 0, 0, nil}
 	_ = ec
 	switch typeName + "." + field {
+
+	case "BridgeEffect.amount":
+		if e.complexity.BridgeEffect.Amount == nil {
+			break
+		}
+
+		return e.complexity.BridgeEffect.Amount(childComplexity), true
+	case "BridgeEffect.key":
+		if e.complexity.BridgeEffect.Key == nil {
+			break
+		}
+
+		return e.complexity.BridgeEffect.Key(childComplexity), true
+	case "BridgeEffect.pct":
+		if e.complexity.BridgeEffect.Pct == nil {
+			break
+		}
+
+		return e.complexity.BridgeEffect.Pct(childComplexity), true
 
 	case "CountryStat.country":
 		if e.complexity.CountryStat.Country == nil {
@@ -237,6 +320,80 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.DqResult.Status(childComplexity), true
+
+	case "ForecastPoint.actual":
+		if e.complexity.ForecastPoint.Actual == nil {
+			break
+		}
+
+		return e.complexity.ForecastPoint.Actual(childComplexity), true
+	case "ForecastPoint.high":
+		if e.complexity.ForecastPoint.High == nil {
+			break
+		}
+
+		return e.complexity.ForecastPoint.High(childComplexity), true
+	case "ForecastPoint.low":
+		if e.complexity.ForecastPoint.Low == nil {
+			break
+		}
+
+		return e.complexity.ForecastPoint.Low(childComplexity), true
+	case "ForecastPoint.projected":
+		if e.complexity.ForecastPoint.Projected == nil {
+			break
+		}
+
+		return e.complexity.ForecastPoint.Projected(childComplexity), true
+	case "ForecastPoint.retailWeek":
+		if e.complexity.ForecastPoint.RetailWeek == nil {
+			break
+		}
+
+		return e.complexity.ForecastPoint.RetailWeek(childComplexity), true
+	case "ForecastPoint.weekStart":
+		if e.complexity.ForecastPoint.WeekStart == nil {
+			break
+		}
+
+		return e.complexity.ForecastPoint.WeekStart(childComplexity), true
+
+	case "GrowthBridge.effects":
+		if e.complexity.GrowthBridge.Effects == nil {
+			break
+		}
+
+		return e.complexity.GrowthBridge.Effects(childComplexity), true
+	case "GrowthBridge.revenueFrom":
+		if e.complexity.GrowthBridge.RevenueFrom == nil {
+			break
+		}
+
+		return e.complexity.GrowthBridge.RevenueFrom(childComplexity), true
+	case "GrowthBridge.revenueTo":
+		if e.complexity.GrowthBridge.RevenueTo == nil {
+			break
+		}
+
+		return e.complexity.GrowthBridge.RevenueTo(childComplexity), true
+	case "GrowthBridge.throughWeek":
+		if e.complexity.GrowthBridge.ThroughWeek == nil {
+			break
+		}
+
+		return e.complexity.GrowthBridge.ThroughWeek(childComplexity), true
+	case "GrowthBridge.yearFrom":
+		if e.complexity.GrowthBridge.YearFrom == nil {
+			break
+		}
+
+		return e.complexity.GrowthBridge.YearFrom(childComplexity), true
+	case "GrowthBridge.yearTo":
+		if e.complexity.GrowthBridge.YearTo == nil {
+			break
+		}
+
+		return e.complexity.GrowthBridge.YearTo(childComplexity), true
 
 	case "KpiYoy.avgOrderValuePct":
 		if e.complexity.KpiYoy.AvgOrderValuePct == nil {
@@ -420,6 +577,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.DataQuality(childComplexity, args["runId"].(*string)), true
+	case "Query.growthBridge":
+		if e.complexity.Query.GrowthBridge == nil {
+			break
+		}
+
+		return e.complexity.Query.GrowthBridge(childComplexity), true
 	case "Query.kpis":
 		if e.complexity.Query.Kpis == nil {
 			break
@@ -448,6 +611,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.RfmSegments(childComplexity), true
+	case "Query.rfmSnapshots":
+		if e.complexity.Query.RfmSnapshots == nil {
+			break
+		}
+
+		return e.complexity.Query.RfmSnapshots(childComplexity), true
 	case "Query.salesTrend":
 		if e.complexity.Query.SalesTrend == nil {
 			break
@@ -459,6 +628,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.SalesTrend(childComplexity, args["filter"].(*model.SalesFilter), args["grain"].(model.TimeGrain), args["compareLastYear"].(*bool)), true
+	case "Query.segmentTransitions":
+		if e.complexity.Query.SegmentTransitions == nil {
+			break
+		}
+
+		args, err := ec.field_Query_segmentTransitions_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Query.SegmentTransitions(childComplexity, args["from"].(time.Time), args["to"].(time.Time)), true
 	case "Query.topProducts":
 		if e.complexity.Query.TopProducts == nil {
 			break
@@ -470,6 +650,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.TopProducts(childComplexity, args["filter"].(*model.SalesFilter), args["first"].(*int), args["excludeServiceCodes"].(*bool)), true
+	case "Query.yearForecast":
+		if e.complexity.Query.YearForecast == nil {
+			break
+		}
+
+		return e.complexity.Query.YearForecast(childComplexity), true
 
 	case "RfmSegment.customers":
 		if e.complexity.RfmSegment.Customers == nil {
@@ -526,6 +712,69 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.RfmSummary.TotalRevenue(childComplexity), true
+
+	case "SegmentFlow.customers":
+		if e.complexity.SegmentFlow.Customers == nil {
+			break
+		}
+
+		return e.complexity.SegmentFlow.Customers(childComplexity), true
+	case "SegmentFlow.from":
+		if e.complexity.SegmentFlow.From == nil {
+			break
+		}
+
+		return e.complexity.SegmentFlow.From(childComplexity), true
+	case "SegmentFlow.to":
+		if e.complexity.SegmentFlow.To == nil {
+			break
+		}
+
+		return e.complexity.SegmentFlow.To(childComplexity), true
+
+	case "SegmentTransitions.flows":
+		if e.complexity.SegmentTransitions.Flows == nil {
+			break
+		}
+
+		return e.complexity.SegmentTransitions.Flows(childComplexity), true
+	case "SegmentTransitions.fromLabel":
+		if e.complexity.SegmentTransitions.FromLabel == nil {
+			break
+		}
+
+		return e.complexity.SegmentTransitions.FromLabel(childComplexity), true
+	case "SegmentTransitions.segments":
+		if e.complexity.SegmentTransitions.Segments == nil {
+			break
+		}
+
+		return e.complexity.SegmentTransitions.Segments(childComplexity), true
+	case "SegmentTransitions.toLabel":
+		if e.complexity.SegmentTransitions.ToLabel == nil {
+			break
+		}
+
+		return e.complexity.SegmentTransitions.ToLabel(childComplexity), true
+
+	case "SnapshotInfo.retailQuarter":
+		if e.complexity.SnapshotInfo.RetailQuarter == nil {
+			break
+		}
+
+		return e.complexity.SnapshotInfo.RetailQuarter(childComplexity), true
+	case "SnapshotInfo.retailYear":
+		if e.complexity.SnapshotInfo.RetailYear == nil {
+			break
+		}
+
+		return e.complexity.SnapshotInfo.RetailYear(childComplexity), true
+	case "SnapshotInfo.snapshotDate":
+		if e.complexity.SnapshotInfo.SnapshotDate == nil {
+			break
+		}
+
+		return e.complexity.SnapshotInfo.SnapshotDate(childComplexity), true
 
 	case "TrendPoint.customers":
 		if e.complexity.TrendPoint.Customers == nil {
@@ -587,6 +836,67 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.TrendPoint.YoyPct(childComplexity), true
+
+	case "YearForecast.actualToDate":
+		if e.complexity.YearForecast.ActualToDate == nil {
+			break
+		}
+
+		return e.complexity.YearForecast.ActualToDate(childComplexity), true
+	case "YearForecast.basisYear":
+		if e.complexity.YearForecast.BasisYear == nil {
+			break
+		}
+
+		return e.complexity.YearForecast.BasisYear(childComplexity), true
+	case "YearForecast.growthRatio":
+		if e.complexity.YearForecast.GrowthRatio == nil {
+			break
+		}
+
+		return e.complexity.YearForecast.GrowthRatio(childComplexity), true
+	case "YearForecast.high":
+		if e.complexity.YearForecast.High == nil {
+			break
+		}
+
+		return e.complexity.YearForecast.High(childComplexity), true
+	case "YearForecast.low":
+		if e.complexity.YearForecast.Low == nil {
+			break
+		}
+
+		return e.complexity.YearForecast.Low(childComplexity), true
+	case "YearForecast.points":
+		if e.complexity.YearForecast.Points == nil {
+			break
+		}
+
+		return e.complexity.YearForecast.Points(childComplexity), true
+	case "YearForecast.projectedTotal":
+		if e.complexity.YearForecast.ProjectedTotal == nil {
+			break
+		}
+
+		return e.complexity.YearForecast.ProjectedTotal(childComplexity), true
+	case "YearForecast.sigma":
+		if e.complexity.YearForecast.Sigma == nil {
+			break
+		}
+
+		return e.complexity.YearForecast.Sigma(childComplexity), true
+	case "YearForecast.weeksObserved":
+		if e.complexity.YearForecast.WeeksObserved == nil {
+			break
+		}
+
+		return e.complexity.YearForecast.WeeksObserved(childComplexity), true
+	case "YearForecast.year":
+		if e.complexity.YearForecast.Year == nil {
+			break
+		}
+
+		return e.complexity.YearForecast.Year(childComplexity), true
 
 	}
 	return 0, false
@@ -804,6 +1114,74 @@ type Query {
   rfmSegments: RfmSummary!
   pipelineRuns(last: Int = 10): [PipelineRun!]!
   dataQuality(runId: ID): [DqResult!]!
+  "Prakiraan total tahun retail berjalan dari satu tahun basis penuh; null bila data tidak cukup (kurang dari 8 minggu teramati, tanpa tahun basis penuh)."
+  yearForecast: YearForecast
+  "Jembatan pertumbuhan YoY (LMDI) minggu 1..k tahun berjalan vs basis; null bila tidak cukup data atau R0/R1 <= 0."
+  growthBridge: GrowthBridge
+  "Potret RFM kuartalan yang tersedia, urut tanggal naik."
+  rfmSnapshots: [SnapshotInfo!]!
+  "Matriks transisi segmen RFM antara dua potret yang ada (from <= to); selain itu BAD_USER_INPUT."
+  segmentTransitions(from: Date!, to: Date!): SegmentTransitions!
+}
+
+type ForecastPoint {
+  retailWeek: Int!
+  weekStart: Date!
+  actual: Decimal
+  projected: Decimal
+  low: Decimal
+  high: Decimal
+}
+
+type YearForecast {
+  year: Int!
+  basisYear: Int!
+  weeksObserved: Int!
+  growthRatio: Float!
+  sigma: Float!
+  actualToDate: Decimal!
+  projectedTotal: Decimal!
+  low: Decimal!
+  high: Decimal!
+  points: [ForecastPoint!]!
+}
+
+type BridgeEffect {
+  "customers | frequency | unitsPerOrder | pricePerUnit"
+  key: String!
+  amount: Decimal!
+  "amount / revenueFrom x 100"
+  pct: Float!
+}
+
+type GrowthBridge {
+  yearFrom: Int!
+  yearTo: Int!
+  throughWeek: Int!
+  revenueFrom: Decimal!
+  revenueTo: Decimal!
+  effects: [BridgeEffect!]!
+}
+
+type SegmentFlow {
+  "Nama segmen asal, atau NEW_ENTRANT bila pelanggan belum ada pada potret awal."
+  from: String!
+  to: String!
+  customers: Int!
+}
+
+type SegmentTransitions {
+  fromLabel: String!
+  toLabel: String!
+  "Enam nama segmen (A-Z) lalu NEW_ENTRANT."
+  segments: [String!]!
+  flows: [SegmentFlow!]!
+}
+
+type SnapshotInfo {
+  snapshotDate: Date!
+  retailYear: Int!
+  retailQuarter: Int!
 }
 `, BuiltIn: false},
 }
@@ -889,6 +1267,22 @@ func (ec *executionContext) field_Query_salesTrend_args(ctx context.Context, raw
 	return args, nil
 }
 
+func (ec *executionContext) field_Query_segmentTransitions_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "from", ec.unmarshalNDate2timeᚐTime)
+	if err != nil {
+		return nil, err
+	}
+	args["from"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "to", ec.unmarshalNDate2timeᚐTime)
+	if err != nil {
+		return nil, err
+	}
+	args["to"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Query_topProducts_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -961,6 +1355,93 @@ func (ec *executionContext) field___Type_fields_args(ctx context.Context, rawArg
 // endregion ************************** directives.gotpl **************************
 
 // region    **************************** field.gotpl *****************************
+
+func (ec *executionContext) _BridgeEffect_key(ctx context.Context, field graphql.CollectedField, obj *model.BridgeEffect) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BridgeEffect_key,
+		func(ctx context.Context) (any, error) {
+			return obj.Key, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BridgeEffect_key(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BridgeEffect",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BridgeEffect_amount(ctx context.Context, field graphql.CollectedField, obj *model.BridgeEffect) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BridgeEffect_amount,
+		func(ctx context.Context) (any, error) {
+			return obj.Amount, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BridgeEffect_amount(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BridgeEffect",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _BridgeEffect_pct(ctx context.Context, field graphql.CollectedField, obj *model.BridgeEffect) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_BridgeEffect_pct,
+		func(ctx context.Context) (any, error) {
+			return obj.Pct, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_BridgeEffect_pct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "BridgeEffect",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
 
 func (ec *executionContext) _CountryStat_country(ctx context.Context, field graphql.CollectedField, obj *model.CountryStat) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
@@ -1276,6 +1757,362 @@ func (ec *executionContext) fieldContext_DqResult_actual(_ context.Context, fiel
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ForecastPoint_retailWeek(ctx context.Context, field graphql.CollectedField, obj *model.ForecastPoint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ForecastPoint_retailWeek,
+		func(ctx context.Context) (any, error) {
+			return obj.RetailWeek, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ForecastPoint_retailWeek(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ForecastPoint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ForecastPoint_weekStart(ctx context.Context, field graphql.CollectedField, obj *model.ForecastPoint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ForecastPoint_weekStart,
+		func(ctx context.Context) (any, error) {
+			return obj.WeekStart, nil
+		},
+		nil,
+		ec.marshalNDate2timeᚐTime,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ForecastPoint_weekStart(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ForecastPoint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Date does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ForecastPoint_actual(ctx context.Context, field graphql.CollectedField, obj *model.ForecastPoint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ForecastPoint_actual,
+		func(ctx context.Context) (any, error) {
+			return obj.Actual, nil
+		},
+		nil,
+		ec.marshalODecimal2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_ForecastPoint_actual(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ForecastPoint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ForecastPoint_projected(ctx context.Context, field graphql.CollectedField, obj *model.ForecastPoint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ForecastPoint_projected,
+		func(ctx context.Context) (any, error) {
+			return obj.Projected, nil
+		},
+		nil,
+		ec.marshalODecimal2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_ForecastPoint_projected(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ForecastPoint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ForecastPoint_low(ctx context.Context, field graphql.CollectedField, obj *model.ForecastPoint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ForecastPoint_low,
+		func(ctx context.Context) (any, error) {
+			return obj.Low, nil
+		},
+		nil,
+		ec.marshalODecimal2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_ForecastPoint_low(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ForecastPoint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ForecastPoint_high(ctx context.Context, field graphql.CollectedField, obj *model.ForecastPoint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ForecastPoint_high,
+		func(ctx context.Context) (any, error) {
+			return obj.High, nil
+		},
+		nil,
+		ec.marshalODecimal2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_ForecastPoint_high(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ForecastPoint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _GrowthBridge_yearFrom(ctx context.Context, field graphql.CollectedField, obj *model.GrowthBridge) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_GrowthBridge_yearFrom,
+		func(ctx context.Context) (any, error) {
+			return obj.YearFrom, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_GrowthBridge_yearFrom(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "GrowthBridge",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _GrowthBridge_yearTo(ctx context.Context, field graphql.CollectedField, obj *model.GrowthBridge) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_GrowthBridge_yearTo,
+		func(ctx context.Context) (any, error) {
+			return obj.YearTo, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_GrowthBridge_yearTo(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "GrowthBridge",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _GrowthBridge_throughWeek(ctx context.Context, field graphql.CollectedField, obj *model.GrowthBridge) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_GrowthBridge_throughWeek,
+		func(ctx context.Context) (any, error) {
+			return obj.ThroughWeek, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_GrowthBridge_throughWeek(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "GrowthBridge",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _GrowthBridge_revenueFrom(ctx context.Context, field graphql.CollectedField, obj *model.GrowthBridge) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_GrowthBridge_revenueFrom,
+		func(ctx context.Context) (any, error) {
+			return obj.RevenueFrom, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_GrowthBridge_revenueFrom(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "GrowthBridge",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _GrowthBridge_revenueTo(ctx context.Context, field graphql.CollectedField, obj *model.GrowthBridge) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_GrowthBridge_revenueTo,
+		func(ctx context.Context) (any, error) {
+			return obj.RevenueTo, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_GrowthBridge_revenueTo(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "GrowthBridge",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _GrowthBridge_effects(ctx context.Context, field graphql.CollectedField, obj *model.GrowthBridge) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_GrowthBridge_effects,
+		func(ctx context.Context) (any, error) {
+			return obj.Effects, nil
+		},
+		nil,
+		ec.marshalNBridgeEffect2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBridgeEffectᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_GrowthBridge_effects(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "GrowthBridge",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "key":
+				return ec.fieldContext_BridgeEffect_key(ctx, field)
+			case "amount":
+				return ec.fieldContext_BridgeEffect_amount(ctx, field)
+			case "pct":
+				return ec.fieldContext_BridgeEffect_pct(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type BridgeEffect", field.Name)
 		},
 	}
 	return fc, nil
@@ -2428,6 +3265,188 @@ func (ec *executionContext) fieldContext_Query_dataQuality(ctx context.Context, 
 	return fc, nil
 }
 
+func (ec *executionContext) _Query_yearForecast(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_yearForecast,
+		func(ctx context.Context) (any, error) {
+			return ec.resolvers.Query().YearForecast(ctx)
+		},
+		nil,
+		ec.marshalOYearForecast2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐYearForecast,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_yearForecast(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "year":
+				return ec.fieldContext_YearForecast_year(ctx, field)
+			case "basisYear":
+				return ec.fieldContext_YearForecast_basisYear(ctx, field)
+			case "weeksObserved":
+				return ec.fieldContext_YearForecast_weeksObserved(ctx, field)
+			case "growthRatio":
+				return ec.fieldContext_YearForecast_growthRatio(ctx, field)
+			case "sigma":
+				return ec.fieldContext_YearForecast_sigma(ctx, field)
+			case "actualToDate":
+				return ec.fieldContext_YearForecast_actualToDate(ctx, field)
+			case "projectedTotal":
+				return ec.fieldContext_YearForecast_projectedTotal(ctx, field)
+			case "low":
+				return ec.fieldContext_YearForecast_low(ctx, field)
+			case "high":
+				return ec.fieldContext_YearForecast_high(ctx, field)
+			case "points":
+				return ec.fieldContext_YearForecast_points(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type YearForecast", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_growthBridge(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_growthBridge,
+		func(ctx context.Context) (any, error) {
+			return ec.resolvers.Query().GrowthBridge(ctx)
+		},
+		nil,
+		ec.marshalOGrowthBridge2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐGrowthBridge,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_growthBridge(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "yearFrom":
+				return ec.fieldContext_GrowthBridge_yearFrom(ctx, field)
+			case "yearTo":
+				return ec.fieldContext_GrowthBridge_yearTo(ctx, field)
+			case "throughWeek":
+				return ec.fieldContext_GrowthBridge_throughWeek(ctx, field)
+			case "revenueFrom":
+				return ec.fieldContext_GrowthBridge_revenueFrom(ctx, field)
+			case "revenueTo":
+				return ec.fieldContext_GrowthBridge_revenueTo(ctx, field)
+			case "effects":
+				return ec.fieldContext_GrowthBridge_effects(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type GrowthBridge", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_rfmSnapshots(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_rfmSnapshots,
+		func(ctx context.Context) (any, error) {
+			return ec.resolvers.Query().RfmSnapshots(ctx)
+		},
+		nil,
+		ec.marshalNSnapshotInfo2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSnapshotInfoᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_rfmSnapshots(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "snapshotDate":
+				return ec.fieldContext_SnapshotInfo_snapshotDate(ctx, field)
+			case "retailYear":
+				return ec.fieldContext_SnapshotInfo_retailYear(ctx, field)
+			case "retailQuarter":
+				return ec.fieldContext_SnapshotInfo_retailQuarter(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type SnapshotInfo", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_segmentTransitions(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_segmentTransitions,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.resolvers.Query().SegmentTransitions(ctx, fc.Args["from"].(time.Time), fc.Args["to"].(time.Time))
+		},
+		nil,
+		ec.marshalNSegmentTransitions2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSegmentTransitions,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_segmentTransitions(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "fromLabel":
+				return ec.fieldContext_SegmentTransitions_fromLabel(ctx, field)
+			case "toLabel":
+				return ec.fieldContext_SegmentTransitions_toLabel(ctx, field)
+			case "segments":
+				return ec.fieldContext_SegmentTransitions_segments(ctx, field)
+			case "flows":
+				return ec.fieldContext_SegmentTransitions_flows(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type SegmentTransitions", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_segmentTransitions_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Query___type(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -2809,6 +3828,304 @@ func (ec *executionContext) fieldContext_RfmSummary_totalRevenue(_ context.Conte
 	return fc, nil
 }
 
+func (ec *executionContext) _SegmentFlow_from(ctx context.Context, field graphql.CollectedField, obj *model.SegmentFlow) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_SegmentFlow_from,
+		func(ctx context.Context) (any, error) {
+			return obj.From, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_SegmentFlow_from(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SegmentFlow",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SegmentFlow_to(ctx context.Context, field graphql.CollectedField, obj *model.SegmentFlow) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_SegmentFlow_to,
+		func(ctx context.Context) (any, error) {
+			return obj.To, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_SegmentFlow_to(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SegmentFlow",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SegmentFlow_customers(ctx context.Context, field graphql.CollectedField, obj *model.SegmentFlow) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_SegmentFlow_customers,
+		func(ctx context.Context) (any, error) {
+			return obj.Customers, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_SegmentFlow_customers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SegmentFlow",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SegmentTransitions_fromLabel(ctx context.Context, field graphql.CollectedField, obj *model.SegmentTransitions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_SegmentTransitions_fromLabel,
+		func(ctx context.Context) (any, error) {
+			return obj.FromLabel, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_SegmentTransitions_fromLabel(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SegmentTransitions",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SegmentTransitions_toLabel(ctx context.Context, field graphql.CollectedField, obj *model.SegmentTransitions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_SegmentTransitions_toLabel,
+		func(ctx context.Context) (any, error) {
+			return obj.ToLabel, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_SegmentTransitions_toLabel(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SegmentTransitions",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SegmentTransitions_segments(ctx context.Context, field graphql.CollectedField, obj *model.SegmentTransitions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_SegmentTransitions_segments,
+		func(ctx context.Context) (any, error) {
+			return obj.Segments, nil
+		},
+		nil,
+		ec.marshalNString2ᚕstringᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_SegmentTransitions_segments(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SegmentTransitions",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SegmentTransitions_flows(ctx context.Context, field graphql.CollectedField, obj *model.SegmentTransitions) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_SegmentTransitions_flows,
+		func(ctx context.Context) (any, error) {
+			return obj.Flows, nil
+		},
+		nil,
+		ec.marshalNSegmentFlow2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSegmentFlowᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_SegmentTransitions_flows(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SegmentTransitions",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "from":
+				return ec.fieldContext_SegmentFlow_from(ctx, field)
+			case "to":
+				return ec.fieldContext_SegmentFlow_to(ctx, field)
+			case "customers":
+				return ec.fieldContext_SegmentFlow_customers(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type SegmentFlow", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SnapshotInfo_snapshotDate(ctx context.Context, field graphql.CollectedField, obj *model.SnapshotInfo) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_SnapshotInfo_snapshotDate,
+		func(ctx context.Context) (any, error) {
+			return obj.SnapshotDate, nil
+		},
+		nil,
+		ec.marshalNDate2timeᚐTime,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_SnapshotInfo_snapshotDate(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SnapshotInfo",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Date does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SnapshotInfo_retailYear(ctx context.Context, field graphql.CollectedField, obj *model.SnapshotInfo) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_SnapshotInfo_retailYear,
+		func(ctx context.Context) (any, error) {
+			return obj.RetailYear, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_SnapshotInfo_retailYear(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SnapshotInfo",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SnapshotInfo_retailQuarter(ctx context.Context, field graphql.CollectedField, obj *model.SnapshotInfo) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_SnapshotInfo_retailQuarter,
+		func(ctx context.Context) (any, error) {
+			return obj.RetailQuarter, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_SnapshotInfo_retailQuarter(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SnapshotInfo",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _TrendPoint_period(ctx context.Context, field graphql.CollectedField, obj *model.TrendPoint) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -3094,6 +4411,310 @@ func (ec *executionContext) fieldContext_TrendPoint_isPartial(_ context.Context,
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Boolean does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _YearForecast_year(ctx context.Context, field graphql.CollectedField, obj *model.YearForecast) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_YearForecast_year,
+		func(ctx context.Context) (any, error) {
+			return obj.Year, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_YearForecast_year(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "YearForecast",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _YearForecast_basisYear(ctx context.Context, field graphql.CollectedField, obj *model.YearForecast) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_YearForecast_basisYear,
+		func(ctx context.Context) (any, error) {
+			return obj.BasisYear, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_YearForecast_basisYear(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "YearForecast",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _YearForecast_weeksObserved(ctx context.Context, field graphql.CollectedField, obj *model.YearForecast) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_YearForecast_weeksObserved,
+		func(ctx context.Context) (any, error) {
+			return obj.WeeksObserved, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_YearForecast_weeksObserved(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "YearForecast",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _YearForecast_growthRatio(ctx context.Context, field graphql.CollectedField, obj *model.YearForecast) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_YearForecast_growthRatio,
+		func(ctx context.Context) (any, error) {
+			return obj.GrowthRatio, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_YearForecast_growthRatio(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "YearForecast",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _YearForecast_sigma(ctx context.Context, field graphql.CollectedField, obj *model.YearForecast) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_YearForecast_sigma,
+		func(ctx context.Context) (any, error) {
+			return obj.Sigma, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_YearForecast_sigma(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "YearForecast",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _YearForecast_actualToDate(ctx context.Context, field graphql.CollectedField, obj *model.YearForecast) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_YearForecast_actualToDate,
+		func(ctx context.Context) (any, error) {
+			return obj.ActualToDate, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_YearForecast_actualToDate(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "YearForecast",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _YearForecast_projectedTotal(ctx context.Context, field graphql.CollectedField, obj *model.YearForecast) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_YearForecast_projectedTotal,
+		func(ctx context.Context) (any, error) {
+			return obj.ProjectedTotal, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_YearForecast_projectedTotal(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "YearForecast",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _YearForecast_low(ctx context.Context, field graphql.CollectedField, obj *model.YearForecast) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_YearForecast_low,
+		func(ctx context.Context) (any, error) {
+			return obj.Low, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_YearForecast_low(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "YearForecast",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _YearForecast_high(ctx context.Context, field graphql.CollectedField, obj *model.YearForecast) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_YearForecast_high,
+		func(ctx context.Context) (any, error) {
+			return obj.High, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_YearForecast_high(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "YearForecast",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _YearForecast_points(ctx context.Context, field graphql.CollectedField, obj *model.YearForecast) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_YearForecast_points,
+		func(ctx context.Context) (any, error) {
+			return obj.Points, nil
+		},
+		nil,
+		ec.marshalNForecastPoint2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐForecastPointᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_YearForecast_points(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "YearForecast",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "retailWeek":
+				return ec.fieldContext_ForecastPoint_retailWeek(ctx, field)
+			case "weekStart":
+				return ec.fieldContext_ForecastPoint_weekStart(ctx, field)
+			case "actual":
+				return ec.fieldContext_ForecastPoint_actual(ctx, field)
+			case "projected":
+				return ec.fieldContext_ForecastPoint_projected(ctx, field)
+			case "low":
+				return ec.fieldContext_ForecastPoint_low(ctx, field)
+			case "high":
+				return ec.fieldContext_ForecastPoint_high(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ForecastPoint", field.Name)
 		},
 	}
 	return fc, nil
@@ -4608,6 +6229,55 @@ func (ec *executionContext) unmarshalInputSalesFilter(ctx context.Context, obj a
 
 // region    **************************** object.gotpl ****************************
 
+var bridgeEffectImplementors = []string{"BridgeEffect"}
+
+func (ec *executionContext) _BridgeEffect(ctx context.Context, sel ast.SelectionSet, obj *model.BridgeEffect) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, bridgeEffectImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("BridgeEffect")
+		case "key":
+			out.Values[i] = ec._BridgeEffect_key(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "amount":
+			out.Values[i] = ec._BridgeEffect_amount(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "pct":
+			out.Values[i] = ec._BridgeEffect_pct(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var countryStatImplementors = []string{"CountryStat"}
 
 func (ec *executionContext) _CountryStat(ctx context.Context, sel ast.SelectionSet, obj *model.CountryStat) graphql.Marshaler {
@@ -4699,6 +6369,122 @@ func (ec *executionContext) _DqResult(ctx context.Context, sel ast.SelectionSet,
 			out.Values[i] = ec._DqResult_expected(ctx, field, obj)
 		case "actual":
 			out.Values[i] = ec._DqResult_actual(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var forecastPointImplementors = []string{"ForecastPoint"}
+
+func (ec *executionContext) _ForecastPoint(ctx context.Context, sel ast.SelectionSet, obj *model.ForecastPoint) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, forecastPointImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ForecastPoint")
+		case "retailWeek":
+			out.Values[i] = ec._ForecastPoint_retailWeek(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "weekStart":
+			out.Values[i] = ec._ForecastPoint_weekStart(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "actual":
+			out.Values[i] = ec._ForecastPoint_actual(ctx, field, obj)
+		case "projected":
+			out.Values[i] = ec._ForecastPoint_projected(ctx, field, obj)
+		case "low":
+			out.Values[i] = ec._ForecastPoint_low(ctx, field, obj)
+		case "high":
+			out.Values[i] = ec._ForecastPoint_high(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var growthBridgeImplementors = []string{"GrowthBridge"}
+
+func (ec *executionContext) _GrowthBridge(ctx context.Context, sel ast.SelectionSet, obj *model.GrowthBridge) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, growthBridgeImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("GrowthBridge")
+		case "yearFrom":
+			out.Values[i] = ec._GrowthBridge_yearFrom(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "yearTo":
+			out.Values[i] = ec._GrowthBridge_yearTo(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "throughWeek":
+			out.Values[i] = ec._GrowthBridge_throughWeek(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revenueFrom":
+			out.Values[i] = ec._GrowthBridge_revenueFrom(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revenueTo":
+			out.Values[i] = ec._GrowthBridge_revenueTo(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "effects":
+			out.Values[i] = ec._GrowthBridge_effects(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -5134,6 +6920,88 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "yearForecast":
+			field := field
+
+			innerFunc := func(ctx context.Context, _ *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_yearForecast(ctx, field)
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "growthBridge":
+			field := field
+
+			innerFunc := func(ctx context.Context, _ *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_growthBridge(ctx, field)
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "rfmSnapshots":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_rfmSnapshots(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "segmentTransitions":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_segmentTransitions(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "__type":
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Query___type(ctx, field)
@@ -5278,6 +7146,158 @@ func (ec *executionContext) _RfmSummary(ctx context.Context, sel ast.SelectionSe
 	return out
 }
 
+var segmentFlowImplementors = []string{"SegmentFlow"}
+
+func (ec *executionContext) _SegmentFlow(ctx context.Context, sel ast.SelectionSet, obj *model.SegmentFlow) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, segmentFlowImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SegmentFlow")
+		case "from":
+			out.Values[i] = ec._SegmentFlow_from(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "to":
+			out.Values[i] = ec._SegmentFlow_to(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "customers":
+			out.Values[i] = ec._SegmentFlow_customers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var segmentTransitionsImplementors = []string{"SegmentTransitions"}
+
+func (ec *executionContext) _SegmentTransitions(ctx context.Context, sel ast.SelectionSet, obj *model.SegmentTransitions) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, segmentTransitionsImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SegmentTransitions")
+		case "fromLabel":
+			out.Values[i] = ec._SegmentTransitions_fromLabel(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "toLabel":
+			out.Values[i] = ec._SegmentTransitions_toLabel(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "segments":
+			out.Values[i] = ec._SegmentTransitions_segments(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "flows":
+			out.Values[i] = ec._SegmentTransitions_flows(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var snapshotInfoImplementors = []string{"SnapshotInfo"}
+
+func (ec *executionContext) _SnapshotInfo(ctx context.Context, sel ast.SelectionSet, obj *model.SnapshotInfo) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, snapshotInfoImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SnapshotInfo")
+		case "snapshotDate":
+			out.Values[i] = ec._SnapshotInfo_snapshotDate(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "retailYear":
+			out.Values[i] = ec._SnapshotInfo_retailYear(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "retailQuarter":
+			out.Values[i] = ec._SnapshotInfo_retailQuarter(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var trendPointImplementors = []string{"TrendPoint"}
 
 func (ec *executionContext) _TrendPoint(ctx context.Context, sel ast.SelectionSet, obj *model.TrendPoint) graphql.Marshaler {
@@ -5330,6 +7350,90 @@ func (ec *executionContext) _TrendPoint(ctx context.Context, sel ast.SelectionSe
 			out.Values[i] = ec._TrendPoint_yoyPct(ctx, field, obj)
 		case "isPartial":
 			out.Values[i] = ec._TrendPoint_isPartial(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var yearForecastImplementors = []string{"YearForecast"}
+
+func (ec *executionContext) _YearForecast(ctx context.Context, sel ast.SelectionSet, obj *model.YearForecast) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, yearForecastImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("YearForecast")
+		case "year":
+			out.Values[i] = ec._YearForecast_year(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "basisYear":
+			out.Values[i] = ec._YearForecast_basisYear(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "weeksObserved":
+			out.Values[i] = ec._YearForecast_weeksObserved(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "growthRatio":
+			out.Values[i] = ec._YearForecast_growthRatio(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "sigma":
+			out.Values[i] = ec._YearForecast_sigma(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "actualToDate":
+			out.Values[i] = ec._YearForecast_actualToDate(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "projectedTotal":
+			out.Values[i] = ec._YearForecast_projectedTotal(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "low":
+			out.Values[i] = ec._YearForecast_low(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "high":
+			out.Values[i] = ec._YearForecast_high(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "points":
+			out.Values[i] = ec._YearForecast_points(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -5707,6 +7811,60 @@ func (ec *executionContext) marshalNBoolean2bool(ctx context.Context, sel ast.Se
 	return res
 }
 
+func (ec *executionContext) marshalNBridgeEffect2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBridgeEffectᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.BridgeEffect) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNBridgeEffect2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBridgeEffect(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNBridgeEffect2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBridgeEffect(ctx context.Context, sel ast.SelectionSet, v *model.BridgeEffect) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._BridgeEffect(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNCountryStat2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCountryStatᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CountryStat) graphql.Marshaler {
 	ret := make(graphql.Array, len(v))
 	var wg sync.WaitGroup
@@ -5861,6 +8019,60 @@ func (ec *executionContext) marshalNFloat2float64(ctx context.Context, sel ast.S
 		}
 	}
 	return graphql.WrapContextMarshaler(ctx, res)
+}
+
+func (ec *executionContext) marshalNForecastPoint2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐForecastPointᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ForecastPoint) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNForecastPoint2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐForecastPoint(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNForecastPoint2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐForecastPoint(ctx context.Context, sel ast.SelectionSet, v *model.ForecastPoint) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._ForecastPoint(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNID2string(ctx context.Context, v any) (string, error) {
@@ -6095,6 +8307,128 @@ func (ec *executionContext) marshalNRfmSummary2ᚖcapstoneᚋbiᚑapiᚋinternal
 	return ec._RfmSummary(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNSegmentFlow2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSegmentFlowᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.SegmentFlow) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNSegmentFlow2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSegmentFlow(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNSegmentFlow2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSegmentFlow(ctx context.Context, sel ast.SelectionSet, v *model.SegmentFlow) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._SegmentFlow(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNSegmentTransitions2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSegmentTransitions(ctx context.Context, sel ast.SelectionSet, v model.SegmentTransitions) graphql.Marshaler {
+	return ec._SegmentTransitions(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNSegmentTransitions2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSegmentTransitions(ctx context.Context, sel ast.SelectionSet, v *model.SegmentTransitions) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._SegmentTransitions(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNSnapshotInfo2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSnapshotInfoᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.SnapshotInfo) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNSnapshotInfo2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSnapshotInfo(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNSnapshotInfo2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSnapshotInfo(ctx context.Context, sel ast.SelectionSet, v *model.SnapshotInfo) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._SnapshotInfo(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNString2string(ctx context.Context, v any) (string, error) {
 	res, err := graphql.UnmarshalString(v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -6109,6 +8443,36 @@ func (ec *executionContext) marshalNString2string(ctx context.Context, sel ast.S
 		}
 	}
 	return res
+}
+
+func (ec *executionContext) unmarshalNString2ᚕstringᚄ(ctx context.Context, v any) ([]string, error) {
+	var vSlice []any
+	vSlice = graphql.CoerceList(v)
+	var err error
+	res := make([]string, len(vSlice))
+	for i := range vSlice {
+		ctx := graphql.WithPathContext(ctx, graphql.NewPathWithIndex(i))
+		res[i], err = ec.unmarshalNString2string(ctx, vSlice[i])
+		if err != nil {
+			return nil, err
+		}
+	}
+	return res, nil
+}
+
+func (ec *executionContext) marshalNString2ᚕstringᚄ(ctx context.Context, sel ast.SelectionSet, v []string) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	for i := range v {
+		ret[i] = ec.marshalNString2string(ctx, sel, v[i])
+	}
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
 }
 
 func (ec *executionContext) unmarshalNTimeGrain2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐTimeGrain(ctx context.Context, v any) (model.TimeGrain, error) {
@@ -6511,6 +8875,13 @@ func (ec *executionContext) marshalOFloat2ᚖfloat64(ctx context.Context, sel as
 	return graphql.WrapContextMarshaler(ctx, res)
 }
 
+func (ec *executionContext) marshalOGrowthBridge2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐGrowthBridge(ctx context.Context, sel ast.SelectionSet, v *model.GrowthBridge) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._GrowthBridge(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalOID2ᚖstring(ctx context.Context, v any) (*string, error) {
 	if v == nil {
 		return nil, nil
@@ -6607,6 +8978,13 @@ func (ec *executionContext) marshalOString2ᚖstring(ctx context.Context, sel as
 	_ = ctx
 	res := graphql.MarshalString(*v)
 	return res
+}
+
+func (ec *executionContext) marshalOYearForecast2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐYearForecast(ctx context.Context, sel ast.SelectionSet, v *model.YearForecast) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._YearForecast(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalO__EnumValue2ᚕgithubᚗcomᚋ99designsᚋgqlgenᚋgraphqlᚋintrospectionᚐEnumValueᚄ(ctx context.Context, sel ast.SelectionSet, v []introspection.EnumValue) graphql.Marshaler {

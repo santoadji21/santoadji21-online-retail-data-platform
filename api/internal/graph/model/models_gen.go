@@ -10,6 +10,14 @@ import (
 	"time"
 )
 
+type BridgeEffect struct {
+	// customers | frequency | unitsPerOrder | pricePerUnit
+	Key    string `json:"key"`
+	Amount string `json:"amount"`
+	// amount / revenueFrom x 100
+	Pct float64 `json:"pct"`
+}
+
 type CountryStat struct {
 	Country   string `json:"country"`
 	Revenue   string `json:"revenue"`
@@ -27,6 +35,24 @@ type DqResult struct {
 	Status    string  `json:"status"`
 	Expected  *string `json:"expected,omitempty"`
 	Actual    *string `json:"actual,omitempty"`
+}
+
+type ForecastPoint struct {
+	RetailWeek int       `json:"retailWeek"`
+	WeekStart  time.Time `json:"weekStart"`
+	Actual     *string   `json:"actual,omitempty"`
+	Projected  *string   `json:"projected,omitempty"`
+	Low        *string   `json:"low,omitempty"`
+	High       *string   `json:"high,omitempty"`
+}
+
+type GrowthBridge struct {
+	YearFrom    int             `json:"yearFrom"`
+	YearTo      int             `json:"yearTo"`
+	ThroughWeek int             `json:"throughWeek"`
+	RevenueFrom string          `json:"revenueFrom"`
+	RevenueTo   string          `json:"revenueTo"`
+	Effects     []*BridgeEffect `json:"effects"`
 }
 
 type KpiYoy struct {
@@ -99,6 +125,27 @@ type SalesFilter struct {
 	RetailYear *int       `json:"retailYear,omitempty"`
 }
 
+type SegmentFlow struct {
+	// Nama segmen asal, atau NEW_ENTRANT bila pelanggan belum ada pada potret awal.
+	From      string `json:"from"`
+	To        string `json:"to"`
+	Customers int    `json:"customers"`
+}
+
+type SegmentTransitions struct {
+	FromLabel string `json:"fromLabel"`
+	ToLabel   string `json:"toLabel"`
+	// Enam nama segmen (A-Z) lalu NEW_ENTRANT.
+	Segments []string       `json:"segments"`
+	Flows    []*SegmentFlow `json:"flows"`
+}
+
+type SnapshotInfo struct {
+	SnapshotDate  time.Time `json:"snapshotDate"`
+	RetailYear    int       `json:"retailYear"`
+	RetailQuarter int       `json:"retailQuarter"`
+}
+
 type TrendPoint struct {
 	Period          string    `json:"period"`
 	PeriodStart     time.Time `json:"periodStart"`
@@ -110,6 +157,19 @@ type TrendPoint struct {
 	LastYearRevenue *string   `json:"lastYearRevenue,omitempty"`
 	YoyPct          *float64  `json:"yoyPct,omitempty"`
 	IsPartial       bool      `json:"isPartial"`
+}
+
+type YearForecast struct {
+	Year           int              `json:"year"`
+	BasisYear      int              `json:"basisYear"`
+	WeeksObserved  int              `json:"weeksObserved"`
+	GrowthRatio    float64          `json:"growthRatio"`
+	Sigma          float64          `json:"sigma"`
+	ActualToDate   string           `json:"actualToDate"`
+	ProjectedTotal string           `json:"projectedTotal"`
+	Low            string           `json:"low"`
+	High           string           `json:"high"`
+	Points         []*ForecastPoint `json:"points"`
 }
 
 type TimeGrain string

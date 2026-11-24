@@ -58,6 +58,19 @@ export const semanticColors = {
     low: v('#dbe7ff', '#1b2a52'),
     high: v('#1d4ed8', '#7aa2ff'),
   },
+  // Matriks transisi segmen: empat tingkat intensitas (isian) dan teks di atasnya; kontras dijaga contrast.test.ts.
+  matrix: {
+    1: v('#e8f0ff', '#1b2a52'),
+    2: v('#c3d6ff', '#2b3f7a'),
+    3: v('#7aa2ff', '#4a6fd0'),
+    4: v('#1d4ed8', '#9db9ff'),
+  },
+  matrixOn: {
+    1: v('#1a202c', '#e8eaf2'),
+    2: v('#1a202c', '#e8eaf2'),
+    3: v('#0b1020', '#ffffff'),
+    4: v('#ffffff', '#0b1020'),
+  },
   map: {
     land: v('#e2e8f0', '#2a3048'),
   },

@@ -371,3 +371,81 @@ func cloneRfm(r *model.RfmSummary) *model.RfmSummary {
 func (c *Cache) RfmSegments(ctx context.Context, load func() (*model.RfmSummary, error)) (*model.RfmSummary, error) {
 	return cacheGet(c, ctx, "rfm", load, cloneRfm)
 }
+
+func cloneForecast(f *model.YearForecast) *model.YearForecast {
+	if f == nil {
+		return nil
+	}
+	out := *f
+	out.Points = make([]*model.ForecastPoint, len(f.Points))
+	for i, p := range f.Points {
+		if p == nil {
+			continue
+		}
+		cp := *p
+		out.Points[i] = &cp // pointer string tidak pernah dimutasi; nilai bersama aman
+	}
+	return &out
+}
+
+func cloneBridge(b *model.GrowthBridge) *model.GrowthBridge {
+	if b == nil {
+		return nil
+	}
+	out := *b
+	out.Effects = make([]*model.BridgeEffect, len(b.Effects))
+	for i, e := range b.Effects {
+		if e == nil {
+			continue
+		}
+		cp := *e
+		out.Effects[i] = &cp
+	}
+	return &out
+}
+
+func cloneSnapshots(ss []*model.SnapshotInfo) []*model.SnapshotInfo {
+	out := make([]*model.SnapshotInfo, len(ss))
+	for i, s := range ss {
+		if s == nil {
+			continue
+		}
+		cp := *s
+		out[i] = &cp
+	}
+	return out
+}
+
+func cloneTransitions(t *model.SegmentTransitions) *model.SegmentTransitions {
+	if t == nil {
+		return nil
+	}
+	out := *t
+	out.Segments = slices.Clone(t.Segments)
+	out.Flows = make([]*model.SegmentFlow, len(t.Flows))
+	for i, f := range t.Flows {
+		if f == nil {
+			continue
+		}
+		cp := *f
+		out.Flows[i] = &cp
+	}
+	return &out
+}
+
+// YearForecast, GrowthBridge, RfmSnapshots dan SegmentTransitions: tanpa filter, kunci = nama query (+ tanggal).
+func (c *Cache) YearForecast(ctx context.Context, load func() (*model.YearForecast, error)) (*model.YearForecast, error) {
+	return cacheGet(c, ctx, "insight-forecast", load, cloneForecast)
+}
+
+func (c *Cache) GrowthBridge(ctx context.Context, load func() (*model.GrowthBridge, error)) (*model.GrowthBridge, error) {
+	return cacheGet(c, ctx, "insight-bridge", load, cloneBridge)
+}
+
+func (c *Cache) RfmSnapshots(ctx context.Context, load func() ([]*model.SnapshotInfo, error)) ([]*model.SnapshotInfo, error) {
+	return cacheGet(c, ctx, "insight-snapshots", load, cloneSnapshots)
+}
+
+func (c *Cache) SegmentTransitions(ctx context.Context, from, to time.Time, load func() (*model.SegmentTransitions, error)) (*model.SegmentTransitions, error) {
+	return cacheGet(c, ctx, "insight-transitions|"+from.Format("2006-01-02")+"|"+to.Format("2006-01-02"), load, cloneTransitions)
+}

@@ -18,6 +18,7 @@ import {
   type SalesTrendQueryVariables,
   type TopProductsQueryVariables,
 } from './generated'
+import { GrowthBridgeDocument, RfmSnapshotsDocument, SegmentTransitionsDocument, YearForecastDocument } from './insight'
 
 export const useKpisQuery = (variables: KpisQueryVariables = {}) =>
   useQuery({
@@ -71,4 +72,40 @@ export const useRfmSegmentsQuery = () =>
   useQuery({
     queryKey: ['RfmSegments'],
     queryFn: ({ signal }) => graphqlClient.request({ document: RfmSegmentsDocument, signal }),
+  })
+
+export const useYearForecastQuery = () =>
+  useQuery({
+    queryKey: ['YearForecast'],
+    queryFn: ({ signal }) => graphqlClient.request({ document: YearForecastDocument, signal }),
+  })
+
+export const useGrowthBridgeQuery = () =>
+  useQuery({
+    queryKey: ['GrowthBridge'],
+    queryFn: ({ signal }) => graphqlClient.request({ document: GrowthBridgeDocument, signal }),
+  })
+
+export const useRfmSnapshotsQuery = () =>
+  useQuery({
+    queryKey: ['RfmSnapshots'],
+    queryFn: ({ signal }) => graphqlClient.request({ document: RfmSnapshotsDocument, signal }),
+  })
+
+/** Dijalankan hanya bila kedua tanggal potret sudah dipilih. */
+export const useSegmentTransitionsQuery = (from: string | null, to: string | null) =>
+  useQuery({
+    queryKey: ['SegmentTransitions', from, to],
+    enabled: Boolean(from && to),
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => graphqlClient.request({ document: SegmentTransitionsDocument, variables: { from: from!, to: to! }, signal }),
+  })
+
+/** Garis tahun basis: lastYearRevenue per minggu retail dari salesTrend yang sudah ada; opsional, galat diabaikan UI. */
+export const useForecastBasisQuery = (from: string | null, to: string | null) =>
+  useQuery({
+    queryKey: ['ForecastBasis', from, to],
+    enabled: Boolean(from && to),
+    queryFn: ({ signal }) =>
+      graphqlClient.request({ document: SalesTrendDocument, variables: { filter: { from: from!, to: to! }, grain: 'WEEK_RETAIL', compareLastYear: true }, signal }),
   })
