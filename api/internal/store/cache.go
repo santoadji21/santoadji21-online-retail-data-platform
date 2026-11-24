@@ -2,13 +2,16 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"log"
 	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"capstone/bi-api/internal/graph/model"
@@ -77,7 +80,8 @@ type Cache struct {
 	mu      sync.Mutex
 	entries map[string]cacheEntry
 
-	hits, misses, bypasses atomic.Int64
+	hits, misses, bypassRunning, bypassStatusErr atomic.Int64
+	lastErrLog                                   atomic.Int64 // unix nano log terakhir error status (throttle)
 }
 
 // NewCache membuat cache dengan TTL dan batas default.
@@ -85,9 +89,29 @@ func NewCache(status RunStatus) *Cache {
 	return &Cache{TTL: DefaultCacheTTL, MaxEntries: DefaultCacheMaxEntries, Now: time.Now, Status: status}
 }
 
-// Stats mengembalikan jumlah hit, miss (dimuat dari DB lalu disimpan), dan bypass (dilayani tanpa cache).
+// Stats mengembalikan jumlah hit, miss (dimuat dari DB) dan bypass (dilayani tanpa cache; running + status error).
 func (c *Cache) Stats() (hits, misses, bypasses int64) {
-	return c.hits.Load(), c.misses.Load(), c.bypasses.Load()
+	return c.hits.Load(), c.misses.Load(), c.bypassRunning.Load() + c.bypassStatusErr.Load()
+}
+
+// BypassStats memisahkan bypass karena ada run RUNNING dari bypass karena pengecekan status gagal.
+func (c *Cache) BypassStats() (running, statusErr int64) {
+	return c.bypassRunning.Load(), c.bypassStatusErr.Load()
+}
+
+// logStatusErr mencatat satu baris (maks satu per 30 dtk) berisi hanya SQLSTATE atau tipe error.
+func (c *Cache) logStatusErr(err error) {
+	now := c.now().UnixNano()
+	last := c.lastErrLog.Load()
+	if now-last < int64(30*time.Second) && last != 0 || !c.lastErrLog.CompareAndSwap(last, now) {
+		return
+	}
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) {
+		log.Printf("cache: status run gagal dibaca, dilayani tanpa cache (sqlstate=%s)", pgErr.Code)
+		return
+	}
+	log.Printf("cache: status run gagal dibaca, dilayani tanpa cache (type=%T)", err)
 }
 
 // Len jumlah entri tersimpan (termasuk yang kedaluwarsa dan belum dibersihkan).
@@ -109,8 +133,13 @@ func cacheGet[T any](c *Cache, ctx context.Context, key string, load func() (T, 
 		return load()
 	}
 	st, err := c.Status.RunState(ctx)
-	if err != nil || st.Running {
-		c.bypasses.Add(1)
+	if err != nil {
+		c.bypassStatusErr.Add(1)
+		c.logStatusErr(err)
+		return load()
+	}
+	if st.Running {
+		c.bypassRunning.Add(1)
 		return load()
 	}
 	full := st.LatestSuccess + "\x00" + key
@@ -134,6 +163,15 @@ func cacheGet[T any](c *Cache, ctx context.Context, key string, load func() (T, 
 		return zero, err
 	}
 	c.misses.Add(1)
+	// Cek ulang: run yang mulai (atau selesai) selama load membuat hasil mungkin setengah tertulis.
+	// Simpan hanya bila status sama persis dengan sebelum load.
+	after, err := c.Status.RunState(ctx)
+	if err != nil || after.Running || after.LatestSuccess != st.LatestSuccess {
+		if err != nil {
+			c.logStatusErr(err)
+		}
+		return v, nil
+	}
 	c.put(full, clone(v), now)
 	return v, nil
 }
@@ -172,7 +210,7 @@ func (c *Cache) evictLocked(now time.Time) {
 
 func filterKey(f *model.SalesFilter) string {
 	if f == nil {
-		return "-"
+		f = &model.SalesFilter{} // nil dan filter kosong sama-sama "tanpa filter": satu kunci
 	}
 	var b strings.Builder
 	ts := func(t *time.Time) string {

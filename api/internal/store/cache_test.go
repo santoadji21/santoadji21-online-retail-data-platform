@@ -129,16 +129,27 @@ func TestCacheKeyDistinguishesFilters(t *testing.T) {
 	r := newRig()
 	d := time.Date(2010, 1, 1, 0, 0, 0, 0, time.UTC)
 	fy := 2010
+	zPlus := time.FixedZone("UTC+7", 7*3600)
+	dPlus := d.In(zPlus) // instan sama, zona beda
 	filters := []*model.SalesFilter{
-		nil, {}, {From: &d}, {To: &d}, {Countries: []string{"France"}}, {Countries: []string{"France", "Germany"}}, {FiscalYear: &fy}, {RetailYear: &fy},
+		nil, {From: &d}, {To: &d}, {From: &d, To: &d}, {Countries: []string{"France"}}, {Countries: []string{"France", "Germany"}},
+		{Countries: []string{`A";c="B`}}, {Countries: []string{"A", "B"}}, {Countries: []string{"A;to=x"}}, {Countries: []string{"A", "to=x"}},
+		{FiscalYear: &fy}, {RetailYear: &fy},
 	}
-	seen := map[string]bool{}
-	for _, f := range filters {
-		seen[mustKpis(t, r, f)] = true
+	seen := map[string]int{}
+	for i, f := range filters {
+		rev := mustKpis(t, r, f)
+		if j, dup := seen[rev]; dup {
+			t.Fatalf("filter %d berbagi entri dengan filter %d", i, j)
+		}
+		seen[rev] = i
 	}
-	// nil dan {} boleh berbagi entri (sama-sama tanpa filter); sisanya masing-masing unik.
-	if len(seen) < len(filters)-1 {
-		t.Fatalf("filter berbeda berbagi entri: %d hasil unik dari %d", len(seen), len(filters))
+	// nil dan SalesFilter{} adalah kunci yang sama; instan sama beda zona juga.
+	same := r.calls.Load()
+	mustKpis(t, r, &model.SalesFilter{})
+	mustKpis(t, r, &model.SalesFilter{From: &dPlus})
+	if r.calls.Load() != same {
+		t.Fatal("nil/{} dan instan sama di zona berbeda harus berbagi kunci")
 	}
 	// Negara: urutan dan duplikat dinormalisasi.
 	before := r.calls.Load()
@@ -169,6 +180,53 @@ func TestCacheStatusFailureServesUncached(t *testing.T) {
 	b := mustKpis(t, r, nil)
 	if a == b || r.calls.Load() != 3 {
 		t.Fatalf("gagal-terbuka: harus ke DB tiap kali, tanpa data basi (a=%s b=%s calls=%d)", a, b, r.calls.Load())
+	}
+}
+
+func TestCacheStatusErrorAndRunningCountedSeparately(t *testing.T) {
+	r := newRig()
+	r.st.set(store.RunState{}, errors.New("x"))
+	mustKpis(t, r, nil)
+	r.st.set(store.RunState{Running: true}, nil)
+	mustKpis(t, r, nil)
+	mustKpis(t, r, nil)
+	if run, serr := r.cache.BypassStats(); run != 2 || serr != 1 {
+		t.Fatalf("running=%d statusErr=%d, want 2 dan 1", run, serr)
+	}
+}
+
+// seqStatus mengembalikan state berurutan (satu per panggilan; terakhir diulang).
+type seqStatus struct {
+	mu     sync.Mutex
+	states []store.RunState
+	n      int
+}
+
+func (s *seqStatus) RunState(context.Context) (store.RunState, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	st := s.states[min(s.n, len(s.states)-1)]
+	s.n++
+	return st, nil
+}
+
+func TestCacheNotStoredWhenRunStartsDuringLoad(t *testing.T) {
+	cases := map[string][]store.RunState{
+		"running": {{LatestSuccess: "run1"}, {LatestSuccess: "run1", Running: true}},
+		"token":   {{LatestSuccess: "run1"}, {LatestSuccess: "run2"}},
+		"both":    {{LatestSuccess: "run1"}, {LatestSuccess: "run2", Running: true}},
+	}
+	for name, states := range cases {
+		t.Run(name, func(t *testing.T) {
+			c := store.NewCache(&seqStatus{states: states})
+			k, err := c.Kpis(context.Background(), nil, func() (*model.Kpis, error) { return &model.Kpis{Revenue: "half"}, nil })
+			if err != nil || k.Revenue != "half" {
+				t.Fatalf("nilai harus tetap dikembalikan: %v %v", k, err)
+			}
+			if c.Len() != 0 {
+				t.Fatal("status berubah selama load: tidak boleh menyimpan")
+			}
+		})
 	}
 }
 
