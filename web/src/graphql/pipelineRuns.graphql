@@ -1,0 +1,12 @@
+query PipelineRuns($last: Int = 10) {
+  pipelineRuns(last: $last) {
+    runId
+    task
+    status
+    startedAt
+    finishedAt
+    raw
+    processed
+    rejected
+  }
+}
