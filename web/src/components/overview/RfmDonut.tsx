@@ -1,4 +1,5 @@
 import { Box, Flex, Text } from '@chakra-ui/react'
+import { useT } from '../../i18n'
 import { formatDecimal } from '../../lib/format'
 import type { RfmSummaryData } from './rfmTypes'
 import { pct1 } from '../../lib/money'
@@ -13,12 +14,13 @@ const MAX_GAP_SHARE = 0.25 // celah tak boleh lebih dari 25% panjang busurnya se
 export const arcGap = (arcLength: number) => Math.min(GAP, arcLength * MAX_GAP_SHARE)
 
 export function RfmDonut({ rfm, active }: { rfm: RfmSummaryData; active: ReadonlySet<string> }) {
+  const t = useT()
   const on = activeRows(rfm.segments, active)
   const total = on.reduce((s, r) => s + r.customers, 0)
   if (on.length === 0 || total <= 0) {
     return (
       <Flex align="center" justify="center" minH="200px" color="fg.muted" fontSize="sm">
-        Tidak ada segmen dipilih
+        {t('rfm.noneSelected')}
       </Flex>
     )
   }
@@ -34,7 +36,7 @@ export function RfmDonut({ rfm, active }: { rfm: RfmSummaryData; active: Readonl
   return (
     <Flex direction="column" align="center" gap="5">
       <Box position="relative" w="200px" h="200px" flexShrink={0}>
-        <svg viewBox="0 0 200 200" width="200" height="200" role="img" aria-label="Donat segmen RFM">
+        <svg viewBox="0 0 200 200" width="200" height="200" role="img" aria-label={t('rfm.donutLabel')}>
           <circle cx="100" cy="100" r="50" fill="none" stroke="var(--chakra-colors-border-subtle)" strokeWidth="1" strokeDasharray="1 5" />
           <g transform="rotate(-90 100 100)">
             {arcs.map(({ r, fraction, start }) => {
@@ -62,13 +64,13 @@ export function RfmDonut({ rfm, active }: { rfm: RfmSummaryData; active: Readonl
           </g>
         </svg>
         <Flex position="absolute" inset="0" direction="column" align="center" justify="center" pointerEvents="none">
-          <Text fontSize="xs" color="fg.muted">Total Pelanggan</Text>
+          <Text fontSize="xs" color="fg.muted">{t('rfm.totalCustomers')}</Text>
           <Text fontSize="2xl" fontWeight="bold">{formatDecimal(String(total), { decimals: 0 })}</Text>
         </Flex>
       </Box>
       <Flex direction="column" gap="2" w="100%">
         {rfm.segments.map((r) => {
-          const look = segmentLook(r.segment)
+          const look = segmentLook(r.segment, t)
           const isOn = active.has(r.segment)
           return (
             <Flex key={r.segment} data-legend={r.segment} align="center" gap="2" fontSize="sm" style={{ opacity: isOn ? 1 : 0.35 }}>

@@ -1,15 +1,17 @@
 import { Box, Flex, Grid, Text } from '@chakra-ui/react'
+import { useT } from '../../i18n'
 import { formatCompactDecimal, formatDecimal } from '../../lib/format'
 import type { RfmSummaryData } from './rfmTypes'
 import { pct1, toCents } from '../../lib/money'
 import { activeRows, activeSharePct, segmentLook } from './rfmUtil'
 
 export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: ReadonlySet<string> }) {
+  const t = useT()
   const on = activeRows(rfm.segments, active)
   if (on.length === 0) {
     return (
       <Flex align="center" justify="center" minH="120px" color="fg.muted" fontSize="sm">
-        Tidak ada segmen dipilih
+        {t('rfm.noneSelected')}
       </Flex>
     )
   }
@@ -21,7 +23,7 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
     <Flex direction="column" gap="4">
       <Flex justify="space-between" align="baseline" wrap="wrap" gap="2">
         <Text fontSize="xl" fontWeight="bold">{formatCompactDecimal(rfm.totalRevenue, { prefix: '£' })}</Text>
-        <Text fontSize="sm" color="fg.muted">{formatDecimal(String(rfm.totalCustomers), { decimals: 0 })} pelanggan</Text>
+        <Text fontSize="sm" color="fg.muted">{t('rfm.customersCount', { n: formatDecimal(String(rfm.totalCustomers), { decimals: 0 }) })}</Text>
       </Flex>
 
       <Flex h="28px" gap="2px" borderRadius="md" overflow="hidden">
@@ -45,7 +47,7 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
 
       <Grid templateColumns="repeat(auto-fill, minmax(180px, 1fr))" gap="3">
         {rfm.segments.map((r) => {
-          const look = segmentLook(r.segment)
+          const look = segmentLook(r.segment, t)
           const isOn = active.has(r.segment)
           return (
             <Flex
@@ -63,16 +65,16 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
               <Flex align="center" gap="2" fontSize="sm">
                 <Box w="8px" h="8px" borderRadius="full" style={{ background: look.color }} />
                 <Text flex="1" truncate>{look.label}</Text>
-                {!isOn ? <Text as="span" fontSize="xs">nonaktif</Text> : null}
+                {!isOn ? <Text as="span" fontSize="xs">{t('rfm.inactive')}</Text> : null}
                 {isOn && r.segment === biggest ? (
-                  <Box data-badge="terbesar" px="2" borderRadius="full" bg="accent.subtle" fontSize="xs">Terbesar</Box>
+                  <Box data-badge="terbesar" px="2" borderRadius="full" bg="accent.subtle" fontSize="xs">{t('rfm.biggest')}</Box>
                 ) : null}
               </Flex>
               <Text fontSize="lg" fontWeight="bold">{formatCompactDecimal(r.revenue, { prefix: '£' })}</Text>
-              <Text fontSize="xs" color="fg.muted">{pct1(r.revenueSharePct)} dari total semua segmen</Text>
+              <Text fontSize="xs" color="fg.muted">{t('rfm.shareOfAll', { pct: pct1(r.revenueSharePct) })}</Text>
               <Flex justify="space-between" fontSize="xs" color="fg.muted">
-                <Text>{formatDecimal(String(r.customers), { decimals: 0 })} plg</Text>
-                <Text>{formatDecimal(r.revenuePerCustomer, { prefix: '£' })}/plg</Text>
+                <Text>{t('rfm.perCustomerCount', { n: formatDecimal(String(r.customers), { decimals: 0 }) })}</Text>
+                <Text>{t('rfm.perCustomerRev', { v: formatDecimal(r.revenuePerCustomer, { prefix: '£' }) })}</Text>
               </Flex>
             </Flex>
           )
@@ -80,7 +82,7 @@ export function RfmSummaryPanel({ rfm, active }: { rfm: RfmSummaryData; active: 
       </Grid>
 
       <Text fontSize="xs" color="fg.muted">
-        Segmentasi dihitung atas seluruh data per {rfm.asOf} dan tidak mengikuti filter tanggal/negara; hanya pelanggan teridentifikasi.
+        {t('rfm.staticNote', { asOf: rfm.asOf })}
       </Text>
     </Flex>
   )

@@ -1,6 +1,7 @@
-import { cleanup, within } from '@testing-library/react'
+import { act, cleanup, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { renderWithProviders } from '../../test/helpers'
+import { renderWithLang, renderWithProviders } from '../../test/helpers'
+import { useLangStore } from '../../i18n'
 import { RfmSummaryPanel } from './RfmSummaryPanel'
 import { ALL, RFM } from './rfmFixture'
 
@@ -61,5 +62,29 @@ describe('RfmSummaryPanel', () => {
     const rfm = { ...RFM, segments: [{ ...RFM.segments[0], customers: 1234 }] }
     const { container } = renderWithProviders(<RfmSummaryPanel rfm={rfm} active={new Set(['Champions'])} />)
     expect(container.textContent).toContain('1.234 plg')
+  })
+  it('en: label segmen, badge, angka, dan catatan statis berbahasa Inggris', () => {
+    const { container, getByText } = renderWithLang(<RfmSummaryPanel rfm={RFM} active={new Set(['Champions', 'Loyal Customers', 'At Risk'])} />, 'en')
+    const champ = within(container.querySelector('[data-card="Champions"]') as HTMLElement)
+    expect(champ.getByText('Champions')).toBeInTheDocument()
+    expect(champ.getByText('Largest')).toBeInTheDocument()
+    expect(champ.getByText('60.0% of all segments')).toBeInTheDocument()
+    expect(champ.getByText('200 cust.')).toBeInTheDocument()
+    expect(champ.getByText('£3,000.00/cust.')).toBeInTheDocument()
+    expect(within(container.querySelector('[data-card="Loyal Customers"]') as HTMLElement).getByText('Loyal customers')).toBeInTheDocument()
+    expect(container.querySelector('[data-card="Lost"]')?.textContent).toContain('inactive')
+    expect(getByText('1,000 customers')).toBeInTheDocument()
+    expect(container.textContent).toContain('Segmentation covers all data as of 2011-12-09 and ignores the date/country filters; identified customers only.')
+  })
+  it('en: tidak ada segmen dipilih', () => {
+    const { getByText } = renderWithLang(<RfmSummaryPanel rfm={RFM} active={new Set()} />, 'en')
+    expect(getByText('No segments selected')).toBeInTheDocument()
+  })
+  it('ganti bahasa saat berjalan merender ulang', () => {
+    const { container, getByText } = renderWithProviders(<RfmSummaryPanel rfm={RFM} active={ALL} />)
+    expect(getByText('1.000 pelanggan')).toBeInTheDocument()
+    act(() => useLangStore.getState().setLang('en'))
+    expect(getByText('1,000 customers')).toBeInTheDocument()
+    expect(container.querySelector('[data-card="At Risk"]')?.textContent).toContain('At risk')
   })
 })

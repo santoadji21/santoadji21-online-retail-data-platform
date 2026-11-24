@@ -1,7 +1,8 @@
-import { cleanup } from '@testing-library/react'
+import { act, cleanup } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { renderWithProviders } from '../../test/helpers'
+import { renderWithLang, renderWithProviders } from '../../test/helpers'
 import { RFM_SEGMENTS } from '../../lib/rfm'
+import { useLangStore } from '../../i18n'
 import { arcGap, RfmDonut } from './RfmDonut'
 import { ALL, RFM } from './rfmFixture'
 
@@ -77,5 +78,20 @@ describe('RfmDonut', () => {
       expect(cs.textOverflow).not.toBe('ellipsis')
       expect(cs.overflow).not.toBe('hidden')
     }
+  })
+  it('en: total, legenda, persen, dan aria-label berbahasa Inggris', () => {
+    const { container, getByText, getByRole } = renderWithLang(<RfmDonut rfm={RFM} active={ALL} />, 'en')
+    expect(getByText('Total customers')).toBeInTheDocument()
+    expect(getByText('1,000')).toBeInTheDocument()
+    expect(getByRole('img', { name: 'RFM segment donut' })).toBeInTheDocument()
+    expect(getByText('30.0%', { selector: '[data-legend="Loyal Customers"] p' })).toBeInTheDocument()
+    expect(container.querySelector('[data-legend="Loyal Customers"]')?.textContent).toContain('Loyal customers')
+    expect(container.querySelector('[data-legend="At Risk"]')?.textContent).toContain('At risk')
+  })
+  it('en: kosong dan ganti bahasa saat berjalan', () => {
+    const { getByText } = renderWithProviders(<RfmDonut rfm={RFM} active={new Set()} />)
+    expect(getByText('Tidak ada segmen dipilih')).toBeInTheDocument()
+    act(() => useLangStore.getState().setLang('en'))
+    expect(getByText('No segments selected')).toBeInTheDocument()
   })
 })
