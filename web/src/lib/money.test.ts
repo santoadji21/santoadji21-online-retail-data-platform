@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pct1, toCents } from './money'
+import { centsToDecimal, pct1, toCents } from './money'
 
 describe('money', () => {
   it('pct1: persen gaya Indonesia, satu desimal', () => {
@@ -10,5 +10,12 @@ describe('money', () => {
     expect(toCents('12.345')).toBe(1234n)
     expect(toCents('-0.5')).toBe(-50n)
     expect(toCents('x')).toBe(0n)
+  })
+  it('centsToDecimal: dua desimal, benar untuk negatif', () => {
+    expect(centsToDecimal(0n)).toBe('0.00')
+    expect(centsToDecimal(5n)).toBe('0.05')
+    expect(centsToDecimal(-5n)).toBe('-0.05')
+    expect(centsToDecimal(-1230n)).toBe('-12.30')
+    expect(centsToDecimal(1234567n)).toBe('12345.67')
   })
 })

@@ -3,7 +3,7 @@ import { formatCompactDecimal } from '../../lib/format'
 import { titleCase } from '../../lib/titleCase'
 import { colorVar } from '../../lib/tokenVar'
 import type { ProductRow } from './overviewTypes'
-import { pct1, toCents } from '../../lib/money'
+import { centsToDecimal, pct1, toCents } from '../../lib/money'
 
 const MAX_ROWS = 8
 
@@ -30,7 +30,7 @@ export function summarizeProducts(rows: readonly ProductRow[]): { totalText: str
   const shown = rows.slice(0, MAX_ROWS)
   if (shown.length === 0) return null
   const total = shown.reduce((s, r) => s + toCents(r.revenue), 0n)
-  return { totalText: formatCompactDecimal(`${total / 100n}.${(total % 100n).toString().padStart(2, '0')}`, { prefix: '£' }), count: shown.length }
+  return { totalText: formatCompactDecimal(centsToDecimal(total), { prefix: '£' }), count: shown.length }
 }
 
 export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {

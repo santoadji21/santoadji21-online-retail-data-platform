@@ -12,7 +12,7 @@ import { RfmSummaryPanel } from '../components/overview/RfmSummaryPanel'
 import { summarizeProducts, TopProducts } from '../components/overview/TopProducts'
 import { useCountrySummaryQuery, useKpisQuery, useRfmSegmentsQuery, useSalesTrendQuery, useTopProductsQuery } from '../gql/hooks'
 import { formatCompactDecimal } from '../lib/format'
-import { toCents } from '../lib/money'
+import { centsToDecimal, toCents } from '../lib/money'
 import { RFM_SEGMENTS } from '../lib/rfm'
 import { useFiltersStore } from '../state/filters'
 
@@ -68,7 +68,7 @@ export function Overview() {
   const championsRow = rfm.data?.rfmSegments.segments.find((s) => s.segment === 'Champions')
   const championsShare = championsRow ? { pct: championsRow.revenueSharePct } : null
   const totalCents = countryRows.reduce((sum, r) => sum + toCents(r.revenue), 0n)
-  const mapTotal = formatCompactDecimal(`${totalCents / 100n}.${(totalCents % 100n).toString().padStart(2, '0')}`, { prefix: '£' })
+  const mapTotal = formatCompactDecimal(centsToDecimal(totalCents), { prefix: '£' })
 
   const productsSummary = summarizeProducts(products.data?.topProducts ?? [])
 

@@ -8,3 +8,9 @@ export function toCents(v: string): bigint {
   const c = BigInt(m[2] + (m[3] ?? '').slice(0, 2).padEnd(2, '0'))
   return m[1] ? -c : c
 }
+
+/** Sen (BigInt) -> string Decimal dua desimal, tepat dan benar untuk negatif: -5n -> "-0.05". */
+export function centsToDecimal(cents: bigint): string {
+  const abs = cents < 0n ? -cents : cents
+  return `${cents < 0n ? '-' : ''}${abs / 100n}.${(abs % 100n).toString().padStart(2, '0')}`
+}
