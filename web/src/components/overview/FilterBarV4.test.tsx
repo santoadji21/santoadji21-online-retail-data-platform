@@ -109,9 +109,11 @@ describe('FilterBarV4', () => {
   it('mengubah tanggal mengisi store dengan pasangan penuh; kembali ke batas -> store undefined', () => {
     renderWithProviders(<FilterBarV4 {...base} />)
     fireEvent.change(screen.getByLabelText('Dari tanggal'), { target: { value: '2010-03-01' } })
+    fireEvent.blur(screen.getByLabelText('Dari tanggal'))
     expect(useFiltersStore.getState().from).toBe('2010-03-01')
     expect(useFiltersStore.getState().to).toBe('2011-12-09')
     fireEvent.change(screen.getByLabelText('Dari tanggal'), { target: { value: '2009-12-01' } })
+    fireEvent.blur(screen.getByLabelText('Dari tanggal'))
     expect(useFiltersStore.getState().from).toBeUndefined()
     expect(useFiltersStore.getState().to).toBeUndefined()
   })
