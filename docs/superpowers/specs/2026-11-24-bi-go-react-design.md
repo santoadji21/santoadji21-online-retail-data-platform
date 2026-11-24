@@ -1,6 +1,6 @@
 # BI Sendiri (Go GraphQL + React) — Desain
 
-Status: menunggu persetujuan. Melengkapi `PLAN.md` bagian 13 dan mengubah beberapa keputusannya (lihat "Perubahan terhadap PLAN.md").
+Status: disetujui pemilik pada 2026-11-24 ("okay lets work on this branch", lalu "go ahead"). Melengkapi `PLAN.md` bagian 13 dan mengubah beberapa keputusannya (lihat "Perubahan terhadap PLAN.md").
 
 ## Maksud dan alasan
 
@@ -105,6 +105,13 @@ Semua di bawah ini adalah **pilihan saya**, bukan kesepakatan; koreksi bila perl
 6. **Enum `TimeGrain`.** Seluruh delapan nilai dideklarasikan sejak irisan 1. Irisan 1 mengimplementasikan `DAY`, `WEEK_RETAIL`, `PERIOD_RETAIL`, `MONTH`, `YEAR`, `RETAIL_YEAR`; nilai lain mengembalikan error GraphQL `NOT_IMPLEMENTED` dan toggle di UI hanya menampilkan yang tersedia.
 7. **Filter.** `fiscalYear` dan `retailYear` digabung (irisan) dengan `from`/`to`, bukan menimpanya.
 8. **Penerapan.** API ikut Docker Compose (profil `bi`) dengan target `make bi-up`; web dijalankan dengan `npm run dev` di port 25173.
+9. **Titik tren yang terpotong filter.** Bila rentang `from`/`to` memotong sebuah periode (mis. bulan yang hanya sebagian masuk rentang), titik itu tetap ditampilkan dengan penjualan yang masuk rentang saja, ditandai `isPartial`, dan `lastYearRevenue`/`yoyPct` bernilai `null`. Alasan: membandingkan periode yang terpotong dengan periode tahun lalu yang penuh menyesatkan, sedangkan membuang titiknya menyembunyikan penjualan yang memang masuk filter.
+10. **Aturan `isPartial` pada `Kpis`.** Satu aturan (`ResolvedFilter.IsPartial` di `api/internal/store/sales_filter.go`), dievaluasi atas rentang efektif hasil irisan semua filter: (a) benar bila rentang efektif keluar dari rentang data `[dataFrom, dataTo]`; (b) bila ada filter `fiscalYear`/`retailYear`: benar bila rentang efektif tidak persis sama dengan batas penuh setiap tahun yang diberikan (terpotong `from`/`to` atau oleh tahun lain), selain itu salah; (c) tanpa filter tahun: benar bila `from` bukan tanggal 1 atau `to` bukan hari terakhir bulan. Akibatnya tanpa filter sama sekali KPI parsial (data berakhir 2011-12-09), dan rentang di tengah bulan tetap terbaca "parsial" walaupun seluruh harinya tercakup data. Alasan: aturan sederhana berbasis bulan cocok dengan grain bulanan yang paling sering dipakai; kartu KPI tidak berusaha menilai kelengkapan rentang bebas per hari.
+11. **Cache dan run yang mati.** Baris `RUNNING` yang `started_at`-nya lebih tua dari 6 jam dianggap run yang mati, bukan run aktif, sehingga tidak lagi mematikan cache. Alasan: run yang crash tanpa menulis status akhir tidak boleh mematikan cache selamanya. Selain itu, setelah memuat dari DB, status run dibaca ulang dan hasil hanya disimpan bila sama persis dengan sebelum memuat (token sukses terbaru, ada/tidaknya `RUNNING`, dan penanda run: jumlah baris serta `started_at`/`finished_at` maksimum, status apa pun). Alasan: run yang mulai, selesai, atau gagal selama query berjalan bisa membuat hasil setengah tertulis.
+12. **Codegen web.** Memakai `typescript-operations` + `typed-document-node` dan hook React Query yang ditulis tangan (`web/src/gql/hooks.ts`). Alasan: plugin `typescript-react-query` tidak kompatibel dengan `graphql-request` v7.
+13. **Desember 2009.** Pada grain `MONTH`, Desember 2009 **tidak** parsial karena data dimulai 2009-12-01 sehingga seluruh bulan tercakup. Pada grain `YEAR` dan `RETAIL_YEAR`, tahun 2009 parsial karena hanya Desember yang ada di data.
+14. **`DateRangePicker`.** Komponen terpisah yang memakai `<input type="date">` bawaan browser, sementara menunggu desain dari pemilik; penggantinya cukup mengganti komponen itu tanpa mengubah state filter.
+15. **Jendela YoY.** Periode tahun lalu adalah periode titik yang digeser 364 hari (`ly_date` dari `dim_retail_calendar`, kalender retail), bukan tahun kalender sebelumnya. Contoh: "tahun lalu" untuk Desember 2010 pada grain bulanan adalah 2009-12-02 s/d 2010-01-01. Alasan: geseran 52 minggu menjaga hari dalam minggu tetap sama, sesuai kalender retail NRF 4-5-4.
 
 ## Diserahkan kepada pembangun
 

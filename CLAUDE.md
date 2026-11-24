@@ -35,7 +35,7 @@ diagrams/   diagram Archify (architecture, dataflow, workflow)
 
 ## Perintah
 
-Sudah tersedia: `make data` (unduh zip UCI, ekstrak xlsx, konversi ke CSV; langkah yang keluarannya ada dilewati) · `make up` · `make run` · `make dbt-build` · `make airflow-up` · `make test` / `cd pipeline && uv run pytest -q` · `make bi-up` (API BI di container, profile `bi`, http://127.0.0.1:28090) · `make bi-down` · `make api-test` · `make web-dev` (Vite di http://localhost:25173) · `make web-test`.
+Sudah tersedia: `make data` (unduh zip UCI, ekstrak xlsx, konversi ke CSV; langkah yang keluarannya ada dilewati) · `make up` (role `bi_readonly` dilewati dengan peringatan bila `BI_DB_PASSWORD` kosong; `make db-bi-role` membuatnya) · `make run` · `make dbt-build` · `make airflow-up` · `make test` / `cd pipeline && uv run pytest -q` · `make bi-up` (API BI di container, profile `bi`, http://127.0.0.1:28090) · `make bi-down` · `make api-test` (tes fixture memakai run_id `bi-test-*`, disapu sebelum dan sesudah suite store) · `make api-gen` (regenerasi gqlgen; struct `Resolver` di `api/internal/graph/deps.go` tidak ditimpa) · `make web-dev` (Vite di http://localhost:25173) · `make web-test`.
 
 Belum tersedia: fitur BI irisan 2–4.
 
