@@ -5,7 +5,7 @@ import { useFiltersStore } from '../state/filters'
 import { mockGraphql, renderWithProviders } from '../test/helpers'
 import { Header } from './Header'
 
-const row = (status: string) => ({ runId: 'r1', task: 'notify', status, startedAt: '2026-11-23T14:10:28Z', finishedAt: null, raw: null, processed: null, rejected: null })
+const row = (status: string, task = 'notify') => ({ runId: 'r1', task, status, startedAt: '2026-11-23T14:10:28Z', finishedAt: null, raw: null, processed: null, rejected: null })
 
 const mount = (props: Parameters<typeof Header>[0] = {}) =>
   renderWithProviders(
@@ -54,7 +54,32 @@ describe('Header', () => {
     const f = mockGraphql(() => ({ pipelineRuns: [row(status)] }))
     mount()
     expect(await screen.findByText(text)).toBeInTheDocument()
-    expect(JSON.parse((f.mock.calls[0] as unknown as [unknown, { body: string }])[1].body).variables).toEqual({ last: 1 })
+    expect(JSON.parse((f.mock.calls[0] as unknown as [unknown, { body: string }])[1].body).variables).toEqual({ last: 100 })
+  })
+
+  it('run FAILED di task hulu tetap bermasalah walau task notify terakhir SUCCESS', async () => {
+    mockGraphql(() => ({ pipelineRuns: [row('SUCCESS', 'notify'), row('FAILED', 'clean_to_processed')] }))
+    mount()
+    expect(await screen.findByText('Pipeline bermasalah')).toBeInTheDocument()
+  })
+
+  it('ada task RUNNING menampilkan Pipeline berjalan walau baris terbaru SUCCESS', async () => {
+    mockGraphql(() => ({ pipelineRuns: [row('SUCCESS', 'notify'), row('RUNNING', 'load')] }))
+    mount()
+    expect(await screen.findByText('Pipeline berjalan')).toBeInTheDocument()
+  })
+
+  it('selama memuat menampilkan keadaan netral, bukan tidak tersedia', async () => {
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => {})))
+    mount()
+    expect(screen.getByText('Memeriksa status pipeline…')).toBeInTheDocument()
+    expect(screen.queryByText('Status pipeline tidak tersedia')).not.toBeInTheDocument()
+  })
+
+  it('tanpa run sama sekali menampilkan tidak tersedia', async () => {
+    mockGraphql(() => ({ pipelineRuns: [] }))
+    mount()
+    expect(await screen.findByText('Status pipeline tidak tersedia')).toBeInTheDocument()
   })
 
   it('gagal dimuat menampilkan status tidak tersedia', async () => {

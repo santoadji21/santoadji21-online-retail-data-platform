@@ -5,13 +5,13 @@ import { QueryState } from '../components/QueryState'
 import { RunsTable } from '../components/RunsTable'
 import { StatusBadge } from '../components/StatusBadge'
 import { useDataQualityQuery, usePipelineRunsQuery } from '../gql/hooks'
-import { count, formatDuration, formatTime, groupRuns, type RunGroup } from '../lib/pipeline'
+import { RUNS_FETCH_ROWS, count, formatDuration, formatTime, groupRuns, type RunGroup } from '../lib/pipeline'
 
 /**
  * API mengembalikan satu baris per task (bukan per run). Diminta 100 baris (batas API) supaya run terbaru
  * lengkap, lalu dikelompokkan per run_id dan hanya 10 run teratas ditampilkan.
  */
-const FETCH_ROWS = 100
+const FETCH_ROWS = RUNS_FETCH_ROWS
 const SHOW_RUNS = 10
 
 function LatestRun({ run }: { run: RunGroup }) {

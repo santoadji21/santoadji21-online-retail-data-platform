@@ -87,6 +87,13 @@ describe('formatCompactDecimal', () => {
     expect(formatCompactDecimal('999999.99', { prefix: '£' })).toBe('£1,00M')
     expect(formatCompactDecimal('12345678901234.56')).toBe('12.345.678,90M')
   })
+  it('batas K ke M, K terendah, K negatif, dan pembulatan lintas 1.000', () => {
+    expect(formatCompactDecimal('999500.00', { prefix: '£' })).toBe('£1,00M')
+    expect(formatCompactDecimal('999499.99', { prefix: '£' })).toBe('£999K')
+    expect(formatCompactDecimal('1000.00', { prefix: '£' })).toBe('£1K')
+    expect(formatCompactDecimal('-579465.01', { prefix: '£' })).toBe('-£579K')
+    expect(formatCompactDecimal('999.995', { prefix: '£' })).toBe('£1K')
+  })
   it('input tak valid dikembalikan apa adanya', () => {
     expect(formatCompactDecimal('abc')).toBe('abc')
   })

@@ -10,9 +10,9 @@ import {
   SalesTrendDocument,
   type DataQualityQueryVariables,
   type KpisQueryVariables,
-  type TimeGrain,
   type PipelineRunsQueryVariables,
   type SalesTrendQueryVariables,
+  type TimeGrain,
 } from './generated'
 
 export const useKpisQuery = (variables: KpisQueryVariables = {}) =>
@@ -32,6 +32,7 @@ export const useSalesTrendQuery = (variables: Omit<SalesTrendQueryVariables, 'gr
     queryKey: ['SalesTrend', variables],
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
+      // TODO(8b): hapus cast setelah codegen memuat QUARTER
       const data = await graphqlClient.request({ document: SalesTrendDocument, variables: { ...variables, grain: variables.grain as TimeGrain }, signal })
       return { ...data, request: { grain: variables.grain, compareLastYear: variables.compareLastYear ?? false } }
     },

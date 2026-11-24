@@ -3,7 +3,7 @@ import { useMemo } from 'react'
 import { NavLink } from 'react-router-dom'
 import { PartialBadge } from '../components/PartialBadge'
 import { usePipelineRunsQuery } from '../gql/hooks'
-import { groupRuns } from '../lib/pipeline'
+import { RUNS_FETCH_ROWS, groupRuns } from '../lib/pipeline'
 import { serializeFilters } from '../lib/url'
 import { useFiltersStore } from '../state/filters'
 
@@ -24,16 +24,17 @@ type Tone = 'ok' | 'bad' | 'busy' | 'unknown'
 const TONE_COLOR: Record<Tone, string> = { ok: 'delta.up.fg', bad: 'delta.down.fg', busy: 'accent.solid', unknown: 'fg.muted' }
 
 function usePipelineIndicator(): { tone: Tone; text: string } {
-  const q = usePipelineRunsQuery({ last: 1 })
+  const q = usePipelineRunsQuery({ last: RUNS_FETCH_ROWS }) // query sama dengan halaman Pipeline & DQ (cache dibagi)
   const rows = q.data?.pipelineRuns
   return useMemo(() => {
+    if (q.isPending) return { tone: 'unknown', text: 'Memeriksa status pipeline…' }
     if (q.error) return { tone: 'unknown', text: 'Status pipeline tidak tersedia' }
     if (!rows || rows.length === 0) return { tone: 'unknown', text: 'Status pipeline tidak tersedia' }
     const status = groupRuns(rows)[0].status
     if (status === 'SUCCESS') return { tone: 'ok', text: 'Pipeline sehat' }
     if (status === 'RUNNING') return { tone: 'busy', text: 'Pipeline berjalan' }
     return { tone: 'bad', text: 'Pipeline bermasalah' }
-  }, [q.error, rows])
+  }, [q.isPending, q.error, rows])
 }
 
 export function Header({ dataFrom, dataTo, isPartial }: HeaderProps) {

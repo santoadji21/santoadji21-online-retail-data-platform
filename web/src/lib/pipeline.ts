@@ -5,6 +5,9 @@ import { formatDecimal } from './format'
 
 dayjs.extend(utc)
 
+/** Baris task yang diminta dari API (batas API); dipakai halaman Pipeline & DQ dan Header supaya cache query dibagi. */
+export const RUNS_FETCH_ROWS = 100
+
 export interface RunRow {
   runId: string
   task: string
