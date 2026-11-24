@@ -2,6 +2,7 @@ import { act, cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useColorModeStore } from '../state/colorMode'
 import { useFiltersStore } from '../state/filters'
 import { mockGraphql, renderWithProviders } from '../test/helpers'
 import { Header } from './Header'
@@ -25,6 +26,20 @@ afterEach(() => {
 })
 
 describe('Header', () => {
+  it('tombol mode gelap: aria-pressed mengikuti mode, klik menyalakan kelas dark dan label ikut bahasa', async () => {
+    useColorModeStore.setState({ mode: 'light' })
+    mount()
+    const btn = screen.getByRole('button', { name: 'Mode gelap' })
+    expect(btn).toHaveAttribute('aria-pressed', 'false')
+    await userEvent.click(btn)
+    expect(btn).toHaveAttribute('aria-pressed', 'true')
+    expect(document.documentElement.classList.contains('dark')).toBe(true)
+    await userEvent.click(btn)
+    expect(btn).toHaveAttribute('aria-pressed', 'false')
+    expect(document.documentElement.classList.contains('dark')).toBe(false)
+    await userEvent.click(screen.getByRole('button', { name: 'EN – English' }))
+    expect(screen.getByRole('button', { name: 'Dark mode' })).toBeInTheDocument()
+  })
   it('memuat logo, nama, dan tautan navigasi yang membawa query string filter', () => {
     mockGraphql(() => ({ pipelineRuns: [] }))
     mount()
