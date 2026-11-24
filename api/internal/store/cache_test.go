@@ -1,9 +1,13 @@
 package store_test
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log"
+	"os"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -215,6 +219,8 @@ func TestCacheNotStoredWhenRunStartsDuringLoad(t *testing.T) {
 		"running": {{LatestSuccess: "run1"}, {LatestSuccess: "run1", Running: true}},
 		"token":   {{LatestSuccess: "run1"}, {LatestSuccess: "run2"}},
 		"both":    {{LatestSuccess: "run1"}, {LatestSuccess: "run2", Running: true}},
+		// run mulai lalu GAGAL selama load: Running false dan token sama, hanya marker yang bergerak.
+		"marker": {{LatestSuccess: "run1", Marker: "1/a"}, {LatestSuccess: "run1", Marker: "2/b"}},
 	}
 	for name, states := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -227,6 +233,63 @@ func TestCacheNotStoredWhenRunStartsDuringLoad(t *testing.T) {
 				t.Fatal("status berubah selama load: tidak boleh menyimpan")
 			}
 		})
+	}
+}
+
+func TestCacheStoredWhenStateUnchangedAcrossLoad(t *testing.T) {
+	st := store.RunState{LatestSuccess: "run1", Marker: "1/a"}
+	c := store.NewCache(&seqStatus{states: []store.RunState{st}})
+	_, _ = c.Kpis(context.Background(), nil, func() (*model.Kpis, error) { return &model.Kpis{}, nil })
+	if c.Len() != 1 {
+		t.Fatal("state tak berubah: harus disimpan (tanpa invalidasi palsu)")
+	}
+}
+
+type errSecond struct {
+	mu sync.Mutex
+	n  int
+}
+
+func (e *errSecond) RunState(context.Context) (store.RunState, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	e.n++
+	if e.n >= 2 {
+		return store.RunState{}, errors.New("down")
+	}
+	return store.RunState{LatestSuccess: "run1"}, nil
+}
+
+func TestCacheRecheckErrorCountedAndNotStored(t *testing.T) {
+	c := store.NewCache(&errSecond{})
+	k, err := c.Kpis(context.Background(), nil, func() (*model.Kpis, error) { return &model.Kpis{Revenue: "v"}, nil })
+	if err != nil || k.Revenue != "v" || c.Len() != 0 {
+		t.Fatalf("k=%v err=%v len=%d", k, err, c.Len())
+	}
+	if _, serr := c.BypassStats(); serr != 1 {
+		t.Fatalf("statusErr=%d, want 1", serr)
+	}
+}
+
+func TestCacheStatusErrorLogThrottled(t *testing.T) {
+	var buf bytes.Buffer
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(os.Stderr) })
+	r := newRig()
+	r.st.set(store.RunState{}, errors.New("secret-detail"))
+	for range 5 {
+		mustKpis(t, r, nil)
+	}
+	if n := strings.Count(buf.String(), "gagal dibaca"); n != 1 {
+		t.Fatalf("5 error dalam jendela: %d baris log, want 1", n)
+	}
+	if strings.Contains(buf.String(), "secret-detail") {
+		t.Fatal("log tidak boleh memuat pesan error")
+	}
+	r.clk.advance(31 * time.Second)
+	mustKpis(t, r, nil)
+	if n := strings.Count(buf.String(), "gagal dibaca"); n != 2 {
+		t.Fatalf("setelah 30 dtk harus log lagi: %d", n)
 	}
 }
 

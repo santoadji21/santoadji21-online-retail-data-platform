@@ -18,6 +18,7 @@ import (
 )
 
 const (
+	errLogEvery = 30 * time.Second // jarak minimum antar log error status
 	// DefaultCacheTTL umur entri cache agregat.
 	DefaultCacheTTL = 60 * time.Second
 	// DefaultCacheMaxEntries batas jumlah entri; variasi argumen tidak boleh menumbuhkan memori tanpa batas.
@@ -29,6 +30,7 @@ const (
 // RunState adalah ringkasan ops.pipeline_run_log yang menentukan boleh-tidaknya cache dipakai.
 type RunState struct {
 	LatestSuccess string // token run sukses terbaru ("" bila belum ada)
+	Marker        string // sidik semua baris run (jumlah, started_at maks, finished_at maks, status apa pun); berubah bila ada run mulai/selesai/gagal
 	Running       bool   // ada run RUNNING yang belum basi: mart mungkin setengah tertulis
 }
 
@@ -50,10 +52,12 @@ SELECT
     WHERE status = 'SUCCESS' AND finished_at IS NOT NULL
     ORDER BY finished_at DESC, run_id DESC, task DESC LIMIT 1),
   EXISTS (SELECT 1 FROM ops.pipeline_run_log
-    WHERE status = 'RUNNING' AND started_at > now() - $1::interval)`
+    WHERE status = 'RUNNING' AND started_at > now() - $1::interval),
+  (SELECT count(*)::text || '/' || coalesce(max(started_at)::text, '') || '/' || coalesce(max(finished_at)::text, '')
+     FROM ops.pipeline_run_log)`
 	var latest *string
 	var st RunState
-	if err := p.Pool.QueryRow(ctx, q, fmt.Sprintf("%d seconds", int(runningStaleAfter.Seconds()))).Scan(&latest, &st.Running); err != nil {
+	if err := p.Pool.QueryRow(ctx, q, fmt.Sprintf("%d seconds", int(runningStaleAfter.Seconds()))).Scan(&latest, &st.Running, &st.Marker); err != nil {
 		return RunState{}, err
 	}
 	if latest != nil {
@@ -99,12 +103,15 @@ func (c *Cache) BypassStats() (running, statusErr int64) {
 	return c.bypassRunning.Load(), c.bypassStatusErr.Load()
 }
 
-// logStatusErr mencatat satu baris (maks satu per 30 dtk) berisi hanya SQLSTATE atau tipe error.
+// logStatusErr mencatat satu baris (maks satu per errLogEvery) berisi hanya SQLSTATE atau tipe error.
 func (c *Cache) logStatusErr(err error) {
 	now := c.now().UnixNano()
 	last := c.lastErrLog.Load()
-	if now-last < int64(30*time.Second) && last != 0 || !c.lastErrLog.CompareAndSwap(last, now) {
-		return
+	if last != 0 && now-last < int64(errLogEvery) {
+		return // sudah dicatat belum lama ini
+	}
+	if !c.lastErrLog.CompareAndSwap(last, now) {
+		return // goroutine lain yang mencatat
 	}
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) {
@@ -166,10 +173,12 @@ func cacheGet[T any](c *Cache, ctx context.Context, key string, load func() (T, 
 	// Cek ulang: run yang mulai (atau selesai) selama load membuat hasil mungkin setengah tertulis.
 	// Simpan hanya bila status sama persis dengan sebelum load.
 	after, err := c.Status.RunState(ctx)
-	if err != nil || after.Running || after.LatestSuccess != st.LatestSuccess {
-		if err != nil {
-			c.logStatusErr(err)
-		}
+	if err != nil {
+		c.bypassStatusErr.Add(1)
+		c.logStatusErr(err)
+		return v, nil
+	}
+	if after.Running || after != st {
 		return v, nil
 	}
 	c.put(full, clone(v), now)
