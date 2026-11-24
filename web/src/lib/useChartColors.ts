@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
+import { colorVar } from './tokenVar'
 
-/** Chakra v3 memancarkan token semantik sebagai variabel CSS di :root, mis. bar.from -> --chakra-colors-bar-from. */
+/** Nama variabel CSS (tanpa var()) dari token, diturunkan dari `colorVar` (tema): satu sumber kebenaran. */
 export function chartColorVar(token: string): string {
-  return `--chakra-colors-${token.replace(/\./g, '-')}`
+  return /^var\((--[^)]+)\)$/.exec(colorVar(token))![1]
 }
 
 function readColors(names: readonly string[]): Record<string, string> {

@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { atlasName } from '../../lib/atlasNames'
 import { formatCompactDecimal } from '../../lib/format'
 import { buildHexCells, heatFraction, hexPoints, HEX_R, MAP_H, MAP_W, type HexCell } from '../../lib/hex'
+import { colorVar } from '../../lib/tokenVar'
 import { Flag } from '../Flag'
 
 export interface HexMapRow {
@@ -12,10 +13,19 @@ export interface HexMapRow {
 
 const loadWorldAtlas = () => import('world-atlas/countries-110m.json').then((m) => m.default as unknown)
 
-const cssVar = (token: string) => `var(--chakra-colors-${token})`
-const LAND = cssVar('map-land')
+/** Token warna yang dipakai peta; satu sumber untuk render dan tes tema. */
+export const HEX_COLOR_TOKENS = {
+  land: 'map.land',
+  heatHigh: 'heat.high',
+  heatLow: 'heat.low',
+  callout: 'fg.muted',
+  marker: 'delta.down.fg',
+  markerRing: 'bg.panel',
+} as const
+const T = HEX_COLOR_TOKENS
+const LAND = colorVar(T.land)
 const mix = (fraction: number) =>
-  `color-mix(in srgb, ${cssVar('heat-high')} ${Math.round(fraction * 100)}%, ${cssVar('heat-low')})`
+  `color-mix(in srgb, ${colorVar(T.heatHigh)} ${Math.round(fraction * 100)}%, ${colorVar(T.heatLow)})`
 
 const CALLOUTS = 4
 /** Offset kartu callout dari penanda (satuan viewBox), per nama atlas. */
@@ -95,8 +105,8 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
         ))}
         {view.top.map((t) => (
           <g key={t.name} pointerEvents="none">
-            <line x1={t.ax} y1={t.ay} x2={t.cx} y2={t.cy} stroke={cssVar('fg-muted')} strokeWidth={1} strokeDasharray="3 3" />
-            <circle cx={t.ax} cy={t.ay} r={HEX_R} fill={cssVar('delta-down-fg')} stroke={cssVar('bg-panel')} strokeWidth={1.5} />
+            <line x1={t.ax} y1={t.ay} x2={t.cx} y2={t.cy} stroke={colorVar(T.callout)} strokeWidth={1} strokeDasharray="3 3" />
+            <circle cx={t.ax} cy={t.ay} r={HEX_R} fill={colorVar(T.marker)} stroke={colorVar(T.markerRing)} strokeWidth={1.5} />
           </g>
         ))}
       </svg>
@@ -126,7 +136,7 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
       ))}
       <Flex data-testid="map-legend" align="center" gap="2" mt="2" fontSize="xs" color="fg.muted">
         <Text as="span">Rendah</Text>
-        <Box aria-hidden="true" w="80px" h="8px" borderRadius="full" style={{ background: `linear-gradient(to right, ${cssVar('heat-low')}, ${cssVar('heat-high')})` }} />
+        <Box aria-hidden="true" w="80px" h="8px" borderRadius="full" style={{ background: `linear-gradient(to right, ${colorVar(T.heatLow)}, ${colorVar(T.heatHigh)})` }} />
         <Text as="span">Tinggi · revenue per negara</Text>
       </Flex>
     </Box>
