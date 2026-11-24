@@ -17,7 +17,16 @@ const (
 
 // serviceCodePatterns adalah satu-satunya daftar kode non-barang (ongkir, biaya, voucher, penyesuaian)
 // yang dikecualikan dari topProducts bila excludeServiceCodes = true (spec keputusan 4).
-// Pencocokan memakai stock_code ternormalisasi (pipeline sudah menyimpan UPPER(TRIM(...))).
+// Pencocokan memakai UPPER(TRIM(stock_code)) di SQL (tidak bergantung pada normalisasi hulu);
+// stock_code NULL diperlakukan sebagai '' sehingga barisnya tetap tampil (bukan hilang diam-diam
+// karena NOT(NULL)).
+//
+// PERHATIAN: daftar ini BUKAN salinan NON_PRODUCT_CODES di pipeline Python
+// (pipeline/src/retail_pipeline/clean.py). Daftar Python adalah aturan REJECT pada tahap clean dan
+// juga membuang PADS/TEST001/TEST002; daftar Go ini adalah filter TAMPILAN dan menambah awalan
+// GIFT_*, DCGS*, dan ADJUST*. Marts nyata saat ini tidak berisi kode layanan sama sekali (pipeline
+// sudah menolaknya), jadi filter ini hanya jaring pengaman. Kedua daftar bertujuan berbeda dan
+// TIDAK boleh "direkonsiliasi" secara mekanis (menyamakan keduanya mengubah salah satu perilaku).
 var serviceCodePatterns = struct {
 	Exact    []string // kode persis
 	Prefixes []string // awalan (dicocokkan dengan starts_with, bukan LIKE, sehingga "_" tidak jadi wildcard)
@@ -70,15 +79,15 @@ WITH w AS (
   WHERE f.date_key BETWEEN $1::date AND $2::date
     AND ($3::text[] IS NULL OR c.country = ANY($3::text[]))
 ), tot AS (SELECT SUM(revenue) AS revenue FROM w)
-SELECT p.stock_code, COALESCE(p.description, ''), COALESCE(SUM(w.quantity), 0)::bigint,
+SELECT COALESCE(p.stock_code, ''), COALESCE(p.description, ''), COALESCE(SUM(w.quantity), 0)::bigint,
        COALESCE(SUM(w.revenue), 0)::numeric(14,2)::text,
        CASE WHEN tot.revenue IS NOT NULL AND tot.revenue <> 0 THEN (SUM(w.revenue) / tot.revenue * 100)::float8 ELSE 0 END
 FROM w CROSS JOIN tot
 JOIN marts.dim_product p ON p.product_key = w.product_key
-WHERE NOT ($4::boolean AND (p.stock_code = ANY($5::text[])
-      OR EXISTS (SELECT 1 FROM unnest($6::text[]) x WHERE starts_with(p.stock_code, x))))
+WHERE NOT ($4::boolean AND (COALESCE(UPPER(TRIM(p.stock_code)), '') = ANY($5::text[])
+      OR EXISTS (SELECT 1 FROM unnest($6::text[]) x WHERE starts_with(COALESCE(UPPER(TRIM(p.stock_code)), ''), x))))
 GROUP BY p.stock_code, p.description, tot.revenue
-ORDER BY SUM(w.revenue) DESC, p.stock_code
+ORDER BY SUM(w.revenue) DESC, COALESCE(p.stock_code, '')
 LIMIT $7`
 	rows, err := db.Query(ctx, q, r.From, r.To, r.Countries, excludeServiceCodes,
 		serviceCodePatterns.Exact, serviceCodePatterns.Prefixes, first)

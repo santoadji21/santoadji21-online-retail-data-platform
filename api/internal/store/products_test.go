@@ -284,3 +284,44 @@ func TestTopProductsZeroTotalIsSafe(t *testing.T) {
 		}
 	}
 }
+
+// Pencocokan kode layanan dinormalisasi di SQL: "post " (huruf kecil + spasi) tetap dikecualikan.
+func TestTopProductsExcludesLowercasePaddedServiceCode(t *testing.T) {
+	tx := fixtureTx(t, []fxRow{
+		{"post ", "postage", 1, "100.00"}, {" gift_0001_20", "voucher", 1, "90.00"}, {"MUG2", "A MUG", 1, "10.00"},
+	})
+	ctx := context.Background()
+	got, err := store.TopProductsOn(ctx, tx, fxResolved(), 10, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].StockCode != "MUG2" {
+		t.Fatalf("hanya MUG2 yang tersisa, dapat %+v", got)
+	}
+	all, err := store.TopProductsOn(ctx, tx, fxResolved(), 10, false)
+	if err != nil || len(all) != 3 {
+		t.Fatalf("flag false memuat semua: %d %v", len(all), err)
+	}
+}
+
+// stock_code NULL tidak boleh hilang diam-diam saat excludeServiceCodes = true.
+func TestTopProductsNullStockCodeNotDropped(t *testing.T) {
+	tx := fixtureTx(t, []fxRow{{"MUG3", "A MUG", 1, "10.00"}})
+	ctx := context.Background()
+	if _, err := tx.Exec(ctx, `INSERT INTO marts.dim_product VALUES ('bi-test-pk-null', NULL, 'no code')`); err != nil {
+		t.Fatalf("fixture NULL stock_code: %v", err)
+	}
+	if _, err := tx.Exec(ctx, `INSERT INTO marts.fact_sales (sales_key,date_key,product_key,customer_key,country_key,quantity,revenue,invoice)
+VALUES ('bi-test-sk-null',$1::date,'bi-test-pk-null','bi-test-cust',$2,1,50::numeric,'bi-test-inv-null')`, fxFrom, fxCountry); err != nil {
+		t.Fatal(err)
+	}
+	for _, excl := range []bool{true, false} {
+		got, err := store.TopProductsOn(ctx, tx, fxResolved(), 10, excl)
+		if err != nil {
+			t.Fatalf("excl=%v: %v", excl, err)
+		}
+		if len(got) != 2 || got[0].StockCode != "" || got[0].Description != "no code" || got[0].Revenue != "50.00" {
+			t.Fatalf("excl=%v: baris NULL hilang/salah: %+v", excl, got)
+		}
+	}
+}
