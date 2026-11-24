@@ -1,4 +1,5 @@
 import { act, cleanup, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useFiltersStore } from '../state/filters'
@@ -86,5 +87,33 @@ describe('Header', () => {
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('offline')))
     mount()
     expect(await screen.findByText('Status pipeline tidak tersedia')).toBeInTheDocument()
+  })
+
+  it('toggle bahasa: teks, document lang, localStorage, dan aria-pressed berubah', async () => {
+    mockGraphql(() => ({ pipelineRuns: [row('SUCCESS')] }))
+    mount({ dataFrom: '2009-12-01', dataTo: '2011-12-09', isPartial: true })
+    const group = screen.getByRole('group', { name: 'Bahasa' })
+    expect(group).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Bahasa Indonesia' })).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByText('Pipeline sehat')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'English' }))
+    expect(screen.getByRole('button', { name: 'English' })).toHaveAttribute('aria-pressed', 'true')
+    expect(screen.getByText('Healthy pipeline')).toBeInTheDocument()
+    expect(screen.getByText('Partial period')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Language' })).toBeInTheDocument()
+    expect(screen.getByRole('navigation', { name: 'Main navigation' })).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('en')
+    expect(window.localStorage.getItem('retail-bi-lang')).toBe('en')
+    await userEvent.click(screen.getByRole('button', { name: 'Bahasa Indonesia' }))
+    expect(screen.getByText('Periode parsial')).toBeInTheDocument()
+    expect(document.documentElement.lang).toBe('id')
+  })
+
+  it('toggle bisa dioperasikan dengan keyboard', async () => {
+    mockGraphql(() => ({ pipelineRuns: [] }))
+    mount()
+    screen.getByRole('button', { name: 'English' }).focus()
+    await userEvent.keyboard('{Enter}')
+    expect(document.documentElement.lang).toBe('en')
   })
 })

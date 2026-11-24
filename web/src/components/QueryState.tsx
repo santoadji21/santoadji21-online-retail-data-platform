@@ -1,5 +1,6 @@
 import { Alert, Button, Spinner, Stack, Text } from '@chakra-ui/react'
 import type { ReactNode } from 'react'
+import { useT } from '../i18n'
 
 interface Props {
   isLoading: boolean
@@ -11,11 +12,12 @@ interface Props {
 
 /** Status umum query: memuat, galat (Indonesia + Coba lagi), kosong, atau isi. Dipakai ulang halaman lain. */
 export function QueryState({ isLoading, error, isEmpty, onRetry, children }: Props) {
+  const t = useT()
   if (isLoading) {
     return (
       <Stack role="status" direction="row" align="center" py="6">
         <Spinner size="sm" />
-        <Text>Memuat data…</Text>
+        <Text>{t('common.loading')}</Text>
       </Stack>
     )
   }
@@ -25,15 +27,15 @@ export function QueryState({ isLoading, error, isEmpty, onRetry, children }: Pro
       <Alert.Root role="alert" status="error">
         <Alert.Indicator />
         <Alert.Content>
-          <Alert.Title>Gagal memuat data</Alert.Title>
-          <Alert.Description>Pastikan API berjalan, lalu coba lagi.</Alert.Description>
+          <Alert.Title>{t('common.errorTitle')}</Alert.Title>
+          <Alert.Description>{t('common.errorHint')}</Alert.Description>
         </Alert.Content>
         <Button size="sm" onClick={onRetry}>
-          Coba lagi
+          {t('common.retry')}
         </Button>
       </Alert.Root>
     )
   }
-  if (isEmpty) return <Text color="fg.muted" py="6">Tidak ada data untuk filter ini.</Text>
+  if (isEmpty) return <Text color="fg.muted" py="6">{t('common.empty')}</Text>
   return <>{children}</>
 }

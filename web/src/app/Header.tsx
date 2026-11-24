@@ -1,6 +1,7 @@
-import { Box, Flex, Text } from '@chakra-ui/react'
+import { Box, Flex, Text, chakra } from '@chakra-ui/react'
 import { useMemo } from 'react'
 import { NavLink } from 'react-router-dom'
+import { LANGS, useLangStore, useT, type Lang, type MessageKey } from '../i18n'
 import { PartialBadge } from '../components/PartialBadge'
 import { usePipelineRunsQuery } from '../gql/hooks'
 import { RUNS_FETCH_ROWS, groupRuns } from '../lib/pipeline'
@@ -8,9 +9,9 @@ import { serializeFilters } from '../lib/url'
 import { useFiltersStore } from '../state/filters'
 
 // Hanya halaman yang sudah ada; halaman irisan berikutnya menyusul.
-const NAV_ITEMS = [
-  { to: '/', label: 'Overview', end: true },
-  { to: '/pipeline', label: 'Pipeline & DQ', end: false },
+const NAV_ITEMS: { to: string; label: MessageKey; end: boolean }[] = [
+  { to: '/', label: 'layout.navOverview', end: true },
+  { to: '/pipeline', label: 'layout.navPipeline', end: false },
 ]
 
 export interface HeaderProps {
@@ -23,17 +24,17 @@ export interface HeaderProps {
 type Tone = 'ok' | 'bad' | 'busy' | 'unknown'
 const TONE_COLOR: Record<Tone, string> = { ok: 'delta.up.fg', bad: 'delta.down.fg', busy: 'accent.solid', unknown: 'fg.muted' }
 
-function usePipelineIndicator(): { tone: Tone; text: string } {
+function usePipelineIndicator(): { tone: Tone; text: MessageKey } {
   const q = usePipelineRunsQuery({ last: RUNS_FETCH_ROWS }) // query sama dengan halaman Pipeline & DQ (cache dibagi)
   const rows = q.data?.pipelineRuns
   return useMemo(() => {
-    if (q.isPending) return { tone: 'unknown', text: 'Memeriksa status pipeline…' }
-    if (q.error) return { tone: 'unknown', text: 'Status pipeline tidak tersedia' }
-    if (!rows || rows.length === 0) return { tone: 'unknown', text: 'Status pipeline tidak tersedia' }
+    if (q.isPending) return { tone: 'unknown', text: 'layout.statusChecking' }
+    if (q.error) return { tone: 'unknown', text: 'layout.statusUnavailable' }
+    if (!rows || rows.length === 0) return { tone: 'unknown', text: 'layout.statusUnavailable' }
     const status = groupRuns(rows)[0].status
-    if (status === 'SUCCESS') return { tone: 'ok', text: 'Pipeline sehat' }
-    if (status === 'RUNNING') return { tone: 'busy', text: 'Pipeline berjalan' }
-    return { tone: 'bad', text: 'Pipeline bermasalah' }
+    if (status === 'SUCCESS') return { tone: 'ok', text: 'layout.healthy' }
+    if (status === 'RUNNING') return { tone: 'busy', text: 'layout.running' }
+    return { tone: 'bad', text: 'layout.failing' }
   }, [q.isPending, q.error, rows])
 }
 
@@ -43,6 +44,7 @@ export function Header({ dataFrom, dataTo, isPartial }: HeaderProps) {
     serializeFilters({ from: s.from, to: s.to, grain: s.grain, countries: s.countries, compareLastYear: s.compareLastYear }),
   )
   const status = usePipelineIndicator()
+  const t = useT()
   return (
     <Flex as="header" bg="bg.panel" borderRadius="pill" boxShadow="card" px="5" py="3" align="center" gap="6" wrap="wrap">
       <Flex align="center" gap="3">
@@ -51,7 +53,7 @@ export function Header({ dataFrom, dataTo, isPartial }: HeaderProps) {
         </Flex>
         <Text fontWeight="semibold" color="fg.default">Retail BI</Text>
       </Flex>
-      <Flex as="nav" aria-label="Navigasi utama" gap="1">
+      <Flex as="nav" aria-label={t('layout.navLabel')} gap="1">
         {NAV_ITEMS.map((item) => (
           <NavLink
             key={item.to}
@@ -72,7 +74,7 @@ export function Header({ dataFrom, dataTo, isPartial }: HeaderProps) {
                 color={isActive ? 'accent.fg' : 'fg.muted'}
                 _hover={{ bg: 'bg.subtle' }}
               >
-                {item.label}
+                {t(item.label)}
               </Box>
             )}
           </NavLink>
@@ -80,14 +82,53 @@ export function Header({ dataFrom, dataTo, isPartial }: HeaderProps) {
       </Flex>
       <Flex ml="auto" align="center" gap="3" wrap="wrap">
         {dataFrom && dataTo && (
-          <Text fontSize="sm" color="fg.muted">{`Data ${dataFrom} → ${dataTo}`}</Text>
+          <Text fontSize="sm" color="fg.muted">{t('layout.dataRange', { from: dataFrom, to: dataTo })}</Text>
         )}
         {isPartial && <PartialBadge />}
         <Flex align="center" gap="2" role="status">
           <Box aria-hidden w="2" h="2" borderRadius="pill" bg={TONE_COLOR[status.tone]} />
-          <Text fontSize="sm" color="fg.default">{status.text}</Text>
+          <Text fontSize="sm" color="fg.default">{t(status.text)}</Text>
         </Flex>
+        <LanguageToggle />
       </Flex>
+    </Flex>
+  )
+}
+
+const LANG_LABEL: Record<Lang, { short: string; name: MessageKey }> = {
+  id: { short: 'ID', name: 'layout.langIdName' },
+  en: { short: 'EN', name: 'layout.langEnName' },
+}
+
+/** Kontrol segmen ID | EN; tombol asli, jadi bisa difokus dan diaktifkan dengan keyboard. */
+function LanguageToggle() {
+  const t = useT()
+  const lang = useLangStore((s) => s.lang)
+  const setLang = useLangStore((s) => s.setLang)
+  return (
+    <Flex role="group" aria-label={t('layout.language')} borderRadius="pill" bg="bg.subtle" p="0.5" gap="0.5">
+      {LANGS.map((l) => (
+        <chakra.button
+          key={l}
+          type="button"
+          aria-pressed={lang === l}
+          aria-label={t(LANG_LABEL[l].name)}
+          lang={l}
+          onClick={() => setLang(l)}
+          px="2.5"
+          py="0.5"
+          borderRadius="pill"
+          fontSize="xs"
+          fontWeight="semibold"
+          cursor="pointer"
+          bg={lang === l ? 'accent.subtle' : 'transparent'}
+          color={lang === l ? 'accent.fg' : 'fg.muted'}
+          _hover={{ bg: lang === l ? 'accent.subtle' : 'bg.panel' }}
+          _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid' }}
+        >
+          {LANG_LABEL[l].short}
+        </chakra.button>
+      ))}
     </Flex>
   )
 }
