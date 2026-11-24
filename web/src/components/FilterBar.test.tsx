@@ -175,6 +175,74 @@ describe('DateRangePicker', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Dari tanggal')
     expect(spy).toHaveBeenLastCalledWith({ to: '2010-01-01' })
   })
+  const inverted = (spy: ReturnType<typeof vi.fn>) =>
+    spy.mock.calls.map((c) => c[0] as { from?: string; to?: string }).filter((r) => r.from && r.to && r.from > r.to)
+
+  it('(d) from tidak valid lalu to diedit di bawah from terkomit: tidak pernah komit terbalik, galat konflik di "Sampai tanggal"', () => {
+    const spy = vi.fn()
+    renderWithProviders(<Controlled initial={{ from: '2010-06-01' }} spy={spy} />)
+    const from = screen.getByLabelText('Dari tanggal')
+    const to = screen.getByLabelText('Sampai tanggal')
+    fireEvent.change(from, { target: { value: '2009-01-01' } })
+    fireEvent.change(to, { target: { value: '2010-01-01' } })
+    expect(inverted(spy)).toEqual([])
+    expect(spy).not.toHaveBeenCalled()
+    const alerts = screen.getAllByRole('alert').map((a) => a.textContent)
+    expect(alerts).toContain('Sampai tanggal: tanggal akhir tidak boleh sebelum tanggal mulai')
+    expect(alerts.some((t) => t?.startsWith('Dari tanggal:') && t.includes('di luar rentang data'))).toBe(true)
+    expect(to).toHaveAttribute('aria-invalid', 'true')
+    expect(from).toHaveAttribute('aria-invalid', 'true')
+    // Memperbaiki from menyelesaikan konflik dan mengomit keduanya.
+    fireEvent.change(from, { target: { value: '2009-12-15' } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(spy).toHaveBeenLastCalledWith({ from: '2009-12-15', to: '2010-01-01' })
+    expect(inverted(spy)).toEqual([])
+  })
+
+  it('(e) konflik tak terselesaikan lalu draft from menjadi tidak valid: tidak pernah komit terbalik', () => {
+    const spy = vi.fn()
+    renderWithProviders(<Controlled initial={{ from: '2010-06-01', to: '2010-08-01' }} spy={spy} />)
+    const from = screen.getByLabelText('Dari tanggal')
+    const to = screen.getByLabelText('Sampai tanggal')
+    fireEvent.change(to, { target: { value: '2010-03-01' } }) // konflik dengan from 2010-06-01
+    expect(screen.getByRole('alert')).toHaveTextContent('Sampai tanggal: tanggal akhir tidak boleh sebelum tanggal mulai')
+    fireEvent.change(from, { target: { value: '2008-01-01' } }) // from kini tidak valid
+    expect(inverted(spy)).toEqual([])
+    expect(spy).not.toHaveBeenCalled()
+    const alerts = screen.getAllByRole('alert').map((a) => a.textContent)
+    expect(alerts).toContain('Sampai tanggal: tanggal akhir tidak boleh sebelum tanggal mulai')
+    expect(alerts.some((t) => t?.startsWith('Dari tanggal:') && t.includes('di luar rentang data'))).toBe(true)
+    // Lalu to diedit lagi (masih di bawah from terkomit): tetap tidak komit terbalik.
+    fireEvent.change(to, { target: { value: '2010-04-01' } })
+    expect(inverted(spy)).toEqual([])
+    expect(spy).not.toHaveBeenCalled()
+    expect(screen.getAllByRole('alert').map((a) => a.textContent)).toContain(
+      'Sampai tanggal: tanggal akhir tidak boleh sebelum tanggal mulai',
+    )
+  })
+
+  it('(f) urutan edit skrip: setiap payload onChange memenuhi from <= to atau salah satu sisi kosong', () => {
+    type Step = ['from' | 'to', string]
+    const V = ['2010-01-01', '2010-06-01', '2011-01-01', '2008-01-01', '2012-01-01', '2010-02-30', '']
+    const scripts: { initial: { from?: string; to?: string }; steps: Step[] }[] = [
+      { initial: { from: '2010-06-01' }, steps: [['from', V[3]], ['to', V[0]], ['to', V[2]], ['from', V[1]]] },
+      { initial: { to: '2010-01-01' }, steps: [['to', V[4]], ['from', V[1]], ['to', V[6]], ['from', V[5]], ['to', V[0]]] },
+      { initial: { from: '2010-01-01', to: '2011-01-01' }, steps: [['from', V[5]], ['to', V[0]], ['to', V[3]], ['from', V[2]], ['to', V[6]]] },
+      { initial: {}, steps: [['from', V[2]], ['to', V[0]], ['from', V[6]], ['to', V[4]], ['from', V[1]], ['to', V[2]]] },
+      { initial: { from: '2010-06-01', to: '2011-01-01' }, steps: [['to', V[0]], ['from', V[4]], ['to', V[1]], ['from', V[3]], ['to', V[0]], ['from', V[6]]] },
+      { initial: { from: '2011-01-01' }, steps: [['to', V[5]], ['from', V[3]], ['to', V[1]], ['from', V[0]], ['to', V[6]], ['from', V[2]]] },
+    ]
+    for (const { initial, steps } of scripts) {
+      const spy = vi.fn()
+      const { unmount } = renderWithProviders(<Controlled initial={initial} spy={spy} />)
+      for (const [k, v] of steps) {
+        fireEvent.change(screen.getByLabelText(k === 'from' ? 'Dari tanggal' : 'Sampai tanggal'), { target: { value: v } })
+      }
+      expect(inverted(spy), JSON.stringify({ initial, steps })).toEqual([])
+      unmount()
+    }
+  })
+
   const setup = (value = {}) => {
     const onChange = vi.fn()
     renderWithProviders(<DateRangePicker value={value} onChange={onChange} min="2009-12-01" max="2011-12-09" />)

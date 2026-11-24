@@ -21,6 +21,24 @@ describe('useFiltersStore', () => {
     expect(useFiltersStore.getState().countries).toEqual(['EIRE'])
   })
 
+  it('set menolak pasangan tanggal terbalik (from > to) tetapi tetap menerapkan field lain', () => {
+    useFiltersStore.getState().set({ from: '2010-01-01', to: '2010-06-01' })
+    useFiltersStore.getState().set({ from: '2010-07-01', grain: 'DAY' })
+    expect(useFiltersStore.getState().from).toBe('2010-01-01')
+    expect(useFiltersStore.getState().to).toBe('2010-06-01')
+    expect(useFiltersStore.getState().grain).toBe('DAY')
+    useFiltersStore.getState().set({ from: '2010-06-01', to: '2010-01-01' })
+    expect(useFiltersStore.getState().from).toBe('2010-01-01')
+    expect(useFiltersStore.getState().to).toBe('2010-06-01')
+    expect(window.location.search).toBe('?from=2010-01-01&to=2010-06-01&grain=DAY')
+    // Pasangan valid dan sisi kosong tetap diterima.
+    useFiltersStore.getState().set({ from: '2010-06-01', to: '2010-06-01' })
+    expect(useFiltersStore.getState().from).toBe('2010-06-01')
+    useFiltersStore.getState().set({ from: undefined, to: '2009-12-01' })
+    expect(useFiltersStore.getState().from).toBeUndefined()
+    expect(useFiltersStore.getState().to).toBe('2009-12-01')
+  })
+
   it('reset kembali ke default', () => {
     useFiltersStore.getState().set({ grain: 'YEAR', compareLastYear: true, from: '2010-01-01' })
     useFiltersStore.getState().reset()

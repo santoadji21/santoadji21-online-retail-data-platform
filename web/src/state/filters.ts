@@ -8,9 +8,21 @@ interface FiltersActions {
   reset: () => void
 }
 
+/**
+ * Invarian rentang tanggal: store tidak pernah memegang from > to. Bila patch akan menghasilkan
+ * pasangan terbalik, bagian from/to patch diabaikan (nilai lama dipertahankan); field lain tetap diterapkan.
+ */
+function guardRange(state: FiltersState, patch: Partial<FiltersState>): Partial<FiltersState> {
+  const from = 'from' in patch ? patch.from : state.from
+  const to = 'to' in patch ? patch.to : state.to
+  if (from === undefined || to === undefined || from <= to) return patch
+  const { from: _f, to: _t, ...rest } = patch
+  return rest
+}
+
 export const useFiltersStore = create<FiltersState & FiltersActions>((set) => ({
   ...parseFilters(typeof window === 'undefined' ? '' : window.location.search),
-  set: (patch) => set(patch),
+  set: (patch) => set((state) => guardRange(state, patch)),
   reset: () => set({ ...DEFAULT_FILTERS, from: undefined, to: undefined }),
 }))
 

@@ -31,23 +31,30 @@ function fieldError(key: Key, v: string, min: string, max: string): string | nul
 }
 
 /**
- * Validasi diturunkan penuh dari draft (tidak disimpan): galat per input dan apakah ada konflik from > to.
- * Konflik dilaporkan pada input yang terakhir diedit (`last`).
+ * Validasi diturunkan penuh dari draft dan nilai terkomit (tidak disimpan).
+ * Pasangan efektif = draft valid tiap input (kosong -> undefined), atau nilai terkomit input itu bila
+ * draftnya tidak valid. Itulah pasangan yang akan dikomit; bila from > to ada konflik dan tidak ada
+ * yang dikomit. Galat konflik ditempelkan pada input yang terakhir diedit (`last`), kecuali input itu
+ * sudah punya galat sendiri; maka ditempelkan pada input lainnya (yang draft validnya tertahan).
  */
-function validate(d: Drafts, last: Key, min: string, max: string) {
+function validate(d: Drafts, value: DateRange, last: Key, min: string, max: string) {
   const errors: Partial<Record<Key, string>> = {}
   for (const k of ['from', 'to'] as const) {
     const e = fieldError(k, d[k], min, max)
     if (e) errors[k] = e
   }
-  const conflict = !errors.from && !errors.to && d.from !== '' && d.to !== '' && d.from > d.to
+  const eff = (k: Key): string | undefined => (errors[k] ? value[k] : d[k] === '' ? undefined : d[k])
+  const effective: DateRange = { from: eff('from'), to: eff('to') }
+  const conflict = effective.from !== undefined && effective.to !== undefined && effective.from > effective.to
   if (conflict) {
-    errors[last] =
-      last === 'from'
+    const other: Key = last === 'from' ? 'to' : 'from'
+    const target = errors[last] && !errors[other] ? other : last
+    errors[target] =
+      target === 'from'
         ? `${LABEL.from}: tanggal mulai tidak boleh setelah tanggal akhir`
         : `${LABEL.to}: tanggal akhir tidak boleh sebelum tanggal mulai`
   }
-  return { errors, conflict }
+  return { errors, conflict, effective }
 }
 
 /**
@@ -57,7 +64,8 @@ function validate(d: Drafts, last: Key, min: string, max: string) {
  * Aturan: tiap input punya draft lokal (nilai antara saat mengetik tidak dikembalikan). Setelah
  * setiap edit KEDUA draft divalidasi ulang; galat dihitung ulang dari nol. Draft yang valid (atau
  * kosong) dikomit ke onChange, termasuk draft input lain yang tertunda dan kini valid; draft tidak
- * valid tidak mengubah nilai terkomit input itu. Bila ada konflik from > to, tidak ada yang dikomit.
+ * valid tidak mengubah nilai terkomit input itu. Konflik from > to diperiksa pada pasangan efektif
+ * (yang akan dikomit, lihat `validate`); bila ada konflik, tidak ada yang dikomit.
  */
 export function DateRangePicker({ value, onChange, min, max }: DateRangePickerProps) {
   const id = useId()
@@ -68,18 +76,16 @@ export function DateRangePicker({ value, onChange, min, max }: DateRangePickerPr
   useEffect(() => setDraft((d) => ({ ...d, from: value.from ?? '' })), [value.from])
   useEffect(() => setDraft((d) => ({ ...d, to: value.to ?? '' })), [value.to])
 
-  const { errors } = validate(draft, last, min, max)
+  const { errors } = validate(draft, value, last, min, max)
 
   const handle = (key: Key, el: HTMLInputElement) => {
     if (el.validity?.badInput) return // sedang mengetik, belum lengkap
     const next = { ...draft, [key]: el.value }
     setDraft(next)
     setLast(key)
-    const { errors: errs, conflict } = validate(next, key, min, max)
-    if (conflict) return
-    const pick = (k: Key): string | undefined => (errs[k] ? value[k] : next[k] === '' ? undefined : next[k])
-    const committed = { from: pick('from'), to: pick('to') }
-    if (committed.from !== value.from || committed.to !== value.to) onChange(committed)
+    const { conflict, effective } = validate(next, value, key, min, max)
+    if (conflict) return // invarian: onChange tidak pernah menerima from > to
+    if (effective.from !== value.from || effective.to !== value.to) onChange(effective)
   }
 
   const errId = (k: Key) => `${id}-${k}-error`
