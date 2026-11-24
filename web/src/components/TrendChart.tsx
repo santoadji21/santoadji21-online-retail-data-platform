@@ -92,9 +92,9 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
         </Suspense>
       </ErrorBoundary>
       ) : (
-      <Box overflowX="auto">
+      <Box data-testid="trend-table-scroll" h="420px" overflow="auto" tabIndex={0} role="region" aria-label={t('trend.tableLabel')} borderRadius="chip" _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '2px' }}>
         <Table.Root size="sm" aria-label={t('trend.tableLabel')} data-striped bg="transparent" css={{ '& thead tr, & tbody tr': { background: 'transparent' }, '& tbody tr:nth-of-type(even) > td': { background: 'var(--chakra-colors-bg-subtle)' } }}>
-          <Table.Header>
+          <Table.Header css={{ '& th': { position: 'sticky', top: 0, zIndex: 1, background: 'var(--chakra-colors-bg-panel)' } }}>
             <Table.Row>
               <Table.ColumnHeader>{t('trend.colPeriod')}</Table.ColumnHeader>
               <Table.ColumnHeader fontWeight="bold">{t('trend.revenue')}</Table.ColumnHeader>

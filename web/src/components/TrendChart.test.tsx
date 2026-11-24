@@ -119,6 +119,20 @@ describe('TrendChart', () => {
     expect(getComputedStyle(rows[1].querySelector('td')!).backgroundColor).not.toBe(getComputedStyle(rows[0].querySelector('td')!).backgroundColor)
   })
 
+  it('tabel: tinggi tetap 420 px dengan gulir sendiri (sama dengan tinggi grafik), kepala tabel menempel', async () => {
+    const many = Array.from({ length: 60 }, (_, i) => ({ ...full, period: `2010-W${i + 1}` }))
+    renderWithProviders(<TrendChart points={many} grain="WEEK_RETAIL" compareLastYear={false} loader={okLoader} />)
+    await screen.findByTestId('canvas')
+    await userEvent.click(screen.getByRole('button', { name: 'Tabel' }))
+    const box = screen.getByTestId('trend-table-scroll')
+    const cs = getComputedStyle(box)
+    expect(cs.height).toBe('420px')
+    expect(cs.overflowY).toBe('auto')
+    expect(box).toHaveAttribute('tabindex', '0')
+    expect(getComputedStyle(screen.getAllByRole('columnheader')[0]).position).toBe('sticky')
+    expect(screen.getAllByRole('row')).toHaveLength(61)
+  })
+
   it('legenda Revenue, Rata-rata, dan Tahun lalu hanya saat toggle aktif', async () => {
     const { unmount } = renderWithProviders(<TrendChart points={[full]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
     await screen.findByTestId('canvas')
