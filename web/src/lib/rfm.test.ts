@@ -10,3 +10,14 @@ describe('RFM_SEGMENTS', () => {
     for (const s of RFM_SEGMENTS) expect(s.label.length).toBeGreaterThan(0)
   })
 })
+
+describe('segmentLabel', () => {
+  it('memberi label id/en dan nama mentah untuk segmen tak dikenal', async () => {
+    const { t } = await import('../i18n')
+    const { segmentLabel } = await import('./rfm')
+    expect(segmentLabel((k) => t('id', k), 'At Risk')).toBe('Berisiko')
+    expect(segmentLabel((k) => t('en', k), 'At Risk')).toBe('At risk')
+    expect(segmentLabel((k) => t('en', k), 'Loyal Customers')).toBe('Loyal customers')
+    expect(segmentLabel((k) => t('en', k), 'Whatever')).toBe('Whatever')
+  })
+})
