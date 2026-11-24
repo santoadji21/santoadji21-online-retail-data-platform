@@ -1,0 +1,9 @@
+query TopProducts($filter: SalesFilter, $first: Int, $excludeServiceCodes: Boolean) {
+  topProducts(filter: $filter, first: $first, excludeServiceCodes: $excludeServiceCodes) {
+    stockCode
+    description
+    units
+    revenue
+    sharePct
+  }
+}

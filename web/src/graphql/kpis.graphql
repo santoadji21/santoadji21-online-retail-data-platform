@@ -8,5 +8,11 @@ query Kpis($filter: SalesFilter) {
     dataFrom
     dataTo
     isPartial
+    yoy {
+      revenuePct
+      ordersPct
+      customersPct
+      avgOrderValuePct
+    }
   }
 }

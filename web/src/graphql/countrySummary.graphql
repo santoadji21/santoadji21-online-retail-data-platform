@@ -1,0 +1,10 @@
+query CountrySummary($filter: SalesFilter) {
+  countrySummary(filter: $filter) {
+    country
+    revenue
+    orders
+    customers
+    sharePct
+    yoyPct
+  }
+}

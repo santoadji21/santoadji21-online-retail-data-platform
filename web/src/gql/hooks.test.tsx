@@ -1,0 +1,40 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderHook, waitFor } from '@testing-library/react'
+import type { ReactNode } from 'react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { graphqlClient } from './client'
+import { CountrySummaryDocument, TopProductsDocument } from './generated'
+import { useCountrySummaryQuery, useTopProductsQuery } from './hooks'
+
+const wrapper = ({ children }: { children: ReactNode }) => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return <QueryClientProvider client={client}>{children}</QueryClientProvider>
+}
+
+describe('hook query baru', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it('useCountrySummaryQuery mengirim dokumen dan variabel, lalu menampilkan data', async () => {
+    const data = { countrySummary: [{ country: 'Germany', revenue: '10.00', orders: 1, customers: 1, sharePct: 1, yoyPct: null }] }
+    const spy = vi.spyOn(graphqlClient, 'request').mockResolvedValue(data)
+    const variables = { filter: { countries: ['Germany'] } }
+    const { result } = renderHook(() => useCountrySummaryQuery(variables), { wrapper })
+    await waitFor(() => expect(result.current.data).toEqual(data))
+    const arg = spy.mock.calls[0][0] as { document: unknown; variables: unknown }
+    expect(arg.document).toBe(CountrySummaryDocument)
+    expect(arg.variables).toEqual(variables)
+  })
+
+  it('useTopProductsQuery mengirim dokumen dan variabel, lalu menampilkan data', async () => {
+    const data = { topProducts: [{ stockCode: 'A1', description: 'X', units: 2, revenue: '5.00', sharePct: 0.5 }] }
+    const spy = vi.spyOn(graphqlClient, 'request').mockResolvedValue(data)
+    const variables = { first: 8, excludeServiceCodes: true }
+    const { result } = renderHook(() => useTopProductsQuery(variables), { wrapper })
+    await waitFor(() => expect(result.current.data).toEqual(data))
+    const arg = spy.mock.calls[0][0] as { document: unknown; variables: unknown }
+    expect(arg.document).toBe(TopProductsDocument)
+    expect(arg.variables).toEqual(variables)
+  })
+})

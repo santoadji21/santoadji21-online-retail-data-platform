@@ -4,15 +4,18 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { Grain } from '../lib/url'
 import { graphqlClient } from './client'
 import {
+  CountrySummaryDocument,
   DataQualityDocument,
   KpisDocument,
   PipelineRunsDocument,
   SalesTrendDocument,
+  TopProductsDocument,
+  type CountrySummaryQueryVariables,
   type DataQualityQueryVariables,
   type KpisQueryVariables,
   type PipelineRunsQueryVariables,
   type SalesTrendQueryVariables,
-  type TimeGrain,
+  type TopProductsQueryVariables,
 } from './generated'
 
 export const useKpisQuery = (variables: KpisQueryVariables = {}) =>
@@ -32,8 +35,7 @@ export const useSalesTrendQuery = (variables: Omit<SalesTrendQueryVariables, 'gr
     queryKey: ['SalesTrend', variables],
     placeholderData: keepPreviousData,
     queryFn: async ({ signal }) => {
-      // TODO(8b): hapus cast setelah codegen memuat QUARTER
-      const data = await graphqlClient.request({ document: SalesTrendDocument, variables: { ...variables, grain: variables.grain as TimeGrain }, signal })
+      const data = await graphqlClient.request({ document: SalesTrendDocument, variables, signal })
       return { ...data, request: { grain: variables.grain, compareLastYear: variables.compareLastYear ?? false } }
     },
   })
@@ -48,4 +50,18 @@ export const useDataQualityQuery = (variables: DataQualityQueryVariables = {}) =
   useQuery({
     queryKey: ['DataQuality', variables],
     queryFn: ({ signal }) => graphqlClient.request({ document: DataQualityDocument, variables, signal }),
+  })
+
+export const useCountrySummaryQuery = (variables: CountrySummaryQueryVariables = {}) =>
+  useQuery({
+    queryKey: ['CountrySummary', variables],
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => graphqlClient.request({ document: CountrySummaryDocument, variables, signal }),
+  })
+
+export const useTopProductsQuery = (variables: TopProductsQueryVariables = {}) =>
+  useQuery({
+    queryKey: ['TopProducts', variables],
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => graphqlClient.request({ document: TopProductsDocument, variables, signal }),
   })
