@@ -19,11 +19,17 @@ export function CountryList({ rows, selected }: { rows: readonly CountryRow[]; s
   return (
     <Flex direction="column" gap="2">
       {rows.slice(0, MAX_ROWS).map((r) => {
-        const dim = hasSel && !selected.includes(r.country)
+        const isSel = hasSel && selected.includes(r.country)
+        const dim = hasSel && !isSel
         return (
           <Flex
             key={r.country}
             data-country={r.country}
+            data-selected={isSel ? 'true' : 'false'}
+            aria-current={isSel ? 'true' : undefined}
+            borderLeftWidth="4px"
+            borderLeftStyle="solid"
+            borderLeftColor={isSel ? 'accent.fg' : 'transparent'}
             align="center"
             gap="3"
             p="3"
