@@ -1,6 +1,6 @@
 # BI Irisan 2: Overview v4 (desain pemilik) — Desain
 
-Status: **dibangun**; bukti pada data asli di browser menyusul setelah verifikasi. <!-- TODO-14c -->
+Status: **selesai dan terbukti pada data asli** (laporan verifikasi Task 14c pada commit fa68985, perbaikan visual Wave R sesudahnya). Revenue API = `SUM(fact_sales.revenue)` = 17068582.72; delta YoY 2011-01-01..2011-11-30 cocok dengan psql sampai 4 desimal; RFM 5852 pelanggan (Champions 1463); semua query baru <= 1,4 s; dicek di browser pada desktop, 390 px, dan mode gelap lewat kelas `dark`. Tes: Go 116 PASS (0 SKIP), web 265, Python 78 unit + 34 integrasi pada fa68985; sesudah Wave Q/R, `make api-test` penuh lulus dan web 271 tes lulus. Daftar yang belum terbukti ada di bagian terakhir.
 
 Riwayat: disetujui sebagian oleh pemilik. Pemilik mengirim desain `Retail BI Overview v4` (proyek Claude Design "Dashboard redesign update"), meminta tema Chakra tanpa warna hardcode, dan menyuruh lanjut di branch `aji/data-platform-build` ("use this branch"). Tiga keputusan yang saya tanyakan (dependensi peta, definisi RFM, urutan kerja) tidak dijawab satu per satu, jadi dipakai usulan saya dan ditandai **[keputusan saya]** di bawah. Melengkapi `2026-11-24-bi-go-react-design.md` (irisan 1) dan mengubah `PLAN.md`: segmentasi RFM naik dari stretch menjadi bagian irisan ini.
 
@@ -54,7 +54,7 @@ Desain irisan 1 dianggap jelek oleh pemilik. Desain v4 menjadikan Overview sebag
    6. Needs Attention: sisanya
    Biaya bila salah: ubah satu `CASE` di dbt dan angka segmen berubah; API dan UI tidak berubah.
 3. **[keputusan saya] RFM statis**: dihitung atas seluruh data, tidak mengikuti filter tanggal/negara; UI memberi catatan. Chip segmen hanya memfilter panel RFM (donat, legenda, ringkasan, kartu Champions), seperti desain.
-4. **[keputusan saya] Kode layanan**: `topProducts` mengeluarkan kode non-barang (`POST`, `DOT`, `M`, `D`, `C2`, `S`, `B`, `AMAZONFEE`, `BANK CHARGES`, `ADJUST*`, `CRUK`, `GIFT_*`, `DCGS*`) bila `excludeServiceCodes = true` (default). Voucher `GIFT_*`/`DCGS*` tetap ada di total revenue (keputusan bisnis pemilik belum ada); hanya daftar produk yang bersih. Daftar kode ada di satu tempat (konstanta Go).
+4. **[keputusan saya] Kode layanan**: `topProducts` mengeluarkan kode non-barang (`POST`, `DOT`, `M`, `D`, `C2`, `S`, `B`, `AMAZONFEE`, `BANK CHARGES`, `ADJUST*`, `CRUK`, `GIFT_*`, `DCGS*`) bila `excludeServiceCodes = true` (default). Pada snapshot data 2011-12-09 tidak ada baris `GIFT_*`/`DCGS*` di marts (0 produk, 0 revenue; sudah ditolak `pipeline/clean.py`), jadi filter ini hanya jaring pengaman. Daftar kode ada di satu tempat (konstanta Go).
 5. **[keputusan saya] Peta jujur**: satu warna per negara dari skala log revenue, negara tanpa penjualan putih, tanpa kerlip acak dan tanpa jitter. Pemetaan nama dataset ke atlas: `EIRE`→Ireland, `USA`→United States of America, `RSA`→South Africa, `Channel Islands`, `Unspecified`, `European Community` tanpa poligon (tetap di daftar negara, tidak di peta).
 6. **[keputusan saya] Grafik tetap ECharts**, ditema dari token Chakra yang di-resolve saat runtime (bukan SVG tangan seperti prototipe), supaya tooltip, aksesibilitas, dan tes irisan 1 tetap berlaku. Bentuk visual (batang rounded, batang tahun lalu kuning, garis rata-rata putus-putus, batang parsial bergaris putus) mengikuti desain.
 7. **[keputusan saya] Bendera** memakai gambar `flagcdn.com` seperti desain, `alt` kosong, disembunyikan bila gagal dimuat. Tidak ada data pengguna dalam permintaan itu. Bila nanti ingin offline penuh, ganti satu komponen.
@@ -116,9 +116,11 @@ Keputusan yang berubah atau dibuat saat implementasi (sumber: ledger SDD irisan 
 
 ## Belum dibuktikan / terbuka
 
-- Bukti pada data asli di browser (angka RFM, peta, kecepatan query): menunggu verifikasi.
+- Tidak ada perbandingan otomatis dengan prototipe pemilik; tangkapan layar hanya dilihat mata.
+- Cacat kosmetik yang sengaja dibiarkan: warna Berisiko dan Champions mirip; peta heksagon (negara kecil kecil, garis callout bersilang); di ponsel 390 px callout peta tumpang tindih dan nama podium terpotong.
+- ECharts 6 memberi peringatan `grid.containLabel` (perlu `LegacyGridContainLabel`, sehingga `containLabel` diabaikan) dan batang (`barWidth` 22) bertumpuk pada ~25 kategori bulanan; belum diperbaiki.
+- Pesan Telegram sungguhan tetap belum terbukti.
 - Mode gelap hanya lewat token semantik; tombol pengalih tidak dibangun.
-- Keputusan bisnis revenue voucher `GIFT_*`/`DCGS*` belum ada.
 - Date picker masih `<input type="date">` bawaan, menunggu desain pemilik.
 - Usulan lanjutan: preset rentang waktu (mis. "2011", "12 bulan terakhir") agar delta YoY tampil pada pemuatan pertama.
 - Offset callout peta disetel tanpa melihat prototipe `hexmap.html`; mungkin perlu penyesuaian visual.
