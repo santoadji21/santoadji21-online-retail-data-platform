@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs'
 
 const palette: TrendPalette = {
   barFrom: 'c-bar-from', barTo: 'c-bar-to', lyFrom: 'c-ly-from', lyTo: 'c-ly-to',
-  partialFill: 'c-pfill', avgline: 'c-avg', avglineText: 'c-avgtext', labelBg: 'c-labelbg', fgMuted: 'c-muted', gridLine: 'c-grid',
+  partialFill: 'c-pfill', avgline: 'c-avg', avglineText: 'c-avgtext', labelBg: 'c-labelbg', fgMuted: 'c-muted', fgDefault: 'c-fg', gridLine: 'c-grid',
 }
 const buildTrendOption = (points: readonly TrendPointData[], o: { compareLastYear: boolean; grain?: 'MONTH' | 'QUARTER' | 'YEAR' }) => build(points, { ...o, palette, lang: 'id' })
 
@@ -43,6 +43,20 @@ describe('buildTrendOption', () => {
 })
 
 describe('trendTooltip', () => {
+  it('dengan palet: judul bergaris pemisah dan kotak warna seri; tanpa palet tetap teks polos', () => {
+    const styled = trendTooltip(pts[1], true, 'id', palette)
+    expect(styled).toContain('border-bottom:1px solid c-grid')
+    expect(styled).toContain('background:c-pfill')
+    expect(styled).toContain('background:c-ly-to')
+    expect(trendTooltip(pts[1], true, 'id')).not.toContain('background:')
+  })
+  it('opsi tooltip: kartu bulat, bayangan token tema, gerak halus', () => {
+    const tip = (buildTrendOption(pts, { compareLastYear: false }).tooltip as any)
+    expect(tip.backgroundColor).toBe('c-labelbg')
+    expect(tip.transitionDuration).toBeGreaterThan(0)
+    expect(tip.extraCssText).toContain('border-radius')
+    expect(tip.extraCssText).toContain('var(--chakra-shadows-pop)')
+  })
   it('memformat dari string asli dan menandai parsial / LY tidak tersedia', () => {
     const t = trendTooltip(pts[1], true, 'id')
     expect(t).toContain('500,00')

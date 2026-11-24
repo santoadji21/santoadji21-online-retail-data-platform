@@ -18,6 +18,8 @@ export interface TrendPalette {
   avglineText: string
   labelBg: string
   fgMuted: string
+  /** Teks utama tooltip. */
+  fgDefault: string
   gridLine: string
 }
 
@@ -40,6 +42,7 @@ export const TREND_COLOR_TOKENS = {
   avglineText: 'avglineText',
   labelBg: 'bg.panel',
   fgMuted: 'fg.muted',
+  fgDefault: 'fg.default',
   gridLine: 'grid.line',
 } as const satisfies Record<keyof TrendPalette, string>
 
@@ -182,10 +185,19 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
     tooltip: {
       trigger: 'axis',
       confine: true,
+      // Kartu tooltip yang halus: sudut membulat, bayangan lembut (token tema), gerak pindah 0,25 dtk.
+      backgroundColor: c.labelBg,
+      borderColor: c.gridLine,
+      borderWidth: 1,
+      padding: [10, 14],
+      transitionDuration: 0.25,
+      textStyle: { color: c.fgDefault, fontSize: 13 },
+      extraCssText: 'border-radius:14px;box-shadow:var(--chakra-shadows-pop);',
+      axisPointer: { type: 'shadow', shadowStyle: { color: c.gridLine, opacity: 0.25 } },
       formatter: (params: unknown) => {
         const first = (Array.isArray(params) ? params[0] : params) as { dataIndex: number }
         const p = points[first.dataIndex]
-        return p ? trendTooltip(p, opts.compareLastYear, lang) : ''
+        return p ? trendTooltip(p, opts.compareLastYear, lang, c) : ''
       },
     },
     xAxis: {
@@ -207,17 +219,24 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
   }
 }
 
-/** Teks tooltip (HTML aman: hanya angka terformat dan label tetap). */
-export function trendTooltip(p: TrendPointData, compareLastYear: boolean, lang: Lang): string {
-  const lines = [`<b>${escapeHtml(p.period)}</b>`, `${t(lang, 'trend.revenue')}: ${formatDecimal(p.revenue, { prefix: '£', lang })}`]
+/** Teks tooltip (HTML aman: hanya angka terformat dan label tetap). Dengan `palette`: judul bergaris pemisah dan kotak warna seri. */
+export function trendTooltip(p: TrendPointData, compareLastYear: boolean, lang: Lang, palette?: TrendPalette): string {
+  const row = (swatch: string | undefined, text: string) =>
+    `<div style="display:flex;align-items:center;gap:8px;line-height:1.7">${
+      palette && swatch ? `<span style="width:10px;height:10px;border-radius:3px;flex:none;background:${escapeHtml(swatch)}"></span>` : ''
+    }<span>${text}</span></div>`
+  const head = palette
+    ? `<div style="font-weight:600;padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid ${escapeHtml(palette.gridLine)}">${escapeHtml(p.period)}</div>`
+    : `<b>${escapeHtml(p.period)}</b>`
+  const rows = [row(p.isPartial ? palette?.partialFill : palette?.barTo, `${t(lang, 'trend.revenue')}: ${formatDecimal(p.revenue, { prefix: '£', lang })}`)]
   if (compareLastYear) {
-    lines.push(
-      `${t(lang, 'trend.lastYear')}: ${p.lastYearRevenue === null ? t(lang, 'trend.na') : formatDecimal(p.lastYearRevenue, { prefix: '£', lang })}`,
-      `YoY: ${formatPercent(p.yoyPct, { lang })}`,
+    rows.push(
+      row(palette?.lyTo, `${t(lang, 'trend.lastYear')}: ${p.lastYearRevenue === null ? t(lang, 'trend.na') : formatDecimal(p.lastYearRevenue, { prefix: '£', lang })}`),
+      row(undefined, `YoY: ${formatPercent(p.yoyPct, { lang })}`),
     )
   }
-  if (p.isPartial) lines.push(`<i>${t(lang, 'trend.partialPeriod')}</i>`)
-  return lines.join('<br/>')
+  if (p.isPartial) rows.push(row(undefined, `<i>${t(lang, 'trend.partialPeriod')}</i>`))
+  return head + rows.join('')
 }
 
 function escapeHtml(s: string): string {
