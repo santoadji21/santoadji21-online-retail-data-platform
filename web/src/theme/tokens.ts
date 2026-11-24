@@ -29,7 +29,7 @@ export const semanticColors = {
   // Garis grid grafik: harus terbaca di atas bg.panel pada kedua mode (border.subtle terlalu pudar untuk garis putus-putus).
   // Garis pemisah baris daftar (legenda donat): lebih gelap dari border.subtle di mode gelap agar tidak menyilaukan.
   divider: {
-    line: v('#dde1ea', '#20263c'),
+    line: v('#dde1ea', '#262d46'),
   },
   grid: {
     line: v('#c3c9d8', '#454e6c'),
