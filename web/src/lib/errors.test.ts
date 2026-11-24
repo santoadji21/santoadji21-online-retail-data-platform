@@ -7,7 +7,7 @@ const gql = (code?: string) => ({ response: { errors: [{ message: 'first harus 1
 describe('errorMessageKey', () => {
   it.each([
     ['BAD_USER_INPUT', 'errors.badInput', 'Filter tidak valid', 'Invalid filter'],
-    ['COMPLEXITY_LIMIT_EXCEEDED', 'errors.tooHeavy', 'Permintaan terlalu berat', 'Request too heavy'],
+    ['COMPLEXITY_LIMIT_EXCEEDED', 'errors.tooHeavy', 'Permintaan terlalu berat', 'Request too complex'],
     ['TIMEOUT', 'errors.timeout', 'Waktu habis; coba lagi', 'Timed out; try again'],
     ['NOT_IMPLEMENTED', 'errors.notImplemented', 'Fitur ini belum tersedia', 'This feature is not available yet'],
     ['INTERNAL', 'errors.generic', 'Terjadi kesalahan', 'Something went wrong'],
@@ -21,6 +21,11 @@ describe('errorMessageKey', () => {
     expect(k).toBe('errors.network')
     expect(t('id', k)).toBe('Tidak bisa menghubungi server')
     expect(t('en', k)).toBe('Cannot reach the server')
+  })
+  it('TypeError dari kode klien (bukan fetch) bukan jaringan', () => {
+    expect(errorMessageKey(new TypeError("Cannot read properties of undefined (reading 'x')"))).toBe('errors.generic')
+    expect(errorMessageKey(new TypeError('NetworkError when attempting to fetch resource.'))).toBe('errors.network')
+    expect(errorMessageKey(new TypeError('Load failed'))).toBe('errors.network')
   })
   it('lainnya: generik', () => {
     expect(errorMessageKey(new Error('boom'))).toBe('errors.generic')

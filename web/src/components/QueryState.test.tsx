@@ -36,7 +36,7 @@ describe('QueryState: pemetaan galat API', () => {
     ['id', 'BAD_USER_INPUT', 'Filter tidak valid'],
     ['en', 'BAD_USER_INPUT', 'Invalid filter'],
     ['id', 'COMPLEXITY_LIMIT_EXCEEDED', 'Permintaan terlalu berat'],
-    ['en', 'COMPLEXITY_LIMIT_EXCEEDED', 'Request too heavy'],
+    ['en', 'COMPLEXITY_LIMIT_EXCEEDED', 'Request too complex'],
     ['id', 'TIMEOUT', 'Waktu habis; coba lagi'],
     ['en', 'TIMEOUT', 'Timed out; try again'],
     ['id', 'NOT_IMPLEMENTED', 'Fitur ini belum tersedia'],
@@ -47,6 +47,29 @@ describe('QueryState: pemetaan galat API', () => {
     renderWithLang(<QueryState isLoading={false} error={gql(code)} isEmpty={false} onRetry={() => {}}>x</QueryState>, lang)
     expect(screen.getByRole('alert')).toHaveTextContent(text)
     expect(document.body).not.toHaveTextContent('first harus')
+  })
+  it.each([
+    ['id', 'INTERNAL', 'Terjadi kesalahan', 'Pastikan API berjalan'],
+    ['en', 'INTERNAL', 'Something went wrong', 'Make sure the API is running'],
+    ['en', 'DEPTH_LIMIT_EXCEEDED', 'Something went wrong', 'Make sure the API is running'],
+    ['en', 'REQUEST_TOO_LARGE', 'Something went wrong', 'Make sure the API is running'],
+  ] as const)('galat server %s %s: pesan generik tanpa petunjuk API tidak berjalan', (lang, code, text, hint) => {
+    renderWithLang(<QueryState isLoading={false} error={gql(code)} isEmpty={false} onRetry={() => {}}>x</QueryState>, lang)
+    expect(screen.getByRole('alert')).toHaveTextContent(text)
+    expect(screen.getByRole('alert')).not.toHaveTextContent(hint)
+  })
+  it.each([
+    ['id', 'Tidak bisa menghubungi server', 'Pastikan API berjalan'],
+    ['en', 'Cannot reach the server', 'Make sure the API is running'],
+  ] as const)('jaringan gagal %s: petunjuk API tetap ada', (lang, text, hint) => {
+    renderWithLang(<QueryState isLoading={false} error={new TypeError('Failed to fetch')} isEmpty={false} onRetry={() => {}}>x</QueryState>, lang)
+    expect(screen.getByRole('alert')).toHaveTextContent(text)
+    expect(screen.getByRole('alert')).toHaveTextContent(hint)
+  })
+  it('TypeError dari kode klien: generik tanpa petunjuk', () => {
+    renderWithLang(<QueryState isLoading={false} error={new TypeError('x is undefined')} isEmpty={false} onRetry={() => {}}>x</QueryState>, 'en')
+    expect(screen.getByRole('alert')).toHaveTextContent('Something went wrong')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('Make sure the API')
   })
   it('jaringan gagal', () => {
     renderWithLang(<QueryState isLoading={false} error={new TypeError('Failed to fetch')} isEmpty={false} onRetry={() => {}}>x</QueryState>, 'en')

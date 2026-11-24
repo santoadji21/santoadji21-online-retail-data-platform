@@ -11,7 +11,7 @@ export const messages = defineMessages({
   },
   en: {
     badInput: 'Invalid filter',
-    tooHeavy: 'Request too heavy',
+    tooHeavy: 'Request too complex',
     timeout: 'Timed out; try again',
     notImplemented: 'This feature is not available yet',
     network: 'Cannot reach the server',

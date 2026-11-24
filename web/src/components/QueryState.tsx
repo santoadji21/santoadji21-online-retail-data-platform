@@ -25,7 +25,8 @@ export function QueryState({ isLoading, error, isEmpty, onRetry, children }: Pro
   if (error) {
     // Pesan galat mentah sengaja tidak ditampilkan (bisa memuat detail internal); dipetakan lewat extensions.code.
     const key = errorMessageKey(error)
-    const showHint = key === 'errors.network' || key === 'errors.generic'
+    // Petunjuk "pastikan API berjalan" hanya masuk akal untuk kegagalan jaringan, bukan galat server (INTERNAL, dll.).
+    const showHint = key === 'errors.network'
     return (
       <Alert.Root role="alert" status="error">
         <Alert.Indicator />

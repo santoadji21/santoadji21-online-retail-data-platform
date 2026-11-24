@@ -23,6 +23,6 @@ export const messages = defineMessages({
     partial: 'Partial period',
     boundaryTitle: 'Something went wrong on this page',
     boundaryHint: 'Reload this section by pressing Try again.',
-    running: 'running',
+    running: 'in progress',
   },
 })

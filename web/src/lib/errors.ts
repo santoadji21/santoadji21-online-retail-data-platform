@@ -7,6 +7,8 @@ function gqlCode(error: unknown): string | undefined {
   return typeof code === 'string' ? code : undefined
 }
 
+const NETWORK_MESSAGE = /fetch|network|load failed/i
+
 /** Pemetaan murni galat API -> kunci pesan; pesan mentah server tidak pernah dipakai. */
 export function errorMessageKey(error: unknown): MessageKey {
   const code = gqlCode(error)
@@ -21,8 +23,10 @@ export function errorMessageKey(error: unknown): MessageKey {
       return 'errors.notImplemented'
   }
   if (code) return 'errors.generic'
-  // Tanpa kode dan tanpa respons: kegagalan jaringan (fetch melempar TypeError).
+  // Tanpa kode dan tanpa respons: kegagalan jaringan = TypeError dari fetch (Chrome "Failed to fetch",
+  // Firefox "NetworkError when attempting to fetch resource", Safari "Load failed"). TypeError dari kode
+  // klien (mis. "x is undefined") bukan jaringan.
   const hasResponse = (error as { response?: unknown } | null)?.response !== undefined
-  if (!hasResponse && error instanceof TypeError) return 'errors.network'
+  if (!hasResponse && error instanceof TypeError && NETWORK_MESSAGE.test(error.message)) return 'errors.network'
   return 'errors.generic'
 }
