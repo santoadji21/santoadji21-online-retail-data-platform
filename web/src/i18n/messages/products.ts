@@ -1,7 +1,14 @@
 import { defineMessages } from '../core'
 
-/** Diisi penerjemah: tambah kunci di `id` dan `en` sekaligus. */
 export const messages = defineMessages({
-  id: {},
-  en: {},
+  id: {
+    empty: 'Belum ada data produk untuk periode ini',
+    shareOfRevenue: '{pct} dari revenue',
+    serviceNote: 'Kode ongkir/biaya/voucher disembunyikan dari daftar produk',
+  },
+  en: {
+    empty: 'No product data for this period yet',
+    shareOfRevenue: '{pct} of revenue',
+    serviceNote: 'Shipping/fee/voucher codes are hidden from the product list',
+  },
 })

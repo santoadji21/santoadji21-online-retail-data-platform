@@ -1,0 +1,36 @@
+import { defineMessages } from '../core'
+
+export const messages = defineMessages({
+  id: {
+    subtitle: 'Wawasan pelanggan, kinerja penjualan, dan analitik revenue.',
+    loadingUpdate: 'Memuat pembaruan',
+    stale: 'Memuat data untuk filter baru — angka di bawah masih untuk filter sebelumnya',
+    rfmCustomers: 'Pelanggan per Segmen RFM',
+    partialNote: 'Periode parsial: periode belum seluruhnya tercakup oleh data (data {from} s/d {to}) atau terpotong filter.',
+    countryTitle: 'Revenue per Negara',
+    countrySub: 'Delapan negara teratas',
+    productsTitle: 'Produk Teratas',
+    productsSub: '8 produk dengan revenue tertinggi',
+    productsTotal: 'total {count} produk',
+    segmentTitle: 'Ringkasan Segmen',
+    segmentSub: 'Revenue dan pelanggan per segmen RFM',
+    mapTitle: 'Peta Revenue per Negara',
+    mapSub: 'Warna heksagon lebih gelap = revenue lebih tinggi',
+  },
+  en: {
+    subtitle: 'Customer insights, sales performance, and revenue analytics.',
+    loadingUpdate: 'Loading update',
+    stale: 'Loading data for the new filter — figures below are still for the previous filter',
+    rfmCustomers: 'Customers by RFM Segment',
+    partialNote: 'Partial period: the period is not fully covered by the data (data {from} to {to}) or is cut by the filter.',
+    countryTitle: 'Revenue by Country',
+    countrySub: 'Top eight countries',
+    productsTitle: 'Top Products',
+    productsSub: 'Top 8 products by revenue',
+    productsTotal: 'total {count} products',
+    segmentTitle: 'Segment Summary',
+    segmentSub: 'Revenue and customers by RFM segment',
+    mapTitle: 'Revenue Map by Country',
+    mapSub: 'Darker hexagon = higher revenue',
+  },
+})

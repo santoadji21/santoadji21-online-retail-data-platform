@@ -1,5 +1,6 @@
 import { Box, Flex, Text } from '@chakra-ui/react'
 import { formatCompactDecimal } from '../../lib/format'
+import { useT } from '../../i18n'
 import { titleCase } from '../../lib/titleCase'
 import { colorVar } from '../../lib/tokenVar'
 import type { ProductRow } from './overviewTypes'
@@ -34,10 +35,11 @@ export function summarizeProducts(rows: readonly ProductRow[]): { totalText: str
 }
 
 export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {
+  const t = useT()
   if (rows.length === 0) {
     return (
       <Flex align="center" justify="center" minH="120px" color="fg.muted" fontSize="sm">
-        Belum ada data produk untuk periode ini
+        {t('products.empty')}
       </Flex>
     )
   }
@@ -89,7 +91,7 @@ export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {
                   {titleCase(p.description)}
                 </Text>
                 <Text fontWeight="semibold" fontSize="xl" letterSpacing="-0.02em" mt="1.5">{formatCompactDecimal(p.revenue, { prefix: '£' })}</Text>
-                <Text fontSize="xs" color="fg.default" mt="px">{pct1(p.sharePct)} dari revenue</Text>
+                <Text fontSize="xs" color="fg.default" mt="px">{t('products.shareOfRevenue', { pct: pct1(p.sharePct) })}</Text>
               </Box>
             </Flex>
           )
@@ -122,7 +124,7 @@ export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {
         </Flex>
       )}
 
-      <Text fontSize="xs" color="fg.muted">Kode ongkir/biaya/voucher disembunyikan dari daftar produk</Text>
+      <Text fontSize="xs" color="fg.muted">{t('products.serviceNote')}</Text>
     </Flex>
   )
 }

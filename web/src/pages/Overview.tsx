@@ -11,6 +11,7 @@ import { RfmDonut } from '../components/overview/RfmDonut'
 import { RfmSummaryPanel } from '../components/overview/RfmSummaryPanel'
 import { summarizeProducts, TopProducts } from '../components/overview/TopProducts'
 import { useCountrySummaryQuery, useKpisQuery, useRfmSegmentsQuery, useSalesTrendQuery, useTopProductsQuery } from '../gql/hooks'
+import { useT } from '../i18n'
 import { formatCompactDecimal } from '../lib/format'
 import { centsToDecimal, toCents } from '../lib/money'
 import { RFM_SEGMENTS } from '../lib/rfm'
@@ -38,6 +39,7 @@ function CardTitle({ children, sub }: { children: ReactNode; sub?: string }) {
 }
 
 export function Overview() {
+  const t = useT()
   const { from, to, grain, countries, compareLastYear } = useFiltersStore(
     useShallow((s) => ({ from: s.from, to: s.to, grain: s.grain, countries: s.countries, compareLastYear: s.compareLastYear })),
   )
@@ -81,7 +83,7 @@ export function Overview() {
     <Stack gap="4">
       <Box>
         <Heading as="h1" size="lg">Overview</Heading>
-        <Text color="fg.muted">Wawasan pelanggan, kinerja penjualan, dan analitik revenue.</Text>
+        <Text color="fg.muted">{t('overview.subtitle')}</Text>
       </Box>
       <Box position="relative">
         <FilterBarV4
@@ -94,7 +96,7 @@ export function Overview() {
         />
         {/* Overlay: tidak memakai ruang tata letak saat idle. */}
         {busy && (
-          <Progress.Root data-testid="busy-progress" value={null} size="xs" aria-label="Memuat pembaruan" position="absolute" top="-2" left="0" right="0">
+          <Progress.Root data-testid="busy-progress" value={null} size="xs" aria-label={t('overview.loadingUpdate')} position="absolute" top="-2" left="0" right="0">
             <Progress.Track><Progress.Range /></Progress.Track>
           </Progress.Root>
         )}
@@ -105,7 +107,7 @@ export function Overview() {
           color="fg.muted"
           style={stale ? { marginTop: 8 } : { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', whiteSpace: 'nowrap' }}
         >
-          {stale ? 'Memuat data untuk filter baru — angka di bawah masih untuk filter sebelumnya' : ''}
+          {stale ? t('overview.stale') : ''}
         </Text>
       </Box>
       <Stack gap="4" data-testid="overview-content" aria-busy={busy} opacity={stale ? 0.6 : 1} transition="opacity 0.15s">
@@ -128,30 +130,30 @@ export function Overview() {
             </QueryState>
           </Card>
           <Card flex="1 1 280px">
-            <CardTitle>Pelanggan per Segmen RFM</CardTitle>
+            <CardTitle>{t('overview.rfmCustomers')}</CardTitle>
             <QueryState isLoading={rfm.isPending} error={rfm.error} isEmpty={rfm.data?.rfmSegments.segments.length === 0} onRetry={retry(rfm)}>
               {rfm.data && <RfmDonut rfm={rfm.data.rfmSegments} active={activeSegments} />}
             </QueryState>
           </Card>
         </Flex>
         <Text fontSize="sm" color="fg.muted">
-          Periode parsial: periode belum seluruhnya tercakup oleh data (data {dataFrom} s/d {dataTo}) atau terpotong filter.
+          {t('overview.partialNote', { from: dataFrom, to: dataTo })}
         </Text>
 
         <Flex gap="4" wrap="wrap" align="stretch">
           <Card flex="1 1 320px">
-            <CardTitle sub="Delapan negara teratas">Revenue per Negara</CardTitle>
+            <CardTitle sub={t('overview.countrySub')}>{t('overview.countryTitle')}</CardTitle>
             <QueryState isLoading={countryQ.isPending} error={countryQ.error} isEmpty={countryRows.length === 0 && !!countryQ.data} onRetry={retry(countryQ)}>
               {countryQ.data && <CountryList rows={countryRows} selected={countries} />}
             </QueryState>
           </Card>
           <Card flex="1 1 320px">
             <Flex data-testid="products-header" justify="space-between" align="flex-end" gap="2" wrap="wrap">
-              <CardTitle sub="8 produk dengan revenue tertinggi">Produk Teratas</CardTitle>
+              <CardTitle sub={t('overview.productsSub')}>{t('overview.productsTitle')}</CardTitle>
               {productsSummary && (
                 <Box textAlign="right">
                   <Text fontSize="xl" fontWeight="semibold">{productsSummary.totalText}</Text>
-                  <Text fontSize="xs" color="fg.muted">total {productsSummary.count} produk</Text>
+                  <Text fontSize="xs" color="fg.muted">{t('overview.productsTotal', { count: productsSummary.count })}</Text>
                 </Box>
               )}
             </Flex>
@@ -163,14 +165,14 @@ export function Overview() {
 
         <Flex gap="4" wrap="wrap" align="stretch">
           <Card flex="1 1 320px">
-            <CardTitle sub="Revenue dan pelanggan per segmen RFM">Ringkasan Segmen</CardTitle>
+            <CardTitle sub={t('overview.segmentSub')}>{t('overview.segmentTitle')}</CardTitle>
             <QueryState isLoading={rfm.isPending} error={rfm.error} isEmpty={rfm.data?.rfmSegments.segments.length === 0} onRetry={retry(rfm)}>
               {rfm.data && <RfmSummaryPanel rfm={rfm.data.rfmSegments} active={activeSegments} />}
             </QueryState>
           </Card>
           <Card flex="2 1 420px">
             <Flex justify="space-between" align="baseline" gap="3" wrap="wrap">
-              <CardTitle sub="Warna heksagon lebih gelap = revenue lebih tinggi">Peta Revenue per Negara</CardTitle>
+              <CardTitle sub={t('overview.mapSub')}>{t('overview.mapTitle')}</CardTitle>
               {countryQ.data && countryRows.length > 0 && <Text fontSize="2xl" fontWeight="semibold">{mapTotal}</Text>}
             </Flex>
             <QueryState isLoading={countryQ.isPending} error={countryQ.error} isEmpty={countryRows.length === 0 && !!countryQ.data} onRetry={retry(countryQ)}>

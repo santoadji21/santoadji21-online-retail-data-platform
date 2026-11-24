@@ -1,7 +1,14 @@
 import { defineMessages } from '../core'
 
-/** Diisi penerjemah: tambah kunci di `id` dan `en` sekaligus. */
 export const messages = defineMessages({
-  id: {},
-  en: {},
+  id: {
+    empty: 'Belum ada data negara untuk periode ini',
+    share: 'Porsi : {pct}',
+    revenue: 'Revenue',
+  },
+  en: {
+    empty: 'No country data for this period yet',
+    share: 'Share: {pct}',
+    revenue: 'Revenue',
+  },
 })

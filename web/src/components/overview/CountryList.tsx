@@ -1,4 +1,5 @@
 import { Box, Flex, Text } from '@chakra-ui/react'
+import { useT } from '../../i18n'
 import { Flag } from '../Flag'
 import { formatCompactDecimal } from '../../lib/format'
 import type { CountryRow } from './overviewTypes'
@@ -8,10 +9,11 @@ import { pct1 } from '../../lib/money'
 const MAX_ROWS = 8
 
 export function CountryList({ rows, selected }: { rows: readonly CountryRow[]; selected: readonly string[] }) {
+  const t = useT()
   if (rows.length === 0) {
     return (
       <Flex align="center" justify="center" minH="120px" color="fg.muted" fontSize="sm">
-        Belum ada data negara untuk periode ini
+        {t('country.empty')}
       </Flex>
     )
   }
@@ -54,13 +56,13 @@ export function CountryList({ rows, selected }: { rows: readonly CountryRow[]; s
               >
                 {r.country}
               </Text>
-              <Text fontSize="xs" color="fg.muted">Porsi : {pct1(r.sharePct)}</Text>
+              <Text fontSize="xs" color="fg.muted">{t('country.share', { pct: pct1(r.sharePct) })}</Text>
             </Box>
             <Flex direction="column" align="flex-end" gap="1" flexShrink={0}>
-              <Text fontSize="xs" color="fg.muted">Revenue</Text>
+              <Text fontSize="xs" color="fg.muted">{t('country.revenue')}</Text>
               <Text fontWeight="bold" fontSize="sm" color="accent.fg">{formatCompactDecimal(r.revenue, { prefix: '£' })}</Text>
             </Flex>
-            <DeltaPill value={r.yoyPct} unavailableLabel="tidak ada pembanding" surface="subtle" />
+            <DeltaPill value={r.yoyPct} unavailableLabel={t('kpi.deltaNoBaseline')} surface="subtle" />
           </Flex>
         )
       })}

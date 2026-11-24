@@ -3,14 +3,16 @@ import type { ReactNode } from 'react'
 import { colorVar } from '../../lib/tokenVar'
 import { formatCompactDecimal, formatDecimal } from '../../lib/format'
 import { pct1 } from '../../lib/money'
+import { useT } from '../../i18n'
 import { DeltaPill } from './DeltaPill'
 import type { KpisData } from './overviewTypes'
 
 function Delta({ value }: { value: number | null }) {
+  const t = useT()
   return (
     <Flex data-testid="kpi-delta" align="center" flexWrap="wrap" columnGap="2" rowGap="1" minH="24px" fontSize="xs">
       <DeltaPill value={value} />
-      <Text data-testid="kpi-delta-label" as="span" color="fg.muted" whiteSpace="nowrap">vs tahun lalu</Text>
+      <Text data-testid="kpi-delta-label" as="span" color="fg.muted" whiteSpace="nowrap">{t('kpi.vsLastYear')}</Text>
     </Flex>
   )
 }
@@ -42,12 +44,13 @@ function Card({ n, id, title, value, sub, icon: ic, delta }: { n: 1 | 2 | 3 | 4;
 }
 
 export function KpiCardsV4({ kpis, championsShare }: { kpis: KpisData; championsShare: { pct: number } | null }) {
+  const t = useT()
   return (
     <SimpleGrid data-testid="kpi-grid" columns={2} gap="3" h="100%" style={{ gridTemplateRows: '1fr 1fr' }}>
-      <Card n={1} title="Total Pelanggan" value={formatDecimal(String(kpis.customers), { decimals: 0 })} icon={ICONS.customers} delta={kpis.yoy.customersPct} />
-      <Card n={2} title="Total Revenue" value={formatCompactDecimal(kpis.revenue, { prefix: '£' })} icon={ICONS.revenue} delta={kpis.yoy.revenuePct} />
-      <Card n={3} title="Rata-rata Nilai Order" value={kpis.avgOrderValue === null ? 'tidak tersedia' : formatDecimal(kpis.avgOrderValue, { prefix: '£' })} icon={ICONS.aov} delta={kpis.yoy.avgOrderValuePct} />
-      <Card n={4} id="kpi-champions" title="Porsi Revenue Champions" value={championsShare ? pct1(championsShare.pct) : '–'} sub="pelanggan teridentifikasi · seluruh data, tidak mengikuti filter" icon={ICONS.champions} />
+      <Card n={1} title={t('kpi.totalCustomers')} value={formatDecimal(String(kpis.customers), { decimals: 0 })} icon={ICONS.customers} delta={kpis.yoy.customersPct} />
+      <Card n={2} title={t('kpi.totalRevenue')} value={formatCompactDecimal(kpis.revenue, { prefix: '£' })} icon={ICONS.revenue} delta={kpis.yoy.revenuePct} />
+      <Card n={3} title={t('kpi.avgOrderValue')} value={kpis.avgOrderValue === null ? t('common.notAvailable').toLowerCase() : formatDecimal(kpis.avgOrderValue, { prefix: '£' })} icon={ICONS.aov} delta={kpis.yoy.avgOrderValuePct} />
+      <Card n={4} id="kpi-champions" title={t('kpi.championsShare')} value={championsShare ? pct1(championsShare.pct) : '–'} sub={t('kpi.championsNote')} icon={ICONS.champions} />
     </SimpleGrid>
   )
 }
