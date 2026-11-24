@@ -94,7 +94,7 @@ export function Overview() {
       </Text>
       <Stack gap="6" data-testid="overview-content" aria-busy={busy} opacity={stale ? 0.6 : 1} transition="opacity 0.15s">
         <Flex gap="6" wrap="wrap" align="stretch">
-          <Box flex="1 1 280px" minW="0">
+          <Box flex="1 1 280px" minW="0" display="flex" flexDirection="column" css={{ "& > *": { flex: 1 } }}>
             <QueryState isLoading={kpis.isPending} error={kpis.error} isEmpty={kpis.data?.kpis.orders === 0} onRetry={retry(kpis)}>
               {kpis.data && <KpiCardsV4 kpis={kpis.data.kpis} championsShare={championsShare} />}
             </QueryState>

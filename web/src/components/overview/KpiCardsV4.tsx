@@ -1,4 +1,4 @@
-import { Box, Flex, SimpleGrid, Text } from '@chakra-ui/react'
+import { Flex, SimpleGrid, Text } from '@chakra-ui/react'
 import type { ReactNode } from 'react'
 import { colorVar } from '../../lib/tokenVar'
 import { formatCompactDecimal, formatDecimal } from '../../lib/format'
@@ -7,7 +7,7 @@ import type { KpisData } from './overviewTypes'
 
 function Delta({ value }: { value: number | null }) {
   return (
-    <Flex data-testid="kpi-delta" align="center" flexWrap="wrap" columnGap="2" rowGap="1" mt="2" minH="24px" fontSize="xs">
+    <Flex data-testid="kpi-delta" align="center" flexWrap="wrap" columnGap="2" rowGap="1" minH="24px" fontSize="xs">
       <DeltaPill value={value} />
       <Text data-testid="kpi-delta-label" as="span" color="fg.muted" whiteSpace="nowrap">vs tahun lalu</Text>
     </Flex>
@@ -27,23 +27,22 @@ const ICONS = {
 
 function Card({ n, id, title, value, sub, icon: ic, delta }: { n: 1 | 2 | 3 | 4; id?: string; title: string; value: string; sub?: string; icon: ReactNode; delta?: number | null }) {
   return (
-    <Flex data-testid={id} justify="space-between" align="flex-start" p="5" bg="bg.panel" borderRadius="card" boxShadow="card">
-      <Box>
-        <Text fontSize="sm" color="fg.muted">{title}</Text>
-        <Text fontSize="2xl" fontWeight="bold">{value}</Text>
-        {sub && <Text fontSize="xs" color="fg.muted">{sub}</Text>}
-        {delta !== undefined && <Delta value={delta} />}
-      </Box>
-      <Flex data-kpi-icon={n} align="center" justify="center" w="10" h="10" borderRadius="full" color="white" flexShrink={0} style={{ background: `linear-gradient(135deg, ${colorVar(`kpi.icon.${n}.from`)}, ${colorVar(`kpi.icon.${n}.to`)})` }}>
-        {ic}
+    <Flex data-testid={id} data-kpi-card={n} direction="column" justify="space-between" gap="3.5" minW="0" px="5" py="4.5" bg="bg.panel" borderRadius="card" boxShadow="card">
+      <Flex justify="space-between" align="center" gap="2">
+        <Text fontSize="15px" color="fg.default">{title}</Text>
+        <Flex data-kpi-icon={n} align="center" justify="center" w="10" h="10" borderRadius="full" color="white" flexShrink={0} style={{ background: `linear-gradient(135deg, ${colorVar(`kpi.icon.${n}.from`)}, ${colorVar(`kpi.icon.${n}.to`)})` }}>
+          {ic}
+        </Flex>
       </Flex>
+      <Text fontSize="28px" fontWeight="semibold" lineHeight="1.1" letterSpacing="-0.01em" style={{ fontVariantNumeric: 'tabular-nums' }}>{value}</Text>
+      {delta !== undefined ? <Delta value={delta} /> : <Text fontSize="xs" color="fg.muted">{sub}</Text>}
     </Flex>
   )
 }
 
 export function KpiCardsV4({ kpis, championsShare }: { kpis: KpisData; championsShare: { pct: number } | null }) {
   return (
-    <SimpleGrid columns={2} gap="4">
+    <SimpleGrid data-testid="kpi-grid" columns={2} gap="3" h="100%" style={{ gridTemplateRows: '1fr 1fr' }}>
       <Card n={1} title="Total Pelanggan" value={formatDecimal(String(kpis.customers), { decimals: 0 })} icon={ICONS.customers} delta={kpis.yoy.customersPct} />
       <Card n={2} title="Total Revenue" value={formatCompactDecimal(kpis.revenue, { prefix: '£' })} icon={ICONS.revenue} delta={kpis.yoy.revenuePct} />
       <Card n={3} title="Rata-rata Nilai Order" value={kpis.avgOrderValue === null ? 'tidak tersedia' : formatDecimal(kpis.avgOrderValue, { prefix: '£' })} icon={ICONS.aov} delta={kpis.yoy.avgOrderValuePct} />

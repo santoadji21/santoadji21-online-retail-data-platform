@@ -67,4 +67,19 @@ describe('KpiCardsV4', () => {
       expect(badge.querySelector('svg')?.getAttribute('stroke')).toBe('currentColor')
     }
   })
+  it('blok KPI meregang: grid 2x2 tinggi penuh dengan baris 1fr; kartu label+ikon atas, nilai tengah, delta bawah', () => {
+    const { container } = renderWithProviders(<KpiCardsV4 kpis={kpis} championsShare={{ pct: 69 }} />)
+    const grid = screen.getByTestId('kpi-grid')
+    expect(grid.style.gridTemplateRows).toBe('1fr 1fr')
+    expect(getComputedStyle(grid).height).toBe('100%')
+    const card = container.querySelector('[data-kpi-card="1"]') as HTMLElement
+    const cs = getComputedStyle(card)
+    expect(cs.flexDirection).toBe('column')
+    expect(cs.justifyContent).toBe('space-between')
+    const [top, mid, bottom] = [...card.children] as HTMLElement[]
+    expect(top.textContent).toContain('Total Pelanggan')
+    expect(top.querySelector('[data-kpi-icon]')).toBeTruthy()
+    expect(mid.textContent).toBe('5.878')
+    expect(bottom.getAttribute('data-testid')).toBe('kpi-delta')
+  })
 })
