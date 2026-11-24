@@ -165,6 +165,19 @@ describe('TrendChart', () => {
     expect(screen.getAllByText('1,000.50', { exact: false }).length).toBeGreaterThan(0)
   })
 
+  it('DAY dan WEEK_RETAIL: caption, deskripsi, dan tabel dengan LY/YoY null', async () => {
+    const wk: TrendPointData = { ...partial, period: '2011-W45', periodStart: '2011-11-06', periodEnd: '2011-11-12', lastYearRevenue: null, yoyPct: null }
+    renderWithProviders(<TrendChart points={[wk]} grain="WEEK_RETAIL" compareLastYear loader={okLoader} />)
+    expect(screen.getByRole('heading', { name: 'Revenue per minggu retail' })).toBeInTheDocument()
+    expect((await screen.findByTestId('canvas')).getAttribute('aria-label')).toContain('Mingguan')
+    await userEvent.click(screen.getByRole('button', { name: 'Tabel' }))
+    expect(screen.getByText('2011-W45')).toBeInTheDocument()
+    expect(screen.getAllByText('tidak tersedia').length).toBeGreaterThan(0)
+    cleanup()
+    renderWithLang(<TrendChart points={[{ ...wk, period: '2011-11-09' }]} grain="DAY" compareLastYear={false} loader={okLoader} />, 'en')
+    expect(screen.getByRole('heading', { name: 'Revenue per day' })).toBeInTheDocument()
+  })
+
   it('en: kegagalan memuat grafik', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     renderWithLang(<TrendChart points={[full]} grain="MONTH" compareLastYear={false} loader={async () => { throw new Error('x') }} />, 'en')

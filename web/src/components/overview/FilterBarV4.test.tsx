@@ -17,12 +17,17 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('FilterBarV4', () => {
-  it('grain: tiga tombol, mengubah store', async () => {
+  it('grain: lima tombol, mengubah store', async () => {
     renderWithProviders(<FilterBarV4 {...base} />)
     const group = screen.getByRole('group', { name: 'Granularitas' })
-    expect(group.querySelectorAll('button')).toHaveLength(3)
+    expect(group.querySelectorAll('button')).toHaveLength(5)
+    expect([...group.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Harian', 'Mingguan', 'Bulanan', 'Kuartal', 'Tahunan'])
     await userEvent.click(screen.getByRole('button', { name: 'Kuartal' }))
     expect(useFiltersStore.getState().grain).toBe('QUARTER')
+    await userEvent.click(screen.getByRole('button', { name: 'Harian' }))
+    expect(useFiltersStore.getState().grain).toBe('DAY')
+    await userEvent.click(screen.getByRole('button', { name: 'Mingguan' }))
+    expect(useFiltersStore.getState().grain).toBe('WEEK_RETAIL')
   })
   it('menu negara: cari, centang, badge, tidak ditemukan, Selesai', async () => {
     renderWithProviders(<FilterBarV4 {...base} />)

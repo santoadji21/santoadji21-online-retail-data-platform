@@ -123,7 +123,12 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
   const avg = averageRevenue(points)
   // Lebar batang proporsional terhadap slot kategori (bukan piksel): 1 batang = 56% slot;
   // mode banding: 2 batang + celah 10% => masing-masing ~30% slot. barMaxWidth menahan grafik kuartal/tahun.
-  const sizing = { barCategoryGap: opts.compareLastYear ? '37%' : '44%', barGap: '10%', barMaxWidth: 28 }
+  // DAY (~600 batang) dan WEEK_RETAIL (~100): celah sempit, batang tipis tanpa sudut membulat.
+  const dense = opts.grain === 'DAY' || opts.grain === 'WEEK_RETAIL'
+  const sizing = dense
+    ? { barCategoryGap: opts.grain === 'DAY' ? '15%' : '25%', barGap: '0%', barMaxWidth: 28 }
+    : { barCategoryGap: opts.compareLastYear ? '37%' : '44%', barGap: '10%', barMaxWidth: 28 }
+  const radius = (r: number) => (opts.grain === 'DAY' ? 0 : opts.grain === 'WEEK_RETAIL' ? Math.min(r, 3) : r)
   const series: Record<string, unknown>[] = [
     {
       name: t(lang, 'trend.revenue'),
@@ -135,12 +140,12 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
               value: Number(p.revenue),
               itemStyle: {
                 color: c.partialFill,
-                borderRadius: [9, 9, 0, 0],
+                borderRadius: [radius(9), radius(9), 0, 0],
               },
             }
           : { value: Number(p.revenue) },
       ),
-      itemStyle: { color: gradient(c.barFrom, c.barTo), borderRadius: [9, 9, 0, 0] },
+      itemStyle: { color: gradient(c.barFrom, c.barTo), borderRadius: [radius(9), radius(9), 0, 0] },
       ...(avg === null
         ? {}
         : {
@@ -170,7 +175,7 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
       type: 'bar',
       ...sizing,
       data: points.map((p) => (p.lastYearRevenue === null ? null : Number(p.lastYearRevenue))), // null = celah, bukan nol
-      itemStyle: { color: gradient(c.lyFrom, c.lyTo), borderRadius: [6, 6, 0, 0] },
+      itemStyle: { color: gradient(c.lyFrom, c.lyTo), borderRadius: [radius(6), radius(6), 0, 0] },
     })
   }
   const maxVal = Math.max(
@@ -197,7 +202,7 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
       formatter: (params: unknown) => {
         const first = (Array.isArray(params) ? params[0] : params) as { dataIndex: number }
         const p = points[first.dataIndex]
-        return p ? trendTooltip(p, opts.compareLastYear, lang, c) : ''
+        return p ? trendTooltip(p, opts.compareLastYear, lang, c, opts.grain) : ''
       },
     },
     xAxis: {
@@ -205,7 +210,7 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
       data: points.map((p) => p.period),
       axisLine: { lineStyle: { color: c.gridLine } },
       axisTick: { show: false },
-      axisLabel: { color: c.fgMuted, interval: opts.grain === 'MONTH' ? 2 : 0, hideOverlap: true },
+      axisLabel: { color: c.fgMuted, ...(dense ? {} : { interval: opts.grain === 'MONTH' ? 2 : 0 }), hideOverlap: true },
     },
     yAxis: {
       type: 'value',
@@ -220,14 +225,16 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
 }
 
 /** Teks tooltip (HTML aman: hanya angka terformat dan label tetap). Dengan `palette`: judul bergaris pemisah dan kotak warna seri. */
-export function trendTooltip(p: TrendPointData, compareLastYear: boolean, lang: Lang, palette?: TrendPalette): string {
+export function trendTooltip(p: TrendPointData, compareLastYear: boolean, lang: Lang, palette?: TrendPalette, grain?: Grain): string {
   const row = (swatch: string | undefined, text: string) =>
     `<div style="display:flex;align-items:center;gap:8px;line-height:1.7">${
       palette && swatch ? `<span style="width:10px;height:10px;border-radius:3px;flex:none;background:${escapeHtml(swatch)}"></span>` : ''
     }<span>${text}</span></div>`
+  // Minggu retail: label API ("2011-W45") ditambah rentang Minggu-Sabtu; harian: periode sudah berupa tanggal.
+  const title = grain === 'WEEK_RETAIL' ? `${p.period} (${p.periodStart} – ${p.periodEnd})` : p.period
   const head = palette
-    ? `<div style="font-weight:600;padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid ${escapeHtml(palette.gridLine)}">${escapeHtml(p.period)}</div>`
-    : `<b>${escapeHtml(p.period)}</b>`
+    ? `<div style="font-weight:600;padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid ${escapeHtml(palette.gridLine)}">${escapeHtml(title)}</div>`
+    : `<b>${escapeHtml(title)}</b>`
   const rows = [row(p.isPartial ? palette?.partialFill : palette?.barTo, `${t(lang, 'trend.revenue')}: ${formatDecimal(p.revenue, { prefix: '£', lang })}`)]
   if (compareLastYear) {
     rows.push(

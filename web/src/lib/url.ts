@@ -4,10 +4,11 @@ import customParseFormat from 'dayjs/plugin/customParseFormat'
 dayjs.extend(customParseFormat)
 
 /**
- * Grain yang ditawarkan UI pada irisan 2. Didefinisikan lokal (bukan dari enum `TimeGrain`
- * hasil codegen, yang belum punya QUARTER); nilai lain di URL dipaksa ke MONTH.
+ * Grain yang ditawarkan UI: harian, mingguan (minggu retail NRF, Minggu-Sabtu), bulanan, kuartal,
+ * tahunan. Subset dari enum `TimeGrain` API; nilai lain di URL dipaksa ke MONTH (tautan lama
+ * `?grain=MONTH|QUARTER|YEAR` tetap berlaku).
  */
-export const GRAINS = ['MONTH', 'QUARTER', 'YEAR'] as const
+export const GRAINS = ['DAY', 'WEEK_RETAIL', 'MONTH', 'QUARTER', 'YEAR'] as const
 export type Grain = (typeof GRAINS)[number]
 
 export interface FiltersState {

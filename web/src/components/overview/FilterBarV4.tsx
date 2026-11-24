@@ -16,7 +16,7 @@ interface Props {
   onResetSegments: () => void
 }
 
-const GRAIN_KEY = { MONTH: 'filters.grainMonth', QUARTER: 'filters.grainQuarter', YEAR: 'filters.grainYear' } as const satisfies Record<Grain, string>
+const GRAIN_KEY = { DAY: 'filters.grainDay', WEEK_RETAIL: 'filters.grainWeek', MONTH: 'filters.grainMonth', QUARTER: 'filters.grainQuarter', YEAR: 'filters.grainYear' } as const satisfies Record<Grain, string>
 
 export function FilterBarV4({ min, max, countryOptions, activeSegments, onToggleSegment, onResetSegments }: Props) {
   const { from, to, grain, countries, compareLastYear, set, reset } = useFiltersStore(
@@ -28,9 +28,9 @@ export function FilterBarV4({ min, max, countryOptions, activeSegments, onToggle
 
   return (
     <Flex data-testid="filter-bar" fontSize="13px" columnGap="3" rowGap="2.5" wrap="wrap" align="center">
-      <Flex role="group" aria-label={t('filters.grainGroup')} gap="0.5" p="1" bg="bg.panel" boxShadow="soft" borderRadius="chip">
+      <Flex role="group" aria-label={t('filters.grainGroup')} gap="0.5" p="1" flexWrap="wrap" maxW="full" bg="bg.panel" boxShadow="soft" borderRadius="chip">
         {GRAINS.map((g) => (
-          <Button key={g} size="xs" h="8" px="4" fontSize="13px" fontWeight="normal" borderRadius="chip" variant="ghost" aria-pressed={g === grain} bg={g === grain ? 'accent.subtle' : 'transparent'} color={g === grain ? 'accent.fg' : 'fg.muted'} onClick={() => set({ grain: g })}>
+          <Button key={g} size="xs" h="8" px={{ base: 3, sm: 4 }} fontSize="13px" fontWeight="normal" borderRadius="chip" variant="ghost" aria-pressed={g === grain} bg={g === grain ? 'accent.subtle' : 'transparent'} color={g === grain ? 'accent.fg' : 'fg.muted'} onClick={() => set({ grain: g })}>
             {t(GRAIN_KEY[g])}
           </Button>
         ))}

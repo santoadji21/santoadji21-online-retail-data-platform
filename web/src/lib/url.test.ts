@@ -30,15 +30,16 @@ describe('url filters', () => {
     expect(parseFilters('?from=abc&grain=NOPE')).toEqual(DEFAULT_FILTERS)
     expect(parseFilters('?from=2011-13-40&to=2011-02-30')).toEqual(DEFAULT_FILTERS)
   })
-  it('grain selain MONTH, QUARTER, YEAR dipaksa MONTH', () => {
-    for (const g of ['DAY', 'WEEK_RETAIL', 'PERIOD_RETAIL', 'RETAIL_YEAR', 'FISCAL_YEAR']) {
+  it('grain di luar daftar UI dipaksa MONTH', () => {
+    for (const g of ['PERIOD_RETAIL', 'RETAIL_YEAR', 'FISCAL_YEAR', 'day', 'WEEK']) {
       expect(parseFilters(`?grain=${g}`).grain).toBe('MONTH')
     }
-    expect(parseFilters('?grain=QUARTER').grain).toBe('QUARTER')
-    expect(parseFilters('?grain=YEAR').grain).toBe('YEAR')
+    for (const g of ['DAY', 'WEEK_RETAIL', 'MONTH', 'QUARTER', 'YEAR']) {
+      expect(parseFilters(`?grain=${g}`).grain).toBe(g)
+    }
   })
   it('GRAINS', () => {
-    expect([...GRAINS]).toEqual(['MONTH', 'QUARTER', 'YEAR'])
+    expect([...GRAINS]).toEqual(['DAY', 'WEEK_RETAIL', 'MONTH', 'QUARTER', 'YEAR'])
   })
   it('format tanggal harus ISO ketat', () => {
     expect(parseFilters('?from=2010-1-1').from).toBeUndefined()

@@ -3,6 +3,8 @@ import { defineMessages } from '../core'
 export const messages = defineMessages({
   id: {
     grainGroup: 'Granularitas',
+    grainDay: 'Harian',
+    grainWeek: 'Mingguan',
     grainMonth: 'Bulanan',
     grainQuarter: 'Kuartal',
     grainYear: 'Tahunan',
@@ -28,6 +30,8 @@ export const messages = defineMessages({
   },
   en: {
     grainGroup: 'Granularity',
+    grainDay: 'Daily',
+    grainWeek: 'Weekly',
     grainMonth: 'Monthly',
     grainQuarter: 'Quarterly',
     grainYear: 'Yearly',

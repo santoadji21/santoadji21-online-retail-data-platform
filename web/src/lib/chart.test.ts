@@ -7,7 +7,7 @@ const palette: TrendPalette = {
   barFrom: 'c-bar-from', barTo: 'c-bar-to', lyFrom: 'c-ly-from', lyTo: 'c-ly-to',
   partialFill: 'c-pfill', avgline: 'c-avg', avglineText: 'c-avgtext', labelBg: 'c-labelbg', fgMuted: 'c-muted', fgDefault: 'c-fg', gridLine: 'c-grid',
 }
-const buildTrendOption = (points: readonly TrendPointData[], o: { compareLastYear: boolean; grain?: 'MONTH' | 'QUARTER' | 'YEAR' }) => build(points, { ...o, palette, lang: 'id' })
+const buildTrendOption = (points: readonly TrendPointData[], o: { compareLastYear: boolean; grain?: 'DAY' | 'WEEK_RETAIL' | 'MONTH' | 'QUARTER' | 'YEAR' }) => build(points, { ...o, palette, lang: 'id' })
 
 const pts: TrendPointData[] = [
   { period: '2010-12', periodStart: '2010-12-01', periodEnd: '2010-12-31', revenue: '1000.50', orders: 1, units: 2, customers: 1, lastYearRevenue: '900.25', yoyPct: 11.13, isPartial: false },
@@ -39,6 +39,34 @@ describe('buildTrendOption', () => {
 
   it('sumbu x memakai label period', () => {
     expect((buildTrendOption(pts, { compareLastYear: false }).xAxis as any).data).toEqual(['2010-12', '2011-12'])
+  })
+})
+
+describe('grain DAY dan WEEK_RETAIL', () => {
+  it('batang tipis, tanpa sudut membulat pada DAY, label sumbu otomatis', () => {
+    const o = buildTrendOption(pts, { compareLastYear: true, grain: 'DAY' })
+    const s = (o.series as any[])[0]
+    expect(s.barCategoryGap).toBe('15%')
+    expect(s.itemStyle.borderRadius).toEqual([0, 0, 0, 0])
+    expect((o.xAxis as any).axisLabel.interval).toBeUndefined()
+    expect((o.xAxis as any).axisLabel.hideOverlap).toBe(true)
+  })
+  it('WEEK_RETAIL: sudut kecil, label sumbu otomatis; MONTH tetap interval 2', () => {
+    const w = buildTrendOption(pts, { compareLastYear: false, grain: 'WEEK_RETAIL' })
+    expect((w.series as any[])[0].itemStyle.borderRadius).toEqual([3, 3, 0, 0])
+    expect((w.xAxis as any).axisLabel.interval).toBeUndefined()
+    expect((buildTrendOption(pts, { compareLastYear: false, grain: 'MONTH' }).xAxis as any).axisLabel.interval).toBe(2)
+  })
+  it('tooltip minggu retail memuat rentang tanggal; null LY/YoY tampil tidak tersedia', () => {
+    const wk: TrendPointData = { ...pts[1], period: '2011-W45', periodStart: '2011-11-06', periodEnd: '2011-11-12' }
+    const html = trendTooltip(wk, true, 'id', palette, 'WEEK_RETAIL')
+    expect(html).toContain('2011-W45 (2011-11-06 – 2011-11-12)')
+    expect(html).toContain('tidak tersedia')
+    expect(trendTooltip(wk, true, 'id', palette, 'DAY')).not.toContain('2011-11-06')
+  })
+  it('deskripsi', () => {
+    expect(describeTrend([pts[0]], 'DAY', 'en')).toContain('daily revenue')
+    expect(describeTrend([pts[0]], 'WEEK_RETAIL', 'id')).toContain('Mingguan')
   })
 })
 
