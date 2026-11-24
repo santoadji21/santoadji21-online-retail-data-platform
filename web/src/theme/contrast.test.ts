@@ -25,6 +25,22 @@ export function contrast(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05)
 }
 
+describe('date picker: rentang terpilih', () => {
+  for (const mode of MODES) {
+    const name = mode === 'base' ? 'terang' : 'gelap'
+    it(`teks fg.default di atas range.fill >= 4.5:1 (${name})`, () => {
+      expect(contrast(hex('fg.default', mode), hex('range.fill', mode))).toBeGreaterThanOrEqual(4.5)
+    })
+    it(`teks accent.contrast di atas accent.solid (sel ujung) >= 4.5:1 (${name})`, () => {
+      expect(contrast(hex('accent.contrast', mode), hex('accent.solid', mode))).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+  it('mode gelap: isian rentang terpisah dari panel (>= 1,5:1) dan sel ujung terpisah dari isian (>= 2:1)', () => {
+    expect(contrast(hex('range.fill', '_dark'), hex('bg.panel', '_dark'))).toBeGreaterThanOrEqual(1.5)
+    expect(contrast(hex('accent.solid', '_dark'), hex('range.fill', '_dark'))).toBeGreaterThanOrEqual(2)
+  })
+})
+
 describe('kontras WCAG AA (>= 4.5:1)', () => {
   it('helper: hitam/putih = 21, sama = 1', () => {
     expect(contrast('#000000', '#ffffff')).toBeCloseTo(21, 5)

@@ -31,6 +31,10 @@ export const semanticColors = {
   divider: {
     line: v('#dde1ea', '#292f47'),
   },
+  // Isian hari di dalam rentang date picker: lebih terang dari accent.subtle di mode gelap agar rentang terbaca terhadap panel.
+  range: {
+    fill: v('#e8f0ff', '#2b3f7a'),
+  },
   grid: {
     line: v('#c3c9d8', '#454e6c'),
   },
