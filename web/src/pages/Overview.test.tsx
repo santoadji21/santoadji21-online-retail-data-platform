@@ -13,8 +13,12 @@ vi.mock('../components/TrendChartCanvas', () => ({
   ),
 }))
 
+const hexProps: { rows: unknown }[] = []
 vi.mock('../components/overview/HexMap', () => ({
-  HexMap: ({ rows }: { rows: readonly unknown[] }) => <div data-testid="hexmap">negara:{rows.length}</div>,
+  HexMap: (props: { rows: readonly unknown[] }) => {
+    hexProps.push(props)
+    return <div data-testid="hexmap">negara:{props.rows.length}</div>
+  },
 }))
 
 const TREND = [
@@ -154,6 +158,38 @@ describe('Overview', () => {
     expect(node.style.position).not.toBe('absolute')
     expect(getComputedStyle(screen.getByTestId('busy-progress')).position).toBe('absolute')
     release()
+  })
+
+  it('kontrak HexMap: rows adalah larik objek persis {country, revenue}, tanpa field lain', async () => {
+    mockGraphql(ok)
+    hexProps.length = 0
+    renderWithProviders(<Overview />)
+    await screen.findByText('negara:2')
+    const rows = hexProps[hexProps.length - 1].rows as Record<string, unknown>[]
+    expect(Array.isArray(rows)).toBe(true)
+    expect(rows).toHaveLength(2)
+    for (const r of rows) expect(Object.keys(r).sort()).toEqual(['country', 'revenue'])
+    expect(rows[0]).toEqual({ country: 'United Kingdom', revenue: '15000000.00' })
+  })
+
+  it('"Atur ulang" menyalakan kembali semua chip RFM', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    const group = await screen.findByRole('group', { name: 'Segmen RFM' })
+    const chips = within(group).getAllByRole('button')
+    expect(chips.every((c) => c.getAttribute('aria-pressed') === 'true')).toBe(true)
+    await userEvent.click(chips[0])
+    await userEvent.click(chips[1])
+    expect(chips.filter((c) => c.getAttribute('aria-pressed') === 'false')).toHaveLength(2)
+    await userEvent.click(screen.getByRole('button', { name: 'Atur ulang' }))
+    expect(within(screen.getByRole('group', { name: 'Segmen RFM' })).getAllByRole('button').every((c) => c.getAttribute('aria-pressed') === 'true')).toBe(true)
+  })
+
+  it('catatan periode parsial memakai batas data dari KPI', async () => {
+    mockGraphql(ok)
+    renderWithProviders(<Overview />)
+    await screen.findAllByText('£17,07M')
+    expect(screen.getByText(new RegExp(`data ${KPIS.dataFrom} s/d ${KPIS.dataTo}`))).toBeInTheDocument()
   })
 
   it('tren kosong menampilkan pesan kosong', async () => {

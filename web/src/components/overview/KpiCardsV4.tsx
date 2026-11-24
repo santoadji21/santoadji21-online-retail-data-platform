@@ -2,6 +2,7 @@ import { Flex, SimpleGrid, Text } from '@chakra-ui/react'
 import type { ReactNode } from 'react'
 import { colorVar } from '../../lib/tokenVar'
 import { formatCompactDecimal, formatDecimal } from '../../lib/format'
+import { pct1 } from '../../lib/money'
 import { DeltaPill } from './DeltaPill'
 import type { KpisData } from './overviewTypes'
 
@@ -46,7 +47,7 @@ export function KpiCardsV4({ kpis, championsShare }: { kpis: KpisData; champions
       <Card n={1} title="Total Pelanggan" value={formatDecimal(String(kpis.customers), { decimals: 0 })} icon={ICONS.customers} delta={kpis.yoy.customersPct} />
       <Card n={2} title="Total Revenue" value={formatCompactDecimal(kpis.revenue, { prefix: '£' })} icon={ICONS.revenue} delta={kpis.yoy.revenuePct} />
       <Card n={3} title="Rata-rata Nilai Order" value={kpis.avgOrderValue === null ? 'tidak tersedia' : formatDecimal(kpis.avgOrderValue, { prefix: '£' })} icon={ICONS.aov} delta={kpis.yoy.avgOrderValuePct} />
-      <Card n={4} id="kpi-champions" title="Porsi Revenue Champions" value={championsShare ? `${championsShare.pct.toFixed(1).replace('.', ',')}%` : '–'} sub="pelanggan teridentifikasi · seluruh data, tidak mengikuti filter" icon={ICONS.champions} />
+      <Card n={4} id="kpi-champions" title="Porsi Revenue Champions" value={championsShare ? pct1(championsShare.pct) : '–'} sub="pelanggan teridentifikasi · seluruh data, tidak mengikuti filter" icon={ICONS.champions} />
     </SimpleGrid>
   )
 }

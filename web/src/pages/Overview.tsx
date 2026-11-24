@@ -72,6 +72,9 @@ export function Overview() {
 
   const productsSummary = summarizeProducts(products.data?.topProducts ?? [])
 
+  const dataFrom = kpis.data?.kpis.dataFrom ?? DATA_FROM
+  const dataTo = kpis.data?.kpis.dataTo ?? DATA_TO
+
   const retry = (q: { refetch: () => Promise<unknown> }) => () => void q.refetch()
 
   return (
@@ -82,8 +85,8 @@ export function Overview() {
       </Box>
       <Box position="relative">
         <FilterBarV4
-          min={kpis.data?.kpis.dataFrom ?? DATA_FROM}
-          max={kpis.data?.kpis.dataTo ?? DATA_TO}
+          min={dataFrom}
+          max={dataTo}
           countryOptions={countryOptions}
           activeSegments={activeSegments}
           onToggleSegment={toggleSegment}
@@ -132,7 +135,7 @@ export function Overview() {
           </Card>
         </Flex>
         <Text fontSize="sm" color="fg.muted">
-          Periode parsial: periode belum seluruhnya tercakup oleh data (data 2009-12-01 s/d 2011-12-09) atau terpotong filter.
+          Periode parsial: periode belum seluruhnya tercakup oleh data (data {dataFrom} s/d {dataTo}) atau terpotong filter.
         </Text>
 
         <Flex gap="4" wrap="wrap" align="stretch">

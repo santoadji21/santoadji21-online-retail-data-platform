@@ -67,6 +67,16 @@ describe('useFiltersStore', () => {
     expect(useFiltersStore.getState().grain).toBe('YEAR')
     expect(useFiltersStore.getState().countries).toEqual(['EIRE'])
   })
+
+  it('popstate dengan ?yoy=0 mematikan bandingkan tahun lalu, dan tanpa param menyalakannya lagi', () => {
+    expect(useFiltersStore.getState().compareLastYear).toBe(true)
+    window.history.replaceState(null, '', '/?yoy=0')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    expect(useFiltersStore.getState().compareLastYear).toBe(false)
+    window.history.replaceState(null, '', '/')
+    window.dispatchEvent(new PopStateEvent('popstate'))
+    expect(useFiltersStore.getState().compareLastYear).toBe(true)
+  })
 })
 
 describe('startUrlSync', () => {
