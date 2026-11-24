@@ -39,8 +39,9 @@ db-bi-role:
 test:
 	cd pipeline && uv run pytest -m "not integration"; test $$? -eq 0 -o $$? -eq 5
 
+# Tes integrasi memuat bulan fiktif 2098/2099 ke raw_lake hidup dan memanjangkan marts.dim_retail_calendar: marts selalu dibangun ulang sesudahnya, exit code pytest dipertahankan.
 test-integration:
-	cd pipeline && uv run pytest -m integration -v
+	cd pipeline && uv run pytest -m integration -v; rc=$$?; cd .. && $(MAKE) dbt-build; exit $$rc
 
 # dbt build (run + test). Tambahkan ARGS=--full-refresh bila perlu.
 dbt-build:
