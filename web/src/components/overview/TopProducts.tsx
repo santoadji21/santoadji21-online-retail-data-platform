@@ -75,7 +75,7 @@ export function TopProducts({ rows }: { rows: readonly ProductRow[] }) {
                 <Flex data-podium-icon w="9" h="9" align="center" justify="center" borderRadius="chip" color="white" style={{ background: colorVar(`podium.${m}.icon`) }}>
                   <Trophy />
                 </Flex>
-                <Text data-podium-number as="b" fontSize="26px" fontWeight="semibold" lineHeight="1" letterSpacing="-0.03em" style={{ color: colorVar(`podium.${m}.number`) }}>{rank}</Text>
+                <Text data-podium-number as="span" fontSize="26px" fontWeight="semibold" lineHeight="1" letterSpacing="-0.03em" style={{ color: colorVar(`podium.${m}.number`) }}>{rank}</Text>
               </Flex>
               <Box minW="0">
                 <Text
