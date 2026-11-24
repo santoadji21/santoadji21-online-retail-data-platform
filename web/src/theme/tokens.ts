@@ -26,6 +26,7 @@ export const semanticColors = {
     solid: v('#1f5fe0', '#5b8cff'),
     subtle: v('#e8f0ff', '#1b2a52'),
     fg: v('#1648b0', '#9db9ff'),
+    contrast: v('#ffffff', '#0b1020'),
   },
   delta: {
     up: { fg: v('#15803d', '#4ade80'), bg: v('#dcfce7', '#12301f') },

@@ -12,7 +12,7 @@ function leaf(path: string): Leaf {
 
 const PATHS = [
   'bg.canvas', 'bg.panel', 'bg.subtle', 'fg.default', 'fg.muted', 'border.subtle',
-  'accent.solid', 'accent.subtle', 'accent.fg',
+  'accent.solid', 'accent.subtle', 'accent.fg', 'accent.contrast',
   'delta.up.fg', 'delta.up.bg', 'delta.down.fg', 'delta.down.bg',
   'partial.fill', 'partial.stroke', 'avgline', 'heat.low', 'heat.high', 'map.land',
   'rfm.champions', 'rfm.loyal', 'rfm.new', 'rfm.attention', 'rfm.atRisk', 'rfm.lost',
