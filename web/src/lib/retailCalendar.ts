@@ -244,3 +244,88 @@ export function monthIndexFor(iso: string, o: CalendarOptions = {}): number {
   const m = getFiscalYear(fy, o).months.find((x) => d >= p(x.start) && d <= p(x.end))!;
   return fy * 12 + m.index;
 }
+
+// ---------------------------------------------------------------------------
+// Kalender Gregorian ("tanpa pola"): bulan 1..akhir bulan, tahun 1 Jan..31 Des.
+// Penyandian indeks bulan sama dengan mode ritel: `tahun * 12 + bulan0` (bulan0 = 0 untuk Januari),
+// sehingga `Math.floor(indeks / 12)` selalu tahunnya.
+// ---------------------------------------------------------------------------
+
+export interface GregMonth {
+  index: number; // 0-11 di dalam tahun
+  year: number;
+  days: number;
+  quarter: number;
+  start: string;
+  end: string;
+}
+
+export interface GregQuarter {
+  quarter: number;
+  days: number;
+  start: string;
+  end: string;
+  months: GregMonth[];
+}
+
+export interface GregYear {
+  year: number;
+  isLeap: boolean;
+  days: number;
+  start: string;
+  end: string;
+  quarters: GregQuarter[];
+  months: GregMonth[];
+}
+
+export const isLeapYear = (y: number): boolean => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
+
+/** Jumlah hari dalam bulan `month0` (0 = Januari) tahun `y`. */
+export function daysInMonth(y: number, month0: number): number {
+  if (y < 100) throw new RangeError(`Tahun tidak didukung (harus >= 100): ${y}`);
+  return new Date(Date.UTC(y, month0 + 1, 0)).getUTCDate();
+}
+
+export function gregorianMonth(y: number, month0: number): GregMonth {
+  const days = daysInMonth(y, month0);
+  return {
+    index: month0,
+    year: y,
+    days,
+    quarter: Math.floor(month0 / 3) + 1,
+    start: `${y}-${pad(month0 + 1)}-01`,
+    end: `${y}-${pad(month0 + 1)}-${pad(days)}`,
+  };
+}
+
+export function gregorianYear(y: number): GregYear {
+  const months = Array.from({ length: 12 }, (_, i) => gregorianMonth(y, i));
+  const quarters: GregQuarter[] = [0, 1, 2, 3].map((q) => {
+    const ms = months.slice(q * 3, q * 3 + 3);
+    return { quarter: q + 1, days: ms.reduce((a, m) => a + m.days, 0), start: ms[0].start, end: ms[2].end, months: ms };
+  });
+  return { year: y, isLeap: isLeapYear(y), days: isLeapYear(y) ? 366 : 365, start: `${y}-01-01`, end: `${y}-12-31`, quarters, months };
+}
+
+/** Bulan Gregorian dari indeks `tahun * 12 + bulan0`. */
+export const gregorianMonthAt = (ym: number): GregMonth => gregorianMonth(Math.floor(ym / 12), ym % 12);
+
+/** Indeks `tahun * 12 + bulan0` untuk bulan kalender yang memuat `iso`. */
+export function gregorianMonthIndexFor(iso: string): number {
+  const [y, m] = iso.split('-').map(Number);
+  if (y < 100) throw new RangeError(`Tanggal tidak didukung (tahun harus >= 100): ${iso}`);
+  return y * 12 + (m - 1);
+}
+
+/** Tahun kalender yang beririsan dengan [from, to]. */
+export function calendarYearsOverlapping(from: string, to: string): number[] {
+  const a = Number(from.slice(0, 4));
+  const b = Number(to.slice(0, 4));
+  return Array.from({ length: Math.max(0, b - a + 1) }, (_, i) => a + i);
+}
+
+/** Potong [from, to] ke batas data [min, max]; null bila tidak beririsan. */
+export function clipToBounds(from: string, to: string, min: string, max: string): { from: string; to: string } | null {
+  const r = { from: from < min ? min : from, to: to > max ? max : to };
+  return r.from > r.to ? null : r;
+}

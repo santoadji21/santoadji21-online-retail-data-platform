@@ -138,3 +138,48 @@ describe('ketahanan', () => {
     expect(R.getFiscalYearForDate('bukan-tanggal')).toBeNaN();
   });
 });
+
+describe('kalender Gregorian (tanpa pola)', () => {
+  it('panjang bulan dan tahun kabisat 2012', () => {
+    expect(R.daysInMonth(2010, 0)).toBe(31);
+    expect(R.daysInMonth(2010, 1)).toBe(28);
+    expect(R.daysInMonth(2010, 3)).toBe(30);
+    expect(R.daysInMonth(2012, 1)).toBe(29);
+    expect(R.gregorianMonth(2012, 1).end).toBe('2012-02-29');
+    expect(R.isLeapYear(2012)).toBe(true);
+    expect(R.isLeapYear(1900)).toBe(false);
+    expect(R.isLeapYear(2000)).toBe(true);
+    expect(() => R.daysInMonth(50, 0)).toThrow(RangeError);
+  });
+
+  it('batas tahun dan jumlah hari', () => {
+    const y = R.gregorianYear(2011);
+    expect([y.start, y.end, y.days, y.isLeap]).toEqual(['2011-01-01', '2011-12-31', 365, false]);
+    const l = R.gregorianYear(2012);
+    expect([l.end, l.days, l.isLeap]).toEqual(['2012-12-31', 366, true]);
+    expect(l.months.reduce((a, m) => a + m.days, 0)).toBe(366);
+    expect(l.quarters.map((q) => q.days)).toEqual([91, 91, 92, 92]);
+    expect(l.quarters[1].start).toBe('2012-04-01');
+    expect(l.quarters[3].end).toBe('2012-12-31');
+  });
+
+  it('indeks bulan = tahun * 12 + bulan0 dan bolak-balik', () => {
+    expect(R.gregorianMonthIndexFor('2010-03-15')).toBe(2010 * 12 + 2);
+    const m = R.gregorianMonthAt(2010 * 12 + 2);
+    expect([m.start, m.end, m.days]).toEqual(['2010-03-01', '2010-03-31', 31]);
+    expect(R.gregorianMonthAt(2011 * 12 + 11).end).toBe('2011-12-31');
+  });
+
+  it('tahun kalender yang beririsan dengan data', () => {
+    expect(R.calendarYearsOverlapping('2009-12-01', '2011-12-09')).toEqual([2009, 2010, 2011]);
+    expect(R.calendarYearsOverlapping('2010-05-01', '2010-05-02')).toEqual([2010]);
+  });
+
+  it('pemotongan ke batas data', () => {
+    const [min, max] = ['2009-12-01', '2011-12-09'];
+    expect(R.clipToBounds('2009-01-01', '2009-12-31', min, max)).toEqual({ from: '2009-12-01', to: '2009-12-31' });
+    expect(R.clipToBounds('2011-01-01', '2011-12-31', min, max)).toEqual({ from: '2011-01-01', to: '2011-12-09' });
+    expect(R.clipToBounds('2012-01-01', '2012-12-31', min, max)).toBeNull();
+    expect(R.clipToBounds('2008-01-01', '2009-11-30', min, max)).toBeNull();
+  });
+});

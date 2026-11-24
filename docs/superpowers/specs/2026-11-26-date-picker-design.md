@@ -44,6 +44,9 @@ Struktur komponen, jumlah berkas, detail animasi, navigasi panah antar-hari (nil
 - Pola dan mode minggu kembali ke bawaan setiap kali popover dibuka.
 - Sorotan rentang memakai `accent.subtle` mengikuti desain: kontras non-teks rendah dan belum ada penanda non-warna.
 - Mesin menolak tahun < 100.
+- **Menu tahun kustom** (`datepicker/YearMenu.tsx`) menggantikan `<select>` bawaan: listbox bertoken tema ala menu Negara/RFM (select-only combobox; panah/Home/End, Enter/Spasi, Esc menutup menu saja, klik luar, `prefers-reduced-motion`).
+- **Pola "Kalender"** (opsi pertama; bawaan tetap 4-5-4): tanpa pola ritel. Bulan = tanggal 1 sampai akhir bulan, tahun = 1 Jan-31 Des, minggu tetap Minggu-Sabtu hanya untuk grid. Kolom nomor minggu dan label TR disembunyikan (tahun diberi label 2010; ringkasan "2010: 365 hari"); hari di luar bulan dikosongkan; mode "Per minggu" memotong minggu ke bulan. Logika murni di `retailCalendar.ts` (`gregorianYear`, `gregorianMonthAt`, `daysInMonth`, `clipToBounds`, dll.) dengan tes termasuk Feb 2012 (29 hari). Indeks bulan memakai penyandian sama (`tahun*12+bulan0`); berpindah ke/dari Kalender mencari ulang bulan dari pertengahan bulan panel kiri.
+- Panel dirapatkan (padding sidebar, tombol sidebar 32 px di desktop, jarak header/footer); 390 px tetap satu panel tanpa gulir horizontal.
 - Mesin dilintas-cek dengan `dim_retail_calendar` untuk 36 periode 2009-2011; FY2012 (53 minggu) hanya terhadap batas dari pemilik karena dim berakhir 2012-01-28.
 
 ## Belum terbukti dan terbuka
