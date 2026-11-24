@@ -16,12 +16,12 @@ const memory = new Map<string, string>()
 export const safeStorage: StateStorage = {
   getItem: (name) => {
     try {
-      const v = window.localStorage.getItem(name)
-      if (v !== null) return v
+      // localStorage bisa dibaca: hasilnya (termasuk null = belum ada nilai) adalah kebenaran.
+      return window.localStorage.getItem(name)
     } catch {
-      /* private window, data situs diblokir, dll. */
+      /* private window, data situs diblokir, dll.: pakai memori */
+      return memory.get(name) ?? null
     }
-    return memory.get(name) ?? null
   },
   setItem: (name, value) => {
     memory.set(name, value)
@@ -82,28 +82,54 @@ export const getLang = (): Lang => useLangStore.getState().lang
 export const useLocale = (): Lang => useLangStore((s) => s.lang)
 
 const warned = new Set<string>()
-function warnOnce(key: string, lang: Lang) {
+function warnOnce(id: string, message: string) {
   if (import.meta.env?.PROD) return
-  const id = `${lang}:${key}`
   if (warned.has(id)) return
   warned.add(id)
-  console.warn(`[i18n] pesan "${key}" tidak ada untuk bahasa "${lang}"`)
+  console.warn(message)
 }
+const warnMissing = (key: string, lang: Lang) => warnOnce(`${lang}:${key}`, `[i18n] pesan "${key}" tidak ada untuk bahasa "${lang}"`)
 
 export type TParams = Record<string, string | number>
 
-/** Versi murni: bahasa aktif -> `id` -> kunci itu sendiri. Placeholder `{nama}` diisi dari params. */
+/** Versi murni: bahasa aktif -> `id` -> kunci itu sendiri. Placeholder `{nama}` diisi dari params; yang tidak terisi memicu peringatan (non-produksi). */
 export function t(lang: Lang, key: MessageKey, params?: TParams): string {
   let msg = CATALOG[lang][key]
   if (msg === undefined) {
-    warnOnce(key, lang)
+    warnMissing(key, lang)
     msg = CATALOG.id[key] ?? key
   }
-  if (!params) return msg
-  return msg.replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m))
+  return msg.replace(/\{(\w+)\}/g, (m, name: string) => {
+    if (params && Object.hasOwn(params, name)) return String(params[name])
+    warnOnce(`param:${key}:${name}`, `[i18n] pesan "${key}" memerlukan param "${name}" yang tidak diberikan`)
+    return m
+  })
 }
 
-export function useT(): (key: MessageKey, params?: TParams) => string {
+/** Kunci dasar pesan jamak: `x` untuk pasangan `x_one`/`x_other` di katalog. */
+export type PluralKey = MessageKey extends infer K ? (K extends `${infer B}_other` ? B : never) : never
+
+const pluralRules: Record<Lang, Intl.PluralRules> = { id: new Intl.PluralRules('id'), en: new Intl.PluralRules('en') }
+
+/**
+ * Pesan jamak: memilih `<key>_one` / `<key>_other` lewat Intl.PluralRules bahasa itu (id hanya punya
+ * `other`, tetapi katalog tetap mendefinisikan kedua bentuk dengan teks sama supaya kunci identik).
+ * `{count}` terisi otomatis dengan angka mentah; params dapat menimpanya (mis. angka terformat `{n}`).
+ */
+export function tn(lang: Lang, key: PluralKey, count: number, params?: TParams): string {
+  const cat = pluralRules[lang].select(count)
+  const full = (CATALOG[lang][`${key}_${cat}`] !== undefined ? `${key}_${cat}` : `${key}_other`) as MessageKey
+  return t(lang, full, { count, ...params })
+}
+
+export type TFunction = ((key: MessageKey, params?: TParams) => string) & {
+  /** Pesan jamak untuk bahasa aktif. */
+  n: (key: PluralKey, count: number, params?: TParams) => string
+}
+
+export function useT(): TFunction {
   const lang = useLangStore((s) => s.lang)
-  return (key, params) => t(lang, key, params)
+  return Object.assign((key: MessageKey, params?: TParams) => t(lang, key, params), {
+    n: (key: PluralKey, count: number, params?: TParams) => tn(lang, key, count, params),
+  })
 }

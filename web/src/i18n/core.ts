@@ -6,9 +6,14 @@ export const DEFAULT_LANG: Lang = 'id'
 type Dict = Record<string, string>
 
 /**
- * Mendefinisikan pesan satu domain. `en` wajib memuat kunci yang PERSIS sama dengan `id`
- * (kurang atau lebih menjadi galat kompilasi).
+ * Mendefinisikan pesan satu domain. `en` wajib memuat kunci yang PERSIS sama dengan `id`:
+ * kunci kurang, kunci berlebih (termasuk saat `en` dilewatkan sebagai variabel, atau `id` kosong
+ * sementara `en` berisi kunci) menjadi galat kompilasi. `E` diambil dari `en` apa adanya, lalu
+ * kunci di luar `id` dipetakan ke `never`.
  */
-export function defineMessages<const D extends Dict>(m: { id: D; en: { [K in keyof D]: string } }): { id: D; en: { [K in keyof D]: string } } {
+export function defineMessages<const D extends Dict, const E extends Dict>(m: {
+  id: D
+  en: E & { [K in keyof D]: string } & Record<Exclude<keyof E, keyof D>, never>
+}): { id: D; en: E } {
   return m
 }
