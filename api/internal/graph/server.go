@@ -105,7 +105,7 @@ var clientSafeCodes = map[string]bool{
 }
 
 // presentError mengganti semua error tak dikenal dengan pesan generik; detail hanya ke log
-// (kode SQLSTATE dan pesan server untuk error Postgres, tanpa Detail/argumen/baris).
+// (hanya SQLSTATE untuk error Postgres; tanpa pesan/Detail/argumen/baris).
 func presentError(ctx context.Context, err error) *gqlerror.Error {
 	ge := graphql.DefaultErrorPresenter(ctx, err)
 	if code, _ := ge.Extensions["code"].(string); clientSafeCodes[code] {
@@ -114,7 +114,7 @@ func presentError(ctx context.Context, err error) *gqlerror.Error {
 	var pgErr *pgconn.PgError
 	switch {
 	case errors.As(err, &pgErr):
-		log.Printf("graphql error path=%v pg sqlstate=%s msg=%q", ge.Path, pgErr.Code, pgErr.Message)
+		log.Printf("graphql error path=%v pg sqlstate=%s", ge.Path, pgErr.Code) // hanya SQLSTATE: pesan Pg bisa memuat nama/nilai data
 	default:
 		log.Printf("graphql error path=%v type=%T", ge.Path, err) // hanya tipe: pesan non-Pg bisa memuat data
 	}

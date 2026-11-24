@@ -115,7 +115,7 @@ func TestQueryTooComplexRejected(t *testing.T) {
 }
 
 func TestNotImplementedForNow(t *testing.T) {
-	_, resp := post(t, noDBServer(), `{ kpis { revenue } }`, nil)
+	_, resp := post(t, noDBServer(), `{ salesTrend(grain: DAY) { period } }`, nil)
 	if len(resp.Errors) != 1 || resp.Errors[0].Extensions["code"] != "NOT_IMPLEMENTED" {
 		t.Fatalf("want NOT_IMPLEMENTED, got %+v", resp.Errors)
 	}
@@ -154,7 +154,14 @@ const sleepMarker = "bi_timeout_probe"
 func TestErrorMessageIsGeneric(t *testing.T) {
 	pool, _ := testdb.Pool(t)
 	h := graph.NewServer(testOpts(), generated.NewExecutableSchema(generated.Config{Resolvers: failingRoot{&graph.Resolver{Pool: pool}, pool}}), nil)
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	defer log.SetOutput(os.Stderr)
 	rec, resp := post(t, h, `{ kpis { revenue } }`, nil)
+	// Log server untuk PgError hanya memuat SQLSTATE, bukan pesan Pg (yang menyebut nama kolom/relasi).
+	if !strings.Contains(logs.String(), "sqlstate=42703") || strings.Contains(logs.String(), "msg=") || strings.Contains(logs.String(), "customer_secret_col") {
+		t.Fatalf("log harus hanya SQLSTATE, dapat: %q", logs.String())
+	}
 	if len(resp.Errors) != 1 {
 		t.Fatalf("want 1 error, got %d: %s", len(resp.Errors), rec.Body.String())
 	}
@@ -211,6 +218,23 @@ func TestPipelineRunsAndDataQualityViaGraphQL(t *testing.T) {
 	rec, resp := post(t, h, `query($r: ID) { dataQuality(runId: $r) { checkName } }`, map[string]any{"r": "tidak-ada"})
 	if len(resp.Errors) != 0 || string(resp.Data) != `{"dataQuality":[]}` {
 		t.Fatalf("want {\"dataQuality\":[]}, got %s", rec.Body.String())
+	}
+}
+
+func TestKpisViaGraphQL(t *testing.T) {
+	pool, _ := testdb.Pool(t)
+	h := graph.NewServer(testOpts(), graph.NewSchema(&graph.Resolver{Pool: pool}), nil)
+	var want string
+	if err := pool.QueryRow(context.Background(), `SELECT SUM(revenue)::text FROM marts.fact_sales`).Scan(&want); err != nil {
+		t.Fatal(err)
+	}
+	rec, resp := post(t, h, `{ kpis { revenue orders units customers avgOrderValue dataFrom dataTo isPartial } }`, nil)
+	if len(resp.Errors) != 0 || !strings.Contains(rec.Body.String(), `"revenue":"`+want+`"`) || !strings.Contains(rec.Body.String(), `"isPartial":true`) {
+		t.Fatalf("respons: %s (want revenue %s)", rec.Body.String(), want)
+	}
+	_, resp = post(t, h, `{ kpis(filter:{from:"2011-02-01", to:"2011-01-01"}){ revenue } }`, nil)
+	if len(resp.Errors) != 1 || resp.Errors[0].Extensions["code"] != "BAD_USER_INPUT" {
+		t.Fatalf("from>to: %+v", resp.Errors)
 	}
 }
 
@@ -301,7 +325,7 @@ func TestDateScalarRejectsInvalid(t *testing.T) {
 		t.Fatalf("literal: want BAD_USER_INPUT, got %+v", resp.Errors)
 	}
 	// Tanggal valid lolos ke resolver (NOT_IMPLEMENTED), bukan BAD_USER_INPUT.
-	_, resp = post(t, h, `{ kpis(filter:{from:"2011-12-09"}){ revenue } }`, nil)
+	_, resp = post(t, h, `{ salesTrend(filter:{from:"2011-12-09"}, grain: DAY){ period } }`, nil)
 	if len(resp.Errors) == 0 || resp.Errors[0].Extensions["code"] != "NOT_IMPLEMENTED" {
 		t.Fatalf("valid: want NOT_IMPLEMENTED, got %+v", resp.Errors)
 	}

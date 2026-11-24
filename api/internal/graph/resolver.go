@@ -26,7 +26,7 @@ func notImplemented() error {
 
 // Kpis is the resolver for the kpis field.
 func (r *queryResolver) Kpis(ctx context.Context, filter *model.SalesFilter) (*model.Kpis, error) {
-	return nil, notImplemented()
+	return (&store.Store{Pool: r.Pool}).Kpis(ctx, filter)
 }
 
 // SalesTrend is the resolver for the salesTrend field.
