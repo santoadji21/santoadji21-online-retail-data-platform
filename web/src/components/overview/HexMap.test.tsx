@@ -92,4 +92,16 @@ describe('HexMap', () => {
       }
     }
   })
+  it('legenda skala warna: Rendah, gradasi token heat, Tinggi · revenue per negara', async () => {
+    const { container } = renderWithProviders(<HexMap rows={ROWS} />)
+    await waitFor(() => expect(container.querySelector('svg')).not.toBeNull())
+    const legend = screen.getByTestId('map-legend')
+    expect(legend).toHaveTextContent('Rendah')
+    expect(legend).toHaveTextContent('Tinggi · revenue per negara')
+    const bar = legend.querySelector('[aria-hidden="true"]') as HTMLElement
+    const bg = bar.getAttribute('style') ?? getComputedStyle(bar).backgroundImage
+    expect(bg).toContain('--chakra-colors-heat-low')
+    expect(bg).toContain('--chakra-colors-heat-high')
+    expect(legend.outerHTML).not.toMatch(/#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/)
+  })
 })

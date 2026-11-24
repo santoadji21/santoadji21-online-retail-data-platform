@@ -124,6 +124,11 @@ export function HexMap({ rows, loadAtlas = loadWorldAtlas }: { rows: readonly He
           </Box>
         </Flex>
       ))}
+      <Flex data-testid="map-legend" align="center" gap="2" mt="2" fontSize="xs" color="fg.muted">
+        <Text as="span">Rendah</Text>
+        <Box aria-hidden="true" w="80px" h="8px" borderRadius="full" style={{ background: `linear-gradient(to right, ${cssVar('heat-low')}, ${cssVar('heat-high')})` }} />
+        <Text as="span">Tinggi · revenue per negara</Text>
+      </Flex>
     </Box>
   )
 }
