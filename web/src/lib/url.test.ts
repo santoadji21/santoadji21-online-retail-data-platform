@@ -8,9 +8,19 @@ describe('url filters', () => {
       to: '2010-12-31',
       grain: 'QUARTER' as const,
       countries: ['EIRE', 'United Kingdom'], // sudah ternormalisasi (terurut)
-      compareLastYear: true,
+      compareLastYear: false,
     }
     expect(parseFilters(serializeFilters(s))).toEqual(s)
+    expect(parseFilters(serializeFilters({ ...s, compareLastYear: true }))).toEqual({ ...s, compareLastYear: true })
+  })
+  it('bandingkan tahun lalu default AKTIF: param dihilangkan; mati ditulis eksplisit yoy=0', () => {
+    expect(DEFAULT_FILTERS.compareLastYear).toBe(true)
+    expect(serializeFilters({ ...DEFAULT_FILTERS, compareLastYear: true })).toBe('')
+    expect(serializeFilters({ ...DEFAULT_FILTERS, compareLastYear: false })).toBe('?yoy=0')
+    expect(parseFilters('').compareLastYear).toBe(true)
+    expect(parseFilters('?yoy=0').compareLastYear).toBe(false)
+    expect(parseFilters('?yoy=1').compareLastYear).toBe(true)
+    expect(parseFilters('?yoy=aneh').compareLastYear).toBe(true)
   })
   it('string kosong menghasilkan default', () => {
     expect(parseFilters('')).toEqual(DEFAULT_FILTERS)

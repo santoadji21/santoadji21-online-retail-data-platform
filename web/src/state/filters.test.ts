@@ -40,7 +40,7 @@ describe('useFiltersStore', () => {
   })
 
   it('reset kembali ke default', () => {
-    useFiltersStore.getState().set({ grain: 'YEAR', compareLastYear: true, from: '2010-01-01' })
+    useFiltersStore.getState().set({ grain: 'YEAR', compareLastYear: false, from: '2010-01-01' })
     useFiltersStore.getState().reset()
     const { set: _s, reset: _r, ...state } = useFiltersStore.getState()
     expect(state).toEqual(DEFAULT_FILTERS)
@@ -49,8 +49,8 @@ describe('useFiltersStore', () => {
   it('perubahan state memperbarui window.location.search dengan replace, bukan push', () => {
     const replace = vi.spyOn(window.history, 'replaceState')
     const push = vi.spyOn(window.history, 'pushState')
-    useFiltersStore.getState().set({ grain: 'QUARTER', compareLastYear: true })
-    expect(window.location.search).toBe('?grain=QUARTER&yoy=1')
+    useFiltersStore.getState().set({ grain: 'QUARTER', compareLastYear: false })
+    expect(window.location.search).toBe('?grain=QUARTER&yoy=0')
     expect(replace).toHaveBeenCalled()
     expect(push).not.toHaveBeenCalled()
   })

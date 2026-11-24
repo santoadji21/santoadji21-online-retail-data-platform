@@ -64,8 +64,10 @@ describe('FilterBarV4', () => {
   })
   it('toggle bandingkan tahun lalu punya helper 364 hari', async () => {
     renderWithProviders(<FilterBarV4 {...base} />)
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Bandingkan tahun lalu' }))
-    expect(useFiltersStore.getState().compareLastYear).toBe(true)
+    const toggle = screen.getByRole('checkbox', { name: 'Bandingkan tahun lalu' })
+    expect(toggle).toBeChecked() // default aktif
+    await userEvent.click(toggle)
+    expect(useFiltersStore.getState().compareLastYear).toBe(false)
     expect(screen.getByText(/geseran 364 hari/)).toBeInTheDocument()
   })
   it('Atur ulang mengosongkan store dan memanggil onResetSegments', async () => {

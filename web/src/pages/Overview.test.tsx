@@ -74,7 +74,7 @@ describe('Overview', () => {
     mockGraphql(ok)
     renderWithProviders(<Overview />)
     expect((await screen.findAllByText('£17,07M')).length).toBeGreaterThan(0)
-    expect(await screen.findByTestId('chart')).toHaveTextContent('seri:1')
+    expect(await screen.findByTestId('chart')).toHaveTextContent('seri:2') // LY aktif secara default
   })
 
   it('variabel query dibangun dari store: default tanpa filter, lalu setelah filter berubah', async () => {
@@ -82,7 +82,7 @@ describe('Overview', () => {
     renderWithProviders(<Overview />)
     await screen.findByTestId('chart')
     expect(lastOf(f, 'Kpis').variables).toEqual({ filter: {} })
-    expect(lastOf(f, 'SalesTrend').variables).toEqual({ filter: {}, grain: 'MONTH', compareLastYear: false })
+    expect(lastOf(f, 'SalesTrend').variables).toEqual({ filter: {}, grain: 'MONTH', compareLastYear: true }) // default AKTIF (desain pemilik)
 
     act(() => useFiltersStore.getState().set({ from: '2010-01-01', to: '2010-06-30', countries: ['France'], grain: 'QUARTER', compareLastYear: true }))
     await waitFor(() => expect(lastOf(f, 'SalesTrend').variables.grain).toBe('QUARTER'))
@@ -96,8 +96,9 @@ describe('Overview', () => {
 
   it('bandingkan tahun lalu menambah seri LY', async () => {
     mockGraphql(ok)
+    useFiltersStore.getState().set({ compareLastYear: false })
     renderWithProviders(<Overview />)
-    await screen.findByTestId('chart')
+    await waitFor(() => expect(screen.getByTestId('chart')).toHaveTextContent('seri:1'))
     await userEvent.click(screen.getByRole('checkbox', { name: 'Bandingkan tahun lalu' }))
     await waitFor(() => expect(screen.getByTestId('chart')).toHaveTextContent('seri:2'))
   })
@@ -209,6 +210,7 @@ describe('Overview', () => {
 
   it('toggle bandingkan tahun lalu saat tertunda tidak mengubah kolom LY tabel sampai data tiba', async () => {
     mockGraphql(ok)
+    useFiltersStore.getState().set({ compareLastYear: false })
     renderWithProviders(<Overview />)
     await screen.findByTestId('chart')
     expect(screen.queryByRole('columnheader', { name: 'Tahun lalu' })).not.toBeInTheDocument()
@@ -232,7 +234,7 @@ describe('Overview', () => {
     await screen.findByText('Produk Teratas')
     const filter = { from: '2010-01-01', to: '2010-06-30', countries: ['France'] }
     expect(lastOf(f, 'Kpis').variables).toEqual({ filter })
-    expect(lastOf(f, 'SalesTrend').variables).toEqual({ filter, grain: 'MONTH', compareLastYear: false })
+    expect(lastOf(f, 'SalesTrend').variables).toEqual({ filter, grain: 'MONTH', compareLastYear: true })
     expect(lastOf(f, 'TopProducts').variables).toEqual({ filter, first: 8 })
     expect(lastOf(f, 'CountrySummary').variables).toEqual({ filter: { from: '2010-01-01', to: '2010-06-30' } })
     const rfm = lastOf(f, 'RfmSegments').variables

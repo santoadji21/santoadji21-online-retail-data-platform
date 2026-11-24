@@ -27,7 +27,7 @@ export interface FiltersState {
 export const DEFAULT_FILTERS: FiltersState = {
   grain: 'MONTH',
   countries: [],
-  compareLastYear: false,
+  compareLastYear: true, // default AKTIF sesuai desain pemilik; param URL `yoy=0` mematikan
 }
 
 function normalizeCountries(list: readonly string[]): string[] {
@@ -56,7 +56,7 @@ export function parseFilters(search: string): FiltersState {
     ...(to ? { to } : {}),
     grain,
     countries,
-    compareLastYear: p.get('yoy') === '1',
+    compareLastYear: p.get('yoy') === '0' ? false : p.get('yoy') === '1' ? true : DEFAULT_FILTERS.compareLastYear,
   }
 }
 
@@ -67,7 +67,7 @@ export function serializeFilters(state: FiltersState): string {
   if (state.to) p.set('to', state.to)
   if (state.grain !== DEFAULT_FILTERS.grain) p.set('grain', state.grain)
   for (const c of normalizeCountries(state.countries)) p.append('country', c)
-  if (state.compareLastYear) p.set('yoy', '1')
+  if (state.compareLastYear !== DEFAULT_FILTERS.compareLastYear) p.set('yoy', state.compareLastYear ? '1' : '0')
   const s = p.toString()
   return s ? `?${s}` : ''
 }

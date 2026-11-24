@@ -50,8 +50,8 @@ describe('shell', () => {
 
   it('filter bertahan saat berpindah halaman, termasuk back/forward', async () => {
     mount()
-    act(() => useFiltersStore.getState().set({ grain: 'QUARTER', countries: ['EIRE'], compareLastYear: true }))
-    const expected = '?grain=QUARTER&country=EIRE&yoy=1'
+    act(() => useFiltersStore.getState().set({ grain: 'QUARTER', countries: ['EIRE'], compareLastYear: false }))
+    const expected = '?grain=QUARTER&country=EIRE&yoy=0'
     expect(window.location.search).toBe(expected)
 
     await userEvent.click(screen.getByRole('link', { name: 'Pipeline & DQ' }))
@@ -64,7 +64,7 @@ describe('shell', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/'))
     expect(window.location.search).toBe(expected)
     expect(useFiltersStore.getState().grain).toBe('QUARTER')
-    expect(useFiltersStore.getState().compareLastYear).toBe(true)
+    expect(useFiltersStore.getState().compareLastYear).toBe(false)
 
     act(() => window.history.forward())
     await waitFor(() => expect(window.location.pathname).toBe('/pipeline'))
