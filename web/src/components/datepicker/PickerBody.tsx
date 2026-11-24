@@ -18,7 +18,6 @@ import {
 } from '../../lib/retailCalendar'
 import { calendarMonthOf, fmtFull, fmtShort, monthName } from './format'
 import { useNarrow } from './useNarrow'
-import { YearMenu } from './YearMenu'
 
 /** 'calendar' = tanpa pola ritel: bulan dan tahun Gregorian biasa. */
 type Mode = Pattern | 'calendar'
@@ -310,7 +309,13 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
     <Flex align="center" gap="2" px={narrow ? '3' : '5'} pt="3" minH="9" wrap="wrap">
       <chakra.button {...chip(weekMode)} aria-pressed={weekMode} onClick={() => setWeekMode((v) => !v)}>{t('datepicker.week')}</chakra.button>
       {view === 'monthly' ? (
-        <YearMenu label={yearLabel} description={yearHint} value={fy} onChange={goTo12} items={years.map((y) => ({ value: y, label: cal ? String(y) : t('datepicker.fyOption', { y }) }))} />
+        <Flex gap="1.5" wrap="wrap" role="group" aria-label={yearLabel} aria-description={yearHint} title={yearHint}>
+          {years.map((y) => (
+            <chakra.button key={y} data-year-pill={y} {...chip(y === fy)} borderRadius="pill" aria-pressed={y === fy} onClick={() => goTo12(y)}>
+              {cal ? String(y) : t('datepicker.fyOption', { y })}
+            </chakra.button>
+          ))}
+        </Flex>
       ) : (
         <Flex gap="1.5" wrap="wrap" role="group" aria-label={yearLabel} aria-description={yearHint} title={yearHint}>
           {years.map((y) => {

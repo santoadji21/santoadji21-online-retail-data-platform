@@ -120,7 +120,7 @@ describe('FilterBarV4', () => {
     expect(useFiltersStore.getState().from).toBe('2009-12-15')
     expect(useFiltersStore.getState().to).toBe('2009-12-20')
     await userEvent.click(screen.getByRole('button', { name: /Rentang tanggal/ }))
-    await userEvent.click(screen.getByRole('button', { name: 'Tahunan' }))
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Tahunan' })) // dialog: tombol grain 'Tahunan' di filter bar punya nama sama
     // klik chip TR tanpa jangkar = pilihan lengkap; mulai jangkar dari kartu bulan lalu lengkapi dengan chip TR 2011
     await userEvent.click(screen.getByRole('button', { name: 'Pilih tahun retail 2009' }))
     await userEvent.click(screen.getByRole('button', { name: 'Pilih bulan Desember' }))

@@ -284,13 +284,11 @@ describe('RetailDatePicker: batas data', () => {
     expect(onApply.mock.calls[0][0].to).toBe(MAX)
   })
 
-  it('pilihan tahun fiskal terbatas FY2009-FY2011 (select dan chip)', async () => {
+  it('pilihan tahun fiskal terbatas FY2009-FY2011 (pil dan chip)', async () => {
     setup()
     await openPicker()
-    await userEvent.click(screen.getByRole('combobox', { name: 'Tahun retail' }))
-    const list = screen.getByRole('listbox', { name: 'Tahun retail' })
-    expect(within(list).getAllByRole('option').map((o) => o.textContent)).toEqual(['TR 2009', 'TR 2010', 'TR 2011'])
-    await userEvent.keyboard('{Escape}')
+    const pills = screen.getByRole('group', { name: 'Tahun retail' })
+    expect(within(pills).getAllByRole('button').map((o) => o.textContent)).toEqual(['TR 2009', 'TR 2010', 'TR 2011'])
     await click('Tahunan')
     expect(screen.getAllByRole('button', { name: /Pilih tahun retail/ }).map((b) => b.textContent)).toEqual(['2009', '2010', '2011'])
   })
@@ -320,49 +318,29 @@ describe('RetailDatePicker: batas data', () => {
     expect(screen.getByRole('button', { name: 'Periode berikutnya' })).toBeDisabled()
   })
 
-  it('pilih tahun fiskal di select memindahkan panel', async () => {
+  it('klik pil tahun retail memindahkan panel dan menandai pil terpilih', async () => {
     setup()
     await openPicker()
-    await userEvent.click(screen.getByRole('combobox', { name: 'Tahun retail' }))
-    await userEvent.click(screen.getByRole('option', { name: 'TR 2010' }))
-    expect(screen.queryByRole('listbox')).toBeNull()
-    expect(screen.getByRole('combobox', { name: 'Tahun retail' })).toHaveFocus()
+    const pills = screen.getByRole('group', { name: 'Tahun retail' })
+    const p2010 = within(pills).getByRole('button', { name: 'TR 2010' })
+    expect(p2010).toHaveAttribute('aria-pressed', 'true') // panel dibuka di Maret 2010
+    await userEvent.click(within(pills).getByRole('button', { name: 'TR 2009' }))
+    expect(within(pills).getByRole('button', { name: 'TR 2009' })).toHaveAttribute('aria-pressed', 'true')
+    expect(p2010).toHaveAttribute('aria-pressed', 'false')
+    expect(screen.getByText('TR 2009: 52 minggu')).toBeInTheDocument()
+    await userEvent.click(within(pills).getByRole('button', { name: 'TR 2010' }))
     expect(screen.getByText('Februari (4 mgg) · TR 2010')).toBeInTheDocument()
     expect(screen.getByText('TR 2010: 52 minggu')).toBeInTheDocument()
   })
 
-  it('menu tahun: panah, Home/End, Enter memilih; Escape menutup menu saja', async () => {
+  it('pil tahun retail adalah tombol yang bisa difokus dan dioperasikan dengan keyboard', async () => {
     setup()
     await openPicker()
-    const cb = screen.getByRole('combobox', { name: 'Tahun retail' })
-    expect(cb).toHaveAttribute('aria-expanded', 'false')
-    cb.focus()
-    await userEvent.keyboard('{ArrowDown}')
-    expect(cb).toHaveAttribute('aria-expanded', 'true')
-    // fokus mulai di opsi terpilih (TR 2010, tahun dari Maret 2010)
-    expect(screen.getByRole('option', { name: 'TR 2010' })).toHaveFocus()
-    expect(screen.getByRole('option', { name: 'TR 2010' })).toHaveAttribute('aria-selected', 'true')
-    await userEvent.keyboard('{End}')
-    expect(screen.getByRole('option', { name: 'TR 2011' })).toHaveFocus()
-    await userEvent.keyboard('{Home}')
-    expect(screen.getByRole('option', { name: 'TR 2009' })).toHaveFocus()
-    await userEvent.keyboard('{ArrowDown}{Enter}')
-    expect(screen.queryByRole('listbox')).toBeNull()
-    expect(screen.getByText('TR 2010: 52 minggu')).toBeInTheDocument()
-    await userEvent.keyboard('{ArrowUp}')
-    await userEvent.keyboard('{Escape}')
-    expect(screen.queryByRole('listbox')).toBeNull()
+    const pill = within(screen.getByRole('group', { name: 'Tahun retail' })).getByRole('button', { name: 'TR 2011' })
+    pill.focus()
+    await userEvent.keyboard('{Enter}')
+    expect(screen.getByText('TR 2011: 52 minggu')).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toBeInTheDocument()
-    expect(cb).toHaveFocus()
-  })
-
-  it('menu tahun menutup saat klik di luar', async () => {
-    setup()
-    await openPicker()
-    await userEvent.click(screen.getByRole('combobox', { name: 'Tahun retail' }))
-    expect(screen.getByRole('listbox')).toBeInTheDocument()
-    await userEvent.click(screen.getByText('TR 2010: 52 minggu'))
-    expect(screen.queryByRole('listbox')).toBeNull()
   })
 })
 
@@ -428,7 +406,7 @@ describe('RetailDatePicker: bahasa', () => {
     expect(day('March 1, 2010')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Select week 5' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Select full month March RY 2010$/ })).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Retail year' })).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Retail year' })).toBeInTheDocument()
     expect(screen.getByText('RY 2010: 52 weeks')).toBeInTheDocument()
   })
 })
@@ -505,16 +483,16 @@ describe('RetailDatePicker: perbaikan review (tahunan, fokus, aria, batas)', () 
     expect(onApply).toHaveBeenCalledWith({ from: F.quarters[1].start, to: MAX })
   })
 
-  it('select dan chip tahun retail punya petunjuk "kalender 4-5-4" (id dan en)', async () => {
+  it('pil dan chip tahun retail punya petunjuk "kalender 4-5-4" (id dan en)', async () => {
     setup()
     await openPicker()
-    expect(screen.getByRole('combobox', { name: 'Tahun retail' })).toHaveAccessibleDescription('Tahun retail (kalender 4-5-4)')
+    expect(screen.getByRole('group', { name: 'Tahun retail' })).toHaveAccessibleDescription('Tahun retail (kalender 4-5-4)')
     await click('Tahunan')
     expect(screen.getByRole('group', { name: 'Tahun retail' })).toHaveAccessibleDescription('Tahun retail (kalender 4-5-4)')
     cleanup()
     setup(MARCH, 'en')
     await openPicker()
-    expect(screen.getByRole('combobox', { name: 'Retail year' })).toHaveAccessibleDescription('Retail year (4-5-4 calendar)')
+    expect(screen.getByRole('group', { name: 'Retail year' })).toHaveAccessibleDescription('Retail year (4-5-4 calendar)')
   })
 
   it('chip tahun fiskal aktif punya aria-current', async () => {
@@ -736,13 +714,13 @@ describe('RetailDatePicker: mode Kalender (tanpa pola)', () => {
     expect(o2.onApply).toHaveBeenCalledWith({ from: '2010-04-01', to: '2010-06-30' })
   })
 
-  it('menu tahun bulanan memakai angka biasa; pindah tahun membuka Januari bulan yang sama', async () => {
+  it('pil tahun bulanan memakai angka biasa; pindah tahun membuka Januari bulan yang sama', async () => {
     setup()
     await openPicker()
     await pickCalendar()
-    await userEvent.click(screen.getByRole('combobox', { name: 'Tahun' }))
-    expect(within(screen.getByRole('listbox')).getAllByRole('option').map((o) => o.textContent)).toEqual(['2009', '2010', '2011'])
-    await userEvent.click(screen.getByRole('option', { name: '2011' }))
+    const pills = screen.getByRole('group', { name: 'Tahun' })
+    expect(within(pills).getAllByRole('button').map((o) => o.textContent)).toEqual(['2009', '2010', '2011'])
+    await userEvent.click(within(pills).getByRole('button', { name: '2011' }))
     expect(screen.getByText('2011: 365 hari')).toBeInTheDocument()
   })
 
@@ -764,7 +742,7 @@ describe('RetailDatePicker: mode Kalender (tanpa pola)', () => {
     await openPicker()
     await click('Calendar')
     expect(screen.getByText('March 2010')).toBeInTheDocument()
-    expect(screen.getByRole('combobox', { name: 'Year' })).toHaveAccessibleDescription('Calendar year (Jan 1 – Dec 31)')
+    expect(screen.getByRole('group', { name: 'Year' })).toHaveAccessibleDescription('Calendar year (Jan 1 – Dec 31)')
     expect(screen.getByText('2010: 365 days')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Select full month March 2010$/ })).toBeInTheDocument()
   })
