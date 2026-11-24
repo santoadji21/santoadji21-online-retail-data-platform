@@ -58,7 +58,7 @@ Desain irisan 1 dianggap jelek oleh pemilik. Desain v4 menjadikan Overview sebag
 5. **[keputusan saya] Peta jujur**: satu warna per negara dari skala log revenue, negara tanpa penjualan putih, tanpa kerlip acak dan tanpa jitter. Pemetaan nama dataset ke atlas: `EIRE`→Ireland, `USA`→United States of America, `RSA`→South Africa, `Channel Islands`, `Unspecified`, `European Community` tanpa poligon (tetap di daftar negara, tidak di peta).
 6. **[keputusan saya] Grafik tetap ECharts**, ditema dari token Chakra yang di-resolve saat runtime (bukan SVG tangan seperti prototipe), supaya tooltip, aksesibilitas, dan tes irisan 1 tetap berlaku. Bentuk visual (batang rounded, batang tahun lalu kuning, garis rata-rata putus-putus, batang parsial bergaris putus) mengikuti desain.
 7. **[keputusan saya] Bendera** memakai gambar `flagcdn.com` seperti desain, `alt` kosong, disembunyikan bila gagal dimuat. Tidak ada data pengguna dalam permintaan itu. Bila nanti ingin offline penuh, ganti satu komponen.
-8. **Delta KPI** (`kpis.yoy`): aturan sama dengan tren (jendela tahun lalu = tanggal − 364 hari, `null` bila jendela tahun lalu tidak sepenuhnya di dalam data atau periode parsial). Delta null ditampilkan "–", bukan 0%.
+8. **Delta KPI** (`kpis.yoy`): aturan sama dengan tren (jendela tahun lalu = tanggal − 364 hari, `null` bila jendela tahun lalu tidak sepenuhnya di dalam data; pada titik tren, periode parsial juga bernilai `null`. `kpis.yoy` dihitung atas jendela terpotong walau `kpis.isPartial` bernilai true). Delta null ditampilkan "–", bukan 0%.
 
 ## Angka
 
@@ -70,7 +70,7 @@ Revenue total 17.068.582,72 (dari `fact_sales`). Desain menampilkan 18,76M dan t
 enum TimeGrain { ... QUARTER ... }          # QUARTER: kuartal kalender, diimplementasikan
 
 type KpiYoy { revenuePct: Float, ordersPct: Float, customersPct: Float, avgOrderValuePct: Float }
-type Kpis { ...yang ada...  yoy: KpiYoy }
+type Kpis { ...yang ada...  yoy: KpiYoy! }   # semua field KpiYoy nullable
 
 type CountryStat { country: String!, revenue: Decimal!, orders: Int!, customers: Int!, sharePct: Float!, yoyPct: Float }
 type ProductStat { stockCode: String!, description: String!, units: Int!, revenue: Decimal!, sharePct: Float! }
@@ -88,7 +88,7 @@ Aturan yang sudah berlaku tetap: tanpa mutation, batas kompleksitas/kedalaman, r
 
 ## Tema Chakra
 
-Satu berkas tema (`web/src/theme/`) membuat sistem lewat `createSystem(defaultConfig, defineConfig({...}))` dengan token mentah (palet, font Instrument Sans, radius, bayangan) dan token semantik bermode terang/gelap: `bg.canvas`, `bg.panel`, `fg.default`, `fg.muted`, `border.subtle`, `accent.solid/subtle/fg`, `delta.up.*`, `delta.down.*`, `partial.*`, `avgline`, `heat.low`/`heat.high` (lihat "Perubahan selama pembangunan"), dan `rfm.champions|loyal|new|attention|atRisk|lost`. Tes mengecek tidak ada literal warna di `web/src` di luar berkas tema (grep terhadap `#hex`, `rgb(`, `hsl(`).
+Satu berkas tema (`web/src/theme/`) membuat sistem lewat `createSystem(defaultConfig, defineConfig({...}))` dengan token mentah (palet, font Instrument Sans, radius, bayangan) dan token semantik bermode terang/gelap: `bg.canvas`, `bg.panel`, `fg.default`, `fg.muted`, `border.subtle`, `accent.solid/subtle/fg`, `delta.up.*`, `delta.down.*`, `partial.*`, `avgline`, `heat.low`/`heat.high`, `map.land`, `ly.from/to`, `bar.from/to/track`, `podium.gold|silver|bronze.*` (`from`, `to`, `icon`, `number`; `shadow` hanya emas), `kpi.icon.1..4.from/to`, `rfm.champions|loyal|new|attention|atRisk|lost`, dan bayangan `shadows.soft` (lihat "Perubahan selama pembangunan"). Tes mengecek tidak ada literal warna di `web/src` di luar berkas tema (grep terhadap `#hex`, `rgb(`, `hsl(`).
 
 ## Yang diserahkan ke pembangun
 
@@ -110,15 +110,21 @@ Keputusan yang berubah atau dibuat saat implementasi (sumber: ledger SDD irisan 
 - **`rfmSegments`** selalu mengembalikan keenam segmen (yang kosong bernilai 0 dan "0.00") dan mengembalikan error bila ada segmen di luar enam yang dikenal (drift).
 - **Peta**: setiap poligon negara mendapat minimal satu sel heksagon (negara kecil seperti Irlandia dan Belanda mendapat sel yang di-snap); satu warna per negara, tanpa jitter. Negara tanpa poligon (Unspecified, European Community, Channel Islands, Hong Kong, Singapore, Malta, Bahrain) tercantum di daftar tetapi tidak digambar.
 - **Bendera** dimuat dari `flagcdn.com`.
-- **Helper `tokenVar`** (`web/src/lib/tokenVar.ts`) mengubah nama token menjadi variabel CSS Chakra, dipakai grafik dan peta.
+- **Helper variabel CSS**: satu helper, `colorVar` di `web/src/lib/tokenVar.ts`, yang menurunkan nama variabel dari tema; grafik (`chartColorVar` di `useChartColors.ts` diturunkan darinya), peta, dan komponen kartu memakainya.
 - **Tipe prop lokal** di komponen meniru tipe GraphQL, dijaga tes kompatibilitas saat kompilasi (`web/src/gql/typeCompat.test.ts`).
+- **Wave T, Bandingkan tahun lalu bawaan aktif** (desain pemilik menampilkannya aktif): param URL `yoy` dihilangkan saat aktif, `yoy=0` mematikan, nilai tak dikenal kembali ke aktif. Akibatnya tautan irisan 1 tanpa param, yang dulu berarti mati, kini berarti aktif.
+- **Wave T, input tanggal**: bila rentang belum diatur, input menampilkan batas data (store tetap `undefined`); mengubah satu tanggal mengisi yang lain dengan batasnya; pasangan yang sama dengan batas penuh dinormalisasi kembali ke "tanpa rentang"; "Hapus rentang" hanya muncul bila rentang diatur. Date picker tetap `<input type="date">` bawaan, menunggu desain pemilik.
+- **Wave T, token tema baru**: `kpi.icon.1..4` (`from`/`to`), `podium.*`, `bar.track`, dan `shadows.soft` (nama diverifikasi di `web/src/theme/tokens.ts`).
+- **Garis rata-rata tren** menghitung periode parsial ikut dalam rata-rata. Spesifikasi awal tidak mengaturnya; ini perilaku saat ini.
+- **Filter bar** membungkus jadi dua baris pada 1440 px (chip RFM dan toggle bandingkan di baris kedua) karena lebar input tanggal bawaan; beda visual yang diketahui, menunggu desain date picker.
+- **Wave S**: peringatan ECharts 6 `grid.containLabel` diperbaiki (`LegacyGridContainLabel` didaftarkan di `web/src/lib/echartsRegistry.ts`) dan tumpang tindih batang diperbaiki (`barCategoryGap`/`barMaxWidth` di `web/src/lib/chart.ts`, bukan lagi `barWidth` tetap).
 - `FilterBar` dan `KpiCards` lama dihapus; Overview dirakit dari komponen v4.
 
 ## Belum dibuktikan / terbuka
 
 - Tidak ada perbandingan otomatis dengan prototipe pemilik; tangkapan layar hanya dilihat mata.
 - Cacat kosmetik yang sengaja dibiarkan: warna Berisiko dan Champions mirip; peta heksagon (negara kecil kecil, garis callout bersilang); di ponsel 390 px callout peta tumpang tindih dan nama podium terpotong.
-- ECharts 6 memberi peringatan `grid.containLabel` (perlu `LegacyGridContainLabel`, sehingga `containLabel` diabaikan) dan batang (`barWidth` 22) bertumpuk pada ~25 kategori bulanan; belum diperbaiki.
+- Keputusan untuk pemilik: `ntile` pada skor frekuensi RFM memecah pelanggan dengan jumlah order sama ke bucket berbeda berdasar `customer_id` (mis. `orders = 1` jatuh di F1 dan F2). Deterministik dan sesuai spesifikasi, tetapi dua pelanggan berperilaku identik bisa masuk segmen berbeda. Alternatif: `percent_rank` agar nilai sama berbagi bucket.
 - Pesan Telegram sungguhan tetap belum terbukti.
 - Mode gelap hanya lewat token semantik; tombol pengalih tidak dibangun.
 - Date picker masih `<input type="date">` bawaan, menunggu desain pemilik.
