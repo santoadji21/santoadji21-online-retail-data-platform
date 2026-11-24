@@ -116,7 +116,7 @@ func presentError(ctx context.Context, err error) *gqlerror.Error {
 	case errors.As(err, &pgErr):
 		log.Printf("graphql error path=%v pg sqlstate=%s msg=%q", ge.Path, pgErr.Code, pgErr.Message)
 	default:
-		log.Printf("graphql error path=%v type=%T msg=%q", ge.Path, err, err.Error())
+		log.Printf("graphql error path=%v type=%T", ge.Path, err) // hanya tipe: pesan non-Pg bisa memuat data
 	}
 	return &gqlerror.Error{
 		Message:    genericMessage,

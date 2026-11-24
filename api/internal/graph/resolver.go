@@ -5,6 +5,7 @@ package graph
 import (
 	"capstone/bi-api/internal/graph/generated"
 	"capstone/bi-api/internal/graph/model"
+	"capstone/bi-api/internal/store"
 	"context"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -35,12 +36,12 @@ func (r *queryResolver) SalesTrend(ctx context.Context, filter *model.SalesFilte
 
 // PipelineRuns is the resolver for the pipelineRuns field.
 func (r *queryResolver) PipelineRuns(ctx context.Context, last *int) ([]*model.PipelineRun, error) {
-	return nil, notImplemented()
+	return (&store.Store{Pool: r.Pool}).PipelineRuns(ctx, last)
 }
 
 // DataQuality is the resolver for the dataQuality field.
 func (r *queryResolver) DataQuality(ctx context.Context, runID *string) ([]*model.DqResult, error) {
-	return nil, notImplemented()
+	return (&store.Store{Pool: r.Pool}).DataQuality(ctx, runID)
 }
 
 // Query returns generated.QueryResolver implementation.

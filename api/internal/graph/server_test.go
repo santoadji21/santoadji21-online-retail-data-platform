@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -113,7 +115,7 @@ func TestQueryTooComplexRejected(t *testing.T) {
 }
 
 func TestNotImplementedForNow(t *testing.T) {
-	_, resp := post(t, noDBServer(), `{ pipelineRuns { runId } }`, nil)
+	_, resp := post(t, noDBServer(), `{ kpis { revenue } }`, nil)
 	if len(resp.Errors) != 1 || resp.Errors[0].Extensions["code"] != "NOT_IMPLEMENTED" {
 		t.Fatalf("want NOT_IMPLEMENTED, got %+v", resp.Errors)
 	}
@@ -164,6 +166,51 @@ func TestErrorMessageIsGeneric(t *testing.T) {
 		if strings.Contains(raw, leak) {
 			t.Fatalf("respons membocorkan %q: %s", leak, raw)
 		}
+	}
+}
+
+// Error DB nyata lewat resolver pipelineRuns: pool sudah ditutup (error non-Pg). Klien hanya menerima
+// pesan generik; log hanya memuat tipe error. Cabang PgError diuji TestErrorMessageIsGeneric.
+// (Ctx yang dibatalkan tidak dipakai: gqlgen/HTTP menghentikan respons sebelum error dikirim.)
+func TestErrorGenericFromRealPipelineRunsPath(t *testing.T) {
+	pool, _ := testdb.Pool(t)
+	pool.Close()
+	h := graph.NewServer(testOpts(), graph.NewSchema(&graph.Resolver{Pool: pool}), nil)
+	var logs bytes.Buffer
+	log.SetOutput(&logs)
+	defer log.SetOutput(os.Stderr)
+	rec, resp := post(t, h, `{ pipelineRuns(last: 3) { runId } }`, nil)
+	if len(resp.Errors) != 1 || resp.Errors[0].Message != "terjadi kesalahan" || resp.Errors[0].Extensions["code"] != "INTERNAL" {
+		t.Fatalf("respons: %s", rec.Body.String())
+	}
+	for _, leak := range []string{"pipeline_run_log", "ops.", "SELECT", "closed pool"} {
+		if strings.Contains(rec.Body.String(), leak) {
+			t.Fatalf("respons membocorkan %q: %s", leak, rec.Body.String())
+		}
+	}
+	if !strings.Contains(logs.String(), "type=") || strings.Contains(logs.String(), "msg=") || strings.Contains(logs.String(), "closed pool") {
+		t.Fatalf("log harus hanya tipe, dapat: %q", logs.String())
+	}
+}
+
+func TestPipelineRunsAndDataQualityViaGraphQL(t *testing.T) {
+	pool, _ := testdb.Pool(t)
+	h := graph.NewServer(testOpts(), graph.NewSchema(&graph.Resolver{Pool: pool}), nil)
+	_, resp := post(t, h, `{ pipelineRuns(last: 2) { runId task status startedAt finishedAt raw processed rejected } }`, nil)
+	if len(resp.Errors) != 0 {
+		t.Fatalf("errors: %+v", resp.Errors)
+	}
+	var data struct {
+		PipelineRuns []struct {
+			RunID, Task, Status, StartedAt string
+		}
+	}
+	if err := json.Unmarshal(resp.Data, &data); err != nil || len(data.PipelineRuns) != 2 || data.PipelineRuns[0].StartedAt == "" {
+		t.Fatalf("data: %s (%v)", resp.Data, err)
+	}
+	rec, resp := post(t, h, `query($r: ID) { dataQuality(runId: $r) { checkName } }`, map[string]any{"r": "tidak-ada"})
+	if len(resp.Errors) != 0 || string(resp.Data) != `{"dataQuality":[]}` {
+		t.Fatalf("want {\"dataQuality\":[]}, got %s", rec.Body.String())
 	}
 }
 

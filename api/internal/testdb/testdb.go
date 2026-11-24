@@ -3,6 +3,7 @@ package testdb
 
 import (
 	"context"
+	"os"
 	"testing"
 	"time"
 
@@ -42,4 +43,25 @@ func Pool(t testing.TB) (*pgxpool.Pool, config.Config) {
 		t.Skip("DB tes dilewati: marts.fact_sales kosong. Jalankan `make run` lebih dulu.")
 	}
 	return pool, cfg
+}
+
+// AdminPool membuka pool dengan POSTGRES_DSN (admin) untuk menyiapkan/membersihkan fixture tes.
+// Dipakai HANYA di tes; API tidak pernah memakainya. Tes dilewati bila DSN tidak tersedia.
+func AdminPool(t testing.TB) *pgxpool.Pool {
+	t.Helper()
+	dsn := os.Getenv("POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("tes fixture dilewati: POSTGRES_DSN (admin) tidak diset. Jalankan lewat `make api-test` dengan .env terisi.")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	pool, err := pgxpool.New(ctx, dsn)
+	if err == nil {
+		err = pool.Ping(ctx)
+	}
+	if err != nil {
+		t.Skipf("tes fixture dilewati: tidak bisa terhubung dengan POSTGRES_DSN (%T).", err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
 }

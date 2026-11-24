@@ -1,0 +1,282 @@
+package store_test
+
+import (
+	"context"
+	"fmt"
+	"strconv"
+	"testing"
+	"time"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"capstone/bi-api/internal/store"
+	"capstone/bi-api/internal/testdb"
+)
+
+func intp(n int) *int { return &n }
+
+func newStore(t *testing.T) *store.Store {
+	pool, _ := testdb.Pool(t)
+	return &store.Store{Pool: pool}
+}
+
+// fixtureRun menyisipkan baris sebagai admin pada run_id uji ("bi-test-..."), dibuat di masa depan
+// supaya jadi yang terbaru, dan dihapus saat tes selesai. Tidak pernah menyentuh baris run nyata.
+type logRow struct {
+	task, status, details string
+	finished              bool
+	offsetMin             int
+}
+
+func fixtureRun(t *testing.T, admin *pgxpool.Pool, name string, rows []logRow, dq [][3]string) string {
+	t.Helper()
+	runID := fmt.Sprintf("bi-test-%s-%d", name, time.Now().UnixNano())
+	ctx := context.Background()
+	t.Cleanup(func() {
+		c := context.Background()
+		_, _ = admin.Exec(c, "DELETE FROM ops.pipeline_run_log WHERE run_id = $1", runID)
+		_, _ = admin.Exec(c, "DELETE FROM ops.dq_results WHERE run_id = $1", runID)
+	})
+	for _, r := range rows {
+		_, err := admin.Exec(ctx,
+			`INSERT INTO ops.pipeline_run_log(run_id, task, status, started_at, finished_at, details)
+			 VALUES ($1, $2, $3, now() + make_interval(mins => 60 + $4::int),
+			         CASE WHEN $5 THEN now() + make_interval(mins => 61 + $4::int) END, $6::jsonb)`,
+			runID, r.task, r.status, r.offsetMin, r.finished, r.details)
+		if err != nil {
+			t.Fatalf("fixture log: %v", err)
+		}
+	}
+	for _, d := range dq {
+		_, err := admin.Exec(ctx,
+			"INSERT INTO ops.dq_results(run_id, check_name, status, expected, actual) VALUES ($1,$2,$3,$4::numeric,$5::numeric)",
+			runID, d[0], d[1], nullable(d[2]), nullable(d[2]))
+		if err != nil {
+			t.Fatalf("fixture dq: %v", err)
+		}
+	}
+	return runID
+}
+
+func nullable(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
+}
+
+func TestPipelineRunsMatchesLog(t *testing.T) {
+	s := newStore(t)
+	ctx := context.Background()
+	var total int
+	if err := s.Pool.QueryRow(ctx, "SELECT count(*) FROM ops.pipeline_run_log").Scan(&total); err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range []int{1, 7, 100} {
+		got, err := s.PipelineRuns(ctx, intp(n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		want := min(n, total)
+		if len(got) != want {
+			t.Fatalf("last=%d: %d baris, want %d", n, len(got), want)
+		}
+		rows, err := s.Pool.Query(ctx,
+			"SELECT run_id, task FROM ops.pipeline_run_log ORDER BY started_at DESC, run_id DESC, task DESC LIMIT $1", want)
+		if err != nil {
+			t.Fatal(err)
+		}
+		i := 0
+		for rows.Next() {
+			var rid, task string
+			if err := rows.Scan(&rid, &task); err != nil {
+				t.Fatal(err)
+			}
+			if got[i].RunID != rid || got[i].Task != task {
+				t.Fatalf("last=%d baris %d: (%s,%s), want (%s,%s)", n, i, got[i].RunID, got[i].Task, rid, task)
+			}
+			i++
+		}
+		rows.Close()
+	}
+}
+
+func TestPipelineRunSummaryFromCleanTask(t *testing.T) {
+	s := newStore(t)
+	admin := testdb.AdminPool(t)
+	ctx := context.Background()
+	id := fixtureRun(t, admin, "sum", []logRow{
+		{"clean_to_processed", "SUCCESS", `{"raw": 100, "processed": 93, "rejected": 7}`, true, 0},
+		{"reconcile", "SUCCESS", `{"raw": 5}`, true, 1}, // bukan task clean: tidak boleh jadi raw
+	}, nil)
+	got, err := s.PipelineRuns(ctx, intp(100))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, r := range got {
+		if r.RunID != id {
+			continue
+		}
+		seen++
+		switch r.Task {
+		case "clean_to_processed":
+			if r.Raw == nil || r.Processed == nil || r.Rejected == nil ||
+				*r.Raw != 100 || *r.Processed != 93 || *r.Rejected != 7 {
+				t.Fatalf("ringkasan salah: %+v", r)
+			}
+			if *r.Raw != *r.Processed+*r.Rejected {
+				t.Fatal("raw != processed + rejected")
+			}
+			if r.FinishedAt == nil {
+				t.Fatal("finishedAt harus terisi untuk SUCCESS")
+			}
+		case "reconcile":
+			if r.Raw != nil || r.Processed != nil || r.Rejected != nil {
+				t.Fatalf("task non-clean harus null: %+v", r)
+			}
+		}
+	}
+	if seen != 2 {
+		t.Fatalf("baris fixture ditemukan %d, want 2", seen)
+	}
+	// Data nyata: setiap run clean SUCCESS terekonsiliasi dan sama dengan details.
+	for _, r := range got {
+		if r.Task != "clean_to_processed" || r.Status != "SUCCESS" || r.RunID == id {
+			continue
+		}
+		if r.Raw == nil || r.Processed == nil || r.Rejected == nil || *r.Raw != *r.Processed+*r.Rejected {
+			t.Fatalf("run nyata %s tidak terekonsiliasi: %+v", r.RunID, r)
+		}
+		var raw string
+		if err := s.Pool.QueryRow(ctx,
+			"SELECT details->>'raw' FROM ops.pipeline_run_log WHERE run_id=$1 AND task=$2", r.RunID, r.Task).Scan(&raw); err != nil {
+			t.Fatal(err)
+		}
+		if raw != strconv.Itoa(*r.Raw) {
+			t.Fatalf("raw %d != details %s", *r.Raw, raw)
+		}
+	}
+}
+
+func TestLastIsClamped(t *testing.T) {
+	s := newStore(t)
+	ctx := context.Background()
+	var total int
+	if err := s.Pool.QueryRow(ctx, "SELECT count(*) FROM ops.pipeline_run_log").Scan(&total); err != nil {
+		t.Fatal(err)
+	}
+	cases := map[int]int{0: min(1, total), -5: min(1, total), 10000: min(100, total)}
+	for in, want := range cases {
+		got, err := s.PipelineRuns(ctx, intp(in))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got) != want {
+			t.Fatalf("last=%d: %d baris, want %d", in, len(got), want)
+		}
+	}
+	if store.ClampLast(0) != 1 || store.ClampLast(10000) != 100 || store.ClampLast(50) != 50 {
+		t.Fatal("ClampLast salah")
+	}
+	if got, _ := s.PipelineRuns(ctx, nil); len(got) != min(10, total) {
+		t.Fatalf("default last harus 10, dapat %d", len(got))
+	}
+}
+
+func TestDataQualityDefaultsToLatestRunWithRows(t *testing.T) {
+	s := newStore(t)
+	admin := testdb.AdminPool(t)
+	ctx := context.Background()
+	id := fixtureRun(t, admin, "dq", []logRow{
+		{"reconcile", "SUCCESS", `{"checks": 2}`, true, 0},
+		{"notify", "RUNNING", `{}`, false, 5}, // run lebih baru tanpa baris DQ tidak boleh dipilih
+	}, [][3]string{{"revenue_match", "PASS", "123.45"}, {"row_count", "FAIL", ""}})
+	// run tanpa baris DQ yang lebih baru
+	fixtureRun(t, admin, "nodq", []logRow{{"reconcile", "RUNNING", `{}`, false, 30}}, nil)
+
+	got, err := s.DataQuality(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("%d baris, want 2: %+v", len(got), got)
+	}
+	for _, r := range got {
+		if r.RunID != id {
+			t.Fatalf("runId = %s, want %s", r.RunID, id)
+		}
+	}
+	byName := map[string]string{}
+	for _, r := range got {
+		v := "<nil>"
+		if r.Expected != nil {
+			v = *r.Expected
+		}
+		byName[r.CheckName] = r.Status + "/" + v
+	}
+	if byName["revenue_match"] != "PASS/123.45" || byName["row_count"] != "FAIL/<nil>" {
+		t.Fatalf("isi salah: %v", byName)
+	}
+	// runId eksplisit
+	exp, err := s.DataQuality(ctx, &id)
+	if err != nil || len(exp) != 2 {
+		t.Fatalf("runId eksplisit: %v %d", err, len(exp))
+	}
+}
+
+func TestDataQualityUnknownRunIdEmpty(t *testing.T) {
+	s := newStore(t)
+	id := "tidak-ada"
+	got, err := s.DataQuality(context.Background(), &id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || len(got) != 0 {
+		t.Fatalf("want slice kosong non-nil, got %#v", got)
+	}
+}
+
+func TestLatestRunRunningOrFailedDoesNotBreak(t *testing.T) {
+	s := newStore(t)
+	admin := testdb.AdminPool(t)
+	ctx := context.Background()
+	running := fixtureRun(t, admin, "run", []logRow{{"extract_to_raw", "RUNNING", `{}`, false, 90}}, nil)
+	failed := fixtureRun(t, admin, "fail", []logRow{
+		{"clean_to_processed", "FAILED", `{"error": "StageFailed: x"}`, true, 100}}, nil)
+
+	got, err := s.PipelineRuns(ctx, intp(100))
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := map[string]bool{}
+	for _, r := range got {
+		switch r.RunID {
+		case running:
+			found["running"] = true
+			if r.Status != "RUNNING" || r.FinishedAt != nil || r.Raw != nil {
+				t.Fatalf("RUNNING salah: %+v", r)
+			}
+		case failed:
+			found["failed"] = true
+			if r.Status != "FAILED" || r.Raw != nil || r.Processed != nil || r.Rejected != nil {
+				t.Fatalf("FAILED salah: %+v", r)
+			}
+		}
+	}
+	if len(found) != 2 {
+		t.Fatalf("baris fixture tidak muncul: %v", found)
+	}
+	dq, err := s.DataQuality(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(dq) == 0 {
+		t.Fatal("dataQuality default kosong padahal ada run nyata dengan baris DQ")
+	}
+	for _, r := range dq {
+		if r.RunID == running || r.RunID == failed {
+			t.Fatal("run RUNNING/FAILED tanpa DQ tidak boleh terpilih")
+		}
+	}
+}
