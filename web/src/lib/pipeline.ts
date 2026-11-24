@@ -76,8 +76,10 @@ export function groupRuns(rows: RunRow[]): RunGroup[] {
     const times = (xs: string[]) => xs.map((x) => dayjs(x).valueOf()).filter(Number.isFinite)
     const starts = times(rs.map((r) => r.startedAt))
     const startedAt = starts.length ? new Date(Math.min(...starts)).toISOString() : newest.startedAt
-    const running = rs.some((r) => r.status === 'RUNNING')
-    const ends = times(rs.flatMap((r) => (r.finishedAt ? [r.finishedAt] : [])))
+    // Berjalan hanya bila baris TERBARU suatu task RUNNING (baris RUNNING basi dari percobaan mati diabaikan).
+    // Selesai = finishedAt terbesar dari semua baris yang bukan RUNNING (percobaan ulang ikut, sesuai label rentang).
+    const running = latest.some((r) => r.status === 'RUNNING')
+    const ends = times(rs.flatMap((r) => (r.status !== 'RUNNING' && r.finishedAt ? [r.finishedAt] : [])))
     const finishedAt = running || ends.length === 0 ? null : new Date(Math.max(...ends)).toISOString()
     const c = latest.find((r) => r.task === 'clean_to_processed' && r.raw != null && r.processed != null && r.rejected != null)
     return {

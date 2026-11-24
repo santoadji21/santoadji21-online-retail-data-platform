@@ -229,4 +229,69 @@ describe('PipelineDq', () => {
     await screen.findByRole('table', { name: 'Hasil kualitas data' })
     expect(screen.queryByText(/bukan run terbaru/)).not.toBeInTheDocument()
   })
+
+  it('RUNNING basi lalu SUCCESS task sama: SUCCESS dengan waktu selesai dan rentang', async () => {
+    mockGraphql(ok([
+      run({ task: 'dbt_build', startedAt: '2026-11-23T13:10:00Z', finishedAt: '2026-11-23T13:10:30Z' }),
+      run({ task: 'dbt_build', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T13:00:00Z' }),
+    ]))
+    renderWithProviders(<PipelineDq />)
+    const latest = await screen.findByTestId('latest-run')
+    expect(within(latest).getByText('SUCCESS')).toBeInTheDocument()
+    expect(within(latest).getByTestId('finished')).toHaveTextContent('23 Nov 2026, 13:10:30 UTC')
+    expect(within(latest).getByTestId('span')).toHaveTextContent('10 menit 30 detik')
+    const row = within(screen.getByRole('table', { name: 'Riwayat run' })).getAllByRole('row')[1]
+    expect(row).toHaveTextContent('13:10:30 UTC')
+    expect(row).not.toHaveTextContent('sedang berjalan')
+  })
+
+  it('baris terbaru RUNNING: sedang berjalan di kartu dan tabel, tanpa waktu selesai', async () => {
+    mockGraphql(ok([
+      run({ task: 'dbt_build', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T13:10:00Z' }),
+      run({ task: 'dbt_build', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:30Z' }),
+    ]))
+    renderWithProviders(<PipelineDq />)
+    const latest = await screen.findByTestId('latest-run')
+    expect(within(latest).getByTestId('finished')).toHaveTextContent('sedang berjalan')
+    expect(within(latest).queryByTestId('span')).not.toBeInTheDocument()
+    const row = within(screen.getByRole('table', { name: 'Riwayat run' })).getAllByRole('row')[1]
+    expect(row).toHaveTextContent('sedang berjalan')
+  })
+
+  it('hanya status tak dikenal: nilai pertama apa adanya', async () => {
+    mockGraphql(ok([
+      run({ task: 'b', status: 'SKIPPED', startedAt: '2026-11-23T14:00:00Z' }),
+      run({ task: 'a', status: 'QUEUED', startedAt: '2026-11-23T13:00:00Z' }),
+    ]))
+    renderWithProviders(<PipelineDq />)
+    const latest = await screen.findByTestId('latest-run')
+    expect(within(latest).getByText('SKIPPED')).toBeInTheDocument()
+    expect(within(latest).queryByText('QUEUED')).not.toBeInTheDocument()
+  })
+
+  it('beberapa task FAILED ditulis bersama', async () => {
+    mockGraphql(ok([
+      run({ task: 'dbt_build', status: 'FAILED', startedAt: '2026-11-23T14:00:00Z' }),
+      run({ task: 'reconcile', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z' }),
+    ]))
+    renderWithProviders(<PipelineDq />)
+    expect(await screen.findByTestId('latest-run')).toHaveTextContent('gagal: dbt_build, reconcile')
+  })
+
+  it('penanda terpotong ada pada run yang memuat baris TERAKHIR jendela, walau baris saling sisip', async () => {
+    // r-a muncul pertama, r-b kedua; baris terakhir jendela milik r-a (percobaan ulang tersisip).
+    const rows = [
+      run({ runId: 'r-a', task: 'x' }),
+      ...Array.from({ length: 49 }, (_, i) => run({ runId: 'r-b', task: `t${i}` })),
+      ...Array.from({ length: 49 }, (_, i) => run({ runId: 'r-c', task: `u${i}` })),
+      run({ runId: 'r-a', task: 'y' }),
+    ]
+    mockGraphql(ok(rows))
+    renderWithProviders(<PipelineDq />)
+    const table = await screen.findByRole('table', { name: 'Riwayat run' })
+    const r = within(table).getAllByRole('row')
+    const mark = r.filter((x) => /mungkin tidak lengkap/.test(x.textContent ?? ''))
+    expect(mark).toHaveLength(1)
+    expect(mark[0]).toHaveTextContent('r-a')
+  })
 })

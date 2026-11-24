@@ -50,7 +50,11 @@ export function PipelineDq() {
   const groups = useMemo(() => {
     const rs = runs.data?.pipelineRuns ?? []
     const all = groupRuns(rs)
-    if (rs.length >= FETCH_ROWS && all.length > 0) all[all.length - 1].incomplete = true
+    // Yang mungkin terpotong: run yang memuat baris TERAKHIR jendela (terlama menurut urutan API).
+    if (rs.length >= FETCH_ROWS) {
+      const cut = all.find((g) => g.runId === rs[rs.length - 1].runId)
+      if (cut) cut.incomplete = true
+    }
     return all.slice(0, SHOW_RUNS)
   }, [runs.data])
   const latestRunId = groups[0]?.runId
