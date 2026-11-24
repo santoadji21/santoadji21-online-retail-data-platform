@@ -178,6 +178,7 @@ Zona `curated/` di MinIO bersifat **opsional (stretch)**: ekspor tabel marts ke 
 | `top_products` | produk × periode retail | `stock_code`, `description`, `units_sold`, `revenue`, `rank` |
 | `country_summary` | per negara | `orders`, `customers`, `revenue`, `avg_order_value` |
 | `customer_summary` | per pelanggan | `first_order`, `last_order`, `orders`, `revenue`, `avg_order_value` (basis RFM) |
+| `customer_rfm` | per pelanggan | `recency_days`, `frequency`, `monetary`, `r_score`, `f_score`, `m_score`, `segment` (BI irisan 2; aturan di `docs/superpowers/specs/2026-11-25-bi-overview-v4-design.md`) |
 
 **Tes dbt:** `not_null`, `unique`, `relationships` (fact → dimensi), `accepted_values`, `dbt_utils.expression_is_true` (revenue ≥ 0), dan **tes singular rekonsiliasi** (bagian 12). Dokumentasi dan lineage dari `dbt docs generate`.
 
@@ -416,7 +417,9 @@ pipeline/src/retail_pipeline/notifier.py
 | 12 | Halaman Calendar, Pipeline/DQ, Data Catalog | Seluruh halaman selesai |
 | 13 | Dokumentasi: README, diagram, data dictionary, catatan masalah, `dbt docs` | Orang lain bisa menjalankan dari nol |
 
-**Stretch:** Snowflake sebagai target kedua, segmentasi RFM, dbt via Cosmos, ekspor `curated/` ke Parquet, CI (GitHub Actions: lint, `dbt build`, `go test`, `vitest`), Playwright.
+**Stretch:** Snowflake sebagai target kedua, dbt via Cosmos, ekspor `curated/` ke Parquet, CI (GitHub Actions: lint, `dbt build`, `go test`, `vitest`), Playwright.
+
+**Perubahan setelah fase 12 (2026-11-25):** segmentasi RFM keluar dari stretch menjadi bagian BI irisan 2 (Overview v4, desain pemilik), dengan model dbt `customer_rfm`, kontrak ODCS, dan query `rfmSegments`, `countrySummary`, `topProducts`.
 
 **Urutan prioritas bila waktu mepet (MVP):** fase 0–9 adalah inti pipeline dan wajib. BI buatan sendiri (fase 10–12) adalah bagian paling besar; bila terlambat, kecilkan ke satu halaman Overview + satu halaman Pipeline/DQ dan pertahankan kualitas pipeline.
 

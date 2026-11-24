@@ -1,0 +1,97 @@
+# BI Irisan 2: Overview v4 (desain pemilik) — Desain
+
+Status: disetujui sebagian oleh pemilik. Pemilik mengirim desain `Retail BI Overview v4` (proyek Claude Design "Dashboard redesign update"), meminta tema Chakra tanpa warna hardcode, dan menyuruh lanjut di branch `aji/data-platform-build` ("use this branch"). Tiga keputusan yang saya tanyakan (dependensi peta, definisi RFM, urutan kerja) tidak dijawab satu per satu, jadi dipakai usulan saya dan ditandai **[keputusan saya]** di bawah. Melengkapi `2026-11-24-bi-go-react-design.md` (irisan 1) dan mengubah `PLAN.md`: segmentasi RFM naik dari stretch menjadi bagian irisan ini.
+
+## Maksud dan alasan
+
+Desain irisan 1 dianggap jelek oleh pemilik. Desain v4 menjadikan Overview sebagai halaman analitik pelanggan dan penjualan: KPI dengan delta tahun lalu, tren revenue, segmentasi RFM, revenue per negara, produk teratas, dan peta heksagon. Referensi awalnya dashboard Power BI dengan segmen RFM; angka di sana tidak dipakai (lihat "Angka").
+
+## Tujuan
+
+- Halaman Overview mengikuti struktur desain v4: header, filter, KPI, tren, donat RFM, negara, produk, ringkasan segmen, peta.
+- Semua warna, radius, bayangan, dan font berasal dari token Chakra (tema sistem kustom). Komponen tidak berisi hex, `rgb()`, atau nama warna CSS. Mode gelap ikut bekerja karena memakai token semantik.
+- Semua angka berasal dari API dan cocok dengan `fact_sales` dan tabel curated.
+- Segmentasi RFM dihitung di dbt (aturan "pemodelan analitik dikerjakan dbt"), punya kontrak ODCS dan tes rekonsiliasi.
+- Halaman Pipeline & DQ memakai shell dan tema baru (tanpa desain baru, hanya penyesuaian gaya).
+
+## Bukan tujuan
+
+- Halaman Produk, Negara, Pelanggan, Calendar, Data Catalog terpisah (irisan 3–4).
+- Prediksi churn, forecasting, cohort retensi (daftar ide terpisah).
+- Desain date picker: pemilik akan mengirim nanti. Desain v4 memakai `<input type="date">`; `DateRangePicker` tetap komponen terpisah yang mudah diganti.
+- Mode terang/gelap sebagai fitur dengan tombol (hanya dijamin lewat token; tombolnya tidak dibangun).
+
+## Anti-tujuan
+
+- Angka contoh dari desain (£18,76M, delta, nilai negara dan produk, angka RFM Power BI) muncul di UI. Data kita £17.068.582,72.
+- Data palsu sebagai dekorasi: heksagon acak di negara tanpa penjualan atau variasi warna acak dalam satu negara pada peta.
+- `customers` dijumlahkan antar segmen/negara/periode di frontend tanpa dasar (pelanggan satu segmen tidak boleh dihitung ganda; per negara boleh tumpang tindih).
+- Warna hardcode di komponen.
+
+## Pemetaan elemen desain ke data
+
+| Elemen v4 | Sumber | Catatan |
+|---|---|---|
+| 4 kartu KPI | `kpis` + `rfmSegments` | Total Customers, Total Revenue, Avg Order Value dari `kpis` (+ delta `yoy`); Champions Revenue Share dari `rfmSegments`, tanpa delta |
+| Revenue per grain + garis rata-rata + batang tahun lalu | `salesTrend` | Grain UI: Bulanan, Kuartal, Tahunan. Grain `QUARTER` (kuartal kalender) ditambahkan ke enum |
+| Donat + legenda + ringkasan segmen | `rfmSegments` | Statis (lihat keputusan RFM) |
+| Revenue per Negara (8 teratas) | `countrySummary` | Mengikuti filter tanggal, mengabaikan filter negara (negara terpilih hanya disorot) |
+| Produk Teratas (podium 3 + 5) | `topProducts` | Dari `fact_sales` mengikuti filter; kode layanan dikeluarkan secara default |
+| Peta heksagon | `countrySummary` | Warna per negara dari revenue (skala log), callout 4 negara teratas |
+| Header status pipeline | `pipelineRuns` | Sudah ada |
+
+## Keputusan
+
+1. **[keputusan saya] Dependensi peta**: `d3-geo`, `topojson-client`, `world-atlas` ditambahkan dengan versi persis. Data atlas dibundel (lazy chunk), bukan diambil dari CDN seperti `hexmap.html`. Pemilik mengirim `hex-world.tsx` yang memakai paket yang sama, jadi ini dianggap disetujui secara implisit.
+2. **[keputusan saya] Definisi RFM** (model `customer_rfm`, grain 1 baris per pelanggan): tanggal acuan = `max(date_key)` di `fact_sales` (2011-12-09), bukan hari ini. `recency_days = ref - last_order`, `frequency = orders`, `monetary = revenue`. Skor 1–5 dengan `ntile(5)`; urutan tie dipecah deterministik oleh `customer_id`. Recency: terbaru = 5. Pelanggan tanpa Customer ID tidak punya baris. Segmen, aturan pertama yang cocok menang (satu pelanggan satu segmen):
+   1. Champions: R ≥ 4 dan F ≥ 4
+   2. New Customers: R ≥ 4 dan `orders = 1`
+   3. Loyal Customers: F ≥ 4 (R ≤ 3)
+   4. At Risk: R ≤ 2 dan F ≥ 3
+   5. Lost: R ≤ 2 dan F ≤ 2
+   6. Needs Attention: sisanya
+   Biaya bila salah: ubah satu `CASE` di dbt dan angka segmen berubah; API dan UI tidak berubah.
+3. **[keputusan saya] RFM statis**: dihitung atas seluruh data, tidak mengikuti filter tanggal/negara; UI memberi catatan. Chip segmen hanya memfilter panel RFM (donat, legenda, ringkasan, kartu Champions), seperti desain.
+4. **[keputusan saya] Kode layanan**: `topProducts` mengeluarkan kode non-barang (`POST`, `DOT`, `M`, `D`, `C2`, `S`, `B`, `AMAZONFEE`, `BANK CHARGES`, `ADJUST*`, `CRUK`, `GIFT_*`, `DCGS*`) bila `excludeServiceCodes = true` (default). Voucher `GIFT_*`/`DCGS*` tetap ada di total revenue (keputusan bisnis pemilik belum ada); hanya daftar produk yang bersih. Daftar kode ada di satu tempat (konstanta Go).
+5. **[keputusan saya] Peta jujur**: satu warna per negara dari skala log revenue, negara tanpa penjualan putih, tanpa kerlip acak dan tanpa jitter. Pemetaan nama dataset ke atlas: `EIRE`→Ireland, `USA`→United States of America, `RSA`→South Africa, `Channel Islands`, `Unspecified`, `European Community` tanpa poligon (tetap di daftar negara, tidak di peta).
+6. **[keputusan saya] Grafik tetap ECharts**, ditema dari token Chakra yang di-resolve saat runtime (bukan SVG tangan seperti prototipe), supaya tooltip, aksesibilitas, dan tes irisan 1 tetap berlaku. Bentuk visual (batang rounded, batang tahun lalu kuning, garis rata-rata putus-putus, batang parsial bergaris putus) mengikuti desain.
+7. **[keputusan saya] Bendera** memakai gambar `flagcdn.com` seperti desain, `alt` kosong, disembunyikan bila gagal dimuat. Tidak ada data pengguna dalam permintaan itu. Bila nanti ingin offline penuh, ganti satu komponen.
+8. **Delta KPI** (`kpis.yoy`): aturan sama dengan tren (jendela tahun lalu = tanggal − 364 hari, `null` bila jendela tahun lalu tidak sepenuhnya di dalam data atau periode parsial). Delta null ditampilkan "–", bukan 0%.
+
+## Angka
+
+Revenue total 17.068.582,72 (dari `fact_sales`). Desain menampilkan 18,76M dan tabel RFM Power BI berjumlah 16.276.547,76; keduanya tidak dipakai. Jumlah pelanggan RFM akan sedikit di bawah `kpis.customers` bila ada pelanggan tanpa ID; selisihnya tidak disembunyikan: UI menyebut "pelanggan teridentifikasi".
+
+## Kontrak API (tambahan)
+
+```graphql
+enum TimeGrain { ... QUARTER ... }          # QUARTER: kuartal kalender, diimplementasikan
+
+type KpiYoy { revenuePct: Float, ordersPct: Float, customersPct: Float, avgOrderValuePct: Float }
+type Kpis { ...yang ada...  yoy: KpiYoy }
+
+type CountryStat { country: String!, revenue: Decimal!, orders: Int!, customers: Int!, sharePct: Float!, yoyPct: Float }
+type ProductStat { stockCode: String!, description: String!, units: Int!, revenue: Decimal!, sharePct: Float! }
+type RfmSegment { segment: String!, customers: Int!, revenue: Decimal!, revenueSharePct: Float!, revenuePerCustomer: Decimal! }
+type RfmSummary { asOf: Date!, segments: [RfmSegment!]!, totalCustomers: Int!, totalRevenue: Decimal! }
+
+type Query { ...
+  countrySummary(filter: SalesFilter): [CountryStat!]!      # abaikan filter.countries
+  topProducts(filter: SalesFilter, first: Int = 8, excludeServiceCodes: Boolean = true): [ProductStat!]!
+  rfmSegments: RfmSummary!
+}
+```
+
+Aturan yang sudah berlaku tetap: tanpa mutation, batas kompleksitas/kedalaman, role `bi_readonly`, cache 60 detik berdasar run SUCCESS terbaru, pesan error generik.
+
+## Tema Chakra
+
+Satu berkas tema (`web/src/theme/`) membuat sistem lewat `createSystem(defaultConfig, defineConfig({...}))` dengan token mentah (palet, font Instrument Sans, radius, bayangan) dan token semantik bermode terang/gelap: `bg.canvas`, `bg.panel`, `fg.default`, `fg.muted`, `border.subtle`, `accent.solid/subtle/fg`, `delta.up.*`, `delta.down.*`, `partial.*`, `avgline`, `heat.1…heat.5`, dan `rfm.champions|loyal|new|attention|atRisk|lost`. Tes mengecek tidak ada literal warna di `web/src` di luar berkas tema (grep terhadap `#hex`, `rgb(`, `hsl(`).
+
+## Yang diserahkan ke pembangun
+
+Detail model dbt dan nama kolom, SQL Go, struktur komponen, urutan callout peta, posisi tooltip, dan copy Indonesia tambahan, selama sesuai keputusan di atas.
+
+## Tidak terbukti pada saat penulisan
+
+Skor RFM atas data asli, tampilan peta dengan data asli, dan kecepatan query `countrySummary`/`topProducts` (diukur saat implementasi; batas `statement_timeout` 8 detik).
