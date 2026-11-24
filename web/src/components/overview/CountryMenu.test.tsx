@@ -2,7 +2,7 @@ import { cleanup, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderWithProviders } from '../../test/helpers'
-import { CountryMenu } from './CountryMenu'
+import { CountryMenu, PANEL_WIDTH } from './CountryMenu'
 import { FilterBarV4 } from './FilterBarV4'
 
 afterEach(cleanup)
@@ -63,5 +63,93 @@ describe('FilterBarV4 chip segmen', () => {
     const chips = screen.getByRole('group', { name: 'Segmen RFM' }).querySelectorAll('button')
     expect(chips.length).toBeGreaterThan(0)
     chips.forEach((b) => expect(b).toHaveAttribute('type', 'button'))
+  })
+})
+
+describe('CountryMenu (desain ulang)', () => {
+  const open = async () => userEvent.click(screen.getByRole('button', { name: /Negara|Countries/ }))
+
+  it('Hapus pilihan menulis daftar kosong; tidak tampil bila belum ada pilihan', async () => {
+    const onChange = vi.fn()
+    renderWithProviders(<CountryMenu options={OPTIONS} selected={['France']} onChange={onChange} />)
+    await open()
+    await userEvent.click(screen.getByRole('button', { name: 'Hapus pilihan' }))
+    expect(onChange).toHaveBeenLastCalledWith([])
+    cleanup()
+    renderWithProviders(<CountryMenu options={OPTIONS} selected={[]} onChange={onChange} />)
+    await open()
+    expect(screen.queryByRole('button', { name: 'Hapus pilihan' })).toBeNull()
+  })
+
+  it('jumlah di footer: id dan en, jamak, "Semua negara" bila kosong', async () => {
+    renderWithProviders(<CountryMenu options={OPTIONS} selected={[]} onChange={() => {}} />)
+    await open()
+    expect(screen.getByText('Semua negara')).toBeInTheDocument()
+    cleanup()
+    renderWithProviders(<CountryMenu options={OPTIONS} selected={['France', 'Germany']} onChange={() => {}} />)
+    await open()
+    expect(screen.getByText('2 dipilih')).toBeInTheDocument()
+    cleanup()
+    renderWithProviders(<CountryMenu options={OPTIONS} selected={['France']} onChange={() => {}} />, 'en')
+    await open()
+    expect(screen.getByText('1 selected')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Clear selection' })).toBeInTheDocument()
+    cleanup()
+    renderWithProviders(<CountryMenu options={OPTIONS} selected={[]} onChange={() => {}} />, 'en')
+    await open()
+    expect(screen.getByText('All countries')).toBeInTheDocument()
+  })
+
+  it('kotak centang asli tetap <input type="checkbox">; baris terpilih ditandai data-selected', async () => {
+    renderWithProviders(<CountryMenu options={OPTIONS} selected={['Germany']} onChange={() => {}} />)
+    await open()
+    const de = screen.getByRole('checkbox', { name: /Germany/ })
+    const fr = screen.getByRole('checkbox', { name: /France/ })
+    expect(de.tagName).toBe('INPUT')
+    expect(de).toHaveAttribute('type', 'checkbox')
+    expect(de).toBeChecked()
+    expect(fr).not.toBeChecked()
+    expect(de.closest('label')).toHaveAttribute('data-selected')
+    expect(fr.closest('label')).not.toHaveAttribute('data-selected')
+  })
+
+  it('urutan Tab: cari -> baris -> Hapus pilihan -> Selesai; Spasi mencentang', async () => {
+    const onChange = vi.fn()
+    renderWithProviders(<CountryMenu options={OPTIONS} selected={['France']} onChange={onChange} />)
+    await open()
+    expect(screen.getByRole('textbox', { name: 'Cari negara' })).toHaveFocus()
+    await userEvent.tab()
+    expect(screen.getByRole('checkbox', { name: /France/ })).toHaveFocus()
+    await userEvent.tab()
+    expect(screen.getByRole('checkbox', { name: /Germany/ })).toHaveFocus()
+    await userEvent.keyboard(' ')
+    expect(onChange).toHaveBeenLastCalledWith(['France', 'Germany'])
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'Hapus pilihan' })).toHaveFocus()
+    await userEvent.tab()
+    expect(screen.getByRole('button', { name: 'Selesai' })).toHaveFocus()
+  })
+
+  it('lebar panel tidak melewati layar 390 px', async () => {
+    renderWithProviders(<CountryMenu options={OPTIONS} selected={[]} onChange={() => {}} />)
+    await open()
+    const panel = screen.getByTestId('country-panel')
+    expect(panel.style.width).toMatch(/min\(.*100vw.*320px\)/)
+    expect(PANEL_WIDTH).toBe('min(calc(100vw - 32px), 320px)')
+  })
+
+  it('di layar 390 px panel digeser ke kiri agar tepi kanannya tetap 16 px dari layar', async () => {
+    const w = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 390 })
+    const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ left: 157, right: 250, top: 0, bottom: 36, width: 93, height: 36, x: 157, y: 0, toJSON: () => ({}) })
+    try {
+      renderWithProviders(<CountryMenu options={OPTIONS} selected={[]} onChange={() => {}} />)
+      await open()
+      // 157 + 320 - (390 - 16) = 103
+      expect(screen.getByTestId('country-panel').style.left).toBe('-103px')
+    } finally {
+      spy.mockRestore()
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: w })
+    }
   })
 })
