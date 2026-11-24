@@ -4,8 +4,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { vi } from 'vitest'
+import { useLangStore, type Lang } from '../i18n'
 
-export function renderWithProviders(ui: ReactNode) {
+/** Render dengan bahasa tertentu (tanpa mereset ke `id`). */
+export function renderWithLang(ui: ReactNode, lang: Lang) {
+  return renderWithProviders(ui, lang)
+}
+
+export function renderWithProviders(ui: ReactNode, lang: Lang = 'id') {
+  useLangStore.getState().setLang(lang)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <ChakraProvider value={system}>

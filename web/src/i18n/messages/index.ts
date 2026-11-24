@@ -1,0 +1,30 @@
+import { messages as common } from './common'
+import { messages as country } from './country'
+import { messages as datepicker } from './datepicker'
+import { messages as errors } from './errors'
+import { messages as filters } from './filters'
+import { messages as kpi } from './kpi'
+import { messages as layout } from './layout'
+import { messages as map } from './map'
+import { messages as pipeline } from './pipeline'
+import { messages as products } from './products'
+import { messages as rfm } from './rfm'
+import { messages as trend } from './trend'
+import type { Lang } from '../core'
+
+/** Domain -> pesan. Menambah domain baru: impor di atas lalu daftarkan di sini. */
+export const DOMAINS = { common, country, datepicker, errors, filters, kpi, layout, map, pipeline, products, rfm, trend }
+
+type Domains = typeof DOMAINS
+/** Gabungan semua kunci `domain.key`. */
+export type MessageKey = { [P in keyof Domains & string]: `${P}.${keyof Domains[P]['id'] & string}` }[keyof Domains & string]
+
+function flatten(lang: Lang): Record<string, string> {
+  const out: Record<string, string> = {}
+  for (const [domain, m] of Object.entries(DOMAINS)) {
+    for (const [k, v] of Object.entries(m[lang] as Record<string, string>)) out[`${domain}.${k}`] = v
+  }
+  return out
+}
+
+export const CATALOG: Record<Lang, Record<string, string>> = { id: flatten('id'), en: flatten('en') }
