@@ -61,4 +61,15 @@ describe('CountryList', () => {
     const b = renderWithProviders(<CountryList rows={rows} selected={[]} />)
     expect((b.container.querySelector('[data-country="Germany"]') as HTMLElement).style.opacity).toBe('1')
   })
+  it('delta punya teks alternatif; 0 setelah pembulatan netral', () => {
+    const { container } = renderWithProviders(
+      <CountryList rows={[row('France'), row('Germany', { yoyPct: -3.2 }), row('Spain', { yoyPct: null }), row('Italy', { yoyPct: -0.04 })]} selected={[]} />,
+    )
+    expect(container.querySelector('[aria-label="naik 5,5% dibanding tahun lalu"]')).toBeTruthy()
+    expect(container.querySelector('[aria-label="turun 3,2% dibanding tahun lalu"]')).toBeTruthy()
+    expect(container.querySelector('[aria-label="tidak ada pembanding"]')).toBeTruthy()
+    const flat = container.querySelector('[data-country="Italy"] [data-delta="flat"]')
+    expect(flat?.textContent).toBe('0,0%')
+    expect(flat?.getAttribute('aria-label')).toBe('tidak berubah dibanding tahun lalu')
+  })
 })

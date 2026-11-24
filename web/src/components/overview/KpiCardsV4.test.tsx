@@ -39,4 +39,10 @@ describe('KpiCardsV4', () => {
     expect(screen.getByTestId('kpi-champions')).toHaveTextContent('–')
     expect(screen.getByTestId('kpi-champions')).not.toHaveTextContent('vs tahun lalu')
   })
+  it('delta -0,04 dan 0 tampil netral, bukan hijau/merah 0,0%', () => {
+    renderWithProviders(<KpiCardsV4 kpis={{ ...kpis, yoy: { ordersPct: null, customersPct: 0, revenuePct: -0.04, avgOrderValuePct: 0.05 } }} championsShare={null} />)
+    expect(screen.getAllByLabelText('tidak berubah dibanding tahun lalu')).toHaveLength(2)
+    expect(screen.getByLabelText('naik 0,1% dibanding tahun lalu')).toBeInTheDocument()
+    expect(screen.queryByLabelText(/turun 0,0%|naik 0,0%/)).toBeNull()
+  })
 })

@@ -2,35 +2,10 @@ import { Box, Flex, Text } from '@chakra-ui/react'
 import { Flag } from '../Flag'
 import { formatCompactDecimal } from '../../lib/format'
 import type { CountryRow } from './overviewTypes'
+import { DeltaPill } from './DeltaPill'
 import { pct1 } from './rfmUtil'
 
 const MAX_ROWS = 8
-
-function Delta({ yoy }: { yoy: number | null }) {
-  if (yoy === null || !Number.isFinite(yoy)) {
-    return (
-      <Box data-delta="none" px="2" py="0.5" borderRadius="pill" bg="bg.panel" color="fg.muted" fontSize="xs" fontWeight="semibold">
-        –
-      </Box>
-    )
-  }
-  const up = yoy >= 0
-  return (
-    <Box
-      data-delta={up ? 'up' : 'down'}
-      px="2"
-      py="0.5"
-      borderRadius="pill"
-      bg={up ? 'delta.up.bg' : 'delta.down.bg'}
-      color={up ? 'delta.up.fg' : 'delta.down.fg'}
-      fontSize="xs"
-      fontWeight="semibold"
-      whiteSpace="nowrap"
-    >
-      {up ? '▲' : '▼'} {pct1(Math.abs(yoy))}
-    </Box>
-  )
-}
 
 export function CountryList({ rows, selected }: { rows: readonly CountryRow[]; selected: readonly string[] }) {
   if (rows.length === 0) {
@@ -76,7 +51,7 @@ export function CountryList({ rows, selected }: { rows: readonly CountryRow[]; s
               <Text fontSize="xs" color="fg.muted">Revenue</Text>
               <Text fontWeight="bold" fontSize="sm" color="accent.fg">{formatCompactDecimal(r.revenue, { prefix: '£' })}</Text>
             </Flex>
-            <Delta yoy={r.yoyPct} />
+            <DeltaPill value={r.yoyPct} unavailableLabel="tidak ada pembanding" />
           </Flex>
         )
       })}

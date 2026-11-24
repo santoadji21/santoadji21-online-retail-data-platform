@@ -1,19 +1,13 @@
 import { Box, Flex, SimpleGrid, Text } from '@chakra-ui/react'
 import type { ReactNode } from 'react'
 import { formatCompactDecimal, formatDecimal } from '../../lib/format'
+import { DeltaPill } from './DeltaPill'
 import type { KpisData } from './overviewTypes'
 
-const pct1 = (n: number) => Math.abs(n).toFixed(1).replace('.', ',')
-
 function Delta({ value }: { value: number | null }) {
-  const ok = value !== null && Number.isFinite(value)
-  const up = ok && value >= 0
-  const label = !ok ? 'tidak tersedia dibanding tahun lalu' : `${up ? 'naik' : 'turun'} ${pct1(value)}% dibanding tahun lalu`
   return (
     <Flex align="center" gap="2" mt="2" fontSize="xs">
-      <Box as="span" role="img" aria-label={label} px="2" py="0.5" borderRadius="pill" fontWeight="semibold" bg={!ok ? 'bg.subtle' : up ? 'delta.up.bg' : 'delta.down.bg'} color={!ok ? 'fg.muted' : up ? 'delta.up.fg' : 'delta.down.fg'}>
-        {ok ? `${up ? '▲' : '▼'} ${pct1(value)}%` : '–'}
-      </Box>
+      <DeltaPill value={value} />
       <Text as="span" color="fg.muted">vs tahun lalu</Text>
     </Flex>
   )
