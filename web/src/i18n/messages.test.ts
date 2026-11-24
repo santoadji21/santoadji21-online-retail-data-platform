@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { LANG_STORAGE_KEY, resolveInitialLang, t, useLangStore, useT, type MessageKey } from '.'
+import { LANG_STORAGE_KEY, t, useLangStore, useT, type MessageKey } from '.'
 import { CATALOG, DOMAINS } from './messages'
 
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort()
@@ -31,37 +31,59 @@ describe('katalog pesan', () => {
   })
 })
 
-describe('urutan penentuan bahasa awal', () => {
+describe('persistensi bahasa (zustand persist)', () => {
+  const rehydrate = () => useLangStore.persist.rehydrate()
   beforeEach(() => {
     window.history.replaceState(null, '', '/')
+    useLangStore.persist.clearStorage()
     window.localStorage.clear()
+    useLangStore.setState({ lang: 'id' })
   })
   afterEach(() => vi.restoreAllMocks())
 
-  it('default id', () => expect(resolveInitialLang()).toBe('id'))
-  it('localStorage dipakai bila ada', () => {
-    window.localStorage.setItem(LANG_STORAGE_KEY, 'en')
-    expect(resolveInitialLang()).toBe('en')
+  it('default id tanpa nilai tersimpan', async () => {
+    await rehydrate()
+    expect(useLangStore.getState().lang).toBe('id')
   })
-  it('?lang= menang atas localStorage dan tidak ditulis balik', () => {
-    window.localStorage.setItem(LANG_STORAGE_KEY, 'en')
-    window.history.replaceState(null, '', '/?lang=id')
-    expect(resolveInitialLang()).toBe('id')
-    expect(window.localStorage.getItem(LANG_STORAGE_KEY)).toBe('en')
-    expect(window.location.search).toBe('?lang=id')
+  it('nilai tersimpan dipulihkan dan document lang ikut', async () => {
+    window.localStorage.setItem(LANG_STORAGE_KEY, JSON.stringify({ state: { lang: 'en' }, version: 1 }))
+    await rehydrate()
+    expect(useLangStore.getState().lang).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
   })
-  it('nilai tidak valid diabaikan', () => {
-    window.localStorage.setItem(LANG_STORAGE_KEY, 'fr')
-    window.history.replaceState(null, '', '/?lang=xx')
-    expect(resolveInitialLang()).toBe('id')
-    window.localStorage.setItem(LANG_STORAGE_KEY, 'en')
-    expect(resolveInitialLang()).toBe('en') // ?lang tidak valid jatuh ke localStorage
+  it('nilai tersimpan tidak valid menjadi id', async () => {
+    window.localStorage.setItem(LANG_STORAGE_KEY, JSON.stringify({ state: { lang: 'fr' }, version: 1 }))
+    await rehydrate()
+    expect(useLangStore.getState().lang).toBe('id')
+    window.localStorage.setItem(LANG_STORAGE_KEY, 'bukan json')
+    await rehydrate()
+    expect(useLangStore.getState().lang).toBe('id')
   })
-  it('localStorage yang melempar tidak membuat crash', () => {
+  it('setLang menulis ke localStorage di kunci retail-bi-lang, hanya { lang }', () => {
+    useLangStore.getState().setLang('en')
+    expect(JSON.parse(window.localStorage.getItem(LANG_STORAGE_KEY)!).state).toEqual({ lang: 'en' })
+  })
+  it('localStorage yang melempar: default id, pergantian tetap jalan di memori', async () => {
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw new Error('blocked')
     })
-    expect(resolveInitialLang()).toBe('id')
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked')
+    })
+    await rehydrate()
+    expect(useLangStore.getState().lang).toBe('id')
+    useLangStore.getState().setLang('en')
+    expect(useLangStore.getState().lang).toBe('en')
+    expect(document.documentElement.lang).toBe('en')
+    await rehydrate()
+    expect(useLangStore.getState().lang).toBe('en') // dari cadangan memori
+  })
+  it('?lang= tidak berpengaruh', async () => {
+    window.history.replaceState(null, '', '/?lang=en')
+    await rehydrate()
+    expect(useLangStore.getState().lang).toBe('id')
+    useLangStore.getState().setLang('en')
+    expect(window.location.search).toBe('?lang=en') // URL tidak disentuh
   })
 })
 

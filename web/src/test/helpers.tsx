@@ -6,13 +6,20 @@ import type { ReactNode } from 'react'
 import { vi } from 'vitest'
 import { useLangStore, type Lang } from '../i18n'
 
+/** Bersihkan bahasa tersimpan lalu set bahasa tes, supaya state tidak bocor antar tes. */
+export function resetLang(lang: Lang = 'id') {
+  useLangStore.persist.clearStorage()
+  useLangStore.setState({ lang })
+  document.documentElement.lang = lang
+}
+
 /** Render dengan bahasa tertentu (tanpa mereset ke `id`). */
 export function renderWithLang(ui: ReactNode, lang: Lang) {
   return renderWithProviders(ui, lang)
 }
 
 export function renderWithProviders(ui: ReactNode, lang: Lang = 'id') {
-  useLangStore.getState().setLang(lang)
+  resetLang(lang)
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })
   return render(
     <ChakraProvider value={system}>

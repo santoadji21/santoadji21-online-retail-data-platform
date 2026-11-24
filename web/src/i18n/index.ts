@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
 import { CATALOG, type MessageKey } from './messages'
 import { DEFAULT_LANG, LANGS, defineMessages, type Lang } from './core'
 
@@ -9,22 +10,35 @@ export const LANG_STORAGE_KEY = 'retail-bi-lang'
 
 const isLang = (v: unknown): v is Lang => v === 'id' || v === 'en'
 
-/** Urutan: ?lang= (dibaca sekali, tidak ditulis balik) -> localStorage -> default `id`. Tanpa deteksi browser. */
-export function resolveInitialLang(): Lang {
-  if (typeof window === 'undefined') return DEFAULT_LANG
-  try {
-    const q = new URLSearchParams(window.location.search).get('lang')
-    if (isLang(q)) return q
-  } catch {
-    /* abaikan */
-  }
-  try {
-    const s = window.localStorage.getItem(LANG_STORAGE_KEY)
-    if (isLang(s)) return s
-  } catch {
-    /* localStorage bisa melempar atau kosong */
-  }
-  return DEFAULT_LANG
+const memory = new Map<string, string>()
+
+/** localStorage yang tidak pernah melempar; bila tidak tersedia, jatuh ke memori selama sesi. */
+export const safeStorage: StateStorage = {
+  getItem: (name) => {
+    try {
+      const v = window.localStorage.getItem(name)
+      if (v !== null) return v
+    } catch {
+      /* private window, data situs diblokir, dll. */
+    }
+    return memory.get(name) ?? null
+  },
+  setItem: (name, value) => {
+    memory.set(name, value)
+    try {
+      window.localStorage.setItem(name, value)
+    } catch {
+      /* tetap tersimpan di memori */
+    }
+  },
+  removeItem: (name) => {
+    memory.delete(name)
+    try {
+      window.localStorage.removeItem(name)
+    } catch {
+      /* abaikan */
+    }
+  },
 }
 
 function applyDocumentLang(lang: Lang) {
@@ -36,20 +50,30 @@ interface LangState {
   setLang: (lang: Lang) => void
 }
 
-export const useLangStore = create<LangState>((set) => ({
-  lang: resolveInitialLang(),
-  setLang: (lang) => {
-    if (!isLang(lang)) return
-    try {
-      window.localStorage.setItem(LANG_STORAGE_KEY, lang)
-    } catch {
-      /* abaikan */
-    }
-    applyDocumentLang(lang)
-    set({ lang })
-  },
-}))
+/** Bahasa disimpan lewat zustand persist di localStorage (kunci `retail-bi-lang`); tanpa parameter URL. */
+export const useLangStore = create<LangState>()(
+  persist(
+    (set) => ({
+      lang: DEFAULT_LANG,
+      setLang: (lang) => {
+        if (isLang(lang)) set({ lang })
+      },
+    }),
+    {
+      name: LANG_STORAGE_KEY,
+      version: 1,
+      storage: createJSONStorage(() => safeStorage),
+      partialize: (s) => ({ lang: s.lang }),
+      migrate: (persisted) => ({ lang: isLang((persisted as { lang?: unknown } | null)?.lang) ? (persisted as { lang: Lang }).lang : DEFAULT_LANG }),
+      merge: (persisted, current) => ({
+        ...current,
+        lang: isLang((persisted as { lang?: unknown } | null)?.lang) ? (persisted as { lang: Lang }).lang : DEFAULT_LANG,
+      }),
+    },
+  ),
+)
 applyDocumentLang(useLangStore.getState().lang)
+useLangStore.subscribe((s) => applyDocumentLang(s.lang))
 
 /** Pembacaan non-hook untuk fungsi murni (formatter). */
 export const getLang = (): Lang => useLangStore.getState().lang
