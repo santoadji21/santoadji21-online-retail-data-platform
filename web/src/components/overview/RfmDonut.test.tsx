@@ -21,14 +21,14 @@ describe('RfmDonut', () => {
     expect(getAllByText('20,0%')).toHaveLength(2)
     expect(getByText('30,0%', { selector: '[data-legend="Loyal Customers"] p' })).toBeInTheDocument()
   })
-  it('cincin dalam titik-titik (r=62, tebal 6, token border.subtle) ada dan aria-hidden', () => {
+  it('cincin dalam titik-titik (r=62, tebal 6, token ring.track) ada dan aria-hidden', () => {
     const { container } = renderWithProviders(<RfmDonut rfm={RFM} active={ALL} />)
     const ring = container.querySelector('circle[data-ring="dotted"]') as SVGCircleElement
     expect(ring).not.toBeNull()
     expect(ring.getAttribute('r')).toBe('62')
     expect(ring.getAttribute('stroke-width')).toBe('6')
     expect(ring.getAttribute('stroke-dasharray')).toBe('2 5.2')
-    expect(ring.getAttribute('stroke')).toBe('var(--chakra-colors-border-subtle)')
+    expect(ring.getAttribute('stroke')).toBe('var(--chakra-colors-ring-track)')
     expect(ring.getAttribute('aria-hidden')).toBe('true')
     expect(ring.hasAttribute('data-arc')).toBe(false)
   })

@@ -22,6 +22,10 @@ export const semanticColors = {
   border: {
     subtle: v('#eef0f5', '#2a3048'),
   },
+  // Cincin titik-titik donat: harus terlihat di atas bg.panel pada kedua mode (border.subtle terlalu pudar di mode terang).
+  ring: {
+    track: v('#c3c9d8', '#2a3048'),
+  },
   accent: {
     solid: v('#1f5fe0', '#5b8cff'),
     subtle: v('#e8f0ff', '#1b2a52'),
