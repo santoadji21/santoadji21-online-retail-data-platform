@@ -19,6 +19,6 @@ describe('countryIso', () => {
     expect(countryIso('RSA')).toBe('za')
   })
   it('tanpa bendera -> null', () => {
-    for (const n of ['Channel Islands', 'Unspecified', 'European Community', 'Atlantis']) expect(countryIso(n)).toBeNull()
+    for (const n of ['Channel Islands', 'West Indies', 'Unspecified', 'Atlantis']) expect(countryIso(n)).toBeNull()
   })
 })
