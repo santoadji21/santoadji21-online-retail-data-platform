@@ -34,6 +34,8 @@ const (
 	// OpsFieldCost: bobot pipelineRuns dan dataQuality (baca ringan, tetapi tidak gratis); puluhan
 	// alias tidak muat dalam MaxComplexity.
 	OpsFieldCost = 10
+	// ProductComparisonCost: productComparison memindai fakta untuk dua jendela (A dan B).
+	ProductComparisonCost = 2 * ExpensiveFieldCost
 	// Batas filter countries (diteruskan dari store; ditolak BAD_USER_INPUT).
 	MaxCountries  = store.MaxCountries
 	MaxCountryLen = store.MaxCountryLen
@@ -73,8 +75,12 @@ func NewSchema(r *Resolver) graphql.ExecutableSchema {
 		return ExpensiveFieldCost + child
 	}
 	cfg.Complexity.Query.CountrySummary = func(child int, _ *model.SalesFilter) int { return ExpensiveFieldCost + child }
-	cfg.Complexity.Query.TopProducts = func(child int, _ *model.SalesFilter, _ *int, _ *bool) int {
+	cfg.Complexity.Query.TopProducts = func(child int, _ *model.SalesFilter, _ *int, _ *bool, _ *model.ProductSort) int {
 		return ExpensiveFieldCost + child
+	}
+	// Dua jendela (A dan B), masing-masing memindai fakta: dua kali bobot field mahal.
+	cfg.Complexity.Query.ProductComparison = func(child int, _ model.SalesFilter, _ model.SalesFilter, _ *int, _ *model.ComparisonSort, _ *bool) int {
+		return ProductComparisonCost + child
 	}
 	cfg.Complexity.Query.RfmSegments = func(child int) int { return ExpensiveFieldCost + child }
 	cfg.Complexity.Query.YearForecast = func(child int) int { return ExpensiveFieldCost + child }
@@ -89,7 +95,33 @@ func NewSchema(r *Resolver) graphql.ExecutableSchema {
 	cfg.Complexity.Query.RfmSnapshots = func(child int) int { return OpsFieldCost + child }
 	cfg.Complexity.Query.PipelineRuns = func(child int, _ *int) int { return OpsFieldCost + child }
 	cfg.Complexity.Query.DataQuality = func(child int, _ *string) int { return OpsFieldCost + child }
+	// newCustomers dan countryRetention membaca mart: bobot field mahal. rejectReasons membaca ops: bobot ops.
+	cfg.Complexity.Query.NewCustomers = func(child int, _ *model.SalesFilter, _ *model.AcquisitionGrain) int {
+		return ExpensiveFieldCost + child
+	}
+	cfg.Complexity.Query.CountryRetention = func(child int) int { return ExpensiveFieldCost + child }
+	cfg.Complexity.Query.RejectReasons = func(child int, _ *string) int { return OpsFieldCost + child }
 	return generated.NewExecutableSchema(cfg)
+}
+
+// productDetailFields: field ProductStat yang hanya diisi query topProducts lengkap. Field ProductStat
+// baru yang hanya diisi query lengkap WAJIB ditambahkan di sini, kalau tidak jalur ringkas mengisinya nol.
+var productDetailFields = map[string]bool{
+	"orders": true, "customers": true, "maxOrderUnits": true, "maxOrderUnitsSharePct": true, "bulkDriven": true,
+}
+
+// productDetailRequested: true bila seleksi field saat ini (termasuk fragment) memuat salah satu
+// productDetailFields. Dipanggil dari resolver topProducts.
+func productDetailRequested(ctx context.Context) bool {
+	if graphql.GetFieldContext(ctx) == nil {
+		return true // di luar eksekusi GraphQL: aman memakai query lengkap
+	}
+	for _, f := range graphql.CollectAllFields(ctx) {
+		if productDetailFields[f] {
+			return true
+		}
+	}
+	return false
 }
 
 // NewServer membuat handler HTTP: /query (POST, GraphQL), /healthz.

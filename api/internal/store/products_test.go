@@ -69,12 +69,14 @@ func checkProducts(t *testing.T, got []*model.ProductStat, want []productWant) {
 
 func TestTopProductsMatchesFact(t *testing.T) {
 	s, pool := setup(t)
-	got, err := s.TopProducts(context.Background(), nil, 8, true)
-	if err != nil {
-		t.Fatal(err)
+	for _, detail := range []bool{false, true} {
+		got, err := s.TopProducts(context.Background(), nil, 8, true, model.ProductSortRevenue, detail)
+		if err != nil {
+			t.Fatal(err)
+		}
+		checkProducts(t, got, directProducts(t, pool, "1900-01-01", "2999-12-31", "", 8))
 	}
-	checkProducts(t, got, directProducts(t, pool, "1900-01-01", "2999-12-31", "", 8))
-	got, err = s.TopProducts(context.Background(), &model.SalesFilter{From: d("2011-03-01"), To: d("2011-05-31")}, 20, false)
+	got, err := s.TopProducts(context.Background(), &model.SalesFilter{From: d("2011-03-01"), To: d("2011-05-31")}, 20, false, model.ProductSortRevenue, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -83,13 +85,13 @@ func TestTopProductsMatchesFact(t *testing.T) {
 
 func TestTopProductsCountryFilter(t *testing.T) {
 	s, pool := setup(t)
-	got, err := s.TopProducts(context.Background(), &model.SalesFilter{Countries: []string{"Germany"}}, 8, true)
+	got, err := s.TopProducts(context.Background(), &model.SalesFilter{Countries: []string{"Germany"}}, 8, true, model.ProductSortRevenue, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := directProducts(t, pool, "1900-01-01", "2999-12-31", "Germany", 8)
 	checkProducts(t, got, want)
-	all, _ := s.TopProducts(context.Background(), nil, 8, true)
+	all, _ := s.TopProducts(context.Background(), nil, 8, true, model.ProductSortRevenue, false)
 	if all[0].Revenue == got[0].Revenue && all[0].StockCode == got[0].StockCode {
 		t.Fatal("filter negara tidak berpengaruh")
 	}
@@ -98,14 +100,14 @@ func TestTopProductsCountryFilter(t *testing.T) {
 func TestTopProductsFirstBounds(t *testing.T) {
 	s, _ := setup(t)
 	for _, n := range []int{0, 51, -1, 1000} {
-		_, err := s.TopProducts(context.Background(), nil, n, true)
+		_, err := s.TopProducts(context.Background(), nil, n, true, model.ProductSortRevenue, true)
 		var ge *gqlerror.Error
 		if !errors.As(err, &ge) || ge.Extensions["code"] != "BAD_USER_INPUT" {
 			t.Fatalf("first=%d harus BAD_USER_INPUT, dapat %v", n, err)
 		}
 	}
 	for _, n := range []int{1, 50} {
-		got, err := s.TopProducts(context.Background(), nil, n, true)
+		got, err := s.TopProducts(context.Background(), nil, n, true, model.ProductSortRevenue, false)
 		if err != nil || len(got) != n {
 			t.Fatalf("first=%d: len %d err %v", n, len(got), err)
 		}
@@ -114,7 +116,7 @@ func TestTopProductsFirstBounds(t *testing.T) {
 
 func TestTopProductsEmptyWindow(t *testing.T) {
 	s, _ := setup(t)
-	got, err := s.TopProducts(context.Background(), &model.SalesFilter{From: d("2030-01-01"), To: d("2030-02-01")}, 8, true)
+	got, err := s.TopProducts(context.Background(), &model.SalesFilter{From: d("2030-01-01"), To: d("2030-02-01")}, 8, true, model.ProductSortRevenue, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +128,7 @@ func TestTopProductsEmptyWindow(t *testing.T) {
 func TestTopProductsInjectionLikeCountryIsSafe(t *testing.T) {
 	s, pool := setup(t)
 	evil := "x'; DROP TABLE marts.fact_sales; --"
-	got, err := s.TopProducts(context.Background(), &model.SalesFilter{Countries: []string{evil, "' OR 1=1 --"}}, 8, true)
+	got, err := s.TopProducts(context.Background(), &model.SalesFilter{Countries: []string{evil, "' OR 1=1 --"}}, 8, true, model.ProductSortRevenue, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -198,7 +200,7 @@ func TestTopProductsExcludesServiceCodes(t *testing.T) {
 	ctx := context.Background()
 	r := fxResolved()
 
-	got, err := store.TopProductsOn(ctx, tx, r, 50, true)
+	got, err := store.TopProductsOn(ctx, tx, r, 50, true, model.ProductSortRevenue)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -213,7 +215,7 @@ func TestTopProductsExcludesServiceCodes(t *testing.T) {
 		t.Fatalf("units negatif harus dipertahankan, dapat %d", got[1].Units)
 	}
 
-	all, err := store.TopProductsOn(ctx, tx, r, 50, false)
+	all, err := store.TopProductsOn(ctx, tx, r, 50, false, model.ProductSortRevenue)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +241,7 @@ func TestTopProductsSharePctUsesWholeWindowTotal(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, excl := range []bool{true, false} {
-		got, err := store.TopProductsOn(ctx, tx, fxResolved(), 1, excl)
+		got, err := store.TopProductsOn(ctx, tx, fxResolved(), 1, excl, model.ProductSortRevenue)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -249,7 +251,7 @@ func TestTopProductsSharePctUsesWholeWindowTotal(t *testing.T) {
 		}
 	}
 	// pembagi harus memuat kode layanan: lebih kecil dari share terhadap total barang dagangan saja (1200).
-	got, _ := store.TopProductsOn(ctx, tx, fxResolved(), 1, true)
+	got, _ := store.TopProductsOn(ctx, tx, fxResolved(), 1, true, model.ProductSortRevenue)
 	if got[0].SharePct >= 500.0/1200*100 {
 		t.Fatalf("pembagi tidak memuat kode layanan: %v", got[0].SharePct)
 	}
@@ -259,7 +261,7 @@ func TestTopProductsTieBreaksByStockCode(t *testing.T) {
 	tx := fixtureTx(t, []fxRow{
 		{"99991C", "C", 1, "10.00"}, {"99991A", "A", 1, "10.00"}, {"99991B", "B", 1, "10.00"}, {"99990Z", "Z", 1, "20.00"},
 	})
-	got, err := store.TopProductsOn(context.Background(), tx, fxResolved(), 10, true)
+	got, err := store.TopProductsOn(context.Background(), tx, fxResolved(), 10, true, model.ProductSortRevenue)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -274,7 +276,7 @@ func TestTopProductsTieBreaksByStockCode(t *testing.T) {
 
 func TestTopProductsZeroTotalIsSafe(t *testing.T) {
 	tx := fixtureTx(t, []fxRow{{"99990A", "A", 1, "5.00"}, {"99990B", "B", 1, "-5.00"}})
-	got, err := store.TopProductsOn(context.Background(), tx, fxResolved(), 10, true)
+	got, err := store.TopProductsOn(context.Background(), tx, fxResolved(), 10, true, model.ProductSortRevenue)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,14 +293,14 @@ func TestTopProductsExcludesLowercasePaddedServiceCode(t *testing.T) {
 		{"post ", "postage", 1, "100.00"}, {" gift_0001_20", "voucher", 1, "90.00"}, {"MUG2", "A MUG", 1, "10.00"},
 	})
 	ctx := context.Background()
-	got, err := store.TopProductsOn(ctx, tx, fxResolved(), 10, true)
+	got, err := store.TopProductsOn(ctx, tx, fxResolved(), 10, true, model.ProductSortRevenue)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != 1 || got[0].StockCode != "MUG2" {
 		t.Fatalf("hanya MUG2 yang tersisa, dapat %+v", got)
 	}
-	all, err := store.TopProductsOn(ctx, tx, fxResolved(), 10, false)
+	all, err := store.TopProductsOn(ctx, tx, fxResolved(), 10, false, model.ProductSortRevenue)
 	if err != nil || len(all) != 3 {
 		t.Fatalf("flag false memuat semua: %d %v", len(all), err)
 	}
@@ -316,7 +318,7 @@ VALUES ('bi-test-sk-null',$1::date,'bi-test-pk-null','bi-test-cust',$2,1,50::num
 		t.Fatal(err)
 	}
 	for _, excl := range []bool{true, false} {
-		got, err := store.TopProductsOn(ctx, tx, fxResolved(), 10, excl)
+		got, err := store.TopProductsOn(ctx, tx, fxResolved(), 10, excl, model.ProductSortRevenue)
 		if err != nil {
 			t.Fatalf("excl=%v: %v", excl, err)
 		}
@@ -340,5 +342,24 @@ WHERE COALESCE(UPPER(TRIM(p.stock_code)), '') = ANY($1::text[])
 	}
 	if n != 0 {
 		t.Fatalf("snapshot data berubah: tinjau ulang daftar kode layanan (%d produk cocok)", n)
+	}
+}
+
+// Baris ber-invoice NULL tetap dihitung di units/revenue, tetapi bukan pseudo-invoice: orders dan
+// maxOrderUnits hanya dari invoice nyata.
+func TestTopProductsNullInvoiceIsNotAnOrder(t *testing.T) {
+	tx := fixtureTx(t, []fxRow{{"NINV1", "NULL INV", 2, "5.00"}})
+	ctx := context.Background()
+	if _, err := tx.Exec(ctx, `INSERT INTO marts.fact_sales (sales_key,date_key,product_key,customer_key,country_key,quantity,revenue,invoice)
+VALUES ('bi-test-sk-ninv-null',$1::date,'bi-test-pk-NINV1','bi-test-cust',$2,10,20::numeric,NULL)`, fxFrom, fxCountry); err != nil {
+		t.Fatalf("fixture invoice NULL: %v", err)
+	}
+	got, err := store.TopProductsOn(ctx, tx, fxResolved(), 10, false, model.ProductSortRevenue)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("got %v err %v", got, err)
+	}
+	g := got[0]
+	if g.Units != 12 || g.Revenue != "25.00" || g.Orders != 1 || g.MaxOrderUnits != 2 {
+		t.Fatalf("units/revenue/orders/maxOrderUnits = %d/%s/%d/%d, want 12/25.00/1/2", g.Units, g.Revenue, g.Orders, g.MaxOrderUnits)
 	}
 }

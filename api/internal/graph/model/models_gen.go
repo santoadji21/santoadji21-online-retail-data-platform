@@ -10,6 +10,22 @@ import (
 	"time"
 )
 
+// Satu (periode, negara) dari marts.customer_acquisition_monthly. Hanya pelanggan teridentifikasi. Negara =
+// negara transaksi pertama pelanggan (pelanggan lintas negara dihitung sekali); 'Unspecified' adalah nilai negara
+// sumber dan dikembalikan apa adanya. (periode, negara) tanpa pelanggan baru maupun returning tidak punya baris:
+// ketiadaan baris berarti 0. Periode yang hanya punya pelanggan returning tetap punya baris dengan
+// newCustomers = 0. Data mulai 2009-12-01, jadi pelanggan yang pesanan pertamanya di hari itu (89 orang)
+// dihitung baru di 2009-12 walau mungkin sudah membeli sebelumnya.
+type AcquisitionPoint struct {
+	PeriodStart time.Time `json:"periodStart"`
+	Country     string    `json:"country"`
+	// Pelanggan yang pesanan pertamanya jatuh di periode ini.
+	NewCustomers int `json:"newCustomers"`
+	// Pelanggan berbeda yang memesan di periode ini dan pesanan pertamanya sebelum periode. Tidak boleh dijumlahkan
+	// antar baris atau antar grain: angka kuartal (COUNT DISTINCT) bukan jumlah tiga bulannya.
+	ReturningCustomers int `json:"returningCustomers"`
+}
+
 type BasketPair struct {
 	ProductA   string `json:"productA"`
 	NameA      string `json:"nameA"`
@@ -46,6 +62,25 @@ type Companion struct {
 	PairOrders int     `json:"pairOrders"`
 	Confidence float64 `json:"confidence"`
 	Lift       float64 `json:"lift"`
+}
+
+// Retensi satu negara pelanggan (marts.country_retention); seluruh data, tanpa filter.
+type CountryRetention struct {
+	Country   string `json:"country"`
+	Customers int    `json:"customers"`
+	// Pelanggan dengan 2 pesanan atau lebih.
+	RepeatCustomers   int     `json:"repeatCustomers"`
+	RepeatRatePct     float64 `json:"repeatRatePct"`
+	OrdersPerCustomer float64 `json:"ordersPerCustomer"`
+	// Urut nama segmen A-Z; hanya segmen yang punya pelanggan. Jumlah customers = customers negara.
+	Segments []*CountrySegment `json:"segments"`
+}
+
+// Segmen RFM global pelanggan satu negara (marts.country_rfm_segments).
+type CountrySegment struct {
+	Segment   string `json:"segment"`
+	Customers int    `json:"customers"`
+	Revenue   string `json:"revenue"`
 }
 
 type CountryStat struct {
@@ -118,6 +153,25 @@ type PipelineRun struct {
 	Rejected   *int    `json:"rejected,omitempty"`
 }
 
+// Perubahan satu produk antara jendela A dan B. Produk yang tidak ada di satu jendela bernilai 0 dengan peringkat null.
+type ProductDelta struct {
+	StockCode   string `json:"stockCode"`
+	Description string `json:"description"`
+	RevenueA    string `json:"revenueA"`
+	RevenueB    string `json:"revenueB"`
+	// revenueB - revenueA
+	Diff string `json:"diff"`
+	// diff / revenueA x 100; null bila revenueA = 0.
+	PctChange *float64 `json:"pctChange,omitempty"`
+	UnitsA    int      `json:"unitsA"`
+	UnitsB    int      `json:"unitsB"`
+	// Peringkat revenue turun (seri dipecah stockCode) atas SEMUA produk jendela A; null bila tidak ada di A.
+	RankA *int `json:"rankA,omitempty"`
+	RankB *int `json:"rankB,omitempty"`
+	// rankA - rankB (positif = naik); null bila salah satu peringkat null.
+	RankChange *int `json:"rankChange,omitempty"`
+}
+
 type ProductStat struct {
 	StockCode   string `json:"stockCode"`
 	Description string `json:"description"`
@@ -125,9 +179,42 @@ type ProductStat struct {
 	Revenue     string `json:"revenue"`
 	// Revenue produk / total revenue seluruh jendela (semua produk, termasuk kode layanan) x 100.
 	SharePct float64 `json:"sharePct"`
+	// Jumlah invoice berbeda yang memuat produk ini di jendela.
+	Orders int `json:"orders"`
+	// Jumlah pelanggan teridentifikasi berbeda (baris tanpa Customer ID tidak dihitung).
+	Customers int `json:"customers"`
+	// Unit terbesar dalam satu invoice (jumlah semua baris produk di invoice itu).
+	MaxOrderUnits int `json:"maxOrderUnits"`
+	// maxOrderUnits / units x 100; 0 bila units <= 0.
+	MaxOrderUnitsSharePct float64 `json:"maxOrderUnitsSharePct"`
+	// Pembelian massal: units > 0 dan 2 x maxOrderUnits >= units (satu invoice menyumbang setengah unit atau lebih).
+	BulkDriven bool `json:"bulkDriven"`
 }
 
 type Query struct {
+}
+
+// Baris ditolak satu alasan (satu baris hanya punya satu alasan, jadi rows bisa dijumlahkan).
+type RejectReason struct {
+	Reason string `json:"reason"`
+	Rows   int    `json:"rows"`
+	// rows / jumlah rows semua alasan run ini x 100.
+	SharePct float64 `json:"sharePct"`
+	Quantity *string `json:"quantity,omitempty"`
+	// Revenue baris ditolak (2 desimal; bisa negatif untuk invoice batal).
+	Revenue *string `json:"revenue,omitempty"`
+}
+
+// Ringkasan penolakan satu run. raw/processed/rejected dari baris clean_to_processed di ops.pipeline_run_log
+// (null bila tidak ada). detailRecorded false berarti run ini tidak punya rincian di ops.reject_reasons
+// (run lama, atau run tanpa penolakan: keduanya tidak bisa dibedakan); reasons kemudian [] dan bukan nol.
+type RejectSummary struct {
+	RunID          string          `json:"runId"`
+	Raw            *int            `json:"raw,omitempty"`
+	Processed      *int            `json:"processed,omitempty"`
+	Rejected       *int            `json:"rejected,omitempty"`
+	Reasons        []*RejectReason `json:"reasons"`
+	DetailRecorded bool            `json:"detailRecorded"`
 }
 
 type RfmSegment struct {
@@ -204,6 +291,62 @@ type YearForecast struct {
 	Points         []*ForecastPoint `json:"points"`
 }
 
+// Periode kalender untuk newCustomers (bukan kalender retail).
+type AcquisitionGrain string
+
+const (
+	AcquisitionGrainMonth   AcquisitionGrain = "MONTH"
+	AcquisitionGrainQuarter AcquisitionGrain = "QUARTER"
+)
+
+var AllAcquisitionGrain = []AcquisitionGrain{
+	AcquisitionGrainMonth,
+	AcquisitionGrainQuarter,
+}
+
+func (e AcquisitionGrain) IsValid() bool {
+	switch e {
+	case AcquisitionGrainMonth, AcquisitionGrainQuarter:
+		return true
+	}
+	return false
+}
+
+func (e AcquisitionGrain) String() string {
+	return string(e)
+}
+
+func (e *AcquisitionGrain) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = AcquisitionGrain(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid AcquisitionGrain", str)
+	}
+	return nil
+}
+
+func (e AcquisitionGrain) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *AcquisitionGrain) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e AcquisitionGrain) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
 type BasketSort string
 
 const (
@@ -256,6 +399,128 @@ func (e *BasketSort) UnmarshalJSON(b []byte) error {
 }
 
 func (e BasketSort) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// Urutan productComparison (seri dipecah stockCode naik):
+// DIFF = |diff| turun; PCT = |pctChange| turun, null di akhir; REVENUE_B = revenueB turun;
+// RANK_CHANGE = |rankChange| turun, null di akhir.
+type ComparisonSort string
+
+const (
+	ComparisonSortDiff       ComparisonSort = "DIFF"
+	ComparisonSortPct        ComparisonSort = "PCT"
+	ComparisonSortRevenueB   ComparisonSort = "REVENUE_B"
+	ComparisonSortRankChange ComparisonSort = "RANK_CHANGE"
+)
+
+var AllComparisonSort = []ComparisonSort{
+	ComparisonSortDiff,
+	ComparisonSortPct,
+	ComparisonSortRevenueB,
+	ComparisonSortRankChange,
+}
+
+func (e ComparisonSort) IsValid() bool {
+	switch e {
+	case ComparisonSortDiff, ComparisonSortPct, ComparisonSortRevenueB, ComparisonSortRankChange:
+		return true
+	}
+	return false
+}
+
+func (e ComparisonSort) String() string {
+	return string(e)
+}
+
+func (e *ComparisonSort) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ComparisonSort(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ComparisonSort", str)
+	}
+	return nil
+}
+
+func (e ComparisonSort) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *ComparisonSort) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e ComparisonSort) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+// Urutan topProducts: nilai turun lalu stockCode naik.
+type ProductSort string
+
+const (
+	ProductSortRevenue   ProductSort = "REVENUE"
+	ProductSortUnits     ProductSort = "UNITS"
+	ProductSortOrders    ProductSort = "ORDERS"
+	ProductSortCustomers ProductSort = "CUSTOMERS"
+)
+
+var AllProductSort = []ProductSort{
+	ProductSortRevenue,
+	ProductSortUnits,
+	ProductSortOrders,
+	ProductSortCustomers,
+}
+
+func (e ProductSort) IsValid() bool {
+	switch e {
+	case ProductSortRevenue, ProductSortUnits, ProductSortOrders, ProductSortCustomers:
+		return true
+	}
+	return false
+}
+
+func (e ProductSort) String() string {
+	return string(e)
+}
+
+func (e *ProductSort) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = ProductSort(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid ProductSort", str)
+	}
+	return nil
+}
+
+func (e ProductSort) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *ProductSort) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e ProductSort) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

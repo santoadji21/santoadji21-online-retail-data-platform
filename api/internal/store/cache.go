@@ -345,10 +345,48 @@ func cloneProducts(ps []*model.ProductStat) []*model.ProductStat {
 }
 
 // TopProducts mengembalikan produk teratas dari cache bila ada, selain itu memanggil load.
-// Kunci memuat filter penuh (termasuk negara), first, dan excludeServiceCodes.
-func (c *Cache) TopProducts(ctx context.Context, f *model.SalesFilter, first int, excludeServiceCodes bool,
+// Kunci memuat filter penuh (termasuk negara), first, excludeServiceCodes, sort, dan detail (hasil
+// query ringkas tidak memuat metrik tambahan, jadi tidak boleh melayani permintaan detail).
+func (c *Cache) TopProducts(ctx context.Context, f *model.SalesFilter, first int, excludeServiceCodes bool, sort model.ProductSort, detail bool,
 	load func() ([]*model.ProductStat, error)) ([]*model.ProductStat, error) {
-	return cacheGet(c, ctx, fmt.Sprintf("products|%s|first=%d|excl=%t", filterKey(f), first, excludeServiceCodes), load, cloneProducts)
+	return cacheGet(c, ctx, fmt.Sprintf("products|%s|first=%d|excl=%t|sort=%s|detail=%t", filterKey(f), first, excludeServiceCodes, sort, detail), load, cloneProducts)
+}
+
+func cloneDeltas(ds []*model.ProductDelta) []*model.ProductDelta {
+	if ds == nil {
+		return nil
+	}
+	cpF := func(p *float64) *float64 {
+		if p == nil {
+			return nil
+		}
+		v := *p
+		return &v
+	}
+	cpI := func(p *int) *int {
+		if p == nil {
+			return nil
+		}
+		v := *p
+		return &v
+	}
+	out := make([]*model.ProductDelta, len(ds))
+	for i, d := range ds {
+		if d == nil {
+			continue
+		}
+		cp := *d
+		cp.PctChange, cp.RankA, cp.RankB, cp.RankChange = cpF(d.PctChange), cpI(d.RankA), cpI(d.RankB), cpI(d.RankChange)
+		out[i] = &cp
+	}
+	return out
+}
+
+// ProductComparison mengembalikan perbandingan produk dari cache bila ada, selain itu memanggil load.
+// Kunci memuat kedua jendela penuh (termasuk negara), first, sort, dan excludeServiceCodes.
+func (c *Cache) ProductComparison(ctx context.Context, a, b model.SalesFilter, first int, sort model.ComparisonSort, excludeServiceCodes bool,
+	load func() ([]*model.ProductDelta, error)) ([]*model.ProductDelta, error) {
+	return cacheGet(c, ctx, fmt.Sprintf("pcompare|a=%s|b=%s|first=%d|sort=%s|excl=%t", filterKey(&a), filterKey(&b), first, sort, excludeServiceCodes), load, cloneDeltas)
 }
 
 func cloneRfm(r *model.RfmSummary) *model.RfmSummary {

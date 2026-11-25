@@ -66,8 +66,8 @@ func OpenAdmin(ctx context.Context) (*pgxpool.Pool, error) {
 	return pool, nil
 }
 
-// SweepFixtures menghapus semua baris fixture (run_id LIKE 'bi-test-%') dari ops.dq_results dan
-// ops.pipeline_run_log dalam satu transaksi, dan mengembalikan jumlah baris yang dihapus.
+// SweepFixtures menghapus semua baris fixture (run_id LIKE 'bi-test-%') dari ops.dq_results,
+// ops.reject_reasons dan ops.pipeline_run_log dalam satu transaksi, dan mengembalikan jumlah baris yang dihapus.
 // Dipanggil TestMain sebelum dan sesudah suite agar sisa run tes yang terputus tidak menetap.
 func SweepFixtures(ctx context.Context, admin *pgxpool.Pool) (int64, error) {
 	tx, err := admin.Begin(ctx)
@@ -76,7 +76,7 @@ func SweepFixtures(ctx context.Context, admin *pgxpool.Pool) (int64, error) {
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
 	var total int64
-	for _, tbl := range []string{"ops.dq_results", "ops.pipeline_run_log"} {
+	for _, tbl := range []string{"ops.dq_results", "ops.reject_reasons", "ops.pipeline_run_log"} {
 		tag, err := tx.Exec(ctx, "DELETE FROM "+tbl+" WHERE run_id LIKE $1", FixturePrefix+"%")
 		if err != nil {
 			return 0, err

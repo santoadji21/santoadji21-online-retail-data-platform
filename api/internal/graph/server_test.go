@@ -514,6 +514,9 @@ func TestAliasedExpensiveFieldsRejected(t *testing.T) {
 		// bobot ops 10 + seleksi 1: 40 alias = 440 > 400
 		{"pipelineRuns(last: 1) { runId }", 40},
 		{"dataQuality { runId }", 40},
+		{"newCustomers { country }", 150},
+		{"countryRetention { country }", 150},
+		{"rejectReasons { runId }", 40},
 	}
 	for _, c := range cases {
 		var sb strings.Builder
@@ -767,5 +770,292 @@ func TestBasketViaGraphQL(t *testing.T) {
 	_, resp = post(t, h, `{ productCompanions(stockCode: "NOPE-1") { stockCode } }`, nil)
 	if len(resp.Errors) > 0 || !strings.Contains(string(resp.Data), `"productCompanions":[]`) {
 		t.Fatalf("%s %+v", resp.Data, resp.Errors)
+	}
+}
+
+const compareField = `productComparison(a: {from: "2010-01-01", to: "2010-12-31"}, b: {from: "2011-01-01", to: "2011-12-31"}) { stockCode }`
+
+// productComparison berbobot 2 x ExpensiveFieldCost (dua jendela): 20 alias ditolak, dan batasnya
+// dipatok persis: 3 alias x (100 + 1) = 303 lolos, 4 alias = 404 > 400 ditolak.
+func TestProductComparisonComplexity(t *testing.T) {
+	if graph.ProductComparisonCost != 2*graph.ExpensiveFieldCost {
+		t.Fatalf("ProductComparisonCost = %d", graph.ProductComparisonCost)
+	}
+	aliases := func(n int) string {
+		var sb strings.Builder
+		sb.WriteString("{")
+		for i := 0; i < n; i++ {
+			fmt.Fprintf(&sb, " a%d: %s", i, compareField)
+		}
+		sb.WriteString(" }")
+		return sb.String()
+	}
+	for _, n := range []int{4, 20} {
+		_, resp := post(t, noDBServer(), aliases(n), nil)
+		if len(resp.Errors) == 0 || resp.Errors[0].Extensions["code"] != "COMPLEXITY_LIMIT_EXCEEDED" {
+			t.Fatalf("x%d: want COMPLEXITY_LIMIT_EXCEEDED, got %+v", n, resp.Errors)
+		}
+	}
+	_, resp := post(t, noDBServer(), aliases(3), nil)
+	for _, e := range resp.Errors {
+		if e.Extensions["code"] == "COMPLEXITY_LIMIT_EXCEEDED" {
+			t.Fatalf("x3 (303) harus lolos batas: %+v", e)
+		}
+	}
+	// topProducts dengan sort tetap 50 + seleksi: 7 alias x 51 = 357 lolos, 8 x 51 = 408 ditolak.
+	tp := func(n int) string {
+		var sb strings.Builder
+		sb.WriteString("{")
+		for i := 0; i < n; i++ {
+			fmt.Fprintf(&sb, " a%d: topProducts(sort: ORDERS) { stockCode }", i)
+		}
+		sb.WriteString(" }")
+		return sb.String()
+	}
+	_, resp = post(t, noDBServer(), tp(8), nil)
+	if len(resp.Errors) == 0 || resp.Errors[0].Extensions["code"] != "COMPLEXITY_LIMIT_EXCEEDED" {
+		t.Fatalf("topProducts x8: want COMPLEXITY_LIMIT_EXCEEDED, got %+v", resp.Errors)
+	}
+	_, resp = post(t, noDBServer(), tp(7), nil)
+	for _, e := range resp.Errors {
+		if e.Extensions["code"] == "COMPLEXITY_LIMIT_EXCEEDED" {
+			t.Fatalf("topProducts x7 (357) harus lolos batas: %+v", e)
+		}
+	}
+}
+
+// Argumen productComparison di luar batas ditolak BAD_USER_INPUT sebelum menyentuh DB (server tanpa pool).
+func TestProductComparisonBadInputs(t *testing.T) {
+	for _, q := range []string{
+		`{ productComparison(a: {from: "2011-02-01", to: "2011-01-01"}, b: {from: "2011-01-01", to: "2011-12-31"}) { stockCode } }`,
+		`{ productComparison(a: {from: "2010-01-01", to: "2010-12-31"}, b: {from: "2011-12-31", to: "2011-01-01"}) { stockCode } }`,
+		`{ productComparison(a: {from: "2010-01-01"}, b: {from: "2011-01-01", to: "2011-12-31"}) { stockCode } }`,
+		`{ productComparison(a: {from: "2010-01-01", to: "2010-12-31"}, b: {to: "2011-12-31"}) { stockCode } }`,
+		`{ productComparison(a: {}, b: {}) { stockCode } }`,
+		`{ productComparison(a: {from: "2010-01-01", to: "2010-12-31"}, b: {from: "2011-01-01", to: "2011-12-31"}, first: 0) { stockCode } }`,
+		`{ productComparison(a: {from: "2010-01-01", to: "2010-12-31"}, b: {from: "2011-01-01", to: "2011-12-31"}, first: 101) { stockCode } }`,
+		`{ topProducts(first: 0, sort: CUSTOMERS) { stockCode } }`,
+	} {
+		_, resp := post(t, noDBServer(), q, nil)
+		if len(resp.Errors) != 1 || resp.Errors[0].Extensions["code"] != "BAD_USER_INPUT" {
+			t.Fatalf("%s: want BAD_USER_INPUT, got %+v", q, resp.Errors)
+		}
+	}
+	for _, q := range []string{
+		`{ productComparison(a: {from: "2010-01-01", to: "2010-12-31"}, b: {from: "2011-01-01", to: "2011-12-31"}, sort: NOPE) { stockCode } }`,
+		`{ productComparison(b: {from: "2011-01-01", to: "2011-12-31"}) { stockCode } }`,
+		`{ topProducts(sort: NOPE) { stockCode } }`,
+	} {
+		_, resp := post(t, noDBServer(), q, nil)
+		if len(resp.Errors) == 0 || resp.Errors[0].Extensions["code"] != "GRAPHQL_VALIDATION_FAILED" {
+			t.Fatalf("%s: want GRAPHQL_VALIDATION_FAILED, got %+v", q, resp.Errors)
+		}
+	}
+}
+
+const productDoc = `query P($a: SalesFilter!, $b: SalesFilter!) {
+  topProducts(filter: $b, first: 5, sort: ORDERS) { stockCode units revenue orders customers maxOrderUnits maxOrderUnitsSharePct bulkDriven sharePct }
+  productComparison(a: $a, b: $b, first: 5, sort: DIFF) {
+    stockCode description revenueA revenueB diff pctChange unitsA unitsB rankA rankB rankChange }
+}`
+
+// Lewat server + cache nyata (dua kali; kedua dari cache) pada data asli: hasil sama dengan store langsung.
+func TestProductQueriesViaGraphQL(t *testing.T) {
+	pool, _ := testdb.Pool(t)
+	cache := store.NewCache(store.PgRunStatus{Pool: pool})
+	h := graph.NewServer(testOpts(), graph.NewSchema(&graph.Resolver{Pool: pool, Cache: cache}), nil)
+	uk := []string{"United Kingdom"}
+	vars := map[string]any{
+		"a": map[string]any{"from": "2010-01-01", "to": "2010-12-31", "countries": uk},
+		"b": map[string]any{"from": "2011-01-01", "to": "2011-12-31", "countries": uk},
+	}
+	st := &store.Store{Pool: pool}
+	ctx := context.Background()
+	wantCmp, err := st.ProductComparison(ctx,
+		model.SalesFilter{From: date(t, "2010-01-01"), To: date(t, "2010-12-31"), Countries: uk},
+		model.SalesFilter{From: date(t, "2011-01-01"), To: date(t, "2011-12-31"), Countries: uk}, 5, model.ComparisonSortDiff, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantTop, err := st.TopProducts(ctx, &model.SalesFilter{From: date(t, "2011-01-01"), To: date(t, "2011-12-31"), Countries: uk}, 5, true, model.ProductSortOrders, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var first string
+	for i := 0; i < 2; i++ {
+		_, resp := post(t, h, productDoc, vars)
+		if len(resp.Errors) > 0 {
+			t.Fatalf("galat: %+v", resp.Errors)
+		}
+		var d struct {
+			TopProducts       []*model.ProductStat
+			ProductComparison []*model.ProductDelta
+		}
+		if err := json.Unmarshal(resp.Data, &d); err != nil {
+			t.Fatal(err)
+		}
+		if len(d.ProductComparison) != 5 || len(d.TopProducts) != 5 {
+			t.Fatalf("len %d %d", len(d.ProductComparison), len(d.TopProducts))
+		}
+		for j := range wantCmp {
+			g, w := d.ProductComparison[j], wantCmp[j]
+			if g.StockCode != w.StockCode || g.Diff != w.Diff || g.RevenueA != w.RevenueA || g.RevenueB != w.RevenueB {
+				t.Fatalf("perbandingan %d: %+v want %+v", j, *g, *w)
+			}
+			if j < len(wantTop) && (d.TopProducts[j].StockCode != wantTop[j].StockCode || d.TopProducts[j].Orders != wantTop[j].Orders) {
+				t.Fatalf("top %d: %+v want %+v", j, *d.TopProducts[j], *wantTop[j])
+			}
+		}
+		if first == "" {
+			first = string(resp.Data)
+		} else if first != string(resp.Data) {
+			t.Fatal("hasil cache berbeda")
+		}
+	}
+}
+
+func date(t *testing.T, s string) *time.Time {
+	t.Helper()
+	v, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return &v
+}
+
+// Metrik tambahan yang diminta lewat fragment tetap memakai query lengkap (bukan nol dari query ringkas),
+// dan seleksi tanpa metrik tambahan tetap benar (urutan sama).
+func TestTopProductsDetailViaFragment(t *testing.T) {
+	pool, _ := testdb.Pool(t)
+	h := graph.NewServer(testOpts(), graph.NewSchema(&graph.Resolver{Pool: pool, Cache: store.NewCache(store.PgRunStatus{Pool: pool})}), nil)
+	vars := map[string]any{"f": map[string]any{"from": "2011-11-01", "to": "2011-11-30"}}
+	_, plain := post(t, h, `query($f: SalesFilter) { topProducts(filter: $f, first: 3) { stockCode revenue } }`, vars)
+	_, frag := post(t, h, `query($f: SalesFilter) { topProducts(filter: $f, first: 3) { stockCode revenue ...D } }
+fragment D on ProductStat { orders customers maxOrderUnits bulkDriven }`, vars)
+	if len(plain.Errors) > 0 || len(frag.Errors) > 0 {
+		t.Fatalf("%+v %+v", plain.Errors, frag.Errors)
+	}
+	var p, f struct{ TopProducts []*model.ProductStat }
+	if err := json.Unmarshal(plain.Data, &p); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(frag.Data, &f); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.TopProducts) != 3 || len(f.TopProducts) != 3 {
+		t.Fatalf("len %d %d", len(p.TopProducts), len(f.TopProducts))
+	}
+	for i := range f.TopProducts {
+		g := f.TopProducts[i]
+		if g.StockCode != p.TopProducts[i].StockCode || g.Revenue != p.TopProducts[i].Revenue {
+			t.Fatalf("baris %d berbeda: %+v vs %+v", i, *g, *p.TopProducts[i])
+		}
+		if g.Orders <= 0 || g.Customers <= 0 || g.MaxOrderUnits <= 0 {
+			t.Fatalf("fragment tidak memicu query lengkap: %+v", *g)
+		}
+	}
+}
+
+// Bobot query P5 dan batas alias (MaxComplexity 400): newCustomers/countryRetention = 50 + seleksi,
+// rejectReasons = 10 + seleksi. Batas dipatok persis: 7 x 51 = 357 lolos, 8 x 51 = 408 ditolak;
+// countryRetention dengan segmen 7 x 53 = 371 lolos, 8 x 53 = 424 ditolak; rejectReasons
+// 36 x 11 = 396 lolos, 37 x 11 = 407 ditolak.
+func TestCustomerAndRejectQueriesComplexity(t *testing.T) {
+	aliases := func(field string, n int) string {
+		var sb strings.Builder
+		sb.WriteString("{")
+		for i := 0; i < n; i++ {
+			fmt.Fprintf(&sb, " a%d: %s", i, field)
+		}
+		sb.WriteString(" }")
+		return sb.String()
+	}
+	cases := []struct {
+		field      string
+		pass, fail int
+	}{
+		{"newCustomers { country }", 7, 8},
+		{"newCustomers(grain: QUARTER) { country }", 7, 8},
+		{"countryRetention { country segments { segment } }", 7, 8},
+		{"rejectReasons { runId }", 36, 37},
+	}
+	for _, c := range cases {
+		_, resp := post(t, noDBServer(), aliases(c.field, c.fail), nil)
+		if len(resp.Errors) == 0 || resp.Errors[0].Extensions["code"] != "COMPLEXITY_LIMIT_EXCEEDED" {
+			t.Fatalf("%s x%d: want COMPLEXITY_LIMIT_EXCEEDED, got %+v", c.field, c.fail, resp.Errors)
+		}
+		_, resp = post(t, noDBServer(), aliases(c.field, c.pass), nil)
+		for _, e := range resp.Errors {
+			if e.Extensions["code"] == "COMPLEXITY_LIMIT_EXCEEDED" {
+				t.Fatalf("%s x%d harus lolos batas: %+v", c.field, c.pass, e)
+			}
+		}
+	}
+}
+
+// Input newCustomers yang salah ditolak BAD_USER_INPUT sebelum menyentuh DB (server tanpa pool).
+func TestNewCustomersBadInputs(t *testing.T) {
+	many := make([]string, graph.MaxCountries+1)
+	for i := range many {
+		many[i] = fmt.Sprintf("%q", "x")
+	}
+	for _, q := range []string{
+		`{ newCustomers(filter: {from: "2011-02-01", to: "2011-01-01"}) { country } }`,
+		`{ newCustomers(filter: {countries: [` + strings.Join(many, ",") + `]}, grain: QUARTER) { country } }`,
+		`{ newCustomers(filter: {countries: ["` + strings.Repeat("x", graph.MaxCountryLen+1) + `"]}) { country } }`,
+	} {
+		_, resp := post(t, noDBServer(), q, nil)
+		if len(resp.Errors) != 1 || resp.Errors[0].Extensions["code"] != "BAD_USER_INPUT" {
+			t.Fatalf("%.80s: want BAD_USER_INPUT, got %+v", q, resp.Errors)
+		}
+	}
+	_, resp := post(t, noDBServer(), `{ newCustomers(grain: WEEK) { country } }`, nil)
+	if len(resp.Errors) == 0 || resp.Errors[0].Extensions["code"] != "GRAPHQL_VALIDATION_FAILED" {
+		t.Fatalf("grain WEEK: want GRAPHQL_VALIDATION_FAILED, got %+v", resp.Errors)
+	}
+}
+
+const customerDoc = `query C($f: SalesFilter, $r: ID) {
+  newCustomers(filter: $f, grain: QUARTER) { periodStart country newCustomers returningCustomers }
+  countryRetention { country customers repeatCustomers repeatRatePct ordersPerCustomer segments { segment customers revenue } }
+  rejectReasons(runId: $r) { runId raw processed rejected detailRecorded reasons { reason rows sharePct quantity revenue } }
+}`
+
+// Lewat server pada data asli: dokumen tiga query lolos batas; angka sama dengan store langsung;
+// run tak dikenal -> BAD_USER_INPUT dengan data null.
+func TestCustomerQueriesViaGraphQL(t *testing.T) {
+	pool, _ := testdb.Pool(t)
+	h := graph.NewServer(testOpts(), graph.NewSchema(&graph.Resolver{Pool: pool}), nil)
+	vars := map[string]any{
+		"f": map[string]any{"from": "2010-10-01", "to": "2010-12-31", "countries": []string{"United Kingdom"}},
+	}
+	_, resp := post(t, h, customerDoc, vars)
+	if len(resp.Errors) > 0 {
+		t.Fatalf("galat: %+v", resp.Errors)
+	}
+	var d struct {
+		NewCustomers []struct {
+			PeriodStart, Country             string
+			NewCustomers, ReturningCustomers int
+		}
+		CountryRetention []*model.CountryRetention
+		RejectReasons    *model.RejectSummary
+	}
+	if err := json.Unmarshal(resp.Data, &d); err != nil {
+		t.Fatal(err)
+	}
+	if len(d.NewCustomers) != 1 || d.NewCustomers[0].PeriodStart != "2010-10-01" || d.NewCustomers[0].Country != "United Kingdom" || d.NewCustomers[0].ReturningCustomers != 1752 {
+		t.Fatalf("newCustomers: %s", resp.Data)
+	}
+	sum := 0
+	for _, c := range d.CountryRetention {
+		sum += c.Customers
+	}
+	if sum != 5852 || d.RejectReasons == nil || d.RejectReasons.RunID == "" {
+		t.Fatalf("countryRetention sum %d, rejectReasons %+v", sum, d.RejectReasons)
+	}
+	_, resp = post(t, h, `query($r: ID) { rejectReasons(runId: $r) { runId } }`, map[string]any{"r": "bi-test-tidak-ada"})
+	if len(resp.Errors) != 1 || resp.Errors[0].Extensions["code"] != "BAD_USER_INPUT" || string(resp.Data) != "null" {
+		t.Fatalf("run tak dikenal: %+v data %s", resp.Errors, resp.Data)
 	}
 }

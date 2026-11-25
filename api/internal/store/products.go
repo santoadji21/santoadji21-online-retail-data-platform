@@ -42,10 +42,30 @@ type Querier interface {
 	Query(ctx context.Context, sql string, args ...any) (pgx.Rows, error)
 }
 
-// TopProducts mengembalikan first produk teratas (first 1..50) menurut revenue pada jendela filter
-// penuh. sharePct dibagi total revenue SELURUH jendela (semua produk, termasuk kode layanan, setelah
-// filter tanggal dan negara yang sama). Urut revenue turun lalu stock_code. Jendela kosong -> slice kosong.
-func (s *Store) TopProducts(ctx context.Context, f *model.SalesFilter, first int, excludeServiceCodes bool) ([]*model.ProductStat, error) {
+// productSortExpr: ekspresi ORDER BY per ProductSort (daftar tetap; nilai sort tidak pernah masuk SQL mentah).
+var productSortExpr = map[model.ProductSort]string{
+	model.ProductSortRevenue:   "revenue",
+	model.ProductSortUnits:     "units",
+	model.ProductSortOrders:    "orders",
+	model.ProductSortCustomers: "customers",
+}
+
+// productExcludeSQL: predikat kode layanan atas alias p (dim_product); $flag, $exact, $prefixes adalah nomor parameter.
+func productExcludeSQL(flag, exact, prefixes int) string {
+	return fmt.Sprintf(`NOT ($%d::boolean AND (COALESCE(UPPER(TRIM(p.stock_code)), '') = ANY($%d::text[])
+      OR EXISTS (SELECT 1 FROM unnest($%d::text[]) x WHERE starts_with(COALESCE(UPPER(TRIM(p.stock_code)), ''), x))))`, flag, exact, prefixes)
+}
+
+// TopProducts mengembalikan first produk teratas (first 1..50) menurut sort (revenue, units, orders,
+// customers) pada jendela filter penuh. Urut nilai sort turun lalu stock_code. sharePct dibagi total
+// revenue SELURUH jendela (semua produk, termasuk kode layanan, setelah filter tanggal dan negara yang
+// sama), apa pun sort-nya. Jendela kosong -> slice kosong.
+//
+// detail false (tidak ada field orders/customers/maxOrderUnits/maxOrderUnitsSharePct/bulkDriven yang
+// diminta) dan sort REVENUE/UNITS memakai query ringkas tanpa metrik itu (field tersebut bernilai nol);
+// selain itu query lengkap. Alasannya biaya: query lengkap sekitar 1,7 s pada seluruh data vs 0,7 s,
+// dan halaman Overview tidak memakai metrik tambahan.
+func (s *Store) TopProducts(ctx context.Context, f *model.SalesFilter, first int, excludeServiceCodes bool, sort model.ProductSort, detail bool) ([]*model.ProductStat, error) {
 	if err := ValidateFirst(first); err != nil {
 		return nil, err
 	}
@@ -56,7 +76,10 @@ func (s *Store) TopProducts(ctx context.Context, f *model.SalesFilter, first int
 	if r.Empty {
 		return []*model.ProductStat{}, nil
 	}
-	return TopProductsOn(ctx, s.Pool, r, first, excludeServiceCodes)
+	if !detail && (sort == model.ProductSortRevenue || sort == model.ProductSortUnits) {
+		return TopProductsBasicOn(ctx, s.Pool, r, first, excludeServiceCodes, sort)
+	}
+	return TopProductsOn(ctx, s.Pool, r, first, excludeServiceCodes, sort)
 }
 
 // ValidateFirst menolak first di luar 1..50.
@@ -67,29 +90,116 @@ func ValidateFirst(first int) error {
 	return nil
 }
 
-// TopProductsOn menjalankan query pada filter yang sudah diresolusi, lewat db (pool atau transaksi tes).
-func TopProductsOn(ctx context.Context, db Querier, r ResolvedFilter, first int, excludeServiceCodes bool) ([]*model.ProductStat, error) {
-	if err := ValidateFirst(first); err != nil {
-		return nil, err
-	}
-	out := []*model.ProductStat{}
-	const q = `
+// topProductsWindowSQL: CTE w (kolom cols dari baris fakta jendela: tanggal $1..$2, negara $3) dan tot
+// (total revenue jendela). Query ringkas memilih kolom lebih sedikit: CTE w dimaterialisasi, jadi kolom
+// teks tambahan (invoice, customer_key) memperlambatnya.
+func topProductsWindowSQL(cols string) string {
+	return `
 WITH w AS (
-  SELECT f.product_key, f.quantity, f.revenue
+  SELECT ` + cols + `
   FROM marts.fact_sales f
   LEFT JOIN marts.dim_country c ON c.country_key = f.country_key
   WHERE f.date_key BETWEEN $1::date AND $2::date
     AND ($3::text[] IS NULL OR c.country = ANY($3::text[]))
-), tot AS (SELECT SUM(revenue) AS revenue FROM w)
+), tot AS (SELECT SUM(revenue) AS revenue FROM w)`
+}
+
+// TopProductsOn menjalankan query lengkap pada filter yang sudah diresolusi, lewat db (pool atau transaksi tes).
+//
+// Metrik per produk:
+//   - orders = jumlah invoice berbeda (invoice NULL tidak dihitung);
+//   - customers = jumlah pelanggan teridentifikasi berbeda (customer_key yang ada di marts.dim_customer).
+//     fact_sales tidak punya baris tanpa Customer ID (pipeline menolaknya sebagai missing_customer_id),
+//     jadi join ke dim_customer hanya defensif dan hitungan ini sama dengan kpis/countrySummary (5852);
+//   - maxOrderUnits = unit terbesar dalam satu invoice (SUM quantity per invoice, bukan baris terbesar);
+//     baris ber-invoice NULL tetap masuk units/revenue tetapi bukan pseudo-invoice untuk maxOrderUnits;
+//   - bulkDriven = units > 0 AND 2 x maxOrderUnits >= units; maxOrderUnitsSharePct = maxOrderUnits/units x 100
+//     (0 bila units <= 0).
+//
+// Hitungan berbeda memakai GROUP BY bertingkat (hash aggregate), bukan COUNT(DISTINCT) yang mengurutkan
+// kunci teks: sekitar 1,7 s vs 3,4 s pada seluruh data (diukur dengan psql).
+func TopProductsOn(ctx context.Context, db Querier, r ResolvedFilter, first int, excludeServiceCodes bool, sort model.ProductSort) ([]*model.ProductStat, error) {
+	if err := ValidateFirst(first); err != nil {
+		return nil, err
+	}
+	orderBy, ok := productSortExpr[sort]
+	if !ok {
+		return nil, badInput("sort tidak dikenal")
+	}
+	out := []*model.ProductStat{}
+	q := topProductsWindowSQL("f.product_key, f.quantity, f.revenue, f.invoice, f.customer_key") + `,
+inv AS (
+  SELECT product_key, invoice, SUM(quantity) AS units, SUM(revenue) AS revenue FROM w GROUP BY product_key, invoice
+), agg AS (
+  SELECT product_key, COALESCE(SUM(units), 0)::bigint AS units, COALESCE(SUM(revenue), 0) AS revenue,
+         COUNT(invoice) AS orders, COALESCE(MAX(units) FILTER (WHERE invoice IS NOT NULL), 0)::bigint AS max_units
+  FROM inv GROUP BY product_key
+), cust AS (
+  SELECT product_key, COUNT(*) AS customers
+  FROM (SELECT DISTINCT w.product_key, w.customer_key FROM w
+        JOIN marts.dim_customer dc ON dc.customer_key = w.customer_key) x
+  GROUP BY product_key
+), a AS (
+  SELECT COALESCE(p.stock_code, '') AS stock_code, COALESCE(p.description, '') AS description,
+         agg.units, agg.revenue, agg.orders, COALESCE(cust.customers, 0) AS customers, agg.max_units
+  FROM agg
+  JOIN marts.dim_product p ON p.product_key = agg.product_key
+  LEFT JOIN cust ON cust.product_key = agg.product_key
+  WHERE ` + productExcludeSQL(4, 5, 6) + `
+)
+SELECT a.stock_code, a.description, a.units, a.revenue::numeric(14,2)::text,
+       CASE WHEN tot.revenue IS NOT NULL AND tot.revenue <> 0 THEN (a.revenue / tot.revenue * 100)::float8 ELSE 0 END,
+       a.orders, a.customers, a.max_units,
+       CASE WHEN a.units > 0 THEN (a.max_units::numeric / a.units * 100)::float8 ELSE 0 END,
+       a.units > 0 AND 2 * a.max_units >= a.units
+FROM a CROSS JOIN tot
+ORDER BY a.` + orderBy + ` DESC, a.stock_code
+LIMIT $7`
+	rows, err := db.Query(ctx, q, r.From, r.To, r.Countries, excludeServiceCodes,
+		serviceCodePatterns.Exact, serviceCodePatterns.Prefixes, first)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var p model.ProductStat
+		var units, orders, customers, maxUnits int64
+		if err := rows.Scan(&p.StockCode, &p.Description, &units, &p.Revenue, &p.SharePct,
+			&orders, &customers, &maxUnits, &p.MaxOrderUnitsSharePct, &p.BulkDriven); err != nil {
+			return nil, err
+		}
+		p.Units, p.Orders, p.Customers, p.MaxOrderUnits = int(units), int(orders), int(customers), int(maxUnits)
+		out = append(out, &p)
+	}
+	return out, rows.Err()
+}
+
+// TopProductsBasicOn: query ringkas (stockCode, description, units, revenue, sharePct) untuk sort
+// REVENUE atau UNITS; metrik tambahan dibiarkan nol. Urutan dan nilai kolom dasar identik dengan
+// TopProductsOn (dijaga tes).
+func TopProductsBasicOn(ctx context.Context, db Querier, r ResolvedFilter, first int, excludeServiceCodes bool, sort model.ProductSort) ([]*model.ProductStat, error) {
+	if err := ValidateFirst(first); err != nil {
+		return nil, err
+	}
+	if sort != model.ProductSortRevenue && sort != model.ProductSortUnits {
+		return nil, badInput("sort tidak didukung query ringkas")
+	}
+	out := []*model.ProductStat{}
+	// Bentuk query sama dengan topProducts sebelum metrik tambahan (GROUP BY stock_code, description
+	// sesudah join; sekitar 0,7 s pada seluruh data). Mengelompokkan per product_key lebih dulu terukur 1,4 s.
+	orderBy := "SUM(w.revenue)"
+	if sort == model.ProductSortUnits {
+		orderBy = "SUM(w.quantity)"
+	}
+	q := topProductsWindowSQL("f.product_key, f.quantity, f.revenue") + `
 SELECT COALESCE(p.stock_code, ''), COALESCE(p.description, ''), COALESCE(SUM(w.quantity), 0)::bigint,
        COALESCE(SUM(w.revenue), 0)::numeric(14,2)::text,
        CASE WHEN tot.revenue IS NOT NULL AND tot.revenue <> 0 THEN (SUM(w.revenue) / tot.revenue * 100)::float8 ELSE 0 END
 FROM w CROSS JOIN tot
 JOIN marts.dim_product p ON p.product_key = w.product_key
-WHERE NOT ($4::boolean AND (COALESCE(UPPER(TRIM(p.stock_code)), '') = ANY($5::text[])
-      OR EXISTS (SELECT 1 FROM unnest($6::text[]) x WHERE starts_with(COALESCE(UPPER(TRIM(p.stock_code)), ''), x))))
+WHERE ` + productExcludeSQL(4, 5, 6) + `
 GROUP BY p.stock_code, p.description, tot.revenue
-ORDER BY SUM(w.revenue) DESC, COALESCE(p.stock_code, '')
+ORDER BY ` + orderBy + ` DESC, COALESCE(p.stock_code, '')
 LIMIT $7`
 	rows, err := db.Query(ctx, q, r.From, r.To, r.Countries, excludeServiceCodes,
 		serviceCodePatterns.Exact, serviceCodePatterns.Prefixes, first)

@@ -397,18 +397,50 @@ func TestCacheTopProductsKeyAndCopies(t *testing.T) {
 		return []*model.ProductStat{{StockCode: "A", Units: 1}}, nil
 	}
 	ctx := context.Background()
-	first, _ := r.cache.TopProducts(ctx, nil, 8, true, load)
+	rev := model.ProductSortRevenue
+	first, _ := r.cache.TopProducts(ctx, nil, 8, true, rev, false, load)
 	first[0].StockCode = "x"
-	second, _ := r.cache.TopProducts(ctx, nil, 8, true, load)
+	second, _ := r.cache.TopProducts(ctx, nil, 8, true, rev, false, load)
 	if calls != 1 || second[0].StockCode != "A" {
 		t.Fatalf("calls=%d %+v", calls, second[0])
 	}
-	// first, excludeServiceCodes, dan negara membedakan kunci
-	r.cache.TopProducts(ctx, nil, 9, true, load)
-	r.cache.TopProducts(ctx, nil, 8, false, load)
-	r.cache.TopProducts(ctx, &model.SalesFilter{Countries: []string{"Germany"}}, 8, true, load)
-	if calls != 4 {
-		t.Fatalf("calls=%d want 4", calls)
+	// first, excludeServiceCodes, negara, sort, dan detail membedakan kunci
+	r.cache.TopProducts(ctx, nil, 9, true, rev, false, load)
+	r.cache.TopProducts(ctx, nil, 8, false, rev, false, load)
+	r.cache.TopProducts(ctx, &model.SalesFilter{Countries: []string{"Germany"}}, 8, true, rev, false, load)
+	r.cache.TopProducts(ctx, nil, 8, true, model.ProductSortOrders, false, load)
+	r.cache.TopProducts(ctx, nil, 8, true, rev, true, load)
+	if calls != 6 {
+		t.Fatalf("calls=%d want 6", calls)
+	}
+}
+
+func TestCacheProductComparisonKeyAndCopies(t *testing.T) {
+	r := newRig()
+	calls := 0
+	load := func() ([]*model.ProductDelta, error) {
+		calls++
+		pct, rank := 12.5, 3
+		return []*model.ProductDelta{{StockCode: "A", PctChange: &pct, RankA: &rank}}, nil
+	}
+	ctx := context.Background()
+	a := model.SalesFilter{From: d("2010-01-01"), To: d("2010-12-31")}
+	b := model.SalesFilter{From: d("2011-01-01"), To: d("2011-12-31")}
+	diff := model.ComparisonSortDiff
+	first, _ := r.cache.ProductComparison(ctx, a, b, 20, diff, true, load)
+	*first[0].PctChange, *first[0].RankA = 99, 99
+	second, _ := r.cache.ProductComparison(ctx, a, b, 20, diff, true, load)
+	if calls != 1 || *second[0].PctChange != 12.5 || *second[0].RankA != 3 {
+		t.Fatalf("calls=%d %+v (harus hit dan salinan dalam)", calls, second[0])
+	}
+	// a/b ditukar, first, sort, excludeServiceCodes, dan negara membedakan kunci
+	r.cache.ProductComparison(ctx, b, a, 20, diff, true, load)
+	r.cache.ProductComparison(ctx, a, b, 21, diff, true, load)
+	r.cache.ProductComparison(ctx, a, b, 20, model.ComparisonSortPct, true, load)
+	r.cache.ProductComparison(ctx, a, b, 20, diff, false, load)
+	r.cache.ProductComparison(ctx, model.SalesFilter{From: a.From, To: a.To, Countries: []string{"Germany"}}, b, 20, diff, true, load)
+	if calls != 6 {
+		t.Fatalf("calls=%d want 6", calls)
 	}
 }
 

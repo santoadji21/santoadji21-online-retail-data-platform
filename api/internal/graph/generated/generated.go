@@ -47,6 +47,13 @@ type DirectiveRoot struct {
 }
 
 type ComplexityRoot struct {
+	AcquisitionPoint struct {
+		Country            func(childComplexity int) int
+		NewCustomers       func(childComplexity int) int
+		PeriodStart        func(childComplexity int) int
+		ReturningCustomers func(childComplexity int) int
+	}
+
 	BasketPair struct {
 		ConfidenceAb func(childComplexity int) int
 		ConfidenceBa func(childComplexity int) int
@@ -78,6 +85,21 @@ type ComplexityRoot struct {
 		Name       func(childComplexity int) int
 		PairOrders func(childComplexity int) int
 		StockCode  func(childComplexity int) int
+	}
+
+	CountryRetention struct {
+		Country           func(childComplexity int) int
+		Customers         func(childComplexity int) int
+		OrdersPerCustomer func(childComplexity int) int
+		RepeatCustomers   func(childComplexity int) int
+		RepeatRatePct     func(childComplexity int) int
+		Segments          func(childComplexity int) int
+	}
+
+	CountrySegment struct {
+		Customers func(childComplexity int) int
+		Revenue   func(childComplexity int) int
+		Segment   func(childComplexity int) int
 	}
 
 	CountryStat struct {
@@ -146,28 +168,68 @@ type ComplexityRoot struct {
 		Task       func(childComplexity int) int
 	}
 
-	ProductStat struct {
+	ProductDelta struct {
 		Description func(childComplexity int) int
-		Revenue     func(childComplexity int) int
-		SharePct    func(childComplexity int) int
+		Diff        func(childComplexity int) int
+		PctChange   func(childComplexity int) int
+		RankA       func(childComplexity int) int
+		RankB       func(childComplexity int) int
+		RankChange  func(childComplexity int) int
+		RevenueA    func(childComplexity int) int
+		RevenueB    func(childComplexity int) int
 		StockCode   func(childComplexity int) int
-		Units       func(childComplexity int) int
+		UnitsA      func(childComplexity int) int
+		UnitsB      func(childComplexity int) int
+	}
+
+	ProductStat struct {
+		BulkDriven            func(childComplexity int) int
+		Customers             func(childComplexity int) int
+		Description           func(childComplexity int) int
+		MaxOrderUnits         func(childComplexity int) int
+		MaxOrderUnitsSharePct func(childComplexity int) int
+		Orders                func(childComplexity int) int
+		Revenue               func(childComplexity int) int
+		SharePct              func(childComplexity int) int
+		StockCode             func(childComplexity int) int
+		Units                 func(childComplexity int) int
 	}
 
 	Query struct {
 		BasketPairs        func(childComplexity int, filter *model.SalesFilter, sort *model.BasketSort, minPairOrders *int, limit *int) int
+		CountryRetention   func(childComplexity int) int
 		CountrySummary     func(childComplexity int, filter *model.SalesFilter) int
 		DataQuality        func(childComplexity int, runID *string) int
 		GrowthBridge       func(childComplexity int) int
 		Kpis               func(childComplexity int, filter *model.SalesFilter) int
+		NewCustomers       func(childComplexity int, filter *model.SalesFilter, grain *model.AcquisitionGrain) int
 		PipelineRuns       func(childComplexity int, last *int) int
 		ProductCompanions  func(childComplexity int, stockCode string, filter *model.SalesFilter, limit *int) int
+		ProductComparison  func(childComplexity int, a model.SalesFilter, b model.SalesFilter, first *int, sort *model.ComparisonSort, excludeServiceCodes *bool) int
+		RejectReasons      func(childComplexity int, runID *string) int
 		RfmSegments        func(childComplexity int) int
 		RfmSnapshots       func(childComplexity int) int
 		SalesTrend         func(childComplexity int, filter *model.SalesFilter, grain model.TimeGrain, compareLastYear *bool) int
 		SegmentTransitions func(childComplexity int, from time.Time, to time.Time) int
-		TopProducts        func(childComplexity int, filter *model.SalesFilter, first *int, excludeServiceCodes *bool) int
+		TopProducts        func(childComplexity int, filter *model.SalesFilter, first *int, excludeServiceCodes *bool, sort *model.ProductSort) int
 		YearForecast       func(childComplexity int) int
+	}
+
+	RejectReason struct {
+		Quantity func(childComplexity int) int
+		Reason   func(childComplexity int) int
+		Revenue  func(childComplexity int) int
+		Rows     func(childComplexity int) int
+		SharePct func(childComplexity int) int
+	}
+
+	RejectSummary struct {
+		DetailRecorded func(childComplexity int) int
+		Processed      func(childComplexity int) int
+		Raw            func(childComplexity int) int
+		Reasons        func(childComplexity int) int
+		Rejected       func(childComplexity int) int
+		RunID          func(childComplexity int) int
 	}
 
 	RfmSegment struct {
@@ -235,10 +297,14 @@ type QueryResolver interface {
 	Kpis(ctx context.Context, filter *model.SalesFilter) (*model.Kpis, error)
 	SalesTrend(ctx context.Context, filter *model.SalesFilter, grain model.TimeGrain, compareLastYear *bool) ([]*model.TrendPoint, error)
 	CountrySummary(ctx context.Context, filter *model.SalesFilter) ([]*model.CountryStat, error)
-	TopProducts(ctx context.Context, filter *model.SalesFilter, first *int, excludeServiceCodes *bool) ([]*model.ProductStat, error)
+	TopProducts(ctx context.Context, filter *model.SalesFilter, first *int, excludeServiceCodes *bool, sort *model.ProductSort) ([]*model.ProductStat, error)
+	ProductComparison(ctx context.Context, a model.SalesFilter, b model.SalesFilter, first *int, sort *model.ComparisonSort, excludeServiceCodes *bool) ([]*model.ProductDelta, error)
 	RfmSegments(ctx context.Context) (*model.RfmSummary, error)
 	PipelineRuns(ctx context.Context, last *int) ([]*model.PipelineRun, error)
 	DataQuality(ctx context.Context, runID *string) ([]*model.DqResult, error)
+	RejectReasons(ctx context.Context, runID *string) (*model.RejectSummary, error)
+	NewCustomers(ctx context.Context, filter *model.SalesFilter, grain *model.AcquisitionGrain) ([]*model.AcquisitionPoint, error)
+	CountryRetention(ctx context.Context) ([]*model.CountryRetention, error)
 	YearForecast(ctx context.Context) (*model.YearForecast, error)
 	GrowthBridge(ctx context.Context) (*model.GrowthBridge, error)
 	RfmSnapshots(ctx context.Context) ([]*model.SnapshotInfo, error)
@@ -265,6 +331,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 	ec := executionContext{nil, e, 0, 0, nil}
 	_ = ec
 	switch typeName + "." + field {
+
+	case "AcquisitionPoint.country":
+		if e.complexity.AcquisitionPoint.Country == nil {
+			break
+		}
+
+		return e.complexity.AcquisitionPoint.Country(childComplexity), true
+	case "AcquisitionPoint.newCustomers":
+		if e.complexity.AcquisitionPoint.NewCustomers == nil {
+			break
+		}
+
+		return e.complexity.AcquisitionPoint.NewCustomers(childComplexity), true
+	case "AcquisitionPoint.periodStart":
+		if e.complexity.AcquisitionPoint.PeriodStart == nil {
+			break
+		}
+
+		return e.complexity.AcquisitionPoint.PeriodStart(childComplexity), true
+	case "AcquisitionPoint.returningCustomers":
+		if e.complexity.AcquisitionPoint.ReturningCustomers == nil {
+			break
+		}
+
+		return e.complexity.AcquisitionPoint.ReturningCustomers(childComplexity), true
 
 	case "BasketPair.confidenceAB":
 		if e.complexity.BasketPair.ConfidenceAb == nil {
@@ -395,6 +486,62 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Companion.StockCode(childComplexity), true
+
+	case "CountryRetention.country":
+		if e.complexity.CountryRetention.Country == nil {
+			break
+		}
+
+		return e.complexity.CountryRetention.Country(childComplexity), true
+	case "CountryRetention.customers":
+		if e.complexity.CountryRetention.Customers == nil {
+			break
+		}
+
+		return e.complexity.CountryRetention.Customers(childComplexity), true
+	case "CountryRetention.ordersPerCustomer":
+		if e.complexity.CountryRetention.OrdersPerCustomer == nil {
+			break
+		}
+
+		return e.complexity.CountryRetention.OrdersPerCustomer(childComplexity), true
+	case "CountryRetention.repeatCustomers":
+		if e.complexity.CountryRetention.RepeatCustomers == nil {
+			break
+		}
+
+		return e.complexity.CountryRetention.RepeatCustomers(childComplexity), true
+	case "CountryRetention.repeatRatePct":
+		if e.complexity.CountryRetention.RepeatRatePct == nil {
+			break
+		}
+
+		return e.complexity.CountryRetention.RepeatRatePct(childComplexity), true
+	case "CountryRetention.segments":
+		if e.complexity.CountryRetention.Segments == nil {
+			break
+		}
+
+		return e.complexity.CountryRetention.Segments(childComplexity), true
+
+	case "CountrySegment.customers":
+		if e.complexity.CountrySegment.Customers == nil {
+			break
+		}
+
+		return e.complexity.CountrySegment.Customers(childComplexity), true
+	case "CountrySegment.revenue":
+		if e.complexity.CountrySegment.Revenue == nil {
+			break
+		}
+
+		return e.complexity.CountrySegment.Revenue(childComplexity), true
+	case "CountrySegment.segment":
+		if e.complexity.CountrySegment.Segment == nil {
+			break
+		}
+
+		return e.complexity.CountrySegment.Segment(childComplexity), true
 
 	case "CountryStat.continent":
 		if e.complexity.CountryStat.Continent == nil {
@@ -673,12 +820,109 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.PipelineRun.Task(childComplexity), true
 
+	case "ProductDelta.description":
+		if e.complexity.ProductDelta.Description == nil {
+			break
+		}
+
+		return e.complexity.ProductDelta.Description(childComplexity), true
+	case "ProductDelta.diff":
+		if e.complexity.ProductDelta.Diff == nil {
+			break
+		}
+
+		return e.complexity.ProductDelta.Diff(childComplexity), true
+	case "ProductDelta.pctChange":
+		if e.complexity.ProductDelta.PctChange == nil {
+			break
+		}
+
+		return e.complexity.ProductDelta.PctChange(childComplexity), true
+	case "ProductDelta.rankA":
+		if e.complexity.ProductDelta.RankA == nil {
+			break
+		}
+
+		return e.complexity.ProductDelta.RankA(childComplexity), true
+	case "ProductDelta.rankB":
+		if e.complexity.ProductDelta.RankB == nil {
+			break
+		}
+
+		return e.complexity.ProductDelta.RankB(childComplexity), true
+	case "ProductDelta.rankChange":
+		if e.complexity.ProductDelta.RankChange == nil {
+			break
+		}
+
+		return e.complexity.ProductDelta.RankChange(childComplexity), true
+	case "ProductDelta.revenueA":
+		if e.complexity.ProductDelta.RevenueA == nil {
+			break
+		}
+
+		return e.complexity.ProductDelta.RevenueA(childComplexity), true
+	case "ProductDelta.revenueB":
+		if e.complexity.ProductDelta.RevenueB == nil {
+			break
+		}
+
+		return e.complexity.ProductDelta.RevenueB(childComplexity), true
+	case "ProductDelta.stockCode":
+		if e.complexity.ProductDelta.StockCode == nil {
+			break
+		}
+
+		return e.complexity.ProductDelta.StockCode(childComplexity), true
+	case "ProductDelta.unitsA":
+		if e.complexity.ProductDelta.UnitsA == nil {
+			break
+		}
+
+		return e.complexity.ProductDelta.UnitsA(childComplexity), true
+	case "ProductDelta.unitsB":
+		if e.complexity.ProductDelta.UnitsB == nil {
+			break
+		}
+
+		return e.complexity.ProductDelta.UnitsB(childComplexity), true
+
+	case "ProductStat.bulkDriven":
+		if e.complexity.ProductStat.BulkDriven == nil {
+			break
+		}
+
+		return e.complexity.ProductStat.BulkDriven(childComplexity), true
+	case "ProductStat.customers":
+		if e.complexity.ProductStat.Customers == nil {
+			break
+		}
+
+		return e.complexity.ProductStat.Customers(childComplexity), true
 	case "ProductStat.description":
 		if e.complexity.ProductStat.Description == nil {
 			break
 		}
 
 		return e.complexity.ProductStat.Description(childComplexity), true
+	case "ProductStat.maxOrderUnits":
+		if e.complexity.ProductStat.MaxOrderUnits == nil {
+			break
+		}
+
+		return e.complexity.ProductStat.MaxOrderUnits(childComplexity), true
+	case "ProductStat.maxOrderUnitsSharePct":
+		if e.complexity.ProductStat.MaxOrderUnitsSharePct == nil {
+			break
+		}
+
+		return e.complexity.ProductStat.MaxOrderUnitsSharePct(childComplexity), true
+	case "ProductStat.orders":
+		if e.complexity.ProductStat.Orders == nil {
+			break
+		}
+
+		return e.complexity.ProductStat.Orders(childComplexity), true
 	case "ProductStat.revenue":
 		if e.complexity.ProductStat.Revenue == nil {
 			break
@@ -715,6 +959,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.BasketPairs(childComplexity, args["filter"].(*model.SalesFilter), args["sort"].(*model.BasketSort), args["minPairOrders"].(*int), args["limit"].(*int)), true
+	case "Query.countryRetention":
+		if e.complexity.Query.CountryRetention == nil {
+			break
+		}
+
+		return e.complexity.Query.CountryRetention(childComplexity), true
 	case "Query.countrySummary":
 		if e.complexity.Query.CountrySummary == nil {
 			break
@@ -754,6 +1004,17 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.Kpis(childComplexity, args["filter"].(*model.SalesFilter)), true
+	case "Query.newCustomers":
+		if e.complexity.Query.NewCustomers == nil {
+			break
+		}
+
+		args, err := ec.field_Query_newCustomers_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Query.NewCustomers(childComplexity, args["filter"].(*model.SalesFilter), args["grain"].(*model.AcquisitionGrain)), true
 	case "Query.pipelineRuns":
 		if e.complexity.Query.PipelineRuns == nil {
 			break
@@ -776,6 +1037,28 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.ProductCompanions(childComplexity, args["stockCode"].(string), args["filter"].(*model.SalesFilter), args["limit"].(*int)), true
+	case "Query.productComparison":
+		if e.complexity.Query.ProductComparison == nil {
+			break
+		}
+
+		args, err := ec.field_Query_productComparison_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Query.ProductComparison(childComplexity, args["a"].(model.SalesFilter), args["b"].(model.SalesFilter), args["first"].(*int), args["sort"].(*model.ComparisonSort), args["excludeServiceCodes"].(*bool)), true
+	case "Query.rejectReasons":
+		if e.complexity.Query.RejectReasons == nil {
+			break
+		}
+
+		args, err := ec.field_Query_rejectReasons_args(ctx, rawArgs)
+		if err != nil {
+			return 0, false
+		}
+
+		return e.complexity.Query.RejectReasons(childComplexity, args["runId"].(*string)), true
 	case "Query.rfmSegments":
 		if e.complexity.Query.RfmSegments == nil {
 			break
@@ -820,13 +1103,81 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 			return 0, false
 		}
 
-		return e.complexity.Query.TopProducts(childComplexity, args["filter"].(*model.SalesFilter), args["first"].(*int), args["excludeServiceCodes"].(*bool)), true
+		return e.complexity.Query.TopProducts(childComplexity, args["filter"].(*model.SalesFilter), args["first"].(*int), args["excludeServiceCodes"].(*bool), args["sort"].(*model.ProductSort)), true
 	case "Query.yearForecast":
 		if e.complexity.Query.YearForecast == nil {
 			break
 		}
 
 		return e.complexity.Query.YearForecast(childComplexity), true
+
+	case "RejectReason.quantity":
+		if e.complexity.RejectReason.Quantity == nil {
+			break
+		}
+
+		return e.complexity.RejectReason.Quantity(childComplexity), true
+	case "RejectReason.reason":
+		if e.complexity.RejectReason.Reason == nil {
+			break
+		}
+
+		return e.complexity.RejectReason.Reason(childComplexity), true
+	case "RejectReason.revenue":
+		if e.complexity.RejectReason.Revenue == nil {
+			break
+		}
+
+		return e.complexity.RejectReason.Revenue(childComplexity), true
+	case "RejectReason.rows":
+		if e.complexity.RejectReason.Rows == nil {
+			break
+		}
+
+		return e.complexity.RejectReason.Rows(childComplexity), true
+	case "RejectReason.sharePct":
+		if e.complexity.RejectReason.SharePct == nil {
+			break
+		}
+
+		return e.complexity.RejectReason.SharePct(childComplexity), true
+
+	case "RejectSummary.detailRecorded":
+		if e.complexity.RejectSummary.DetailRecorded == nil {
+			break
+		}
+
+		return e.complexity.RejectSummary.DetailRecorded(childComplexity), true
+	case "RejectSummary.processed":
+		if e.complexity.RejectSummary.Processed == nil {
+			break
+		}
+
+		return e.complexity.RejectSummary.Processed(childComplexity), true
+	case "RejectSummary.raw":
+		if e.complexity.RejectSummary.Raw == nil {
+			break
+		}
+
+		return e.complexity.RejectSummary.Raw(childComplexity), true
+	case "RejectSummary.reasons":
+		if e.complexity.RejectSummary.Reasons == nil {
+			break
+		}
+
+		return e.complexity.RejectSummary.Reasons(childComplexity), true
+	case "RejectSummary.rejected":
+		if e.complexity.RejectSummary.Rejected == nil {
+			break
+		}
+
+		return e.complexity.RejectSummary.Rejected(childComplexity), true
+	case "RejectSummary.runId":
+		if e.complexity.RejectSummary.RunID == nil {
+			break
+		}
+
+		return e.complexity.RejectSummary.RunID(childComplexity), true
 
 	case "RfmSegment.customers":
 		if e.complexity.RfmSegment.Customers == nil {
@@ -1255,6 +1606,55 @@ type ProductStat {
   revenue: Decimal!
   "Revenue produk / total revenue seluruh jendela (semua produk, termasuk kode layanan) x 100."
   sharePct: Float!
+  "Jumlah invoice berbeda yang memuat produk ini di jendela."
+  orders: Int!
+  "Jumlah pelanggan teridentifikasi berbeda (baris tanpa Customer ID tidak dihitung)."
+  customers: Int!
+  "Unit terbesar dalam satu invoice (jumlah semua baris produk di invoice itu)."
+  maxOrderUnits: Int!
+  "maxOrderUnits / units x 100; 0 bila units <= 0."
+  maxOrderUnitsSharePct: Float!
+  "Pembelian massal: units > 0 dan 2 x maxOrderUnits >= units (satu invoice menyumbang setengah unit atau lebih)."
+  bulkDriven: Boolean!
+}
+
+"Urutan topProducts: nilai turun lalu stockCode naik."
+enum ProductSort {
+  REVENUE
+  UNITS
+  ORDERS
+  CUSTOMERS
+}
+
+"""
+Urutan productComparison (seri dipecah stockCode naik):
+DIFF = |diff| turun; PCT = |pctChange| turun, null di akhir; REVENUE_B = revenueB turun;
+RANK_CHANGE = |rankChange| turun, null di akhir.
+"""
+enum ComparisonSort {
+  DIFF
+  PCT
+  REVENUE_B
+  RANK_CHANGE
+}
+
+"Perubahan satu produk antara jendela A dan B. Produk yang tidak ada di satu jendela bernilai 0 dengan peringkat null."
+type ProductDelta {
+  stockCode: String!
+  description: String!
+  revenueA: Decimal!
+  revenueB: Decimal!
+  "revenueB - revenueA"
+  diff: Decimal!
+  "diff / revenueA x 100; null bila revenueA = 0."
+  pctChange: Float
+  unitsA: Int!
+  unitsB: Int!
+  "Peringkat revenue turun (seri dipecah stockCode) atas SEMUA produk jendela A; null bila tidak ada di A."
+  rankA: Int
+  rankB: Int
+  "rankA - rankB (positif = naik); null bila salah satu peringkat null."
+  rankChange: Int
 }
 
 type PipelineRun {
@@ -1281,12 +1681,25 @@ type Query {
   salesTrend(filter: SalesFilter, grain: TimeGrain!, compareLastYear: Boolean = false): [TrendPoint!]!
   "Semua negara di rentang, urut revenue turun. filter.countries diabaikan."
   countrySummary(filter: SalesFilter): [CountryStat!]!
-  "Produk teratas menurut revenue pada jendela filter penuh (termasuk negara). first 1..50; kode layanan (POST, DOT, ...) dikecualikan secara default."
-  topProducts(filter: SalesFilter, first: Int = 8, excludeServiceCodes: Boolean = true): [ProductStat!]!
+  "Produk teratas menurut sort (bawaan revenue) pada jendela filter penuh (termasuk negara). first 1..50; kode layanan (POST, DOT, ...) dikecualikan secara default."
+  topProducts(filter: SalesFilter, first: Int = 8, excludeServiceCodes: Boolean = true, sort: ProductSort = REVENUE): [ProductStat!]!
+  "Perbandingan produk jendela A vs B atas seluruh produk (bukan dua daftar top-N); a dan b wajib punya from dan to (from <= to). first 1..100, dipotong sesudah diurutkan."
+  productComparison(a: SalesFilter!, b: SalesFilter!, first: Int = 20, sort: ComparisonSort = DIFF, excludeServiceCodes: Boolean = true): [ProductDelta!]!
   "Segmentasi RFM statis (tanpa filter) atas pelanggan teridentifikasi."
   rfmSegments: RfmSummary!
   pipelineRuns(last: Int = 10): [PipelineRun!]!
   dataQuality(runId: ID): [DqResult!]!
+  "Rincian baris ditolak per alasan untuk satu run (bawaan: run terbaru yang punya rincian di ops.reject_reasons). runId yang tidak ada di ops.pipeline_run_log maupun ops.reject_reasons -> BAD_USER_INPUT (run tidak dikenal)."
+  rejectReasons(runId: ID): RejectSummary!
+  """
+  Pelanggan baru dan returning per periode kalender (bulan/kuartal) dan negara pelanggan (negara transaksi
+  pertama) dari marts.customer_acquisition_monthly. filter.from/to memilih periode yang period_start-nya di
+  antara awal periode yang memuat from dan to; filter.countries menyaring negara pelanggan (maks 50).
+  from > to -> BAD_USER_INPUT; jendela kosong -> []. Urut periodStart naik lalu country A-Z.
+  """
+  newCustomers(filter: SalesFilter, grain: AcquisitionGrain = MONTH): [AcquisitionPoint!]!
+  "Retensi per negara pelanggan (statis, tanpa filter) dengan segmen RFM global per negara; urut customers turun lalu negara."
+  countryRetention: [CountryRetention!]!
   "Prakiraan total tahun retail berjalan dari satu tahun basis penuh; null bila data tidak cukup (kurang dari 8 minggu teramati, tanpa tahun basis penuh)."
   yearForecast: YearForecast
   "Jembatan pertumbuhan YoY (LMDI) minggu 1..k tahun berjalan vs basis; null bila tidak cukup data atau R0/R1 <= 0."
@@ -1396,6 +1809,76 @@ type Companion {
   confidence: Float!
   lift: Float!
 }
+
+"Periode kalender untuk newCustomers (bukan kalender retail)."
+enum AcquisitionGrain {
+  MONTH
+  QUARTER
+}
+
+"""
+Satu (periode, negara) dari marts.customer_acquisition_monthly. Hanya pelanggan teridentifikasi. Negara =
+negara transaksi pertama pelanggan (pelanggan lintas negara dihitung sekali); 'Unspecified' adalah nilai negara
+sumber dan dikembalikan apa adanya. (periode, negara) tanpa pelanggan baru maupun returning tidak punya baris:
+ketiadaan baris berarti 0. Periode yang hanya punya pelanggan returning tetap punya baris dengan
+newCustomers = 0. Data mulai 2009-12-01, jadi pelanggan yang pesanan pertamanya di hari itu (89 orang)
+dihitung baru di 2009-12 walau mungkin sudah membeli sebelumnya.
+"""
+type AcquisitionPoint {
+  periodStart: Date!
+  country: String!
+  "Pelanggan yang pesanan pertamanya jatuh di periode ini."
+  newCustomers: Int!
+  """
+  Pelanggan berbeda yang memesan di periode ini dan pesanan pertamanya sebelum periode. Tidak boleh dijumlahkan
+  antar baris atau antar grain: angka kuartal (COUNT DISTINCT) bukan jumlah tiga bulannya.
+  """
+  returningCustomers: Int!
+}
+
+"Segmen RFM global pelanggan satu negara (marts.country_rfm_segments)."
+type CountrySegment {
+  segment: String!
+  customers: Int!
+  revenue: Decimal!
+}
+
+"Retensi satu negara pelanggan (marts.country_retention); seluruh data, tanpa filter."
+type CountryRetention {
+  country: String!
+  customers: Int!
+  "Pelanggan dengan 2 pesanan atau lebih."
+  repeatCustomers: Int!
+  repeatRatePct: Float!
+  ordersPerCustomer: Float!
+  "Urut nama segmen A-Z; hanya segmen yang punya pelanggan. Jumlah customers = customers negara."
+  segments: [CountrySegment!]!
+}
+
+"Baris ditolak satu alasan (satu baris hanya punya satu alasan, jadi rows bisa dijumlahkan)."
+type RejectReason {
+  reason: String!
+  rows: Int!
+  "rows / jumlah rows semua alasan run ini x 100."
+  sharePct: Float!
+  quantity: Decimal
+  "Revenue baris ditolak (2 desimal; bisa negatif untuk invoice batal)."
+  revenue: Decimal
+}
+
+"""
+Ringkasan penolakan satu run. raw/processed/rejected dari baris clean_to_processed di ops.pipeline_run_log
+(null bila tidak ada). detailRecorded false berarti run ini tidak punya rincian di ops.reject_reasons
+(run lama, atau run tanpa penolakan: keduanya tidak bisa dibedakan); reasons kemudian [] dan bukan nol.
+"""
+type RejectSummary {
+  runId: ID!
+  raw: Int
+  processed: Int
+  rejected: Int
+  reasons: [RejectReason!]!
+  detailRecorded: Boolean!
+}
 `, BuiltIn: false},
 }
 var parsedSchema = gqlparser.MustLoadSchema(sources...)
@@ -1474,6 +1957,22 @@ func (ec *executionContext) field_Query_kpis_args(ctx context.Context, rawArgs m
 	return args, nil
 }
 
+func (ec *executionContext) field_Query_newCustomers_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "filter", ec.unmarshalOSalesFilter2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSalesFilter)
+	if err != nil {
+		return nil, err
+	}
+	args["filter"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "grain", ec.unmarshalOAcquisitionGrain2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐAcquisitionGrain)
+	if err != nil {
+		return nil, err
+	}
+	args["grain"] = arg1
+	return args, nil
+}
+
 func (ec *executionContext) field_Query_pipelineRuns_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
 	var err error
 	args := map[string]any{}
@@ -1503,6 +2002,48 @@ func (ec *executionContext) field_Query_productCompanions_args(ctx context.Conte
 		return nil, err
 	}
 	args["limit"] = arg2
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_productComparison_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "a", ec.unmarshalNSalesFilter2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSalesFilter)
+	if err != nil {
+		return nil, err
+	}
+	args["a"] = arg0
+	arg1, err := graphql.ProcessArgField(ctx, rawArgs, "b", ec.unmarshalNSalesFilter2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSalesFilter)
+	if err != nil {
+		return nil, err
+	}
+	args["b"] = arg1
+	arg2, err := graphql.ProcessArgField(ctx, rawArgs, "first", ec.unmarshalOInt2ᚖint)
+	if err != nil {
+		return nil, err
+	}
+	args["first"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "sort", ec.unmarshalOComparisonSort2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐComparisonSort)
+	if err != nil {
+		return nil, err
+	}
+	args["sort"] = arg3
+	arg4, err := graphql.ProcessArgField(ctx, rawArgs, "excludeServiceCodes", ec.unmarshalOBoolean2ᚖbool)
+	if err != nil {
+		return nil, err
+	}
+	args["excludeServiceCodes"] = arg4
+	return args, nil
+}
+
+func (ec *executionContext) field_Query_rejectReasons_args(ctx context.Context, rawArgs map[string]any) (map[string]any, error) {
+	var err error
+	args := map[string]any{}
+	arg0, err := graphql.ProcessArgField(ctx, rawArgs, "runId", ec.unmarshalOID2ᚖstring)
+	if err != nil {
+		return nil, err
+	}
+	args["runId"] = arg0
 	return args, nil
 }
 
@@ -1561,6 +2102,11 @@ func (ec *executionContext) field_Query_topProducts_args(ctx context.Context, ra
 		return nil, err
 	}
 	args["excludeServiceCodes"] = arg2
+	arg3, err := graphql.ProcessArgField(ctx, rawArgs, "sort", ec.unmarshalOProductSort2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐProductSort)
+	if err != nil {
+		return nil, err
+	}
+	args["sort"] = arg3
 	return args, nil
 }
 
@@ -1615,6 +2161,122 @@ func (ec *executionContext) field___Type_fields_args(ctx context.Context, rawArg
 // endregion ************************** directives.gotpl **************************
 
 // region    **************************** field.gotpl *****************************
+
+func (ec *executionContext) _AcquisitionPoint_periodStart(ctx context.Context, field graphql.CollectedField, obj *model.AcquisitionPoint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_AcquisitionPoint_periodStart,
+		func(ctx context.Context) (any, error) {
+			return obj.PeriodStart, nil
+		},
+		nil,
+		ec.marshalNDate2timeᚐTime,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_AcquisitionPoint_periodStart(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AcquisitionPoint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Date does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AcquisitionPoint_country(ctx context.Context, field graphql.CollectedField, obj *model.AcquisitionPoint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_AcquisitionPoint_country,
+		func(ctx context.Context) (any, error) {
+			return obj.Country, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_AcquisitionPoint_country(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AcquisitionPoint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AcquisitionPoint_newCustomers(ctx context.Context, field graphql.CollectedField, obj *model.AcquisitionPoint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_AcquisitionPoint_newCustomers,
+		func(ctx context.Context) (any, error) {
+			return obj.NewCustomers, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_AcquisitionPoint_newCustomers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AcquisitionPoint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _AcquisitionPoint_returningCustomers(ctx context.Context, field graphql.CollectedField, obj *model.AcquisitionPoint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_AcquisitionPoint_returningCustomers,
+		func(ctx context.Context) (any, error) {
+			return obj.ReturningCustomers, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_AcquisitionPoint_returningCustomers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "AcquisitionPoint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
 
 func (ec *executionContext) _BasketPair_productA(ctx context.Context, field graphql.CollectedField, obj *model.BasketPair) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
@@ -2240,6 +2902,275 @@ func (ec *executionContext) fieldContext_Companion_lift(_ context.Context, field
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CountryRetention_country(ctx context.Context, field graphql.CollectedField, obj *model.CountryRetention) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CountryRetention_country,
+		func(ctx context.Context) (any, error) {
+			return obj.Country, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CountryRetention_country(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CountryRetention",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CountryRetention_customers(ctx context.Context, field graphql.CollectedField, obj *model.CountryRetention) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CountryRetention_customers,
+		func(ctx context.Context) (any, error) {
+			return obj.Customers, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CountryRetention_customers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CountryRetention",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CountryRetention_repeatCustomers(ctx context.Context, field graphql.CollectedField, obj *model.CountryRetention) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CountryRetention_repeatCustomers,
+		func(ctx context.Context) (any, error) {
+			return obj.RepeatCustomers, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CountryRetention_repeatCustomers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CountryRetention",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CountryRetention_repeatRatePct(ctx context.Context, field graphql.CollectedField, obj *model.CountryRetention) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CountryRetention_repeatRatePct,
+		func(ctx context.Context) (any, error) {
+			return obj.RepeatRatePct, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CountryRetention_repeatRatePct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CountryRetention",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CountryRetention_ordersPerCustomer(ctx context.Context, field graphql.CollectedField, obj *model.CountryRetention) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CountryRetention_ordersPerCustomer,
+		func(ctx context.Context) (any, error) {
+			return obj.OrdersPerCustomer, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CountryRetention_ordersPerCustomer(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CountryRetention",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CountryRetention_segments(ctx context.Context, field graphql.CollectedField, obj *model.CountryRetention) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CountryRetention_segments,
+		func(ctx context.Context) (any, error) {
+			return obj.Segments, nil
+		},
+		nil,
+		ec.marshalNCountrySegment2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCountrySegmentᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CountryRetention_segments(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CountryRetention",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "segment":
+				return ec.fieldContext_CountrySegment_segment(ctx, field)
+			case "customers":
+				return ec.fieldContext_CountrySegment_customers(ctx, field)
+			case "revenue":
+				return ec.fieldContext_CountrySegment_revenue(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type CountrySegment", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CountrySegment_segment(ctx context.Context, field graphql.CollectedField, obj *model.CountrySegment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CountrySegment_segment,
+		func(ctx context.Context) (any, error) {
+			return obj.Segment, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CountrySegment_segment(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CountrySegment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CountrySegment_customers(ctx context.Context, field graphql.CollectedField, obj *model.CountrySegment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CountrySegment_customers,
+		func(ctx context.Context) (any, error) {
+			return obj.Customers, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CountrySegment_customers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CountrySegment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CountrySegment_revenue(ctx context.Context, field graphql.CollectedField, obj *model.CountrySegment) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CountrySegment_revenue,
+		func(ctx context.Context) (any, error) {
+			return obj.Revenue, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CountrySegment_revenue(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CountrySegment",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
 		},
 	}
 	return fc, nil
@@ -3568,6 +4499,325 @@ func (ec *executionContext) fieldContext_PipelineRun_rejected(_ context.Context,
 	return fc, nil
 }
 
+func (ec *executionContext) _ProductDelta_stockCode(ctx context.Context, field graphql.CollectedField, obj *model.ProductDelta) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductDelta_stockCode,
+		func(ctx context.Context) (any, error) {
+			return obj.StockCode, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductDelta_stockCode(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductDelta",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductDelta_description(ctx context.Context, field graphql.CollectedField, obj *model.ProductDelta) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductDelta_description,
+		func(ctx context.Context) (any, error) {
+			return obj.Description, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductDelta_description(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductDelta",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductDelta_revenueA(ctx context.Context, field graphql.CollectedField, obj *model.ProductDelta) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductDelta_revenueA,
+		func(ctx context.Context) (any, error) {
+			return obj.RevenueA, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductDelta_revenueA(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductDelta",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductDelta_revenueB(ctx context.Context, field graphql.CollectedField, obj *model.ProductDelta) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductDelta_revenueB,
+		func(ctx context.Context) (any, error) {
+			return obj.RevenueB, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductDelta_revenueB(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductDelta",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductDelta_diff(ctx context.Context, field graphql.CollectedField, obj *model.ProductDelta) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductDelta_diff,
+		func(ctx context.Context) (any, error) {
+			return obj.Diff, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductDelta_diff(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductDelta",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductDelta_pctChange(ctx context.Context, field graphql.CollectedField, obj *model.ProductDelta) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductDelta_pctChange,
+		func(ctx context.Context) (any, error) {
+			return obj.PctChange, nil
+		},
+		nil,
+		ec.marshalOFloat2ᚖfloat64,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductDelta_pctChange(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductDelta",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductDelta_unitsA(ctx context.Context, field graphql.CollectedField, obj *model.ProductDelta) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductDelta_unitsA,
+		func(ctx context.Context) (any, error) {
+			return obj.UnitsA, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductDelta_unitsA(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductDelta",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductDelta_unitsB(ctx context.Context, field graphql.CollectedField, obj *model.ProductDelta) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductDelta_unitsB,
+		func(ctx context.Context) (any, error) {
+			return obj.UnitsB, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductDelta_unitsB(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductDelta",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductDelta_rankA(ctx context.Context, field graphql.CollectedField, obj *model.ProductDelta) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductDelta_rankA,
+		func(ctx context.Context) (any, error) {
+			return obj.RankA, nil
+		},
+		nil,
+		ec.marshalOInt2ᚖint,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductDelta_rankA(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductDelta",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductDelta_rankB(ctx context.Context, field graphql.CollectedField, obj *model.ProductDelta) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductDelta_rankB,
+		func(ctx context.Context) (any, error) {
+			return obj.RankB, nil
+		},
+		nil,
+		ec.marshalOInt2ᚖint,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductDelta_rankB(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductDelta",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductDelta_rankChange(ctx context.Context, field graphql.CollectedField, obj *model.ProductDelta) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductDelta_rankChange,
+		func(ctx context.Context) (any, error) {
+			return obj.RankChange, nil
+		},
+		nil,
+		ec.marshalOInt2ᚖint,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductDelta_rankChange(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductDelta",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _ProductStat_stockCode(ctx context.Context, field graphql.CollectedField, obj *model.ProductStat) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -3708,6 +4958,151 @@ func (ec *executionContext) fieldContext_ProductStat_sharePct(_ context.Context,
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductStat_orders(ctx context.Context, field graphql.CollectedField, obj *model.ProductStat) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductStat_orders,
+		func(ctx context.Context) (any, error) {
+			return obj.Orders, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductStat_orders(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductStat",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductStat_customers(ctx context.Context, field graphql.CollectedField, obj *model.ProductStat) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductStat_customers,
+		func(ctx context.Context) (any, error) {
+			return obj.Customers, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductStat_customers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductStat",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductStat_maxOrderUnits(ctx context.Context, field graphql.CollectedField, obj *model.ProductStat) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductStat_maxOrderUnits,
+		func(ctx context.Context) (any, error) {
+			return obj.MaxOrderUnits, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductStat_maxOrderUnits(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductStat",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductStat_maxOrderUnitsSharePct(ctx context.Context, field graphql.CollectedField, obj *model.ProductStat) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductStat_maxOrderUnitsSharePct,
+		func(ctx context.Context) (any, error) {
+			return obj.MaxOrderUnitsSharePct, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductStat_maxOrderUnitsSharePct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductStat",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ProductStat_bulkDriven(ctx context.Context, field graphql.CollectedField, obj *model.ProductStat) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ProductStat_bulkDriven,
+		func(ctx context.Context) (any, error) {
+			return obj.BulkDriven, nil
+		},
+		nil,
+		ec.marshalNBoolean2bool,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ProductStat_bulkDriven(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ProductStat",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
 		},
 	}
 	return fc, nil
@@ -3902,7 +5297,7 @@ func (ec *executionContext) _Query_topProducts(ctx context.Context, field graphq
 		ec.fieldContext_Query_topProducts,
 		func(ctx context.Context) (any, error) {
 			fc := graphql.GetFieldContext(ctx)
-			return ec.resolvers.Query().TopProducts(ctx, fc.Args["filter"].(*model.SalesFilter), fc.Args["first"].(*int), fc.Args["excludeServiceCodes"].(*bool))
+			return ec.resolvers.Query().TopProducts(ctx, fc.Args["filter"].(*model.SalesFilter), fc.Args["first"].(*int), fc.Args["excludeServiceCodes"].(*bool), fc.Args["sort"].(*model.ProductSort))
 		},
 		nil,
 		ec.marshalNProductStat2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐProductStatᚄ,
@@ -3929,6 +5324,16 @@ func (ec *executionContext) fieldContext_Query_topProducts(ctx context.Context, 
 				return ec.fieldContext_ProductStat_revenue(ctx, field)
 			case "sharePct":
 				return ec.fieldContext_ProductStat_sharePct(ctx, field)
+			case "orders":
+				return ec.fieldContext_ProductStat_orders(ctx, field)
+			case "customers":
+				return ec.fieldContext_ProductStat_customers(ctx, field)
+			case "maxOrderUnits":
+				return ec.fieldContext_ProductStat_maxOrderUnits(ctx, field)
+			case "maxOrderUnitsSharePct":
+				return ec.fieldContext_ProductStat_maxOrderUnitsSharePct(ctx, field)
+			case "bulkDriven":
+				return ec.fieldContext_ProductStat_bulkDriven(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type ProductStat", field.Name)
 		},
@@ -3941,6 +5346,71 @@ func (ec *executionContext) fieldContext_Query_topProducts(ctx context.Context, 
 	}()
 	ctx = graphql.WithFieldContext(ctx, fc)
 	if fc.Args, err = ec.field_Query_topProducts_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_productComparison(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_productComparison,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.resolvers.Query().ProductComparison(ctx, fc.Args["a"].(model.SalesFilter), fc.Args["b"].(model.SalesFilter), fc.Args["first"].(*int), fc.Args["sort"].(*model.ComparisonSort), fc.Args["excludeServiceCodes"].(*bool))
+		},
+		nil,
+		ec.marshalNProductDelta2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐProductDeltaᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_productComparison(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "stockCode":
+				return ec.fieldContext_ProductDelta_stockCode(ctx, field)
+			case "description":
+				return ec.fieldContext_ProductDelta_description(ctx, field)
+			case "revenueA":
+				return ec.fieldContext_ProductDelta_revenueA(ctx, field)
+			case "revenueB":
+				return ec.fieldContext_ProductDelta_revenueB(ctx, field)
+			case "diff":
+				return ec.fieldContext_ProductDelta_diff(ctx, field)
+			case "pctChange":
+				return ec.fieldContext_ProductDelta_pctChange(ctx, field)
+			case "unitsA":
+				return ec.fieldContext_ProductDelta_unitsA(ctx, field)
+			case "unitsB":
+				return ec.fieldContext_ProductDelta_unitsB(ctx, field)
+			case "rankA":
+				return ec.fieldContext_ProductDelta_rankA(ctx, field)
+			case "rankB":
+				return ec.fieldContext_ProductDelta_rankB(ctx, field)
+			case "rankChange":
+				return ec.fieldContext_ProductDelta_rankChange(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ProductDelta", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_productComparison_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
 	}
@@ -4094,6 +5564,155 @@ func (ec *executionContext) fieldContext_Query_dataQuality(ctx context.Context, 
 	if fc.Args, err = ec.field_Query_dataQuality_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
 		ec.Error(ctx, err)
 		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_rejectReasons(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_rejectReasons,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.resolvers.Query().RejectReasons(ctx, fc.Args["runId"].(*string))
+		},
+		nil,
+		ec.marshalNRejectSummary2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRejectSummary,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_rejectReasons(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "runId":
+				return ec.fieldContext_RejectSummary_runId(ctx, field)
+			case "raw":
+				return ec.fieldContext_RejectSummary_raw(ctx, field)
+			case "processed":
+				return ec.fieldContext_RejectSummary_processed(ctx, field)
+			case "rejected":
+				return ec.fieldContext_RejectSummary_rejected(ctx, field)
+			case "reasons":
+				return ec.fieldContext_RejectSummary_reasons(ctx, field)
+			case "detailRecorded":
+				return ec.fieldContext_RejectSummary_detailRecorded(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type RejectSummary", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_rejectReasons_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_newCustomers(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_newCustomers,
+		func(ctx context.Context) (any, error) {
+			fc := graphql.GetFieldContext(ctx)
+			return ec.resolvers.Query().NewCustomers(ctx, fc.Args["filter"].(*model.SalesFilter), fc.Args["grain"].(*model.AcquisitionGrain))
+		},
+		nil,
+		ec.marshalNAcquisitionPoint2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐAcquisitionPointᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_newCustomers(ctx context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "periodStart":
+				return ec.fieldContext_AcquisitionPoint_periodStart(ctx, field)
+			case "country":
+				return ec.fieldContext_AcquisitionPoint_country(ctx, field)
+			case "newCustomers":
+				return ec.fieldContext_AcquisitionPoint_newCustomers(ctx, field)
+			case "returningCustomers":
+				return ec.fieldContext_AcquisitionPoint_returningCustomers(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type AcquisitionPoint", field.Name)
+		},
+	}
+	defer func() {
+		if r := recover(); r != nil {
+			err = ec.Recover(ctx, r)
+			ec.Error(ctx, err)
+		}
+	}()
+	ctx = graphql.WithFieldContext(ctx, fc)
+	if fc.Args, err = ec.field_Query_newCustomers_args(ctx, field.ArgumentMap(ec.Variables)); err != nil {
+		ec.Error(ctx, err)
+		return fc, err
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_countryRetention(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_countryRetention,
+		func(ctx context.Context) (any, error) {
+			return ec.resolvers.Query().CountryRetention(ctx)
+		},
+		nil,
+		ec.marshalNCountryRetention2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCountryRetentionᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_countryRetention(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "country":
+				return ec.fieldContext_CountryRetention_country(ctx, field)
+			case "customers":
+				return ec.fieldContext_CountryRetention_customers(ctx, field)
+			case "repeatCustomers":
+				return ec.fieldContext_CountryRetention_repeatCustomers(ctx, field)
+			case "repeatRatePct":
+				return ec.fieldContext_CountryRetention_repeatRatePct(ctx, field)
+			case "ordersPerCustomer":
+				return ec.fieldContext_CountryRetention_ordersPerCustomer(ctx, field)
+			case "segments":
+				return ec.fieldContext_CountryRetention_segments(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type CountryRetention", field.Name)
+		},
 	}
 	return fc, nil
 }
@@ -4487,6 +6106,337 @@ func (ec *executionContext) fieldContext_Query___schema(_ context.Context, field
 				return ec.fieldContext___Schema_directives(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type __Schema", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RejectReason_reason(ctx context.Context, field graphql.CollectedField, obj *model.RejectReason) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RejectReason_reason,
+		func(ctx context.Context) (any, error) {
+			return obj.Reason, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RejectReason_reason(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RejectReason",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RejectReason_rows(ctx context.Context, field graphql.CollectedField, obj *model.RejectReason) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RejectReason_rows,
+		func(ctx context.Context) (any, error) {
+			return obj.Rows, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RejectReason_rows(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RejectReason",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RejectReason_sharePct(ctx context.Context, field graphql.CollectedField, obj *model.RejectReason) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RejectReason_sharePct,
+		func(ctx context.Context) (any, error) {
+			return obj.SharePct, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RejectReason_sharePct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RejectReason",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RejectReason_quantity(ctx context.Context, field graphql.CollectedField, obj *model.RejectReason) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RejectReason_quantity,
+		func(ctx context.Context) (any, error) {
+			return obj.Quantity, nil
+		},
+		nil,
+		ec.marshalODecimal2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_RejectReason_quantity(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RejectReason",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RejectReason_revenue(ctx context.Context, field graphql.CollectedField, obj *model.RejectReason) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RejectReason_revenue,
+		func(ctx context.Context) (any, error) {
+			return obj.Revenue, nil
+		},
+		nil,
+		ec.marshalODecimal2ᚖstring,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_RejectReason_revenue(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RejectReason",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RejectSummary_runId(ctx context.Context, field graphql.CollectedField, obj *model.RejectSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RejectSummary_runId,
+		func(ctx context.Context) (any, error) {
+			return obj.RunID, nil
+		},
+		nil,
+		ec.marshalNID2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RejectSummary_runId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RejectSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type ID does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RejectSummary_raw(ctx context.Context, field graphql.CollectedField, obj *model.RejectSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RejectSummary_raw,
+		func(ctx context.Context) (any, error) {
+			return obj.Raw, nil
+		},
+		nil,
+		ec.marshalOInt2ᚖint,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_RejectSummary_raw(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RejectSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RejectSummary_processed(ctx context.Context, field graphql.CollectedField, obj *model.RejectSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RejectSummary_processed,
+		func(ctx context.Context) (any, error) {
+			return obj.Processed, nil
+		},
+		nil,
+		ec.marshalOInt2ᚖint,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_RejectSummary_processed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RejectSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RejectSummary_rejected(ctx context.Context, field graphql.CollectedField, obj *model.RejectSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RejectSummary_rejected,
+		func(ctx context.Context) (any, error) {
+			return obj.Rejected, nil
+		},
+		nil,
+		ec.marshalOInt2ᚖint,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_RejectSummary_rejected(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RejectSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RejectSummary_reasons(ctx context.Context, field graphql.CollectedField, obj *model.RejectSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RejectSummary_reasons,
+		func(ctx context.Context) (any, error) {
+			return obj.Reasons, nil
+		},
+		nil,
+		ec.marshalNRejectReason2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRejectReasonᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RejectSummary_reasons(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RejectSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "reason":
+				return ec.fieldContext_RejectReason_reason(ctx, field)
+			case "rows":
+				return ec.fieldContext_RejectReason_rows(ctx, field)
+			case "sharePct":
+				return ec.fieldContext_RejectReason_sharePct(ctx, field)
+			case "quantity":
+				return ec.fieldContext_RejectReason_quantity(ctx, field)
+			case "revenue":
+				return ec.fieldContext_RejectReason_revenue(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type RejectReason", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RejectSummary_detailRecorded(ctx context.Context, field graphql.CollectedField, obj *model.RejectSummary) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RejectSummary_detailRecorded,
+		func(ctx context.Context) (any, error) {
+			return obj.DetailRecorded, nil
+		},
+		nil,
+		ec.marshalNBoolean2bool,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RejectSummary_detailRecorded(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RejectSummary",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Boolean does not have child fields")
 		},
 	}
 	return fc, nil
@@ -7166,6 +9116,60 @@ func (ec *executionContext) unmarshalInputSalesFilter(ctx context.Context, obj a
 
 // region    **************************** object.gotpl ****************************
 
+var acquisitionPointImplementors = []string{"AcquisitionPoint"}
+
+func (ec *executionContext) _AcquisitionPoint(ctx context.Context, sel ast.SelectionSet, obj *model.AcquisitionPoint) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, acquisitionPointImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("AcquisitionPoint")
+		case "periodStart":
+			out.Values[i] = ec._AcquisitionPoint_periodStart(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "country":
+			out.Values[i] = ec._AcquisitionPoint_country(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "newCustomers":
+			out.Values[i] = ec._AcquisitionPoint_newCustomers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "returningCustomers":
+			out.Values[i] = ec._AcquisitionPoint_returningCustomers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var basketPairImplementors = []string{"BasketPair"}
 
 func (ec *executionContext) _BasketPair(ctx context.Context, sel ast.SelectionSet, obj *model.BasketPair) graphql.Marshaler {
@@ -7381,6 +9385,119 @@ func (ec *executionContext) _Companion(ctx context.Context, sel ast.SelectionSet
 			}
 		case "lift":
 			out.Values[i] = ec._Companion_lift(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var countryRetentionImplementors = []string{"CountryRetention"}
+
+func (ec *executionContext) _CountryRetention(ctx context.Context, sel ast.SelectionSet, obj *model.CountryRetention) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, countryRetentionImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CountryRetention")
+		case "country":
+			out.Values[i] = ec._CountryRetention_country(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "customers":
+			out.Values[i] = ec._CountryRetention_customers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "repeatCustomers":
+			out.Values[i] = ec._CountryRetention_repeatCustomers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "repeatRatePct":
+			out.Values[i] = ec._CountryRetention_repeatRatePct(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "ordersPerCustomer":
+			out.Values[i] = ec._CountryRetention_ordersPerCustomer(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "segments":
+			out.Values[i] = ec._CountryRetention_segments(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var countrySegmentImplementors = []string{"CountrySegment"}
+
+func (ec *executionContext) _CountrySegment(ctx context.Context, sel ast.SelectionSet, obj *model.CountrySegment) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, countrySegmentImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CountrySegment")
+		case "segment":
+			out.Values[i] = ec._CountrySegment_segment(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "customers":
+			out.Values[i] = ec._CountrySegment_customers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revenue":
+			out.Values[i] = ec._CountrySegment_revenue(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -7822,6 +9939,83 @@ func (ec *executionContext) _PipelineRun(ctx context.Context, sel ast.SelectionS
 	return out
 }
 
+var productDeltaImplementors = []string{"ProductDelta"}
+
+func (ec *executionContext) _ProductDelta(ctx context.Context, sel ast.SelectionSet, obj *model.ProductDelta) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, productDeltaImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ProductDelta")
+		case "stockCode":
+			out.Values[i] = ec._ProductDelta_stockCode(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "description":
+			out.Values[i] = ec._ProductDelta_description(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revenueA":
+			out.Values[i] = ec._ProductDelta_revenueA(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revenueB":
+			out.Values[i] = ec._ProductDelta_revenueB(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "diff":
+			out.Values[i] = ec._ProductDelta_diff(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "pctChange":
+			out.Values[i] = ec._ProductDelta_pctChange(ctx, field, obj)
+		case "unitsA":
+			out.Values[i] = ec._ProductDelta_unitsA(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "unitsB":
+			out.Values[i] = ec._ProductDelta_unitsB(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "rankA":
+			out.Values[i] = ec._ProductDelta_rankA(ctx, field, obj)
+		case "rankB":
+			out.Values[i] = ec._ProductDelta_rankB(ctx, field, obj)
+		case "rankChange":
+			out.Values[i] = ec._ProductDelta_rankChange(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var productStatImplementors = []string{"ProductStat"}
 
 func (ec *executionContext) _ProductStat(ctx context.Context, sel ast.SelectionSet, obj *model.ProductStat) graphql.Marshaler {
@@ -7855,6 +10049,31 @@ func (ec *executionContext) _ProductStat(ctx context.Context, sel ast.SelectionS
 			}
 		case "sharePct":
 			out.Values[i] = ec._ProductStat_sharePct(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "orders":
+			out.Values[i] = ec._ProductStat_orders(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "customers":
+			out.Values[i] = ec._ProductStat_customers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "maxOrderUnits":
+			out.Values[i] = ec._ProductStat_maxOrderUnits(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "maxOrderUnitsSharePct":
+			out.Values[i] = ec._ProductStat_maxOrderUnitsSharePct(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "bulkDriven":
+			out.Values[i] = ec._ProductStat_bulkDriven(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -7988,6 +10207,28 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			}
 
 			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "productComparison":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_productComparison(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
 		case "rfmSegments":
 			field := field
 
@@ -8042,6 +10283,72 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 					}
 				}()
 				res = ec._Query_dataQuality(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "rejectReasons":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_rejectReasons(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "newCustomers":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_newCustomers(ctx, field)
+				if res == graphql.Null {
+					atomic.AddUint32(&fs.Invalids, 1)
+				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "countryRetention":
+			field := field
+
+			innerFunc := func(ctx context.Context, fs *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_countryRetention(ctx, field)
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
@@ -8188,6 +10495,114 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 			out.Values[i] = ec.OperationContext.RootResolverMiddleware(innerCtx, func(ctx context.Context) (res graphql.Marshaler) {
 				return ec._Query___schema(ctx, field)
 			})
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var rejectReasonImplementors = []string{"RejectReason"}
+
+func (ec *executionContext) _RejectReason(ctx context.Context, sel ast.SelectionSet, obj *model.RejectReason) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, rejectReasonImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RejectReason")
+		case "reason":
+			out.Values[i] = ec._RejectReason_reason(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "rows":
+			out.Values[i] = ec._RejectReason_rows(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "sharePct":
+			out.Values[i] = ec._RejectReason_sharePct(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "quantity":
+			out.Values[i] = ec._RejectReason_quantity(ctx, field, obj)
+		case "revenue":
+			out.Values[i] = ec._RejectReason_revenue(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var rejectSummaryImplementors = []string{"RejectSummary"}
+
+func (ec *executionContext) _RejectSummary(ctx context.Context, sel ast.SelectionSet, obj *model.RejectSummary) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, rejectSummaryImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RejectSummary")
+		case "runId":
+			out.Values[i] = ec._RejectSummary_runId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "raw":
+			out.Values[i] = ec._RejectSummary_raw(ctx, field, obj)
+		case "processed":
+			out.Values[i] = ec._RejectSummary_processed(ctx, field, obj)
+		case "rejected":
+			out.Values[i] = ec._RejectSummary_rejected(ctx, field, obj)
+		case "reasons":
+			out.Values[i] = ec._RejectSummary_reasons(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "detailRecorded":
+			out.Values[i] = ec._RejectSummary_detailRecorded(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -8973,6 +11388,60 @@ func (ec *executionContext) ___Type(ctx context.Context, sel ast.SelectionSet, o
 
 // region    ***************************** type.gotpl *****************************
 
+func (ec *executionContext) marshalNAcquisitionPoint2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐAcquisitionPointᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.AcquisitionPoint) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNAcquisitionPoint2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐAcquisitionPoint(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNAcquisitionPoint2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐAcquisitionPoint(ctx context.Context, sel ast.SelectionSet, v *model.AcquisitionPoint) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._AcquisitionPoint(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNBasketPair2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBasketPairᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.BasketPair) graphql.Marshaler {
 	ret := make(graphql.Array, len(v))
 	var wg sync.WaitGroup
@@ -9163,6 +11632,114 @@ func (ec *executionContext) marshalNCompanion2ᚖcapstoneᚋbiᚑapiᚋinternal�
 		return graphql.Null
 	}
 	return ec._Companion(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNCountryRetention2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCountryRetentionᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CountryRetention) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNCountryRetention2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCountryRetention(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNCountryRetention2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCountryRetention(ctx context.Context, sel ast.SelectionSet, v *model.CountryRetention) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._CountryRetention(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNCountrySegment2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCountrySegmentᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CountrySegment) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNCountrySegment2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCountrySegment(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNCountrySegment2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCountrySegment(ctx context.Context, sel ast.SelectionSet, v *model.CountrySegment) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._CountrySegment(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNCountryStat2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCountryStatᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CountryStat) graphql.Marshaler {
@@ -9485,6 +12062,60 @@ func (ec *executionContext) marshalNPipelineRun2ᚖcapstoneᚋbiᚑapiᚋinterna
 	return ec._PipelineRun(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNProductDelta2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐProductDeltaᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ProductDelta) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNProductDelta2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐProductDelta(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNProductDelta2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐProductDelta(ctx context.Context, sel ast.SelectionSet, v *model.ProductDelta) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._ProductDelta(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNProductStat2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐProductStatᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ProductStat) graphql.Marshaler {
 	ret := make(graphql.Array, len(v))
 	var wg sync.WaitGroup
@@ -9537,6 +12168,74 @@ func (ec *executionContext) marshalNProductStat2ᚖcapstoneᚋbiᚑapiᚋinterna
 		return graphql.Null
 	}
 	return ec._ProductStat(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNRejectReason2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRejectReasonᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RejectReason) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNRejectReason2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRejectReason(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNRejectReason2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRejectReason(ctx context.Context, sel ast.SelectionSet, v *model.RejectReason) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._RejectReason(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNRejectSummary2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRejectSummary(ctx context.Context, sel ast.SelectionSet, v model.RejectSummary) graphql.Marshaler {
+	return ec._RejectSummary(ctx, sel, &v)
+}
+
+func (ec *executionContext) marshalNRejectSummary2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRejectSummary(ctx context.Context, sel ast.SelectionSet, v *model.RejectSummary) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._RejectSummary(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNRfmSegment2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRfmSegmentᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RfmSegment) graphql.Marshaler {
@@ -9605,6 +12304,11 @@ func (ec *executionContext) marshalNRfmSummary2ᚖcapstoneᚋbiᚑapiᚋinternal
 		return graphql.Null
 	}
 	return ec._RfmSummary(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNSalesFilter2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSalesFilter(ctx context.Context, v any) (model.SalesFilter, error) {
+	res, err := ec.unmarshalInputSalesFilter(ctx, v)
+	return res, graphql.ErrorOnPath(ctx, err)
 }
 
 func (ec *executionContext) marshalNSegmentFlow2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSegmentFlowᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.SegmentFlow) graphql.Marshaler {
@@ -10092,6 +12796,22 @@ func (ec *executionContext) marshalN__TypeKind2string(ctx context.Context, sel a
 	return res
 }
 
+func (ec *executionContext) unmarshalOAcquisitionGrain2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐAcquisitionGrain(ctx context.Context, v any) (*model.AcquisitionGrain, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.AcquisitionGrain)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOAcquisitionGrain2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐAcquisitionGrain(ctx context.Context, sel ast.SelectionSet, v *model.AcquisitionGrain) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
+}
+
 func (ec *executionContext) unmarshalOBasketSort2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐBasketSort(ctx context.Context, v any) (*model.BasketSort, error) {
 	if v == nil {
 		return nil, nil
@@ -10136,6 +12856,22 @@ func (ec *executionContext) marshalOBoolean2ᚖbool(ctx context.Context, sel ast
 	_ = ctx
 	res := graphql.MarshalBoolean(*v)
 	return res
+}
+
+func (ec *executionContext) unmarshalOComparisonSort2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐComparisonSort(ctx context.Context, v any) (*model.ComparisonSort, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.ComparisonSort)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOComparisonSort2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐComparisonSort(ctx context.Context, sel ast.SelectionSet, v *model.ComparisonSort) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
 }
 
 func (ec *executionContext) unmarshalODate2ᚖtimeᚐTime(ctx context.Context, v any) (*time.Time, error) {
@@ -10232,6 +12968,22 @@ func (ec *executionContext) marshalOInt2ᚖint(ctx context.Context, sel ast.Sele
 	_ = ctx
 	res := graphql.MarshalInt(*v)
 	return res
+}
+
+func (ec *executionContext) unmarshalOProductSort2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐProductSort(ctx context.Context, v any) (*model.ProductSort, error) {
+	if v == nil {
+		return nil, nil
+	}
+	var res = new(model.ProductSort)
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalOProductSort2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐProductSort(ctx context.Context, sel ast.SelectionSet, v *model.ProductSort) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return v
 }
 
 func (ec *executionContext) unmarshalOSalesFilter2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSalesFilter(ctx context.Context, v any) (*model.SalesFilter, error) {

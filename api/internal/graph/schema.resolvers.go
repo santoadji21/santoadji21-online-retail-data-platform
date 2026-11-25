@@ -43,13 +43,16 @@ func (r *queryResolver) CountrySummary(ctx context.Context, filter *model.SalesF
 }
 
 // TopProducts is the resolver for the topProducts field.
-func (r *queryResolver) TopProducts(ctx context.Context, filter *model.SalesFilter, first *int, excludeServiceCodes *bool) ([]*model.ProductStat, error) {
-	n, excl := 8, true
+func (r *queryResolver) TopProducts(ctx context.Context, filter *model.SalesFilter, first *int, excludeServiceCodes *bool, sort *model.ProductSort) ([]*model.ProductStat, error) {
+	n, excl, by := 8, true, model.ProductSortRevenue
 	if first != nil {
 		n = *first
 	}
 	if excludeServiceCodes != nil {
 		excl = *excludeServiceCodes
+	}
+	if sort != nil {
+		by = *sort
 	}
 	if err := store.ValidateFirst(n); err != nil {
 		return nil, err
@@ -57,9 +60,33 @@ func (r *queryResolver) TopProducts(ctx context.Context, filter *model.SalesFilt
 	if err := store.ValidateFilter(filter); err != nil {
 		return nil, err
 	}
+	// Query lengkap hanya bila metrik tambahan diminta (atau sort membutuhkannya); lihat store.TopProducts.
+	detail := productDetailRequested(ctx) || by == model.ProductSortOrders || by == model.ProductSortCustomers
 	st := &store.Store{Pool: r.Pool}
-	return r.Cache.TopProducts(ctx, filter, n, excl, func() ([]*model.ProductStat, error) {
-		return st.TopProducts(ctx, filter, n, excl)
+	return r.Cache.TopProducts(ctx, filter, n, excl, by, detail, func() ([]*model.ProductStat, error) {
+		return st.TopProducts(ctx, filter, n, excl, by, detail)
+	})
+}
+
+// ProductComparison is the resolver for the productComparison field.
+func (r *queryResolver) ProductComparison(ctx context.Context, a model.SalesFilter, b model.SalesFilter, first *int, sort *model.ComparisonSort, excludeServiceCodes *bool) ([]*model.ProductDelta, error) {
+	n, by, excl := store.DefaultProductComparison, model.ComparisonSortDiff, true
+	if first != nil {
+		n = *first
+	}
+	if sort != nil {
+		by = *sort
+	}
+	if excludeServiceCodes != nil {
+		excl = *excludeServiceCodes
+	}
+	// Validasi sebelum cache dan DB: input salah tidak pernah menyentuh Postgres.
+	if err := store.ValidateComparison(a, b, n); err != nil {
+		return nil, err
+	}
+	st := &store.Store{Pool: r.Pool}
+	return r.Cache.ProductComparison(ctx, a, b, n, by, excl, func() ([]*model.ProductDelta, error) {
+		return st.ProductComparison(ctx, a, b, n, by, excl)
 	})
 }
 
@@ -77,6 +104,29 @@ func (r *queryResolver) PipelineRuns(ctx context.Context, last *int) ([]*model.P
 // DataQuality is the resolver for the dataQuality field.
 func (r *queryResolver) DataQuality(ctx context.Context, runID *string) ([]*model.DqResult, error) {
 	return (&store.Store{Pool: r.Pool}).DataQuality(ctx, runID)
+}
+
+// RejectReasons is the resolver for the rejectReasons field.
+func (r *queryResolver) RejectReasons(ctx context.Context, runID *string) (*model.RejectSummary, error) {
+	return (&store.Store{Pool: r.Pool}).RejectReasons(ctx, runID)
+}
+
+// NewCustomers is the resolver for the newCustomers field.
+func (r *queryResolver) NewCustomers(ctx context.Context, filter *model.SalesFilter, grain *model.AcquisitionGrain) ([]*model.AcquisitionPoint, error) {
+	g := model.AcquisitionGrainMonth
+	if grain != nil {
+		g = *grain
+	}
+	// Validasi sebelum DB: input salah tidak pernah menyentuh Postgres.
+	if err := store.ValidateAcquisition(filter, g); err != nil {
+		return nil, err
+	}
+	return (&store.Store{Pool: r.Pool}).NewCustomers(ctx, filter, g)
+}
+
+// CountryRetention is the resolver for the countryRetention field.
+func (r *queryResolver) CountryRetention(ctx context.Context) ([]*model.CountryRetention, error) {
+	return (&store.Store{Pool: r.Pool}).CountryRetention(ctx)
 }
 
 // YearForecast is the resolver for the yearForecast field.
