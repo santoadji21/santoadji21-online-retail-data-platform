@@ -81,6 +81,7 @@ type ComplexityRoot struct {
 	}
 
 	CountryStat struct {
+		Continent func(childComplexity int) int
 		Country   func(childComplexity int) int
 		Customers func(childComplexity int) int
 		Orders    func(childComplexity int) int
@@ -395,6 +396,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.Companion.StockCode(childComplexity), true
 
+	case "CountryStat.continent":
+		if e.complexity.CountryStat.Continent == nil {
+			break
+		}
+
+		return e.complexity.CountryStat.Continent(childComplexity), true
 	case "CountryStat.country":
 		if e.complexity.CountryStat.Country == nil {
 			break
@@ -1211,6 +1218,8 @@ type TrendPoint {
 
 type CountryStat {
   country: String!
+  "Benua dari dim_country (seed country_continent); 'Unspecified' bila tidak terpetakan."
+  continent: String!
   revenue: Decimal!
   orders: Int!
   customers: Int!
@@ -2253,6 +2262,35 @@ func (ec *executionContext) _CountryStat_country(ctx context.Context, field grap
 }
 
 func (ec *executionContext) fieldContext_CountryStat_country(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CountryStat",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CountryStat_continent(ctx context.Context, field graphql.CollectedField, obj *model.CountryStat) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CountryStat_continent,
+		func(ctx context.Context) (any, error) {
+			return obj.Continent, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CountryStat_continent(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "CountryStat",
 		Field:      field,
@@ -3826,6 +3864,8 @@ func (ec *executionContext) fieldContext_Query_countrySummary(ctx context.Contex
 			switch field.Name {
 			case "country":
 				return ec.fieldContext_CountryStat_country(ctx, field)
+			case "continent":
+				return ec.fieldContext_CountryStat_continent(ctx, field)
 			case "revenue":
 				return ec.fieldContext_CountryStat_revenue(ctx, field)
 			case "orders":
@@ -7380,6 +7420,11 @@ func (ec *executionContext) _CountryStat(ctx context.Context, sel ast.SelectionS
 			out.Values[i] = graphql.MarshalString("CountryStat")
 		case "country":
 			out.Values[i] = ec._CountryStat_country(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "continent":
+			out.Values[i] = ec._CountryStat_continent(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}

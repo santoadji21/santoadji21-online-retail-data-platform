@@ -56,6 +56,8 @@ type TrendPoint {
 
 type CountryStat {
   country: String!
+  "Benua dari dim_country (seed country_continent); 'Unspecified' bila tidak terpetakan."
+  continent: String!
   revenue: Decimal!
   orders: Int!
   customers: Int!

@@ -25,6 +25,13 @@ models:
         data_tests: [unique, not_null]
       - name: country
         data_tests: [unique, not_null]
+      - name: continent
+        description: "Benua dari seed country_continent; 'Unspecified' bila negara tidak terpetakan."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Europe, Asia, Oceania, North America, South America, Africa, Unspecified]
 
   - name: fact_sales
     description: "Grain: 1 baris per invoice line. Incremental delete+insert per invoice_month."

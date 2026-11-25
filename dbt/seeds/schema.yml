@@ -15,3 +15,18 @@ seeds:
     columns:
       - name: pattern
         data_tests: [unique, not_null]
+
+  - name: country_continent
+    description: >
+      Pengelompokan geografis negara ke benua untuk analisis per benua. Negara yang tidak ada di sini
+      (termasuk "Unspecified") jatuh ke benua 'Unspecified' di dim_country. "European Community" dan
+      "Channel Islands" dikelompokkan ke Europe; "West Indies" ke North America; Timur Tengah ke Asia.
+    columns:
+      - name: country
+        data_tests: [unique, not_null]
+      - name: continent
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Europe, Asia, Oceania, North America, South America, Africa]

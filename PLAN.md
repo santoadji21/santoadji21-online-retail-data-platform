@@ -423,6 +423,8 @@ pipeline/src/retail_pipeline/notifier.py
 
 **Perubahan setelah fase 12 (2026-11-27):** BI irisan 3 = halaman Insight (prakiraan sisa tahun, jembatan pertumbuhan YoY, transisi segmen RFM antar kuartal); model dbt `weekly_sales` dan `customer_rfm_quarterly`; desain di `docs/superpowers/specs/2026-11-27-bi-insight-design.md`.
 
+**Perubahan setelah fase 12 (2026-11-28):** halaman *Negara* (`/countries`, item 3 daftar halaman 13.2) dibuat sebagai portofolio per negara: sorotan, revenue per benua, klaster negara (K-Means di web, deskriptif), tabel perbandingan, dan profil satu negara. Dimensi baru: seed dbt `country_continent` dan kolom `dim_country.continent`; API `CountryStat.continent`. Semua nilai uang dalam GBP (£, mata uang sumber UCI), tanpa konversi kurs.
+
 **Urutan prioritas bila waktu mepet (MVP):** fase 0–9 adalah inti pipeline dan wajib. BI buatan sendiri (fase 10–12) adalah bagian paling besar; bila terlambat, kecilkan ke satu halaman Overview + satu halaman Pipeline/DQ dan pertahankan kualitas pipeline.
 
 ## 16. Risiko

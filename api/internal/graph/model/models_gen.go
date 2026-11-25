@@ -49,7 +49,9 @@ type Companion struct {
 }
 
 type CountryStat struct {
-	Country   string `json:"country"`
+	Country string `json:"country"`
+	// Benua dari dim_country (seed country_continent); 'Unspecified' bila tidak terpetakan.
+	Continent string `json:"continent"`
 	Revenue   string `json:"revenue"`
 	Orders    int    `json:"orders"`
 	Customers int    `json:"customers"`

@@ -1,6 +1,7 @@
 query CountrySummary($filter: SalesFilter) {
   countrySummary(filter: $filter) {
     country
+    continent
     revenue
     orders
     customers

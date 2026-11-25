@@ -13,6 +13,7 @@ import { useColorModeStore } from '../state/colorMode'
 const NAV_ITEMS: { to: string; label: MessageKey; end: boolean }[] = [
   { to: '/', label: 'layout.navOverview', end: true },
   { to: '/analytics', label: 'layout.navAnalytics', end: false },
+  { to: '/countries', label: 'layout.navCountries', end: false },
   { to: '/pipeline', label: 'layout.navPipeline', end: false },
 ]
 
@@ -48,7 +49,7 @@ export function Header({ dataFrom, dataTo, isPartial }: HeaderProps) {
   const status = usePipelineIndicator()
   const t = useT()
   return (
-    <Flex as="header" bg="bg.panel" borderRadius={{ base: 'xl', md: 'pill' }} boxShadow="card" px={{ base: '4', md: '5' }} py="3" align="center" gap={{ base: '3', md: '6' }} wrap="wrap">
+    <Flex as="header" px="0" py="0" align="center" gap={{ base: '3', md: '6' }} wrap="wrap">
       <Flex align="center" gap="3">
         <Flex aria-hidden w="8" h="8" borderRadius="chip" bg="accent.solid" color="bg.panel" align="center" justify="center" fontWeight="bold">
           R

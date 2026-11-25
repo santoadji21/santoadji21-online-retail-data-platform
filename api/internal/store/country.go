@@ -48,7 +48,7 @@ WITH w AS (
   WHERE w.lys >= $3::date AND w.lye <= $4::date AND f.date_key BETWEEN w.lys AND w.lye
   GROUP BY f.country_key
 ), tot AS (SELECT SUM(revenue) AS revenue FROM cur)
-SELECT COALESCE(c.country, 'Unknown'), cur.revenue::numeric(14,2)::text, cur.orders, cur.customers,
+SELECT COALESCE(c.country, 'Unknown'), COALESCE(c.continent, 'Unspecified'), cur.revenue::numeric(14,2)::text, cur.orders, cur.customers,
        CASE WHEN tot.revenue > 0 THEN (cur.revenue / tot.revenue * 100)::float8 ELSE 0 END,
        CASE WHEN ly.revenue > 0 THEN ((cur.revenue - ly.revenue) / ly.revenue * 100)::float8 END
 FROM cur CROSS JOIN tot
@@ -62,7 +62,7 @@ ORDER BY cur.revenue DESC, 1`
 	defer rows.Close()
 	for rows.Next() {
 		var c model.CountryStat
-		if err := rows.Scan(&c.Country, &c.Revenue, &c.Orders, &c.Customers, &c.SharePct, &c.YoyPct); err != nil {
+		if err := rows.Scan(&c.Country, &c.Continent, &c.Revenue, &c.Orders, &c.Customers, &c.SharePct, &c.YoyPct); err != nil {
 			return nil, err
 		}
 		out = append(out, &c)
