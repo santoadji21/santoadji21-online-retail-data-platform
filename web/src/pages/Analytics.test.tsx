@@ -125,17 +125,26 @@ describe('kartu jembatan', () => {
   })
 })
 
+/** Buka dropdown kustom lalu klik opsinya. */
+async function pick(card: HTMLElement, testId: string, name: string | RegExp) {
+  await userEvent.click(within(card).getByTestId(testId))
+  await userEvent.click(within(card).getByRole('option', { name }))
+}
+
 describe('kartu transisi segmen', () => {
   it('bawaan = dua potret terakhir; sel punya aria-label dengan jumlah; total baris dan kolom', async () => {
     const fn = api()
     mount()
     const card = screen.getByTestId('analytics-transitions')
     expect(await within(card).findByTestId('matrix-scroll')).toBeInTheDocument()
-    const from = within(card).getByTestId('snapshot-from') as HTMLSelectElement
-    const to = within(card).getByTestId('snapshot-to') as HTMLSelectElement
-    expect(from.value).toBe('2011-06-25')
-    expect(to.value).toBe('2011-09-24')
-    expect(within(from).getByRole('option', { name: /TR 2011 K2/ })).toBeInTheDocument()
+    const from = within(card).getByTestId('snapshot-from')
+    const to = within(card).getByTestId('snapshot-to')
+    expect(from).toHaveTextContent('TR 2011 K2 (2011-06-25)')
+    expect(to).toHaveTextContent('TR 2011 K3 (2011-09-24)')
+    await userEvent.click(from)
+    expect(within(card).getByRole('option', { name: /TR 2011 K2/ })).toHaveAttribute('aria-selected', 'true')
+    await userEvent.keyboard('{Escape}')
+    expect(within(card).queryByRole('listbox')).toBeNull()
     const bodies = fn.mock.calls.map((c) => JSON.parse((c[1] as { body: string }).body) as { query: string; variables: unknown }).filter((b) => b.query.includes('SegmentTransitions'))
     const lastBody = bodies[bodies.length - 1]
     expect(lastBody.variables).toEqual({ from: '2011-06-25', to: '2011-09-24' })
@@ -162,16 +171,24 @@ describe('kartu transisi segmen', () => {
     renderWithProviders(<Analytics />, 'en')
     expect(await screen.findByText('Not yet a customer')).toBeInTheDocument()
   })
-  it('mengganti potret mengirim ulang query; from >= to menampilkan pesan dan tidak mengirim', async () => {
+  it('mengganti potret mengirim ulang query; potret yang sama dinonaktifkan di dropdown lawannya dan tidak mengirim', async () => {
     const fn = api()
     mount()
     const card = screen.getByTestId('analytics-transitions')
     await within(card).findByTestId('matrix-scroll')
-    await userEvent.selectOptions(within(card).getByTestId('snapshot-from'), '2011-03-26')
+    await pick(card, 'snapshot-from', /2011-03-26/)
     await waitFor(() => expect(fn.mock.calls.some((c) => (c[1] as { body: string }).body.includes('"from":"2011-03-26"'))).toBe(true))
     const before = fn.mock.calls.length
-    await userEvent.selectOptions(within(card).getByTestId('snapshot-from'), '2011-09-24')
-    expect(await within(card).findByRole('alert')).toHaveTextContent('Pilih dua potret yang berbeda')
+    // Potret yang sama / sesudah potret akhir dinonaktifkan di dropdown awal, dan sebaliknya: tidak bisa dipilih.
+    await userEvent.click(within(card).getByTestId('snapshot-from'))
+    const sameAsTo = within(card).getByRole('option', { name: /2011-09-24/ })
+    expect(sameAsTo).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.click(sameAsTo)
+    expect(within(card).getByRole('listbox')).toBeInTheDocument()
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(within(card).getByTestId('snapshot-to'))
+    expect(within(card).getByRole('option', { name: /2011-03-26/ })).toHaveAttribute('aria-disabled', 'true')
+    await userEvent.keyboard('{Escape}')
     expect(fn.mock.calls.length).toBe(before)
   })
   it('kurang dari dua potret -> pesan', async () => {
@@ -231,8 +248,8 @@ describe('kartu keranjang', () => {
     mount()
     const card = screen.getByTestId('analytics-basket')
     await within(card).findByText('Roses Regency Teacup')
-    await userEvent.selectOptions(within(card).getByTestId('basket-sort'), 'PAIR_ORDERS')
-    await userEvent.selectOptions(within(card).getByTestId('basket-min'), '100')
+    await pick(card, 'basket-sort', 'Jumlah pasangan')
+    await pick(card, 'basket-min', '100')
     await waitFor(() => {
       const last = basketCalls(fn).at(-1)!
       expect(last.variables).toMatchObject({ sort: 'PAIR_ORDERS', minPairOrders: 100 })
@@ -265,7 +282,7 @@ describe('kartu keranjang', () => {
   it('bahasa Inggris', async () => {
     api()
     renderWithProviders(<Analytics />, 'en')
-    expect(await screen.findByText('Market basket')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: 'Market basket' })).toBeInTheDocument()
     expect(await screen.findByText('Roses Regency Teacup')).toBeInTheDocument()
     expect(screen.getByTestId('basket-honest')).toHaveTextContent('Countries are not filtered')
     expect(screen.getByTestId('basket-lift-help')).toHaveTextContent('Lift above 1')

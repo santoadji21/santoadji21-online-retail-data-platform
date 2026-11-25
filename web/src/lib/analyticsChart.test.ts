@@ -44,6 +44,30 @@ describe('buildForecastOption', () => {
     const used = componentsUsedBy(buildForecastOption(POINTS, { palette, lang: 'en', basis: new Map() }))
     for (const name of used) expect(Object.keys(ECHARTS_USED)).toContain(name)
   })
+  it('tooltip prakiraan: baris aktual/proyeksi/basis, selisih bertanda vs tahun basis, kisaran untuk minggu depan', () => {
+    const o = buildForecastOption(POINTS, { palette, lang: 'id', basis: new Map([[1, '80.00'], [3, '160.00']]), basisYear: 2010 }) as { tooltip: { formatter: (p: unknown) => string } }
+    const w1 = o.tooltip.formatter([{ dataIndex: 0 }])
+    expect(w1).toContain('Aktual')
+    expect(w1).toContain('▲')
+    expect(w1).toContain('+25,0%')
+    expect(w1).toContain('vs TR 2010')
+    const w3 = o.tooltip.formatter([{ dataIndex: 2 }])
+    expect(w3).toContain('Proyeksi')
+    expect(w3).toContain('▼')
+    expect(w3).toContain('Kisaran')
+  })
+  it('mode kumulatif menjumlahkan aktual dan melanjutkan proyeksi dari total aktual; pita tidak digambar', () => {
+    const o = buildForecastOption(POINTS, { palette, lang: 'id', mode: 'cumulative' })
+    expect(byId(o, 'actual').data).toEqual([100, 220.5, null, null])
+    expect(byId(o, 'projected').data).toEqual([null, 220.5, 350.5, 490.5])
+    expect(byId(o, 'band').data.every((v) => v === null)).toBe(true)
+  })
+  it('mode mingguan: area pada aktual dan garis rata-rata', () => {
+    const o = buildForecastOption(POINTS, { palette, lang: 'id' })
+    const a = byId(o, 'actual') as unknown as { areaStyle: unknown; markLine: { data: { yAxis: number }[] } }
+    expect(a.areaStyle).toBeTruthy()
+    expect(a.markLine.data[0].yAxis).toBeCloseTo(110.25)
+  })
   it('tooltip memakai string asli dan nama sesuai bahasa', () => {
     const o = buildForecastOption(POINTS, { palette, lang: 'en' }) as { tooltip: { formatter: (p: unknown) => string } }
     const html = o.tooltip.formatter([{ dataIndex: 2 }])
@@ -94,6 +118,14 @@ describe('buildBridgeOption', () => {
     const html = (o as { tooltip: { formatter: (p: unknown) => string } }).tooltip.formatter([{ dataIndex: 2 }])
     expect(html).toContain('-£50,00')
     expect(html).toContain('-5,0%')
+  })
+  it('tooltip efek memuat panah arah dan revenue sesudah efek (berjalan dari revenue awal)', () => {
+    const f = (o as { tooltip: { formatter: (p: unknown) => string } }).tooltip.formatter
+    const html = f([{ dataIndex: 2 }])
+    expect(html).toContain('▼')
+    expect(html).toContain('Revenue sesudah efek ini')
+    const first = f([{ dataIndex: 1 }])
+    expect(first).toContain('Revenue sesudah efek ini')
   })
   it('layar sempit memutar label kategori agar tidak bertabrakan', () => {
     const n = buildBridgeOption(BRIDGE, { palette, lang: 'id', narrow: true }) as { xAxis: { axisLabel: { rotate?: number } } }

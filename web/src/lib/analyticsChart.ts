@@ -1,5 +1,6 @@
 import type { EChartsCoreOption } from 'echarts/core'
 import type { GrowthBridge, YearForecast } from '../gql/analytics'
+import type { FitRow } from './forecastFit'
 import { t, type Lang, type MessageKey } from '../i18n'
 import { formatCompactDecimal, formatDecimal } from './format'
 
@@ -21,8 +22,8 @@ export interface InsightPalette {
 export const INSIGHT_COLOR_TOKENS = {
   basis: 'fg.muted',
   actual: 'bar.to',
-  projected: 'accent.solid',
-  band: 'accent.solid',
+  projected: 'forecast.line',
+  band: 'forecast.line',
   up: 'delta.up.fg',
   down: 'delta.down.fg',
   total: 'bar.to',
@@ -54,6 +55,10 @@ export interface ForecastOptions {
   basis?: ReadonlyMap<number, string>
   palette: InsightPalette
   lang: Lang
+  /** 'weekly' (bawaan) atau 'cumulative': deret dijumlahkan berjalan (pita tidak digambar). */
+  mode?: 'weekly' | 'cumulative'
+  /** Tahun basis, untuk teks "vs TR {tahun}" di tooltip. */
+  basisYear?: number
 }
 
 const gbp = (v: string | null | undefined, lang: Lang) => (v == null ? '–' : formatDecimal(v, { prefix: '£', decimals: 0, lang }))
@@ -66,18 +71,41 @@ const gbp = (v: string | null | undefined, lang: Lang) => (v == null ? '–' : f
 export function buildForecastOption(points: YearForecast['points'], opts: ForecastOptions): EChartsCoreOption {
   const { palette: c, lang } = opts
   const weeks = points.map((p) => p.retailWeek)
-  const actual = points.map((p) => num(p.actual))
-  const projected = points.map((p) => num(p.projected))
+  const cum = opts.mode === 'cumulative'
+  const running = (xs: (number | null)[]): (number | null)[] => {
+    let acc = 0
+    return xs.map((v) => (v === null ? null : (acc += v)))
+  }
+  const actualW = points.map((p) => num(p.actual))
+  const actual = cum ? running(actualW) : actualW
+  // Kumulatif: proyeksi melanjutkan dari jumlah aktual terakhir.
+  const projectedW = points.map((p) => num(p.projected))
+  let projected = projectedW
+  if (cum) {
+    let acc = 0
+    projected = points.map((_, i) => {
+      if (projectedW[i] === null) {
+        if (actualW[i] !== null) acc += actualW[i] as number
+        return null
+      }
+      // minggu parsial: aktual sudah terhitung di acc bila proyeksi mencakupnya (proyeksi >= aktual)
+      acc += projectedW[i] as number
+      return acc
+    })
+  }
   // Sambungkan proyeksi ke titik aktual terakhir agar garis tidak terputus secara visual.
   const lastActual = actual.reduce<number>((acc, v, i) => (v !== null ? i : acc), -1)
   const projPlot = projected.slice()
   if (lastActual >= 0 && projPlot[lastActual] === null && projPlot.slice(lastActual + 1).some((v) => v !== null)) projPlot[lastActual] = actual[lastActual]
   // Pita hanya untuk minggu tanpa aktual: pada minggu parsial pita API tidak dijepit dan bisa berada di bawah aktual.
   const showBand = (p: YearForecast['points'][number]) => p.actual == null && p.low != null && p.high != null
-  const low = points.map((p) => (showBand(p) ? Number(p.low) : null))
-  const band = points.map((p) => (showBand(p) ? Number(p.high) - Number(p.low) : null))
-  const basis = points.map((p) => num(opts.basis?.get(p.retailWeek)))
-  const max = Math.max(0, ...points.flatMap((p) => [num(p.actual), num(p.high), num(p.projected), num(opts.basis?.get(p.retailWeek))]).filter((v): v is number => v !== null))
+  const low = points.map((p) => (showBand(p) && !cum ? Number(p.low) : null))
+  const band = points.map((p) => (showBand(p) && !cum ? Number(p.high) - Number(p.low) : null))
+  const basisW = points.map((p) => num(opts.basis?.get(p.retailWeek)))
+  const basis = cum ? running(basisW) : basisW
+  const max = Math.max(0, ...(cum ? [...actual, ...projected, ...basis] : points.flatMap((p, i) => [actualW[i], num(p.high), projectedW[i], basisW[i]])).filter((v): v is number => v !== null))
+  const observed = actualW.filter((v): v is number => v !== null && v > 0)
+  const avg = observed.length && !cum ? observed.reduce((s, v) => s + v, 0) / observed.length : null
 
   const series: Record<string, unknown>[] = []
   if (basis.some((v) => v !== null)) {
@@ -86,7 +114,14 @@ export function buildForecastOption(points: YearForecast['points'], opts: Foreca
   series.push(
     { id: 'band-low', name: 'band-low', type: 'line', stack: 'band', data: low, showSymbol: false, silent: true, lineStyle: { opacity: 0 }, tooltip: { show: false } },
     { id: 'band', name: t(lang, 'analytics.fc.band'), type: 'line', stack: 'band', data: band, showSymbol: false, silent: true, lineStyle: { opacity: 0 }, areaStyle: { color: c.band, opacity: 0.16 }, itemStyle: { color: c.band } },
-    { id: 'actual', name: t(lang, 'analytics.fc.actual'), type: 'line', data: actual, showSymbol: false, lineStyle: { color: c.actual, width: 2.5 }, itemStyle: { color: c.actual } },
+    {
+      id: 'actual', name: t(lang, 'analytics.fc.actual'), type: 'line', data: actual, showSymbol: false, lineStyle: { color: c.actual, width: 2.5 }, itemStyle: { color: c.actual },
+      // Isian area memudar ke warna panel (token), seperti kartu referensi.
+      areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: c.actual }, { offset: 1, color: c.labelBg }] }, opacity: 0.22 },
+      ...(avg !== null
+        ? { markLine: { silent: true, symbol: 'none', animation: false, lineStyle: { color: c.projected, type: 'dashed', width: 1.5 }, label: { color: c.projected, fontSize: 11, fontWeight: 600, position: 'insideEndTop', formatter: t(lang, 'analytics.fc.avg') }, data: [{ yAxis: avg }] } }
+        : {}),
+    },
     { id: 'projected', name: t(lang, 'analytics.fc.projected'), type: 'line', data: projPlot, showSymbol: false, lineStyle: { color: c.projected, width: 2, type: 'dashed' }, itemStyle: { color: c.projected } },
   )
 
@@ -99,19 +134,40 @@ export function buildForecastOption(points: YearForecast['points'], opts: Foreca
       confine: true,
       backgroundColor: c.labelBg,
       borderColor: c.gridLine,
+      borderWidth: 1,
+      padding: [10, 14],
+      transitionDuration: 0.2,
       textStyle: { color: c.fgDefault, fontSize: 12 },
+      extraCssText: 'border-radius:14px;box-shadow:var(--chakra-shadows-pop);min-width:200px;',
+      axisPointer: { type: 'line', lineStyle: { color: c.fgMuted, type: 'dashed', width: 1 } },
       formatter: (raw: unknown) => {
         const list = raw as { dataIndex: number }[]
         const i = list[0]?.dataIndex
         const p = points[i]
         if (!p) return ''
-        const rows: [string, string][] = []
-        const b = opts.basis?.get(p.retailWeek)
-        if (b != null) rows.push([t(lang, 'analytics.fc.basis'), gbp(b, lang)])
-        if (p.actual != null) rows.push([t(lang, 'analytics.fc.actual'), gbp(p.actual, lang)])
-        if (p.projected != null) rows.push([t(lang, 'analytics.fc.projected'), gbp(p.projected, lang)])
-        if (p.low != null && p.high != null) rows.push([t(lang, 'analytics.fc.band'), `${gbp(p.low, lang)} – ${gbp(p.high, lang)}`])
-        return `<b>${t(lang, 'analytics.fc.week', { n: p.retailWeek })}</b> (${p.weekStart})<br/>${rows.map(([k, v]) => `${k}: ${v}`).join('<br/>')}`
+        const money = (n: number) => gbp(String(Math.round(n)), lang)
+        // Baris: swatch garis (putus-putus untuk proyeksi), label, nilai tebal rata kanan.
+        const row = (color: string, label: string, value: string) =>
+          `<div style="display:flex;align-items:center;gap:8px;line-height:1.8"><span style="width:10px;height:10px;flex:none;border-radius:50%;background:${color}"></span><span style="color:${c.fgMuted}">${label}</span><b style="margin-left:auto;padding-left:16px;font-weight:600;font-variant-numeric:tabular-nums">${value}</b></div>`
+        const rows: string[] = []
+        const value = (w: number | null, cumV: number | null) => (cum ? cumV : w)
+        const aV = value(actualW[i], actual[i])
+        const pV = value(projectedW[i], projected[i])
+        const bV = value(basisW[i], basis[i])
+        // Pada minggu parsial aktual dan proyeksi sama-sama ada; kedua baris tampil.
+        if (aV != null) rows.push(row(c.actual, t(lang, 'analytics.fc.actual'), money(aV)))
+        if (pV != null) rows.push(row(c.projected, t(lang, 'analytics.fc.projected'), money(pV)))
+        if (bV != null) rows.push(row(c.basis, t(lang, 'analytics.fc.basis'), money(bV)))
+        // Selisih terhadap tahun basis (aktual bila ada, jika tidak proyeksi), dengan panah arah.
+        const cmp = aV ?? pV
+        if (cmp != null && bV != null && bV > 0) {
+          const pct = ((cmp - bV) / bV) * 100
+          const col = pct < 0 ? c.down : c.up
+          rows.push(`<div style="margin-top:4px;padding-top:6px;border-top:1px solid ${c.gridLine};color:${col};font-weight:600">${pct < 0 ? '▼' : pct > 0 ? '▲' : ''} ${signedPct(pct, lang)} ${t(lang, 'analytics.fc.vsBasis', { basis: opts.basisYear ?? '' })}</div>`)
+        }
+        if (!cum && p.low != null && p.high != null && p.actual == null) rows.push(`<div style="display:flex;align-items:center;gap:8px;line-height:1.8"><span style="width:10px;height:10px;flex:none;border-radius:50%;background:${c.band};opacity:.45"></span><span style="color:${c.fgMuted}">${t(lang, 'analytics.fc.band')}</span><b style="margin-left:auto;padding-left:16px;font-weight:600;font-variant-numeric:tabular-nums">${gbp(p.low, lang)} – ${gbp(p.high, lang)}</b></div>`)
+        const head = `<div style="padding-bottom:6px;margin-bottom:4px;border-bottom:1px solid ${c.gridLine}"><b style="font-weight:600">${t(lang, 'analytics.fc.week', { n: p.retailWeek })}</b> <span style="color:${c.fgMuted}">${p.weekStart}</span></div>`
+        return head + rows.join('')
       },
     },
     xAxis: {
@@ -164,6 +220,12 @@ export function signedMoney(v: string, lang: Lang): string {
  * Waterfall (batang bertumpuk): basis transparan + batang naik + batang turun + batang total.
  * Posisi memakai Number (hanya plotting); label teks memakai string asli.
  */
+/** Penanda arah untuk label dan tooltip; sama dengan DeltaPill (▲/▼). Nol tidak bertanda. */
+function arrow(amount: string): string {
+  const v = Number(amount)
+  return v > 0 ? '▲' : v < 0 ? '▼' : ''
+}
+
 export function buildBridgeOption(bridge: GrowthBridge, opts: { palette: InsightPalette; lang: Lang; narrow?: boolean }): EChartsCoreOption {
   const { palette: c, lang } = opts
   const from = Number(bridge.revenueFrom)
@@ -173,6 +235,7 @@ export function buildBridgeOption(bridge: GrowthBridge, opts: { palette: Insight
     ...bridge.effects.map((e) => bridgeEffectLabel(lang, e.key)),
     t(lang, 'analytics.br.to', { year: bridge.yearTo }),
   ]
+  const running: number[] = [from]
   const base: (number | null)[] = [0]
   const up: (number | null)[] = [null]
   const down: (number | null)[] = [null]
@@ -186,6 +249,7 @@ export function buildBridgeOption(bridge: GrowthBridge, opts: { palette: Insight
     down.push(a < 0 ? -a : null)
     total.push(null)
     run = next
+    running.push(next)
   }
   base.push(0)
   up.push(null)
@@ -199,7 +263,7 @@ export function buildBridgeOption(bridge: GrowthBridge, opts: { palette: Insight
     if (i === 0) return formatCompactDecimal(bridge.revenueFrom, { prefix: '£', lang })
     if (i === cats.length - 1) return formatCompactDecimal(bridge.revenueTo, { prefix: '£', lang })
     const e = bridge.effects[i - 1]
-    return `${signedMoney(e.amount, lang)}\n${signedPct(e.pct, lang)}`
+    return `${arrow(e.amount)} ${signedMoney(e.amount, lang)}\n${signedPct(e.pct, lang)}`
   }
   const lab = (color: string) => ({ show: true, position: 'top', color, fontSize: 12, formatter: (p: { dataIndex: number }) => label(p.dataIndex) })
 
@@ -213,12 +277,24 @@ export function buildBridgeOption(bridge: GrowthBridge, opts: { palette: Insight
       backgroundColor: c.labelBg,
       borderColor: c.gridLine,
       textStyle: { color: c.fgDefault, fontSize: 12 },
+      padding: [10, 14],
+      extraCssText: 'border-radius:14px;box-shadow:var(--chakra-shadows-pop);',
       formatter: (raw: unknown) => {
         const i = (raw as { dataIndex: number }[])[0]?.dataIndex ?? 0
-        if (i === 0) return `<b>${cats[0]}</b><br/>${formatDecimal(bridge.revenueFrom, { prefix: '£', decimals: 0, lang })}`
-        if (i === cats.length - 1) return `<b>${cats[i]}</b><br/>${formatDecimal(bridge.revenueTo, { prefix: '£', decimals: 0, lang })}`
+        const head = (swatch: string) =>
+          `<div style="display:flex;align-items:center;gap:8px;padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid ${c.gridLine}"><span style="width:10px;height:10px;border-radius:3px;flex:none;background:${swatch}"></span><span>${cats[i]}</span></div>`
+        const big = (text: string, color: string) => `<div style="font-size:18px;font-weight:600;letter-spacing:-0.01em;font-variant-numeric:tabular-nums;color:${color}">${text}</div>`
+        if (i === 0) return head(c.total) + big(formatDecimal(bridge.revenueFrom, { prefix: '£', decimals: 0, lang }), c.fgDefault)
+        if (i === cats.length - 1) return head(c.total) + big(formatDecimal(bridge.revenueTo, { prefix: '£', decimals: 0, lang }), c.fgDefault)
         const e = bridge.effects[i - 1]
-        return `<b>${cats[i]}</b><br/>${signedMoney(e.amount, lang)} (${signedPct(e.pct, lang)})`
+        const col = Number(e.amount) < 0 ? c.down : c.up
+        const after = formatDecimal(String(Math.round(running[i])), { prefix: '£', decimals: 0, lang })
+        return (
+          head(col) +
+          big(`${arrow(e.amount)} ${signedMoney(e.amount, lang)}`, col) +
+          `<div style="line-height:1.7">${t(lang, 'analytics.br.of', { pct: signedPct(e.pct, lang) })}</div>` +
+          `<div style="color:${c.fgMuted};line-height:1.7">${t(lang, 'analytics.br.after')}: <b style="font-weight:600;color:${c.fgDefault}">${after}</b></div>`
+        )
       },
     },
     xAxis: { type: 'category', data: cats, axisTick: { show: false }, axisLine: { lineStyle: { color: c.gridLine } }, axisLabel: opts.narrow ? { color: c.fgMuted, interval: 0, rotate: 90, fontSize: 11 } : { color: c.fgMuted, interval: 0, width: 80, overflow: 'break' } },
@@ -240,4 +316,45 @@ export function bridgeAxisMin(min: number, max: number): number {
   const target = Math.max(0, min - Math.max(span, min * 0.02) * 1.5)
   const mag = 10 ** Math.floor(Math.log10(target || 1))
   return Math.floor(target / mag) * mag
+}
+
+/** Prakiraan vs aktual (minggu teramati): aktual (area) dan model basis x laju (garis putus-putus). */
+export function buildFitOption(rows: FitRow[], opts: { palette: InsightPalette; lang: Lang }): EChartsCoreOption {
+  const { palette: c, lang } = opts
+  return {
+    animation: false,
+    grid: { left: 8, right: 16, top: 16, bottom: 28, containLabel: true },
+    legend: { show: false },
+    tooltip: {
+      trigger: 'axis',
+      confine: true,
+      backgroundColor: c.labelBg,
+      borderColor: c.gridLine,
+      borderWidth: 1,
+      padding: [10, 14],
+      textStyle: { color: c.fgDefault, fontSize: 12 },
+      extraCssText: 'border-radius:14px;box-shadow:var(--chakra-shadows-pop);',
+      formatter: (raw: unknown) => {
+        const r = rows[(raw as { dataIndex: number }[])[0]?.dataIndex ?? -1]
+        if (!r) return ''
+        const col = r.errPct < 0 ? c.down : c.up
+        const money = (n: number) => gbp(String(Math.round(n)), lang)
+        return (
+          `<div style="padding-bottom:6px;margin-bottom:6px;border-bottom:1px solid ${c.gridLine}"><b>${t(lang, 'analytics.fc.week', { n: r.week })}</b> (${r.weekStart})</div>` +
+          `<div style="line-height:1.7">${t(lang, 'analytics.fc.actual')}: <b style="font-weight:600">${money(r.actual)}</b></div>` +
+          `<div style="line-height:1.7">${t(lang, 'analytics.fc.fit.model')}: <b style="font-weight:600">${money(r.model)}</b></div>` +
+          `<div style="color:${col};font-weight:600;line-height:1.7">${r.errPct < 0 ? '▼' : '▲'} ${signedPct(r.errPct, lang)}</div>`
+        )
+      },
+    },
+    xAxis: { type: 'category', data: rows.map((r) => r.week), boundaryGap: false, axisLine: { lineStyle: { color: c.gridLine } }, axisLabel: { color: c.fgMuted, interval: 'auto' } },
+    yAxis: { type: 'value', axisLabel: { color: c.fgMuted, formatter: (v: number) => axisLabel(v, lang) }, splitLine: { lineStyle: { color: c.gridLine, type: 'dashed' } } },
+    series: [
+      {
+        id: 'fit-actual', name: t(lang, 'analytics.fc.actual'), type: 'line', data: rows.map((r) => r.actual), showSymbol: false, lineStyle: { color: c.actual, width: 2.5 }, itemStyle: { color: c.actual },
+        areaStyle: { color: { type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: c.actual }, { offset: 1, color: c.labelBg }] }, opacity: 0.22 },
+      },
+      { id: 'fit-model', name: t(lang, 'analytics.fc.fit.model'), type: 'line', data: rows.map((r) => r.model), showSymbol: false, lineStyle: { color: c.projected, width: 2, type: 'dashed' }, itemStyle: { color: c.projected } },
+    ],
+  }
 }

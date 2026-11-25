@@ -7,6 +7,7 @@ import { formatDecimal } from '../../lib/format'
 import { pct1 } from '../../lib/money'
 import { segmentLabel } from '../../lib/rfm'
 import { AnalyticsCard } from './AnalyticsCard'
+import { Dropdown } from './Dropdown'
 
 export const NEW_ENTRANT = 'NEW_ENTRANT'
 
@@ -100,38 +101,6 @@ export function TransitionMatrix({ data }: { data: SegmentTransitions }) {
   )
 }
 
-function SnapshotSelect({ label, value, onChange, snapshots, testId }: { label: string; value: string; onChange: (v: string) => void; snapshots: SnapshotInfo[]; testId: string }) {
-  const t = useT()
-  return (
-    <Flex direction="column" gap="1" minW="0">
-      <Text as="label" fontSize="xs" color="fg.muted">
-        {label}
-        <chakra.select
-          data-testid={testId}
-          value={value}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) => onChange(e.target.value)}
-          display="block"
-          mt="1"
-          maxW="100%"
-          px="3"
-          py="1.5"
-          borderRadius="chip"
-          borderWidth="1px"
-          borderColor="border.subtle"
-          bg="bg.subtle"
-          color="fg.default"
-          fontSize="sm"
-          cursor="pointer"
-        >
-          {snapshots.map((s) => (
-            <option key={s.snapshotDate} value={s.snapshotDate}>{snapshotLabel(t, s)}</option>
-          ))}
-        </chakra.select>
-      </Text>
-    </Flex>
-  )
-}
-
 export function TransitionCard() {
   const t = useT()
   const snaps = useRfmSnapshotsQuery()
@@ -157,15 +126,18 @@ export function TransitionCard() {
       error={snaps.error}
       onRetry={() => void snaps.refetch()}
       isNull={false}
+      glyph="flow"
+      toolbar={tooFew ? undefined : (
+        <>
+          <Dropdown testId="snapshot-from" label={t('analytics.mx.from')} value={from ?? ''} onChange={setPickFrom} options={sorted.map((x) => ({ value: x.snapshotDate, label: snapshotLabel(t, x), disabled: to != null && x.snapshotDate >= to }))} minW="210px" />
+          <Dropdown testId="snapshot-to" label={t('analytics.mx.to')} value={to ?? ''} onChange={setPickTo} options={sorted.map((x) => ({ value: x.snapshotDate, label: snapshotLabel(t, x), disabled: from != null && x.snapshotDate <= from }))} minW="210px" />
+        </>
+      )}
     >
       {tooFew ? (
         <Text data-testid="analytics-transitions-empty" color="fg.muted" py="6">{t('analytics.mx.needTwo')}</Text>
       ) : (
         <>
-          <Flex gap="4" wrap="wrap">
-            <SnapshotSelect testId="snapshot-from" label={t('analytics.mx.from')} value={from ?? ''} onChange={setPickFrom} snapshots={sorted} />
-            <SnapshotSelect testId="snapshot-to" label={t('analytics.mx.to')} value={to ?? ''} onChange={setPickTo} snapshots={sorted} />
-          </Flex>
           {!valid ? (
             <Text role="alert" color="fg.muted" py="4">{t('analytics.mx.sameSnapshot')}</Text>
           ) : q.isPending ? (

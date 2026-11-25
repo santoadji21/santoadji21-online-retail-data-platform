@@ -120,3 +120,12 @@ describe('matriks transisi: teks di atas isian intensitas', () => {
     })
   }
 })
+
+describe('garis proyeksi Analytics', () => {
+  for (const mode of MODES) {
+    const name = mode === 'base' ? 'terang' : 'gelap'
+    it(`forecast.line di atas bg.panel >= 4.5:1 (${name})`, () => {
+      expect(contrast(hex('forecast.line', mode), hex('bg.panel', mode))).toBeGreaterThanOrEqual(4.5)
+    })
+  }
+})

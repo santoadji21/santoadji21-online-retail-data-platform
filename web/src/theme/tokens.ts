@@ -52,6 +52,10 @@ export const semanticColors = {
     // Periode parsial: isian solid berwarna sendiri (tanpa garis putus-putus), terpisah dari biru revenue dan kuning tahun lalu.
     fill: v('#a78bfa', '#8b7cf0'),
   },
+  // Garis proyeksi Analytics: ungu yang terbaca >= 4.5:1 di atas bg.panel pada kedua mode (partial.fill terlalu pucat di mode terang).
+  forecast: {
+    line: v('#6d4fd6', '#a99cff'),
+  },
   avgline: v('#e53e3e', '#fc8181'),
   avglineText: v('#c53030', '#fc8181'),
   heat: {

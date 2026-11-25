@@ -1,6 +1,7 @@
 import { Box, Flex, Heading, Progress, Stack, Text, type FlexProps } from '@chakra-ui/react'
 import { useState, type ReactNode } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { StickyBar } from '../app/StickyBar'
 import { QueryState } from '../components/QueryState'
 import { TrendChart } from '../components/TrendChart'
 import { CountryList } from '../components/overview/CountryList'
@@ -87,6 +88,7 @@ export function Overview() {
         <Heading as="h1" size="lg">{t('layout.navOverview')}</Heading>
         <Text color="fg.muted">{t('overview.subtitle')}</Text>
       </Box>
+      <StickyBar testId="overview-sticky">
       <Box position="relative">
         <FilterBarV4
           min={dataFrom}
@@ -110,6 +112,7 @@ export function Overview() {
           {stale ? t('overview.stale') : ''}
         </Text>
       </Box>
+      </StickyBar>
       <Stack gap="4" data-testid="overview-content" aria-busy={busy} opacity={stale ? 0.6 : 1} transition="opacity 0.15s">
         {/* KPI di baris sendiri, lebar penuh, di atas; ruang di bawahnya untuk grafik tren. */}
         <Box data-testid="kpi-row">

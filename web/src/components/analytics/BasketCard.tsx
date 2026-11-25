@@ -10,6 +10,7 @@ import { titleCase } from '../../lib/titleCase'
 import { useFiltersStore } from '../../state/filters'
 import { RetailDatePicker } from '../RetailDatePicker'
 import { AnalyticsCard } from './AnalyticsCard'
+import { Dropdown } from './Dropdown'
 
 const SORTS: BasketSort[] = ['LIFT', 'PAIR_ORDERS', 'CONFIDENCE']
 const MIN_OPTIONS = [10, 30, 50, 100]
@@ -43,21 +44,6 @@ export function AnalyticsFilterRow() {
   )
 }
 
-const selectProps = {
-  display: 'block',
-  mt: '1',
-  maxW: '100%',
-  px: '3',
-  py: '1.5',
-  borderRadius: 'chip',
-  borderWidth: '1px',
-  borderColor: 'border.subtle',
-  bg: 'bg.subtle',
-  color: 'fg.default',
-  fontSize: 'sm',
-  cursor: 'pointer',
-} as const
-
 export function BasketCard() {
   const t = useT()
   const lang = useLocale()
@@ -78,31 +64,26 @@ export function BasketCard() {
       error={q.error}
       onRetry={() => void q.refetch()}
       isNull={false}
+      glyph="basket"
+      info={
+        <>
+          <Text data-testid="basket-lift-help" mb="2">{t('analytics.bk.liftHelp')}</Text>
+          <Text color="fg.muted">{t('analytics.bk.methodSupport')}</Text>
+          <Text color="fg.muted">{t('analytics.bk.methodConf')}</Text>
+        </>
+      }
+      toolbar={
+        <>
+          <Dropdown testId="basket-sort" label={t('analytics.bk.sort')} value={sort} onChange={(v) => setSort(v as BasketSort)} options={SORTS.map((x) => ({ value: x, label: t(`analytics.bk.sort${x}`) }))} />
+          <Dropdown testId="basket-min" label={t('analytics.bk.minPairs')} value={String(minPairOrders)} onChange={(v) => setMin(Number(v))} options={MIN_OPTIONS.map((n) => ({ value: String(n), label: String(n) }))} minW="120px" />
+        </>
+      }
     >
-      <Flex gap="4" wrap="wrap" align="flex-end">
-        <Text as="label" fontSize="xs" color="fg.muted">
-          {t('analytics.bk.sort')}
-          <chakra.select data-testid="basket-sort" value={sort} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setSort(e.target.value as BasketSort)} {...selectProps}>
-            {SORTS.map((s) => (
-              <option key={s} value={s}>{t(`analytics.bk.sort${s}`)}</option>
-            ))}
-          </chakra.select>
-        </Text>
-        <Text as="label" fontSize="xs" color="fg.muted">
-          {t('analytics.bk.minPairs')}
-          <chakra.select data-testid="basket-min" value={String(minPairOrders)} onChange={(e: React.ChangeEvent<HTMLSelectElement>) => setMin(Number(e.target.value))} {...selectProps}>
-            {MIN_OPTIONS.map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </chakra.select>
-        </Text>
-      </Flex>
       {data && (
         <Text data-testid="basket-honest" fontSize="xs" color="fg.muted">
           {t('analytics.bk.honest', { from: data.appliedFrom, to: data.appliedTo, n: formatDecimal(String(data.totalOrders), { decimals: 0, lang }) })}
         </Text>
       )}
-      <Text data-testid="basket-lift-help" fontSize="xs" color="fg.muted">{t('analytics.bk.liftHelp')}</Text>
       {data && data.pairs.length === 0 && <Text data-testid="basket-empty" color="fg.muted" py="6">{t('analytics.bk.empty')}</Text>}
       {data && data.pairs.length > 0 && (
         <Box overflowX="auto" data-testid="basket-scroll" tabIndex={0} role="region" aria-label={t('analytics.bk.table')} borderRadius="chip" opacity={q.isPlaceholderData ? 0.6 : 1} _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '2px' }}>
@@ -131,16 +112,10 @@ export function BasketCard() {
                     <chakra.td {...num}>{fixed(p.supportPct, 2, lang)}%</chakra.td>
                     <chakra.td {...num}>{ratioPct(p.confidenceAB, lang)}</chakra.td>
                     <chakra.td {...num}>{ratioPct(p.confidenceBA, lang)}</chakra.td>
-                    <chakra.td
-                      data-lift-cell
-                      data-step={step}
-                      {...num}
-                      fontWeight="semibold"
-                      borderRadius="chip"
-                      bg={step === 0 ? 'bg.subtle' : `matrix.${step}`}
-                      color={step === 0 ? 'fg.muted' : `matrixOn.${step}`}
-                    >
-                      {fixed(p.lift, 2, lang)}
+                    <chakra.td data-lift-cell data-step={step} {...num} fontWeight="semibold">
+                      <Box as="span" display="inline-block" minW="14" px="3" py="1" borderRadius="pill" textAlign="center" bg={step === 0 ? 'bg.subtle' : `matrix.${step}`} color={step === 0 ? 'fg.muted' : `matrixOn.${step}`}>
+                        {fixed(p.lift, 2, lang)}
+                      </Box>
                     </chakra.td>
                   </tr>
                 )
