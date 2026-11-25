@@ -1,4 +1,4 @@
-package mcp
+package apiclient
 
 // ToolError adalah galat yang aman ditampilkan ke agen: pesan sudah lokal dan tanpa detail internal
 // (URL, stack, token). Dibuat oleh controller agar tugas paralel berbagi tipe yang sama.

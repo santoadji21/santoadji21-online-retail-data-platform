@@ -10,6 +10,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"capstone/bi-api/internal/mcp/apiclient"
 )
 
 const authTestToken = "s3cret-token-0123456789abcdef"
@@ -71,7 +73,7 @@ func authExpect401(t *testing.T, w *httptest.ResponseRecorder, label string) {
 func TestNoTokenConfiguredFailsStart(t *testing.T) {
 	cfg := authTestConfig()
 	cfg.Token = ""
-	if _, err := NewHTTPHandler(cfg, NewServer(NewClient("http://127.0.0.1:1/query", nil))); err == nil {
+	if _, err := NewHTTPHandler(cfg, NewServer(apiclient.NewClient("http://127.0.0.1:1/query", nil))); err == nil {
 		t.Fatal("token kosong harus gagal")
 	}
 }
@@ -79,7 +81,7 @@ func TestNoTokenConfiguredFailsStart(t *testing.T) {
 func TestWhitespaceTokenFails(t *testing.T) {
 	cfg := authTestConfig()
 	cfg.Token = " \t \n  "
-	if _, err := NewHTTPHandler(cfg, NewServer(NewClient("http://127.0.0.1:1/query", nil))); err == nil {
+	if _, err := NewHTTPHandler(cfg, NewServer(apiclient.NewClient("http://127.0.0.1:1/query", nil))); err == nil {
 		t.Fatal("token spasi saja harus gagal")
 	}
 }
@@ -87,7 +89,7 @@ func TestWhitespaceTokenFails(t *testing.T) {
 func TestShortTokenFails(t *testing.T) {
 	cfg := authTestConfig()
 	cfg.Token = "short-tok-15chr" // 15 karakter
-	_, err := NewHTTPHandler(cfg, NewServer(NewClient("http://127.0.0.1:1/query", nil)))
+	_, err := NewHTTPHandler(cfg, NewServer(apiclient.NewClient("http://127.0.0.1:1/query", nil)))
 	if err == nil {
 		t.Fatal("token < 16 karakter harus gagal")
 	}
@@ -360,7 +362,7 @@ func TestTokenNeverLogged(t *testing.T) {
 	log.SetOutput(authLockedWriter{&buf, &mu})
 	t.Cleanup(func() { log.SetOutput(prev); log.SetFlags(prevFlags) })
 
-	h, err := NewHTTPHandler(authTestConfig(), NewServer(NewClient("http://127.0.0.1:1/query", nil)))
+	h, err := NewHTTPHandler(authTestConfig(), NewServer(apiclient.NewClient("http://127.0.0.1:1/query", nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +390,7 @@ func TestTokenNeverLogged(t *testing.T) {
 	// Galat konfigurasi juga tidak memuat token.
 	cfg := authTestConfig()
 	cfg.Token = "short-secret-15"
-	if _, err := NewHTTPHandler(cfg, NewServer(NewClient("http://127.0.0.1:1/query", nil))); err != nil {
+	if _, err := NewHTTPHandler(cfg, NewServer(apiclient.NewClient("http://127.0.0.1:1/query", nil))); err != nil {
 		log.Print(err)
 	}
 	mu.Lock()
@@ -414,7 +416,7 @@ func (l authLockedWriter) Write(p []byte) (int, error) {
 
 // Ujung ke ujung: bearer benar mencapai handler Streamable HTTP SDK dan initialize berhasil.
 func TestValidBearerReachesMCPHandler(t *testing.T) {
-	h, err := NewHTTPHandler(authTestConfig(), NewServer(NewClient("http://127.0.0.1:1/query", nil)))
+	h, err := NewHTTPHandler(authTestConfig(), NewServer(apiclient.NewClient("http://127.0.0.1:1/query", nil)))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -117,6 +117,20 @@ Konfigurasi ini hanya diuji lewat pipa stdio manual (initialize + tools/list, 17
   (`data` null, provenance kosong): SDK Go v1.8.0 menyertakan output bertipe walau hasilnya galat (dari membaca kode
   SDK; belum diperbaiki di irisan ini). Pegang teks galat, abaikan envelope kosong itu.
 
+### Struktur kode
+
+```
+api/internal/mcp/                  paket mcp (perakitan + transport)
+  config.go  server.go  prompts.go  glossary.md  httpauth.go  (+ tes)
+  apiclient/                       klien GraphQL (Client, Do) dan ToolError
+  tools/                           17 tool: envelope, result, args, summary, country, analytics, countrystats
+  mcptest/                         API GraphQL palsu untuk tes (fakeapi.go)
+api/cmd/mcp/main.go                titik masuk (flag --transport http|stdio)
+```
+
+`httpauth.go` sengaja tetap di paket induk (keputusan pemilik), bukan dipindah ke subpaket.
+Daftar tool diuji di `api/internal/mcp/server_test.go`.
+
 ## Belum ada di irisan ini
 
 Klaster/insight negara lewat MCP, halaman Connect di web, OAuth, URL publik/tunnel, serta Claude.ai dan ChatGPT

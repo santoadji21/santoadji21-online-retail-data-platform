@@ -1,4 +1,4 @@
-package mcp
+package tools
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"capstone/bi-api/internal/mcp/apiclient"
 )
 
 // Dokumen GraphQL, satu per panggilan; pilihan field mengikuti graph/schema.graphqls.
@@ -115,7 +117,7 @@ type analyticsDQArgs struct {
 }
 
 func analyticsInvalid(msg string) (*mcp.CallToolResult, Envelope, error) {
-	return errResult(&ToolError{Msg: "Masukan tidak valid: " + msg})
+	return ErrResult(&apiclient.ToolError{Msg: "Masukan tidak valid: " + msg})
 }
 
 func analyticsProv(source, from, to string) Provenance {
@@ -138,10 +140,10 @@ func analyticsRange(from, to string) (map[string]any, error) {
 func analyticsNullable(raw json.RawMessage, prov Provenance, empty string) (*mcp.CallToolResult, Envelope, error) {
 	if len(raw) == 0 || string(raw) == "null" {
 		prov.Note = empty
-		return okResult(nil, prov)
+		return OkResult(nil, prov)
 	}
 	prov.PartialPeriods = true
-	return okResult(raw, prov)
+	return OkResult(raw, prov)
 }
 
 // analyticsKpisPartial adalah bagian kpis yang ikut dalam dokumen keranjang
@@ -155,7 +157,7 @@ type analyticsKpisPartial struct {
 }
 
 // registerAnalyticsTools mendaftarkan tool pelanggan, analitik, dan pipeline.
-func registerAnalyticsTools(s *mcp.Server, c *Client) {
+func registerAnalyticsTools(s *mcp.Server, c *apiclient.Client) {
 	ro := &mcp.ToolAnnotations{ReadOnlyHint: true}
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -168,9 +170,9 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 			RfmSegments json.RawMessage `json:"rfmSegments"`
 		}
 		if err := c.Do(ctx, "RfmSegments", analyticsRfmQuery, map[string]any{}, &out); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
-		return okResult(out.RfmSegments, analyticsProv("rfmSegments", "", ""))
+		return OkResult(out.RfmSegments, analyticsProv("rfmSegments", "", ""))
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -184,7 +186,7 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 			return analyticsInvalid("from dan to harus diisi keduanya atau dikosongkan keduanya.")
 		}
 		if _, err := analyticsRange(from, to); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		if from == "" {
 			var snaps struct {
@@ -193,11 +195,11 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 				} `json:"rfmSnapshots"`
 			}
 			if err := c.Do(ctx, "RfmSnapshots", analyticsSnapshotsQuery, map[string]any{}, &snaps); err != nil {
-				return errResult(err)
+				return ErrResult(err)
 			}
 			n := len(snaps.RfmSnapshots)
 			if n < 2 {
-				return errResult(&ToolError{Msg: "Perlu minimal dua potret RFM."})
+				return ErrResult(&apiclient.ToolError{Msg: "Perlu minimal dua potret RFM."})
 			}
 			from, to = snaps.RfmSnapshots[n-2].SnapshotDate, snaps.RfmSnapshots[n-1].SnapshotDate
 		}
@@ -205,9 +207,9 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 			SegmentTransitions json.RawMessage `json:"segmentTransitions"`
 		}
 		if err := c.Do(ctx, "SegmentTransitions", analyticsTransitionsQuery, map[string]any{"from": from, "to": to}, &out); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
-		return okResult(out.SegmentTransitions, analyticsProv("segmentTransitions", from, to))
+		return OkResult(out.SegmentTransitions, analyticsProv("segmentTransitions", from, to))
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -219,7 +221,7 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in analyticsBasketArgs) (*mcp.CallToolResult, Envelope, error) {
 		filter, err := analyticsRange(in.From, in.To)
 		if err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		sort := strings.ToUpper(strings.TrimSpace(in.Sort))
 		if sort == "" {
@@ -253,7 +255,7 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 			BasketPairs json.RawMessage `json:"basketPairs"`
 		}
 		if err := c.Do(ctx, "BasketPairs", analyticsBasketQuery, vars, &out); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		// Jendela yang benar-benar dipakai API (minggu retail) menggantikan masukan.
 		var applied struct {
@@ -266,7 +268,7 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 			prov.From, prov.To = applied.AppliedFrom, applied.AppliedTo
 		}
 		prov.PartialPeriods = out.Kpis.IsPartial
-		return okResult(out.BasketPairs, prov)
+		return OkResult(out.BasketPairs, prov)
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -281,7 +283,7 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 		}
 		filter, err := analyticsRange(in.From, in.To)
 		if err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		limit := analyticsDefCompan
 		if in.Limit != nil {
@@ -299,7 +301,7 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 			ProductCompanions json.RawMessage `json:"productCompanions"`
 		}
 		if err := c.Do(ctx, "ProductCompanions", analyticsCompanionsQuery, vars, &out); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		// API pendamping tidak mengembalikan jendela terpakai: from/to = filter, selain itu batas data.
 		from, to := in.From, in.To
@@ -311,7 +313,7 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 		}
 		prov := analyticsProv("productCompanions", from, to)
 		prov.PartialPeriods = out.Kpis.IsPartial
-		return okResult(out.ProductCompanions, prov)
+		return OkResult(out.ProductCompanions, prov)
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -324,7 +326,7 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 			GrowthBridge json.RawMessage `json:"growthBridge"`
 		}
 		if err := c.Do(ctx, "GrowthBridge", analyticsBridgeQuery, map[string]any{}, &out); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		return analyticsNullable(out.GrowthBridge, analyticsProv("growthBridge", "", ""), analyticsBridgeEmpty)
 	})
@@ -339,7 +341,7 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 			YearForecast json.RawMessage `json:"yearForecast"`
 		}
 		if err := c.Do(ctx, "YearForecast", analyticsForecastQuery, map[string]any{}, &out); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		return analyticsNullable(out.YearForecast, analyticsProv("yearForecast", "", ""), analyticsForecastEmpty)
 	})
@@ -361,9 +363,9 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 			PipelineRuns json.RawMessage `json:"pipelineRuns"`
 		}
 		if err := c.Do(ctx, "PipelineRuns", analyticsRunsQuery, map[string]any{"last": last}, &out); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
-		return okResult(out.PipelineRuns, analyticsProv("pipelineRuns", "", ""))
+		return OkResult(out.PipelineRuns, analyticsProv("pipelineRuns", "", ""))
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -380,8 +382,8 @@ func registerAnalyticsTools(s *mcp.Server, c *Client) {
 			DataQuality json.RawMessage `json:"dataQuality"`
 		}
 		if err := c.Do(ctx, "DataQuality", analyticsDQQuery, vars, &out); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
-		return okResult(out.DataQuality, analyticsProv("dataQuality", "", ""))
+		return OkResult(out.DataQuality, analyticsProv("dataQuality", "", ""))
 	})
 }

@@ -1,4 +1,4 @@
-package mcp
+package tools
 
 import (
 	"errors"
@@ -6,6 +6,8 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"capstone/bi-api/internal/mcp/apiclient"
 )
 
 func textOf(t *testing.T, r *mcp.CallToolResult) string {
@@ -22,7 +24,7 @@ func textOf(t *testing.T, r *mcp.CallToolResult) string {
 
 func TestOkResultCarriesProvenance(t *testing.T) {
 	prov := Provenance{Currency: "GBP", Source: "kpis", PartialPeriods: true}
-	res, env, err := okResult(map[string]any{"revenue": "1.00"}, prov)
+	res, env, err := OkResult(map[string]any{"revenue": "1.00"}, prov)
 	if err != nil || res.IsError {
 		t.Fatalf("err=%v isError=%v", err, res.IsError)
 	}
@@ -36,7 +38,7 @@ func TestOkResultCarriesProvenance(t *testing.T) {
 }
 
 func TestErrResultToolError(t *testing.T) {
-	res, env, err := errResult(&ToolError{Msg: "Negara tidak ditemukan: Narnia"})
+	res, env, err := ErrResult(&apiclient.ToolError{Msg: "Negara tidak ditemukan: Narnia"})
 	if err != nil || !res.IsError || textOf(t, res) != "Negara tidak ditemukan: Narnia" {
 		t.Fatalf("hasil salah: %+v err=%v", res, err)
 	}
@@ -46,7 +48,7 @@ func TestErrResultToolError(t *testing.T) {
 }
 
 func TestErrResultPlainErrorGeneric(t *testing.T) {
-	res, _, err := errResult(errors.New("pq: password=rahasia"))
+	res, _, err := ErrResult(errors.New("pq: password=rahasia"))
 	if err != nil || !res.IsError {
 		t.Fatal("harus IsError tanpa galat protokol")
 	}

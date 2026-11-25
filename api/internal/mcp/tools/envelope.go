@@ -1,4 +1,4 @@
-package mcp
+package tools
 
 // Provenance menjelaskan asal dan batas data pada tiap hasil tool.
 type Provenance struct {

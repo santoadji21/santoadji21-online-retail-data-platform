@@ -7,12 +7,14 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"capstone/bi-api/internal/mcp/mcptest"
 )
 
 // serverSession menyambungkan klien in-memory ke server rakitan penuh.
-func serverSession(t *testing.T, answers map[string]string) (*mcp.ClientSession, *fakeServer) {
+func serverSession(t *testing.T, answers map[string]string) (*mcp.ClientSession, *mcptest.FakeServer) {
 	t.Helper()
-	c, f := fakeClient(t, answers)
+	c, f := mcptest.FakeClient(t, answers)
 	s := NewServer(c)
 	st, ct := mcp.NewInMemoryTransports()
 	ctx := context.Background()
@@ -65,7 +67,7 @@ func TestSchemaRejectsOutOfRange(t *testing.T) {
 	if tc, ok := res.Content[0].(*mcp.TextContent); !ok || !strings.Contains(tc.Text, "limit") {
 		t.Fatalf("pesan harus menyebut limit: %+v", res.Content[0])
 	}
-	if n := f.calls("CountrySummary"); n != 0 {
+	if n := f.Calls("CountrySummary"); n != 0 {
 		t.Fatalf("API tidak boleh dipanggil, dipanggil %d kali", n)
 	}
 }

@@ -1,10 +1,12 @@
-package mcp
+package tools
 
 import (
 	"errors"
 	"math"
 	"reflect"
 	"testing"
+
+	"capstone/bi-api/internal/mcp/apiclient"
 )
 
 func fp(v float64) *float64 { return &v }
@@ -64,15 +66,15 @@ func TestTopCountriesInvalidRevenue(t *testing.T) {
 		rows := []CountryRow{{Country: "A", Revenue: "10.00", Orders: 1}, {Country: "B", Revenue: bad, Orders: 1}}
 		for _, m := range []Metric{MetricRevenue, MetricAOV} {
 			_, _, err := TopCountries(rows, m, 5)
-			var te *ToolError
+			var te *apiclient.ToolError
 			if !errors.As(err, &te) {
-				t.Fatalf("%q %s: want ToolError, got %v", bad, m, err)
+				t.Fatalf("%q %s: want apiclient.ToolError, got %v", bad, m, err)
 			}
 		}
 		if _, err := ByContinent(rows, false); err == nil {
 			t.Fatalf("ByContinent %q: want error", bad)
-		} else if _, ok := err.(*ToolError); !ok {
-			t.Fatalf("ByContinent %q: want ToolError, got %T", bad, err)
+		} else if _, ok := err.(*apiclient.ToolError); !ok {
+			t.Fatalf("ByContinent %q: want apiclient.ToolError, got %T", bad, err)
 		}
 	}
 }
@@ -117,9 +119,9 @@ func TestTopCountriesGrowthExcludesThinAndNull(t *testing.T) {
 func TestTopCountriesLimitBounds(t *testing.T) {
 	for _, l := range []int{0, -1, 51} {
 		_, _, err := TopCountries(fixtureCountries(), MetricRevenue, l)
-		var te *ToolError
+		var te *apiclient.ToolError
 		if !errors.As(err, &te) {
-			t.Fatalf("limit %d: want ToolError, got %v", l, err)
+			t.Fatalf("limit %d: want apiclient.ToolError, got %v", l, err)
 		}
 	}
 	for _, l := range []int{1, 50} {
@@ -131,9 +133,9 @@ func TestTopCountriesLimitBounds(t *testing.T) {
 
 func TestTopCountriesUnknownMetric(t *testing.T) {
 	_, _, err := TopCountries(fixtureCountries(), Metric("bogus"), 5)
-	var te *ToolError
+	var te *apiclient.ToolError
 	if !errors.As(err, &te) {
-		t.Fatalf("want ToolError, got %v", err)
+		t.Fatalf("want apiclient.ToolError, got %v", err)
 	}
 }
 

@@ -1,4 +1,4 @@
-package mcp
+package tools
 
 import (
 	"context"
@@ -7,16 +7,19 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"capstone/bi-api/internal/mcp/apiclient"
+	"capstone/bi-api/internal/mcp/mcptest"
 )
 
 // analyticsSession menyambungkan klien in-memory ke server yang memuat tool analitik.
-func analyticsSession(t *testing.T, answers map[string]string) (*mcp.ClientSession, *fakeServer) {
+func analyticsSession(t *testing.T, answers map[string]string) (*mcp.ClientSession, *mcptest.FakeServer) {
 	t.Helper()
-	c, f := fakeClient(t, answers)
+	c, f := mcptest.FakeClient(t, answers)
 	return analyticsSessionFor(t, c), f
 }
 
-func analyticsSessionFor(t *testing.T, c *Client) *mcp.ClientSession {
+func analyticsSessionFor(t *testing.T, c *apiclient.Client) *mcp.ClientSession {
 	t.Helper()
 	s := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, nil)
 	registerAnalyticsTools(s, c)
@@ -88,7 +91,7 @@ func TestSegmentTransitionsDefaultsToLastTwoSnapshots(t *testing.T) {
 	if res.IsError {
 		t.Fatal(txt)
 	}
-	v := f.lastVars("SegmentTransitions")
+	v := f.LastVars("SegmentTransitions")
 	if v["from"] != "2011-03-31" || v["to"] != "2011-06-30" {
 		t.Errorf("vars = %v", v)
 	}
@@ -102,10 +105,10 @@ func TestSegmentTransitionsExplicit(t *testing.T) {
 	if res.IsError {
 		t.Fatal(txt)
 	}
-	if f.calls("RfmSnapshots") != 0 {
+	if f.Calls("RfmSnapshots") != 0 {
 		t.Error("RfmSnapshots tidak perlu dipanggil")
 	}
-	if v := f.lastVars("SegmentTransitions"); v["from"] != "2010-12-31" || v["to"] != "2011-06-30" {
+	if v := f.LastVars("SegmentTransitions"); v["from"] != "2010-12-31" || v["to"] != "2011-06-30" {
 		t.Errorf("vars = %v", v)
 	}
 	// hanya salah satu diberikan -> galat tanpa memanggil API
@@ -117,8 +120,8 @@ func TestSegmentTransitionsExplicit(t *testing.T) {
 	if !res.IsError {
 		t.Error("format tanggal salah harus ditolak")
 	}
-	if f.calls("SegmentTransitions") != 1 {
-		t.Errorf("calls = %d", f.calls("SegmentTransitions"))
+	if f.Calls("SegmentTransitions") != 1 {
+		t.Errorf("calls = %d", f.Calls("SegmentTransitions"))
 	}
 }
 
@@ -130,7 +133,7 @@ func TestSegmentTransitionsNeedsTwoSnapshots(t *testing.T) {
 	if !res.IsError || !strings.Contains(txt, "Perlu minimal dua potret RFM.") {
 		t.Errorf("IsError=%v txt=%q", res.IsError, txt)
 	}
-	if f.calls("SegmentTransitions") != 0 {
+	if f.Calls("SegmentTransitions") != 0 {
 		t.Error("SegmentTransitions tidak boleh dipanggil")
 	}
 }
@@ -145,14 +148,14 @@ func TestBasketPairsBounds(t *testing.T) {
 			t.Errorf("%v harus ditolak, txt=%q", a, txt)
 		}
 	}
-	if f.calls("BasketPairs") != 0 {
+	if f.Calls("BasketPairs") != 0 {
 		t.Error("API tidak boleh dipanggil")
 	}
 	res, txt := analyticsCall(t, cs, "get_basket_pairs", map[string]any{})
 	if res.IsError {
 		t.Fatal(txt)
 	}
-	v := f.lastVars("BasketPairs")
+	v := f.LastVars("BasketPairs")
 	if v["sort"] != "LIFT" || v["minPairOrders"] != float64(30) || v["limit"] != float64(20) {
 		t.Errorf("vars = %v", v)
 	}
@@ -163,7 +166,7 @@ func TestBasketPairsBounds(t *testing.T) {
 	if res.IsError {
 		t.Fatal(txt)
 	}
-	v = f.lastVars("BasketPairs")
+	v = f.LastVars("BasketPairs")
 	f2, _ := v["filter"].(map[string]any)
 	if v["sort"] != "PAIR_ORDERS" || f2["from"] != "2010-01-01" || f2["to"] != "2010-06-30" {
 		t.Errorf("vars = %v", v)
@@ -178,14 +181,14 @@ func TestProductCompanionsRequiresStockCode(t *testing.T) {
 			t.Errorf("%v harus ditolak, txt=%q", a, txt)
 		}
 	}
-	if f.calls("ProductCompanions") != 0 {
+	if f.Calls("ProductCompanions") != 0 {
 		t.Error("API tidak boleh dipanggil")
 	}
 	res, txt := analyticsCall(t, cs, "get_product_companions", map[string]any{"stock_code": " 85123a "})
 	if res.IsError {
 		t.Fatal(txt)
 	}
-	v := f.lastVars("ProductCompanions")
+	v := f.LastVars("ProductCompanions")
 	if v["stockCode"] != "85123A" || v["limit"] != float64(5) {
 		t.Errorf("vars = %v", v)
 	}
@@ -199,14 +202,14 @@ func TestPipelineRunsLastBounds(t *testing.T) {
 			t.Errorf("last %d harus ditolak", l)
 		}
 	}
-	if f.calls("PipelineRuns") != 0 {
+	if f.Calls("PipelineRuns") != 0 {
 		t.Error("API tidak boleh dipanggil")
 	}
 	res, txt := analyticsCall(t, cs, "get_pipeline_runs", nil)
 	if res.IsError {
 		t.Fatal(txt)
 	}
-	if v := f.lastVars("PipelineRuns")["last"]; v != float64(10) {
+	if v := f.LastVars("PipelineRuns")["last"]; v != float64(10) {
 		t.Errorf("last = %v", v)
 	}
 }
@@ -217,11 +220,11 @@ func TestDataQualityPassesRunID(t *testing.T) {
 	if res.IsError {
 		t.Fatal(txt)
 	}
-	if v := f.lastVars("DataQuality")["runId"]; v != "run-1" {
+	if v := f.LastVars("DataQuality")["runId"]; v != "run-1" {
 		t.Errorf("runId = %v", v)
 	}
 	analyticsCall(t, cs, "get_data_quality", nil)
-	if _, has := f.lastVars("DataQuality")["runId"]; has {
+	if _, has := f.LastVars("DataQuality")["runId"]; has {
 		t.Error("tanpa run_id tidak boleh ada runId")
 	}
 }
@@ -235,7 +238,7 @@ func TestRfmSegmentsAndProvenance(t *testing.T) {
 }
 
 func TestAPIDownIsToolError(t *testing.T) {
-	c, f := fakeClient(t, map[string]string{"PipelineRuns": `{"pipelineRuns":[]}`})
+	c, f := mcptest.FakeClient(t, map[string]string{"PipelineRuns": `{"pipelineRuns":[]}`})
 	f.Close()
 	cs := analyticsSessionFor(t, c)
 	res, txt := analyticsCall(t, cs, "get_pipeline_runs", nil)
@@ -325,7 +328,7 @@ func TestBasketProvenanceAppliedWindowAndPartial(t *testing.T) {
 	if prov["from"] != "2010-01-04" || prov["to"] != "2010-07-04" || prov["partialPeriods"] != true {
 		t.Errorf("prov = %v", prov)
 	}
-	flt, _ := f.lastVars("BasketPairs")["filter"].(map[string]any)
+	flt, _ := f.LastVars("BasketPairs")["filter"].(map[string]any)
 	if flt["from"] != "2010-01-01" || flt["to"] != "2010-06-30" || len(flt) != 2 {
 		t.Errorf("filter = %v", flt)
 	}
@@ -384,7 +387,7 @@ func TestSegmentTransitionsDefaultsWithExactlyTwoSnapshots(t *testing.T) {
 	if res.IsError {
 		t.Fatal(txt)
 	}
-	v := f.lastVars("SegmentTransitions")
+	v := f.LastVars("SegmentTransitions")
 	if v["from"] != "2011-03-31" || v["to"] != "2011-06-30" {
 		t.Errorf("vars = %v", v)
 	}

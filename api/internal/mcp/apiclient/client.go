@@ -1,4 +1,4 @@
-package mcp
+package apiclient
 
 import (
 	"bytes"

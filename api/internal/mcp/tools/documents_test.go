@@ -1,4 +1,4 @@
-package mcp
+package tools
 
 import (
 	"context"
@@ -61,7 +61,7 @@ func allDocuments() map[string]documentCase {
 // Setiap dokumen tool harus valid terhadap skema nyata, operationName-nya sama dengan kunci,
 // dan biayanya (aturan biaya API yang sama) di bawah MaxComplexity 400.
 func TestDocumentsValidAgainstSchema(t *testing.T) {
-	src, err := os.ReadFile("../../graph/schema.graphqls")
+	src, err := os.ReadFile("../../../graph/schema.graphqls")
 	if err != nil {
 		t.Fatal(err)
 	}

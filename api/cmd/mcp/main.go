@@ -21,6 +21,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	bimcp "capstone/bi-api/internal/mcp"
+	"capstone/bi-api/internal/mcp/apiclient"
 )
 
 // shutdownGrace adalah tenggat bagi permintaan yang sedang berjalan saat SIGINT/SIGTERM.
@@ -44,7 +45,7 @@ func run(transport string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
-	srv := bimcp.NewServer(bimcp.NewClient(cfg.APIURL, nil))
+	srv := bimcp.NewServer(apiclient.NewClient(cfg.APIURL, nil))
 
 	switch transport {
 	case "stdio":

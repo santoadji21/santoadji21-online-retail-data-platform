@@ -1,4 +1,4 @@
-package mcp
+package tools
 
 import (
 	"context"
@@ -7,11 +7,13 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"capstone/bi-api/internal/mcp/mcptest"
 )
 
-func countrySession(t *testing.T, answers map[string]string) (*mcp.ClientSession, *fakeServer) {
+func countrySession(t *testing.T, answers map[string]string) (*mcp.ClientSession, *mcptest.FakeServer) {
 	t.Helper()
-	c, f := fakeClient(t, answers)
+	c, f := mcptest.FakeClient(t, answers)
 	s := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, nil)
 	registerCountryTools(s, c)
 	st, ct := mcp.NewInMemoryTransports()
@@ -122,7 +124,7 @@ func TestTopCountriesMetricNormalisedAndValidatedFirst(t *testing.T) {
 	if !res.IsError || txt != "Masukan tidak valid: metric harus revenue, orders, aov, atau growth." {
 		t.Fatalf("res=%v txt=%q", res.IsError, txt)
 	}
-	if n := f.calls("CountrySummary"); n != 0 {
+	if n := f.Calls("CountrySummary"); n != 0 {
 		t.Fatalf("metric tak dikenal: API dipanggil %d kali", n)
 	}
 	res, txt = countryCall(t, cs, "get_top_countries", map[string]any{"metric": " Revenue ", "limit": 1})
@@ -134,7 +136,7 @@ func TestTopCountriesMetricNormalisedAndValidatedFirst(t *testing.T) {
 	if data["metric"] != "revenue" || len(list) != 1 || list[0].(map[string]any)["country"] != "A" {
 		t.Fatalf("data = %v", data)
 	}
-	if n := f.calls("CountrySummary"); n != 1 {
+	if n := f.Calls("CountrySummary"); n != 1 {
 		t.Fatalf("API dipanggil %d kali", n)
 	}
 }
@@ -225,7 +227,7 @@ func TestTopCountriesLimitBoundsNoAPICall(t *testing.T) {
 		if !res.IsError {
 			t.Fatalf("limit %d harus ditolak", lim)
 		}
-		if n := f.calls("CountrySummary"); n != 0 {
+		if n := f.Calls("CountrySummary"); n != 0 {
 			t.Fatalf("limit %d: API dipanggil %d kali", lim, n)
 		}
 	}
@@ -249,7 +251,7 @@ func TestGetCountryProfileUnknownCountry(t *testing.T) {
 	if !res.IsError || txt != "Negara tidak ditemukan pada rentang ini: Narnia (cek list_countries atau lebarkan rentang)" {
 		t.Fatalf("res=%v txt=%q", res.IsError, txt)
 	}
-	if f.calls("CountryProfile") != 0 {
+	if f.Calls("CountryProfile") != 0 {
 		t.Fatal("CountryProfile tidak boleh dipanggil")
 	}
 }
@@ -261,8 +263,8 @@ func TestGetCountryProfileComposes(t *testing.T) {
 	if res.IsError {
 		t.Fatal(txt)
 	}
-	if f.calls("CountryProfile") != 1 || f.calls("CountrySummary") != 1 {
-		t.Fatalf("panggilan: profile=%d summary=%d", f.calls("CountryProfile"), f.calls("CountrySummary"))
+	if f.Calls("CountryProfile") != 1 || f.Calls("CountrySummary") != 1 {
+		t.Fatalf("panggilan: profile=%d summary=%d", f.Calls("CountryProfile"), f.Calls("CountrySummary"))
 	}
 	env := countryDecode(t, txt)
 	data := env["data"].(map[string]any)
@@ -271,7 +273,7 @@ func TestGetCountryProfileComposes(t *testing.T) {
 		data["topProducts"].([]any)[0].(map[string]any)["revenue"] != "5.00" {
 		t.Fatalf("nilai tidak diteruskan: %s", txt)
 	}
-	pv := f.lastVars("CountryProfile")
+	pv := f.LastVars("CountryProfile")
 	if len(pv) != 1 {
 		t.Fatalf("variabel liar: %v", pv)
 	}
@@ -281,7 +283,7 @@ func TestGetCountryProfileComposes(t *testing.T) {
 		t.Fatalf("filter = %v", flt)
 	}
 	// CountrySummary hanya membawa rentang tanggal.
-	sf := f.lastVars("CountrySummary")["filter"].(map[string]any)
+	sf := f.LastVars("CountrySummary")["filter"].(map[string]any)
 	if len(sf) != 1 || sf["from"] != "2011-01-01" {
 		t.Fatalf("filter CountrySummary = %v", sf)
 	}
@@ -335,7 +337,7 @@ func TestCompareBounds(t *testing.T) {
 		if !res.IsError {
 			t.Fatalf("%d nama harus ditolak", len(names))
 		}
-		if n := f.calls("CountrySummary"); n != 0 {
+		if n := f.Calls("CountrySummary"); n != 0 {
 			t.Fatalf("%d nama: API dipanggil %d kali", len(names), n)
 		}
 	}

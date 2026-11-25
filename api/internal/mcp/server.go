@@ -5,6 +5,9 @@ import (
 	_ "embed"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"capstone/bi-api/internal/mcp/apiclient"
+	"capstone/bi-api/internal/mcp/tools"
 )
 
 // serverGlossary adalah catatan batasan data yang disajikan sebagai resource.
@@ -15,11 +18,9 @@ var serverGlossary string
 const serverGlossaryURI = "glossary://caveats"
 
 // NewServer merakit server MCP: 17 tool read-only, resource glosarium, dan dua prompt.
-func NewServer(c *Client) *mcp.Server {
+func NewServer(c *apiclient.Client) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "retail-bi", Version: "0.1.0"}, nil)
-	registerSummaryTools(s, c)
-	registerCountryTools(s, c)
-	registerAnalyticsTools(s, c)
+	tools.Register(s, c)
 
 	s.AddResource(&mcp.Resource{
 		URI:         serverGlossaryURI,

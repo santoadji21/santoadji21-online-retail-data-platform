@@ -1,4 +1,4 @@
-package mcp
+package apiclient_test
 
 import (
 	"context"
@@ -9,13 +9,16 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"capstone/bi-api/internal/mcp/apiclient"
+	"capstone/bi-api/internal/mcp/mcptest"
 )
 
 func wantToolErr(t *testing.T, err error, msg string) {
 	t.Helper()
-	var te *ToolError
+	var te *apiclient.ToolError
 	if !errors.As(err, &te) {
-		t.Fatalf("galat bukan *ToolError: %v", err)
+		t.Fatalf("galat bukan *apiclient.ToolError: %v", err)
 	}
 	if te.Msg != msg {
 		t.Fatalf("pesan = %q, ingin %q", te.Msg, msg)
@@ -23,7 +26,7 @@ func wantToolErr(t *testing.T, err error, msg string) {
 }
 
 func TestDoSuccess(t *testing.T) {
-	c, f := fakeClient(t, map[string]string{"Kpis": `{"kpis":{"revenue":"17068582.72"}}`})
+	c, f := mcptest.FakeClient(t, map[string]string{"Kpis": `{"kpis":{"revenue":"17068582.72"}}`})
 	var out struct {
 		Kpis struct {
 			Revenue string `json:"revenue"`
@@ -35,18 +38,18 @@ func TestDoSuccess(t *testing.T) {
 	if out.Kpis.Revenue != "17068582.72" {
 		t.Fatalf("revenue = %q", out.Kpis.Revenue)
 	}
-	if f.lastVars("Kpis")["a"] != float64(1) || f.calls("Kpis") != 1 {
+	if f.LastVars("Kpis")["a"] != float64(1) || f.Calls("Kpis") != 1 {
 		t.Fatal("variabel/hitungan tidak tercatat")
 	}
 }
 
 func TestDoBadUserInputMapped(t *testing.T) {
-	c, _ := fakeClient(t, map[string]string{"Kpis": `ERR:[{"message":"from setelah to","extensions":{"code":"BAD_USER_INPUT"}}]`})
+	c, _ := mcptest.FakeClient(t, map[string]string{"Kpis": `ERR:[{"message":"from setelah to","extensions":{"code":"BAD_USER_INPUT"}}]`})
 	wantToolErr(t, c.Do(context.Background(), "Kpis", "q", nil, nil), "Masukan tidak valid: from setelah to")
 }
 
 func TestDoOtherCodeGeneric(t *testing.T) {
-	c, _ := fakeClient(t, map[string]string{"Kpis": `ERR:[{"message":"pq: rahasia","extensions":{"code":"INTERNAL"}}]`})
+	c, _ := mcptest.FakeClient(t, map[string]string{"Kpis": `ERR:[{"message":"pq: rahasia","extensions":{"code":"INTERNAL"}}]`})
 	err := c.Do(context.Background(), "Kpis", "q", nil, nil)
 	wantToolErr(t, err, "Terjadi kesalahan pada API.")
 	if strings.Contains(err.Error(), "rahasia") {
@@ -55,7 +58,7 @@ func TestDoOtherCodeGeneric(t *testing.T) {
 }
 
 func TestDoUnreachable(t *testing.T) {
-	c, f := fakeClient(t, nil)
+	c, f := mcptest.FakeClient(t, nil)
 	f.Close()
 	err := c.Do(context.Background(), "Kpis", "q", nil, nil)
 	wantToolErr(t, err, "API BI tidak terjangkau.")
@@ -75,10 +78,10 @@ func TestDoContextCancelled(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	time.AfterFunc(50*time.Millisecond, cancel)
 	start := time.Now()
-	err := NewClient(slow.URL, nil).Do(ctx, "Kpis", "q", nil, nil)
-	var te *ToolError
+	err := apiclient.NewClient(slow.URL, nil).Do(ctx, "Kpis", "q", nil, nil)
+	var te *apiclient.ToolError
 	if !errors.As(err, &te) {
-		t.Fatalf("bukan *ToolError: %v", err)
+		t.Fatalf("bukan *apiclient.ToolError: %v", err)
 	}
 	if time.Since(start) > time.Second {
 		t.Fatal("pembatalan tidak dihormati")
@@ -91,10 +94,10 @@ func TestDoCapsResponse(t *testing.T) {
 	}))
 	defer big.Close()
 	var out map[string]any
-	wantToolErr(t, NewClient(big.URL, nil).Do(context.Background(), "Kpis", "q", nil, &out), "Terjadi kesalahan pada API.")
+	wantToolErr(t, apiclient.NewClient(big.URL, nil).Do(context.Background(), "Kpis", "q", nil, &out), "Terjadi kesalahan pada API.")
 }
 
-func rawServer(t *testing.T, body string, gotBody *string) *Client {
+func rawServer(t *testing.T, body string, gotBody *string) *apiclient.Client {
 	t.Helper()
 	s := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if gotBody != nil {
@@ -104,28 +107,28 @@ func rawServer(t *testing.T, body string, gotBody *string) *Client {
 		_, _ = w.Write([]byte(body))
 	}))
 	t.Cleanup(s.Close)
-	return NewClient(s.URL, nil)
+	return apiclient.NewClient(s.URL, nil)
 }
 
 func TestDoNullDataIsError(t *testing.T) {
 	var out map[string]any
-	wantToolErr(t, rawServer(t, `{"data":null}`, nil).Do(context.Background(), "Kpis", "q", nil, &out), msgGeneric)
+	wantToolErr(t, rawServer(t, `{"data":null}`, nil).Do(context.Background(), "Kpis", "q", nil, &out), "Terjadi kesalahan pada API.")
 }
 
 func TestDoMissingDataIsError(t *testing.T) {
 	var out map[string]any
-	wantToolErr(t, rawServer(t, `{}`, nil).Do(context.Background(), "Kpis", "q", nil, &out), msgGeneric)
+	wantToolErr(t, rawServer(t, `{}`, nil).Do(context.Background(), "Kpis", "q", nil, &out), "Terjadi kesalahan pada API.")
 }
 
 func TestDoNullFieldInsideDataIsOK(t *testing.T) {
-	c, _ := fakeClient(t, map[string]string{"YearForecast": `{"yearForecast":null}`})
+	c, _ := mcptest.FakeClient(t, map[string]string{"YearForecast": `{"yearForecast":null}`})
 	var out struct {
 		YearForecast *struct{} `json:"yearForecast"`
 	}
 	if err := c.Do(context.Background(), "YearForecast", "q", nil, &out); err != nil || out.YearForecast != nil {
 		t.Fatalf("err=%v out=%+v", err, out)
 	}
-	c2, _ := fakeClient(t, map[string]string{"X": `{}`})
+	c2, _ := mcptest.FakeClient(t, map[string]string{"X": `{}`})
 	var m map[string]any
 	if err := c2.Do(context.Background(), "X", "q", nil, &m); err != nil {
 		t.Fatal(err)
@@ -133,7 +136,7 @@ func TestDoNullFieldInsideDataIsOK(t *testing.T) {
 }
 
 func TestDoBadUserInputNotFirst(t *testing.T) {
-	c, _ := fakeClient(t, map[string]string{"Kpis": `ERR:[{"message":"x","extensions":{"code":"INTERNAL"}},{"message":"from setelah to","extensions":{"code":"BAD_USER_INPUT"}}]`})
+	c, _ := mcptest.FakeClient(t, map[string]string{"Kpis": `ERR:[{"message":"x","extensions":{"code":"INTERNAL"}},{"message":"from setelah to","extensions":{"code":"BAD_USER_INPUT"}}]`})
 	wantToolErr(t, c.Do(context.Background(), "Kpis", "q", nil, nil), "Masukan tidak valid: from setelah to")
 }
 

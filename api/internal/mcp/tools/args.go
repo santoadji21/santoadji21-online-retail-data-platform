@@ -1,6 +1,10 @@
-package mcp
+package tools
 
-import "time"
+import (
+	"time"
+
+	"capstone/bi-api/internal/mcp/apiclient"
+)
 
 const maxCountries = 50
 
@@ -29,14 +33,14 @@ func (f FilterArgs) gql() map[string]any {
 // validate menolak masukan di luar batas. From > To dibiarkan untuk ditolak API.
 func (f FilterArgs) validate() error {
 	if len(f.Countries) > maxCountries {
-		return &ToolError{Msg: "Masukan tidak valid: countries maksimal 50 nama."}
+		return &apiclient.ToolError{Msg: "Masukan tidak valid: countries maksimal 50 nama."}
 	}
 	for name, v := range map[string]string{"from": f.From, "to": f.To} {
 		if v == "" {
 			continue
 		}
 		if _, err := time.Parse("2006-01-02", v); err != nil {
-			return &ToolError{Msg: "Masukan tidak valid: " + name + " harus berformat YYYY-MM-DD."}
+			return &apiclient.ToolError{Msg: "Masukan tidak valid: " + name + " harus berformat YYYY-MM-DD."}
 		}
 	}
 	return nil

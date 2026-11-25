@@ -1,4 +1,6 @@
-package mcp
+// Package mcptest berisi API GraphQL palsu untuk tes konektor MCP. Paket ini mengimpor testing
+// dan hanya dimaksudkan untuk berkas _test.
+package mcptest
 
 import (
 	"encoding/json"
@@ -8,11 +10,13 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"capstone/bi-api/internal/mcp/apiclient"
 )
 
-// fakeServer meniru API GraphQL: jawaban dipilih menurut operationName dan permintaan
+// FakeServer meniru API GraphQL: jawaban dipilih menurut operationName dan permintaan
 // terakhir per operasi dicatat. Jawaban berawalan "ERR:" diikuti JSON array errors.
-type fakeServer struct {
+type FakeServer struct {
 	URL  string
 	srv  *httptest.Server
 	mu   sync.Mutex
@@ -20,25 +24,26 @@ type fakeServer struct {
 	n    map[string]int
 }
 
-func (f *fakeServer) Close() { f.srv.Close() }
+func (f *FakeServer) Close() { f.srv.Close() }
 
-// lastVars mengembalikan variabel permintaan terakhir untuk op (nil bila belum ada).
-func (f *fakeServer) lastVars(op string) map[string]any {
+// LastVars mengembalikan variabel permintaan terakhir untuk op (nil bila belum ada).
+func (f *FakeServer) LastVars(op string) map[string]any {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.vars[op]
 }
 
-// calls mengembalikan jumlah permintaan untuk op.
-func (f *fakeServer) calls(op string) int {
+// Calls mengembalikan jumlah permintaan untuk op.
+func (f *FakeServer) Calls(op string) int {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return f.n[op]
 }
 
-func fakeAPI(t *testing.T, answers map[string]string) *fakeServer {
+// FakeAPI menjalankan server palsu; answers memetakan operationName ke JSON data atau "ERR:[...]".
+func FakeAPI(t *testing.T, answers map[string]string) *FakeServer {
 	t.Helper()
-	f := &fakeServer{vars: map[string]map[string]any{}, n: map[string]int{}}
+	f := &FakeServer{vars: map[string]map[string]any{}, n: map[string]int{}}
 	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		b, _ := io.ReadAll(r.Body)
 		var req struct {
@@ -67,8 +72,9 @@ func fakeAPI(t *testing.T, answers map[string]string) *fakeServer {
 	return f
 }
 
-func fakeClient(t *testing.T, answers map[string]string) (*Client, *fakeServer) {
+// FakeClient membuat apiclient.Client yang menunjuk ke FakeAPI.
+func FakeClient(t *testing.T, answers map[string]string) (*apiclient.Client, *FakeServer) {
 	t.Helper()
-	f := fakeAPI(t, answers)
-	return NewClient(f.URL, nil), f
+	f := FakeAPI(t, answers)
+	return apiclient.NewClient(f.URL, nil), f
 }

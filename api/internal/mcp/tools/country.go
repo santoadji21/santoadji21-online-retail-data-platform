@@ -1,4 +1,4 @@
-package mcp
+package tools
 
 import (
 	"context"
@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"capstone/bi-api/internal/mcp/apiclient"
 )
 
 // Dokumen GraphQL mencerminkan web/src/graphql/countrySummary.graphql, ditambah kpis untuk
@@ -109,7 +111,7 @@ func countryReadOnly() *mcp.ToolAnnotations { return &mcp.ToolAnnotations{ReadOn
 
 // countryFetch memuat countrySummary dan kepala kpis (hanya rentang tanggal; countries diabaikan API).
 // kpis yang hilang atau null menjadi galat generik, agar partialPeriods tidak diam-diam false.
-func countryFetch(ctx context.Context, c *Client, f FilterArgs) ([]CountryRow, countryKpisHead, error) {
+func countryFetch(ctx context.Context, c *apiclient.Client, f FilterArgs) ([]CountryRow, countryKpisHead, error) {
 	if err := f.validate(); err != nil {
 		return nil, countryKpisHead{}, err
 	}
@@ -122,13 +124,13 @@ func countryFetch(ctx context.Context, c *Client, f FilterArgs) ([]CountryRow, c
 		return nil, countryKpisHead{}, err
 	}
 	if out.Kpis == nil {
-		return nil, countryKpisHead{}, &ToolError{Msg: msgGeneric}
+		return nil, countryKpisHead{}, &apiclient.ToolError{Msg: msgGeneric}
 	}
 	return out.CountrySummary, *out.Kpis, nil
 }
 
 // registerCountryTools mendaftarkan tool negara.
-func registerCountryTools(s *mcp.Server, c *Client) {
+func registerCountryTools(s *mcp.Server, c *apiclient.Client) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "list_countries",
 		Description: "Daftar semua negara dengan revenue, pesanan, pelanggan, porsi, dan pertumbuhan yoy; dapat disaring per benua. " +
@@ -138,7 +140,7 @@ func registerCountryTools(s *mcp.Server, c *Client) {
 		f := in.filter()
 		rows, head, err := countryFetch(ctx, c, f)
 		if err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		out := []CountryRow{}
 		for _, r := range rows {
@@ -146,7 +148,7 @@ func registerCountryTools(s *mcp.Server, c *Client) {
 				out = append(out, r)
 			}
 		}
-		return okResult(map[string]any{"countries": out}, countryProv(f, head, "countrySummary", ThinNames(out)))
+		return OkResult(map[string]any{"countries": out}, countryProv(f, head, "countrySummary", ThinNames(out)))
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -160,7 +162,7 @@ func registerCountryTools(s *mcp.Server, c *Client) {
 			limit = *in.Limit
 		}
 		if limit < 1 || limit > countryMaxLimit {
-			return errResult(&ToolError{Msg: "Masukan tidak valid: limit harus antara 1 dan 50."})
+			return ErrResult(&apiclient.ToolError{Msg: "Masukan tidak valid: limit harus antara 1 dan 50."})
 		}
 		metric := Metric(strings.ToLower(strings.TrimSpace(in.Metric)))
 		if metric == "" {
@@ -169,16 +171,16 @@ func registerCountryTools(s *mcp.Server, c *Client) {
 		switch metric {
 		case MetricRevenue, MetricOrders, MetricAOV, MetricGrowth:
 		default:
-			return errResult(&ToolError{Msg: "Masukan tidak valid: metric harus revenue, orders, aov, atau growth."})
+			return ErrResult(&apiclient.ToolError{Msg: "Masukan tidak valid: metric harus revenue, orders, aov, atau growth."})
 		}
 		f := in.filter()
 		rows, head, err := countryFetch(ctx, c, f)
 		if err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		top, excluded, err := TopCountries(rows, metric, limit)
 		if err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		data := map[string]any{"metric": string(metric), "countries": top}
 		// thinCountries hanya negara dengan < 10 pelanggan (di antara hasil dan yang dikecualikan);
@@ -192,7 +194,7 @@ func registerCountryTools(s *mcp.Server, c *Client) {
 		if metric == MetricGrowth && len(excluded) > 0 {
 			prov.Note = fmt.Sprintf("%d negara dikecualikan (yoy kosong atau < 10 pelanggan); growth butuh jendela dengan data tahun sebelumnya.", len(excluded))
 		}
-		return okResult(data, prov)
+		return OkResult(data, prov)
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -203,31 +205,31 @@ func registerCountryTools(s *mcp.Server, c *Client) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in countryProfileArgs) (*mcp.CallToolResult, Envelope, error) {
 		name := strings.TrimSpace(in.Country)
 		if name == "" {
-			return errResult(&ToolError{Msg: "Masukan tidak valid: country wajib diisi."})
+			return ErrResult(&apiclient.ToolError{Msg: "Masukan tidak valid: country wajib diisi."})
 		}
 		f := in.filter()
 		rows, _, err := countryFetch(ctx, c, f)
 		if err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		found, _ := Compare(rows, []string{name})
 		if len(found) == 0 {
-			return errResult(&ToolError{Msg: "Negara tidak ditemukan pada rentang ini: " + name + " (cek list_countries atau lebarkan rentang)"})
+			return ErrResult(&apiclient.ToolError{Msg: "Negara tidak ditemukan pada rentang ini: " + name + " (cek list_countries atau lebarkan rentang)"})
 		}
 		// Pakai ejaan kanonik dari data agar filter API cocok persis.
 		canon := found[0].Country
 		pf := FilterArgs{From: in.From, To: in.To, Countries: []string{canon}}
 		var out countryProfilePayload
 		if err := c.Do(ctx, "CountryProfile", countryProfileQuery, map[string]any{"filter": pf.gql()}, &out); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		var head countryKpisHead
 		// Gagal membaca isPartial tidak boleh diam-diam menjadi false (batas data).
 		if err := json.Unmarshal(out.Kpis, &head); err != nil {
-			return errResult(&ToolError{Msg: msgGeneric})
+			return ErrResult(&apiclient.ToolError{Msg: msgGeneric})
 		}
 		prov := countryProv(f, head, "kpis+salesTrend+topProducts", ThinNames(found))
-		return okResult(map[string]any{
+		return OkResult(map[string]any{
 			"country": canon, "continent": found[0].Continent,
 			"kpis": out.Kpis, "trend": out.SalesTrend, "topProducts": out.TopProducts,
 		}, prov)
@@ -240,15 +242,15 @@ func registerCountryTools(s *mcp.Server, c *Client) {
 		Annotations: countryReadOnly(),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in countryCompareArgs) (*mcp.CallToolResult, Envelope, error) {
 		if n := len(in.Countries); n < countryMinCompare || n > countryMaxCompare {
-			return errResult(&ToolError{Msg: "Masukan tidak valid: countries harus 1 sampai 10 nama."})
+			return ErrResult(&apiclient.ToolError{Msg: "Masukan tidak valid: countries harus 1 sampai 10 nama."})
 		}
 		f := in.filter()
 		rows, head, err := countryFetch(ctx, c, f)
 		if err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		found, missing := Compare(rows, in.Countries)
-		return okResult(map[string]any{"countries": found, "missing": missing},
+		return OkResult(map[string]any{"countries": found, "missing": missing},
 			countryProv(f, head, "countrySummary", ThinNames(found)))
 	})
 
@@ -261,11 +263,11 @@ func registerCountryTools(s *mcp.Server, c *Client) {
 		f := in.filter()
 		rows, head, err := countryFetch(ctx, c, f)
 		if err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		cont, err := ByContinent(rows, in.ExcludeUK)
 		if err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		kept := []CountryRow{}
 		for _, r := range rows {
@@ -273,7 +275,7 @@ func registerCountryTools(s *mcp.Server, c *Client) {
 				kept = append(kept, r)
 			}
 		}
-		return okResult(map[string]any{"continents": cont, "excludeUK": in.ExcludeUK},
+		return OkResult(map[string]any{"continents": cont, "excludeUK": in.ExcludeUK},
 			countryProv(f, head, "countrySummary", ThinNames(kept)))
 	})
 }

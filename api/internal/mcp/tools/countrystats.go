@@ -1,4 +1,4 @@
-package mcp
+package tools
 
 import (
 	"fmt"
@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"capstone/bi-api/internal/mcp/apiclient"
 )
 
 // ThinCustomers adalah batas pelanggan: negara di bawahnya dianggap data tipis.
@@ -35,7 +37,7 @@ const (
 // decimalRe: desimal polos (digit dengan satu pecahan opsional); menolak '1/2', '1e3', tanda, spasi, kosong.
 var decimalRe = regexp.MustCompile(`^[0-9]+(\.[0-9]+)?$`)
 
-var errBadRevenue = &ToolError{Msg: "Data negara tidak valid: revenue tidak dapat dibaca."}
+var errBadRevenue = &apiclient.ToolError{Msg: "Data negara tidak valid: revenue tidak dapat dibaca."}
 
 // parseRevenue mengurai revenue secara ketat; galat bila bukan desimal polos.
 func parseRevenue(s string) (*big.Rat, error) {
@@ -60,12 +62,12 @@ func aov(r CountryRow, rev *big.Rat) (*big.Rat, bool) {
 // TopCountries mengurutkan turun menurut metrik; seri diputus nama A-Z.
 func TopCountries(rows []CountryRow, m Metric, limit int) ([]CountryRow, []string, error) {
 	if limit < 1 || limit > 50 {
-		return nil, nil, &ToolError{Msg: "limit harus antara 1 dan 50"}
+		return nil, nil, &apiclient.ToolError{Msg: "limit harus antara 1 dan 50"}
 	}
 	switch m {
 	case MetricRevenue, MetricOrders, MetricAOV, MetricGrowth:
 	default:
-		return nil, nil, &ToolError{Msg: fmt.Sprintf("metrik tidak dikenal %q; pilih revenue, orders, aov, atau growth", string(m))}
+		return nil, nil, &apiclient.ToolError{Msg: fmt.Sprintf("metrik tidak dikenal %q; pilih revenue, orders, aov, atau growth", string(m))}
 	}
 	// Revenue dipakai metrik revenue dan aov; parse sekali per negara, gagal keras bila rusak.
 	revs := map[string]*big.Rat{}

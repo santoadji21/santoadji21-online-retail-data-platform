@@ -1,4 +1,4 @@
-package mcp
+package tools
 
 import (
 	"context"
@@ -6,6 +6,8 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"capstone/bi-api/internal/mcp/apiclient"
 )
 
 // Dokumen GraphQL mencerminkan pilihan field web/src/graphql/*.graphql.
@@ -88,7 +90,7 @@ func summaryProv(f FilterArgs, head summaryKpisHead, source string, partial bool
 func summaryReadOnly() *mcp.ToolAnnotations { return &mcp.ToolAnnotations{ReadOnlyHint: true} }
 
 // registerSummaryTools mendaftarkan tool konteks dan ringkasan.
-func registerSummaryTools(s *mcp.Server, c *Client) {
+func registerSummaryTools(s *mcp.Server, c *apiclient.Client) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "get_data_coverage",
 		Description: "Mengembalikan rentang data yang tersedia (dataFrom, dataTo), apakah ujungnya parsial, dan catatan batas data. " +
@@ -97,14 +99,14 @@ func registerSummaryTools(s *mcp.Server, c *Client) {
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ summaryCoverageArgs) (*mcp.CallToolResult, Envelope, error) {
 		var out summaryKpisPayload
 		if err := c.Do(ctx, "Kpis", summaryKpisQuery, map[string]any{}, &out); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		var head summaryKpisHead
 		if err := json.Unmarshal(out.Kpis, &head); err != nil {
-			return errResult(&ToolError{Msg: "Terjadi kesalahan pada API."})
+			return ErrResult(&apiclient.ToolError{Msg: "Terjadi kesalahan pada API."})
 		}
 		prov := Provenance{From: head.DataFrom, To: head.DataTo, Currency: "GBP", PartialPeriods: head.IsPartial, Source: "kpis"}
-		return okResult(map[string]any{
+		return OkResult(map[string]any{
 			"dataFrom": head.DataFrom, "dataTo": head.DataTo, "isPartial": head.IsPartial, "caveats": summaryCaveats,
 		}, prov)
 	})
@@ -116,17 +118,17 @@ func registerSummaryTools(s *mcp.Server, c *Client) {
 		Annotations: summaryReadOnly(),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in FilterArgs) (*mcp.CallToolResult, Envelope, error) {
 		if err := in.validate(); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		var out summaryKpisPayload
 		if err := c.Do(ctx, "Kpis", summaryKpisQuery, summaryFilterVars(in), &out); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		var head summaryKpisHead
 		if err := json.Unmarshal(out.Kpis, &head); err != nil {
-			return errResult(&ToolError{Msg: "Terjadi kesalahan pada API."})
+			return ErrResult(&apiclient.ToolError{Msg: "Terjadi kesalahan pada API."})
 		}
-		return okResult(out.Kpis, summaryProv(in, head, "kpis", head.IsPartial))
+		return OkResult(out.Kpis, summaryProv(in, head, "kpis", head.IsPartial))
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -136,7 +138,7 @@ func registerSummaryTools(s *mcp.Server, c *Client) {
 		Annotations: summaryReadOnly(),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in summaryTrendArgs) (*mcp.CallToolResult, Envelope, error) {
 		if err := in.validate(); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		grain := strings.ToUpper(strings.TrimSpace(in.Grain))
 		if grain == "" {
@@ -145,7 +147,7 @@ func registerSummaryTools(s *mcp.Server, c *Client) {
 		switch grain {
 		case "MONTH", "QUARTER", "YEAR", "WEEK_RETAIL":
 		default:
-			return errResult(&ToolError{Msg: "Masukan tidak valid: grain harus MONTH, QUARTER, YEAR, atau WEEK_RETAIL."})
+			return ErrResult(&apiclient.ToolError{Msg: "Masukan tidak valid: grain harus MONTH, QUARTER, YEAR, atau WEEK_RETAIL."})
 		}
 		vars := summaryFilterVars(in.FilterArgs)
 		vars["grain"] = grain
@@ -155,19 +157,19 @@ func registerSummaryTools(s *mcp.Server, c *Client) {
 			Kpis       summaryKpisHead `json:"kpis"`
 		}
 		if err := c.Do(ctx, "SalesTrend", summaryTrendQuery, vars, &out); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		var pts []struct {
 			IsPartial bool `json:"isPartial"`
 		}
 		if err := json.Unmarshal(out.SalesTrend, &pts); err != nil {
-			return errResult(&ToolError{Msg: "Terjadi kesalahan pada API."})
+			return ErrResult(&apiclient.ToolError{Msg: "Terjadi kesalahan pada API."})
 		}
 		partial := out.Kpis.IsPartial
 		for _, p := range pts {
 			partial = partial || p.IsPartial
 		}
-		return okResult(out.SalesTrend, summaryProv(in.FilterArgs, out.Kpis, "salesTrend", partial))
+		return OkResult(out.SalesTrend, summaryProv(in.FilterArgs, out.Kpis, "salesTrend", partial))
 	})
 
 	mcp.AddTool(s, &mcp.Tool{
@@ -177,14 +179,14 @@ func registerSummaryTools(s *mcp.Server, c *Client) {
 		Annotations: summaryReadOnly(),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in summaryTopArgs) (*mcp.CallToolResult, Envelope, error) {
 		if err := in.validate(); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
 		limit := summaryDefaultLimit
 		if in.Limit != nil {
 			limit = *in.Limit
 		}
 		if limit < 1 || limit > summaryMaxLimit {
-			return errResult(&ToolError{Msg: "Masukan tidak valid: limit harus antara 1 dan 50."})
+			return ErrResult(&apiclient.ToolError{Msg: "Masukan tidak valid: limit harus antara 1 dan 50."})
 		}
 		vars := summaryFilterVars(in.FilterArgs)
 		vars["first"] = limit
@@ -194,8 +196,8 @@ func registerSummaryTools(s *mcp.Server, c *Client) {
 			Kpis        summaryKpisHead `json:"kpis"`
 		}
 		if err := c.Do(ctx, "TopProducts", summaryTopQuery, vars, &out); err != nil {
-			return errResult(err)
+			return ErrResult(err)
 		}
-		return okResult(out.TopProducts, summaryProv(in.FilterArgs, out.Kpis, "topProducts", out.Kpis.IsPartial))
+		return OkResult(out.TopProducts, summaryProv(in.FilterArgs, out.Kpis, "topProducts", out.Kpis.IsPartial))
 	})
 }

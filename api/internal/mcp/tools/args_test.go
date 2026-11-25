@@ -1,10 +1,12 @@
-package mcp
+package tools
 
 import (
 	"errors"
 	"reflect"
 	"strconv"
 	"testing"
+
+	"capstone/bi-api/internal/mcp/apiclient"
 )
 
 func TestFilterGQL(t *testing.T) {
@@ -28,9 +30,9 @@ func TestFilterValidate(t *testing.T) {
 		"from salah":   {From: "01/02/2011"},
 		"to bukan tgl": {To: "2011-13-40"},
 	} {
-		var te *ToolError
+		var te *apiclient.ToolError
 		if err := f.validate(); !errors.As(err, &te) {
-			t.Errorf("%s: harus *ToolError, dapat %v", name, err)
+			t.Errorf("%s: harus *apiclient.ToolError, dapat %v", name, err)
 		}
 	}
 	for name, f := range map[string]FilterArgs{

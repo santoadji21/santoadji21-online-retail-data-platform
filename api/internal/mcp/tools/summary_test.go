@@ -1,4 +1,4 @@
-package mcp
+package tools
 
 import (
 	"context"
@@ -8,12 +8,14 @@ import (
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"capstone/bi-api/internal/mcp/mcptest"
 )
 
 // summarySession menyambungkan klien in-memory ke server yang memuat tool ringkasan.
-func summarySession(t *testing.T, answers map[string]string) (*mcp.ClientSession, *fakeServer) {
+func summarySession(t *testing.T, answers map[string]string) (*mcp.ClientSession, *mcptest.FakeServer) {
 	t.Helper()
-	c, f := fakeClient(t, answers)
+	c, f := mcptest.FakeClient(t, answers)
 	s := mcp.NewServer(&mcp.Implementation{Name: "test", Version: "0"}, nil)
 	registerSummaryTools(s, c)
 	st, ct := mcp.NewInMemoryTransports()
@@ -108,7 +110,7 @@ func TestSummaryInvalidFromRejected(t *testing.T) {
 			t.Errorf("%s: from tak valid harus ditolak", tool)
 		}
 	}
-	if f.calls("Kpis")+f.calls("SalesTrend")+f.calls("TopProducts") != 0 {
+	if f.Calls("Kpis")+f.Calls("SalesTrend")+f.Calls("TopProducts") != 0 {
 		t.Error("API tidak boleh dipanggil")
 	}
 }
@@ -154,7 +156,7 @@ func TestGetDataCoverageUsesKpisBounds(t *testing.T) {
 	if c, _ := env.Data["caveats"].(string); !strings.Contains(c, "GBP") {
 		t.Errorf("caveats = %v", env.Data["caveats"])
 	}
-	if _, has := f.lastVars("Kpis")["filter"]; has {
+	if _, has := f.LastVars("Kpis")["filter"]; has {
 		t.Error("coverage tidak boleh memakai filter")
 	}
 }
@@ -165,7 +167,7 @@ func TestGetSalesTrendDefaultGrain(t *testing.T) {
 	if res.IsError {
 		t.Fatal(txt)
 	}
-	if g := f.lastVars("SalesTrend")["grain"]; g != "MONTH" {
+	if g := f.LastVars("SalesTrend")["grain"]; g != "MONTH" {
 		t.Errorf("grain = %v", g)
 	}
 	res, _ = summaryCall(t, cs, "get_sales_trend", map[string]any{"grain": "DECADE"})
@@ -182,14 +184,14 @@ func TestGetTopProductsLimitRejected(t *testing.T) {
 			t.Errorf("limit %d: IsError=%v txt=%q", l, res.IsError, txt)
 		}
 	}
-	if f.calls("TopProducts") != 0 {
+	if f.Calls("TopProducts") != 0 {
 		t.Error("API tidak boleh dipanggil")
 	}
 	res, txt := summaryCall(t, cs, "get_top_products", map[string]any{})
 	if res.IsError {
 		t.Fatal(txt)
 	}
-	if v := f.lastVars("TopProducts")["first"]; v != float64(8) {
+	if v := f.LastVars("TopProducts")["first"]; v != float64(8) {
 		t.Errorf("first = %v", v)
 	}
 }
@@ -204,7 +206,7 @@ func TestFilterTooManyCountries(t *testing.T) {
 	if !res.IsError {
 		t.Error("51 negara harus ditolak")
 	}
-	if f.calls("Kpis") != 0 {
+	if f.Calls("Kpis") != 0 {
 		t.Error("API tidak boleh dipanggil")
 	}
 }
