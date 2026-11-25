@@ -137,7 +137,7 @@ func TestGetKpisProvenance(t *testing.T) {
 }
 
 func TestGetDataCoverageUsesKpisBounds(t *testing.T) {
-	cs, f := summarySession(t, map[string]string{"Kpis": summaryKpisAnswer})
+	cs, f := summarySession(t, map[string]string{"Kpis": summaryKpisAnswer, "RfmSnapshots": coverageSnapshotsAnswer})
 	res, txt := summaryCall(t, cs, "get_data_coverage", nil)
 	if res.IsError {
 		t.Fatal(txt)
@@ -220,6 +220,96 @@ func TestSummaryToolsReadOnly(t *testing.T) {
 	for _, tl := range lt.Tools {
 		if tl.Annotations == nil || !tl.Annotations.ReadOnlyHint {
 			t.Errorf("%s bukan read-only", tl.Name)
+		}
+	}
+}
+
+const coverageSnapshotsAnswer = `{"rfmSnapshots":[{"snapshotDate":"2010-12-31","retailYear":2010,"retailQuarter":4},{"snapshotDate":"2011-03-31","retailYear":2011,"retailQuarter":1},{"snapshotDate":"2011-06-30","retailYear":2011,"retailQuarter":2}]}`
+
+func TestCoverageIncludesSnapshots(t *testing.T) {
+	cs, f := summarySession(t, map[string]string{"Kpis": summaryKpisAnswer, "RfmSnapshots": coverageSnapshotsAnswer})
+	res, txt := summaryCall(t, cs, "get_data_coverage", nil)
+	if res.IsError {
+		t.Fatal(txt)
+	}
+	var env struct {
+		Data struct {
+			DataFrom     string `json:"dataFrom"`
+			RfmSnapshots []struct {
+				SnapshotDate  string `json:"snapshotDate"`
+				RetailYear    int    `json:"retailYear"`
+				RetailQuarter int    `json:"retailQuarter"`
+			} `json:"rfmSnapshots"`
+		} `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(txt), &env); err != nil {
+		t.Fatal(err)
+	}
+	s := env.Data.RfmSnapshots
+	if len(s) != 3 || s[0].SnapshotDate != "2010-12-31" || s[2].SnapshotDate != "2011-06-30" || s[1].RetailYear != 2011 || s[1].RetailQuarter != 1 {
+		t.Errorf("rfmSnapshots = %+v", s)
+	}
+	if env.Data.DataFrom != "2009-12-01" {
+		t.Errorf("dataFrom = %q", env.Data.DataFrom)
+	}
+	if f.Calls("RfmSnapshots") != 1 || f.Calls("Kpis") != 1 {
+		t.Errorf("calls RfmSnapshots=%d Kpis=%d", f.Calls("RfmSnapshots"), f.Calls("Kpis"))
+	}
+}
+
+func TestCoverageSnapshotError(t *testing.T) {
+	cs, _ := summarySession(t, map[string]string{"Kpis": summaryKpisAnswer, "RfmSnapshots": `ERR:[{"message":"boom"}]`})
+	res, txt := summaryCall(t, cs, "get_data_coverage", nil)
+	if !res.IsError {
+		t.Fatalf("harus IsError, txt=%q", txt)
+	}
+	if strings.Contains(txt, "dataFrom") || strings.Contains(txt, "boom") {
+		t.Errorf("tidak boleh data parsial atau detail internal: %q", txt)
+	}
+}
+
+func TestGetTopProductsSortValidatedAndSentAsEnum(t *testing.T) {
+	cs, f := summarySession(t, map[string]string{"TopProducts": summaryTopAnswer(false)})
+	for _, bad := range []string{"revenue_desc", "price", "REVENUES"} {
+		res, txt := summaryCall(t, cs, "get_top_products", map[string]any{"sort": bad})
+		if !res.IsError || !strings.Contains(txt, "sort") {
+			t.Errorf("sort %q: IsError=%v txt=%q", bad, res.IsError, txt)
+		}
+	}
+	if f.Calls("TopProducts") != 0 {
+		t.Fatal("API tidak boleh dipanggil untuk sort tak dikenal")
+	}
+	for in, want := range map[string]string{"": "REVENUE", "units": "UNITS", " Orders ": "ORDERS", "CUSTOMERS": "CUSTOMERS"} {
+		args := map[string]any{}
+		if in != "" {
+			args["sort"] = in
+		}
+		if res, txt := summaryCall(t, cs, "get_top_products", args); res.IsError {
+			t.Fatal(txt)
+		}
+		if got := f.LastVars("TopProducts")["sort"]; got != want {
+			t.Errorf("sort %q -> %v, ingin %s", in, got, want)
+		}
+	}
+}
+
+func TestGetTopProductsPassesBulkDrivenAsIs(t *testing.T) {
+	ans := `{"topProducts":[{"stockCode":"84077","description":"WORLD WAR 2 GLIDERS","units":53847,"revenue":"13581.01","sharePct":0.08,"orders":120,"customers":90,"maxOrderUnits":48000,"maxOrderUnitsSharePct":89.14,"bulkDriven":true}],"kpis":{"isPartial":false,"dataFrom":"2009-12-01","dataTo":"2011-12-09"}}`
+	cs, _ := summarySession(t, map[string]string{"TopProducts": ans})
+	res, txt := summaryCall(t, cs, "get_top_products", map[string]any{"sort": "units"})
+	if res.IsError {
+		t.Fatal(txt)
+	}
+	var env struct {
+		Data []map[string]json.RawMessage `json:"data"`
+	}
+	if err := json.Unmarshal([]byte(txt), &env); err != nil || len(env.Data) != 1 {
+		t.Fatalf("%v %s", err, txt)
+	}
+	r := env.Data[0]
+	for k, w := range map[string]string{"orders": "120", "customers": "90", "maxOrderUnits": "48000", "maxOrderUnitsSharePct": "89.14", "bulkDriven": "true", "revenue": `"13581.01"`} {
+		if string(r[k]) != w {
+			t.Errorf("%s = %s, ingin %s", k, r[k], w)
 		}
 	}
 }

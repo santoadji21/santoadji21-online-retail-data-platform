@@ -28,10 +28,11 @@ type CountryRow struct {
 type Metric string
 
 const (
-	MetricRevenue Metric = "revenue"
-	MetricOrders  Metric = "orders"
-	MetricAOV     Metric = "aov"
-	MetricGrowth  Metric = "growth"
+	MetricRevenue   Metric = "revenue"
+	MetricOrders    Metric = "orders"
+	MetricAOV       Metric = "aov"
+	MetricGrowth    Metric = "growth"
+	MetricCustomers Metric = "customers"
 )
 
 // decimalRe: desimal polos (digit dengan satu pecahan opsional); menolak '1/2', '1e3', tanda, spasi, kosong.
@@ -65,9 +66,9 @@ func TopCountries(rows []CountryRow, m Metric, limit int) ([]CountryRow, []strin
 		return nil, nil, &apiclient.ToolError{Msg: "limit harus antara 1 dan 50"}
 	}
 	switch m {
-	case MetricRevenue, MetricOrders, MetricAOV, MetricGrowth:
+	case MetricRevenue, MetricOrders, MetricAOV, MetricGrowth, MetricCustomers:
 	default:
-		return nil, nil, &apiclient.ToolError{Msg: fmt.Sprintf("metrik tidak dikenal %q; pilih revenue, orders, aov, atau growth", string(m))}
+		return nil, nil, &apiclient.ToolError{Msg: fmt.Sprintf("metrik tidak dikenal %q; pilih revenue, orders, aov, growth, atau customers", string(m))}
 	}
 	// Revenue dipakai metrik revenue dan aov; parse sekali per negara, gagal keras bila rusak.
 	revs := map[string]*big.Rat{}
@@ -98,6 +99,8 @@ func TopCountries(rows []CountryRow, m Metric, limit int) ([]CountryRow, []strin
 			c = revs[a.Country].Cmp(revs[b.Country])
 		case MetricOrders:
 			c = cmpInt(a.Orders, b.Orders)
+		case MetricCustomers:
+			c = cmpInt(a.Customers, b.Customers)
 		case MetricGrowth:
 			switch {
 			case *a.YoyPct > *b.YoyPct:

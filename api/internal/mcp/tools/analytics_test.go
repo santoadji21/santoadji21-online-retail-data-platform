@@ -392,3 +392,13 @@ func TestSegmentTransitionsDefaultsWithExactlyTwoSnapshots(t *testing.T) {
 		t.Errorf("vars = %v", v)
 	}
 }
+
+func TestSegmentTransitionsUnknownDateHintsCoverage(t *testing.T) {
+	cs, _ := analyticsSession(t, map[string]string{
+		"SegmentTransitions": `ERR:[{"message":"tanggal potret tidak ada","extensions":{"code":"BAD_USER_INPUT"}}]`,
+	})
+	res, txt := analyticsCall(t, cs, "get_segment_transitions", map[string]any{"from": "2011-01-01", "to": "2011-06-30"})
+	if !res.IsError || !strings.Contains(txt, "get_data_coverage") || !strings.Contains(txt, "rfmSnapshots") || !strings.Contains(txt, "tanggal potret tidak ada") {
+		t.Errorf("IsError=%v txt=%q", res.IsError, txt)
+	}
+}

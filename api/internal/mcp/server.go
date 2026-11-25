@@ -17,7 +17,7 @@ var serverGlossary string
 
 const serverGlossaryURI = "glossary://caveats"
 
-// NewServer merakit server MCP: 17 tool read-only, resource glosarium, dan dua prompt.
+// NewServer merakit server MCP: 21 tool read-only, resource glosarium, dan dua prompt.
 func NewServer(c *apiclient.Client) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "retail-bi", Version: "0.1.0"}, nil)
 	tools.Register(s, c)

@@ -121,7 +121,7 @@ func TestTopCountriesByGrowthAllYoyNull(t *testing.T) {
 func TestTopCountriesMetricNormalisedAndValidatedFirst(t *testing.T) {
 	cs, f := countrySession(t, map[string]string{"CountrySummary": countrySevenAnswer})
 	res, txt := countryCall(t, cs, "get_top_countries", map[string]any{"metric": "margin"})
-	if !res.IsError || txt != "Masukan tidak valid: metric harus revenue, orders, aov, atau growth." {
+	if !res.IsError || txt != "Masukan tidak valid: metric harus revenue, orders, aov, growth, atau customers." {
 		t.Fatalf("res=%v txt=%q", res.IsError, txt)
 	}
 	if n := f.Calls("CountrySummary"); n != 0 {
@@ -380,5 +380,25 @@ func TestCountryToolsReadOnly(t *testing.T) {
 		if tl.Annotations == nil || !tl.Annotations.ReadOnlyHint {
 			t.Errorf("%s tidak read-only", tl.Name)
 		}
+	}
+}
+
+func TestTopCountriesMetricListIncludesCustomers(t *testing.T) {
+	cs, _ := countrySession(t, map[string]string{"CountrySummary": countryAnswer})
+	res, txt := countryCall(t, cs, "get_top_countries", map[string]any{"metric": "customers", "limit": 2})
+	if res.IsError {
+		t.Fatal(txt)
+	}
+	data := countryDecode(t, txt)["data"].(map[string]any)
+	if data["metric"] != "customers" {
+		t.Errorf("metric = %v", data["metric"])
+	}
+	cs2 := data["countries"].([]any)
+	if len(cs2) != 2 || cs2[0].(map[string]any)["country"] != "United Kingdom" || cs2[1].(map[string]any)["country"] != "Germany" {
+		t.Errorf("countries = %v", cs2)
+	}
+	res, txt = countryCall(t, cs, "get_top_countries", map[string]any{"metric": "bogus"})
+	if !res.IsError || !strings.Contains(txt, "revenue, orders, aov, growth, atau customers") {
+		t.Errorf("IsError=%v txt=%q", res.IsError, txt)
 	}
 }

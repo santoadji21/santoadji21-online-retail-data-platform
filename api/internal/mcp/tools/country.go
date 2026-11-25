@@ -59,7 +59,7 @@ type countryListArgs struct {
 
 type countryTopArgs struct {
 	countryRangeArgs
-	Metric string `json:"metric,omitempty" jsonschema:"revenue, orders, aov, atau growth (bawaan revenue)"`
+	Metric string `json:"metric,omitempty" jsonschema:"revenue, orders, aov, growth, atau customers (bawaan revenue)"`
 	Limit  *int   `json:"limit,omitempty" jsonschema:"jumlah negara 1 sampai 50 (bawaan 5)"`
 }
 
@@ -153,7 +153,7 @@ func registerCountryTools(s *mcp.Server, c *apiclient.Client) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "get_top_countries",
-		Description: "Negara teratas menurut metrik (revenue, orders, aov, growth). Growth mengecualikan negara data tipis atau tanpa yoy. " +
+		Description: "Negara teratas menurut metrik (revenue, orders, aov, growth, customers). Growth mengecualikan negara data tipis atau tanpa yoy. " +
 			"Contoh: \"5 negara dengan revenue tertinggi?\", \"Negara mana tumbuh paling cepat?\"" + countryNotes,
 		Annotations: countryReadOnly(),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in countryTopArgs) (*mcp.CallToolResult, Envelope, error) {
@@ -169,9 +169,9 @@ func registerCountryTools(s *mcp.Server, c *apiclient.Client) {
 			metric = MetricRevenue
 		}
 		switch metric {
-		case MetricRevenue, MetricOrders, MetricAOV, MetricGrowth:
+		case MetricRevenue, MetricOrders, MetricAOV, MetricGrowth, MetricCustomers:
 		default:
-			return ErrResult(&apiclient.ToolError{Msg: "Masukan tidak valid: metric harus revenue, orders, aov, atau growth."})
+			return ErrResult(&apiclient.ToolError{Msg: "Masukan tidak valid: metric harus revenue, orders, aov, growth, atau customers."})
 		}
 		f := in.filter()
 		rows, head, err := countryFetch(ctx, c, f)

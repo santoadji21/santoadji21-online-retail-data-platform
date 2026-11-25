@@ -31,8 +31,8 @@ func allDocuments() map[string]documentCase {
 		"Kpis": {summaryKpisQuery, f, 63},
 		// salesTrend 50 + 10; kpis 50 + 3.
 		"SalesTrend": {summaryTrendQuery, map[string]any{"filter": documentFilter, "grain": "MONTH", "compareLastYear": true}, 113},
-		// topProducts 50 + 5; kpis 50 + 3.
-		"TopProducts": {summaryTopQuery, map[string]any{"filter": documentFilter, "first": 50, "excludeServiceCodes": true}, 108},
+		// topProducts 50 + 10; kpis 50 + 3.
+		"TopProducts": {summaryTopQuery, map[string]any{"filter": documentFilter, "first": 50, "excludeServiceCodes": true}, 113},
 		// countrySummary 50 + 7; kpis 50 + 3.
 		"CountrySummary": {countrySummaryQuery, f, 110},
 		// kpis 63; salesTrend 60; topProducts 55.

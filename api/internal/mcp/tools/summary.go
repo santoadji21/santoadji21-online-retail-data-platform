@@ -25,9 +25,9 @@ const summaryTrendQuery = `query SalesTrend($filter: SalesFilter, $grain: TimeGr
   kpis(filter: $filter) { isPartial dataFrom dataTo }
 }`
 
-const summaryTopQuery = `query TopProducts($filter: SalesFilter, $first: Int, $excludeServiceCodes: Boolean) {
-  topProducts(filter: $filter, first: $first, excludeServiceCodes: $excludeServiceCodes) {
-    stockCode description units revenue sharePct
+const summaryTopQuery = `query TopProducts($filter: SalesFilter, $first: Int, $excludeServiceCodes: Boolean, $sort: ProductSort) {
+  topProducts(filter: $filter, first: $first, excludeServiceCodes: $excludeServiceCodes, sort: $sort) {
+    stockCode description units revenue sharePct orders customers maxOrderUnits maxOrderUnitsSharePct bulkDriven
   }
   kpis(filter: $filter) { isPartial dataFrom dataTo }
 }`
@@ -36,6 +36,7 @@ const (
 	summaryDefaultGrain = "MONTH"
 	summaryDefaultLimit = 8
 	summaryMaxLimit     = 50
+	summaryDefaultSort  = "revenue"
 )
 
 // summaryCaveats adalah catatan tetap tentang batas data.
@@ -64,7 +65,8 @@ type summaryTrendArgs struct {
 
 type summaryTopArgs struct {
 	FilterArgs
-	Limit *int `json:"limit,omitempty" jsonschema:"jumlah produk 1 sampai 50 (bawaan 8)"`
+	Limit *int   `json:"limit,omitempty" jsonschema:"jumlah produk 1 sampai 50 (bawaan 8)"`
+	Sort  string `json:"sort,omitempty" jsonschema:"revenue, units, orders, atau customers (bawaan revenue)"`
 }
 
 func summaryFilterVars(f FilterArgs) map[string]any {
@@ -94,6 +96,7 @@ func registerSummaryTools(s *mcp.Server, c *apiclient.Client) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "get_data_coverage",
 		Description: "Mengembalikan rentang data yang tersedia (dataFrom, dataTo), apakah ujungnya parsial, dan catatan batas data. " +
+			"Juga memuat rfmSnapshots (tanggal potret RFM kuartalan: snapshotDate, retailYear, retailQuarter) yang dipakai get_segment_transitions. " +
 			"Panggil lebih dulu bila perlu tahu periode apa yang bisa ditanyakan. Contoh: \"Data mencakup periode apa?\", \"Apakah data tahun 2011 lengkap?\"." + summaryBounds,
 		Annotations: summaryReadOnly(),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ summaryCoverageArgs) (*mcp.CallToolResult, Envelope, error) {
@@ -105,9 +108,17 @@ func registerSummaryTools(s *mcp.Server, c *apiclient.Client) {
 		if err := json.Unmarshal(out.Kpis, &head); err != nil {
 			return ErrResult(&apiclient.ToolError{Msg: "Terjadi kesalahan pada API."})
 		}
+		// Tanpa data parsial: galat potret RFM menggagalkan seluruh jawaban.
+		var snaps struct {
+			RfmSnapshots json.RawMessage `json:"rfmSnapshots"`
+		}
+		if err := c.Do(ctx, "RfmSnapshots", analyticsSnapshotsQuery, map[string]any{}, &snaps); err != nil {
+			return ErrResult(err)
+		}
 		prov := Provenance{From: head.DataFrom, To: head.DataTo, Currency: "GBP", PartialPeriods: head.IsPartial, Source: "kpis"}
 		return OkResult(map[string]any{
 			"dataFrom": head.DataFrom, "dataTo": head.DataTo, "isPartial": head.IsPartial, "caveats": summaryCaveats,
+			"rfmSnapshots": snaps.RfmSnapshots,
 		}, prov)
 	})
 
@@ -174,8 +185,11 @@ func registerSummaryTools(s *mcp.Server, c *apiclient.Client) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "get_top_products",
-		Description: "Produk teratas menurut revenue (kode, deskripsi, unit, revenue, sharePct); kode layanan non-produk dikecualikan. limit 1 sampai 50 (bawaan 8). " +
-			"Contoh: \"Produk apa yang paling laku di UK?\", \"10 produk teratas 2010\"." + summaryBounds,
+		Description: "Produk teratas (kode, deskripsi, unit, revenue, sharePct, orders, customers, maxOrderUnits, maxOrderUnitsSharePct, bulkDriven); kode layanan non-produk dikecualikan. " +
+			"sort: revenue (bawaan), units, orders, atau customers. limit 1 sampai 50 (bawaan 8). " +
+			"customers = jumlah pelanggan teridentifikasi yang membeli produk itu. " +
+			"bulkDriven=true berarti satu invoice menyumbang >= 50% unit (pembelian massal). Tool ini selalu meminta kolom orders/customers/bulkDriven, sehingga setiap panggilan memakan sekitar 1,7-1,8 s pada data penuh. " +
+			"Contoh: \"Produk apa yang paling laku di UK?\", \"10 produk teratas 2010\", \"Produk dengan pelanggan terbanyak?\"." + summaryBounds,
 		Annotations: summaryReadOnly(),
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in summaryTopArgs) (*mcp.CallToolResult, Envelope, error) {
 		if err := in.validate(); err != nil {
@@ -188,9 +202,19 @@ func registerSummaryTools(s *mcp.Server, c *apiclient.Client) {
 		if limit < 1 || limit > summaryMaxLimit {
 			return ErrResult(&apiclient.ToolError{Msg: "Masukan tidak valid: limit harus antara 1 dan 50."})
 		}
+		sortBy := strings.ToLower(strings.TrimSpace(in.Sort))
+		if sortBy == "" {
+			sortBy = summaryDefaultSort
+		}
+		switch sortBy {
+		case "revenue", "units", "orders", "customers":
+		default:
+			return ErrResult(&apiclient.ToolError{Msg: "Masukan tidak valid: sort harus revenue, units, orders, atau customers."})
+		}
 		vars := summaryFilterVars(in.FilterArgs)
 		vars["first"] = limit
 		vars["excludeServiceCodes"] = true
+		vars["sort"] = strings.ToUpper(sortBy)
 		var out struct {
 			TopProducts json.RawMessage `json:"topProducts"`
 			Kpis        summaryKpisHead `json:"kpis"`

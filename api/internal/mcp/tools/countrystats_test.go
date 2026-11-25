@@ -181,3 +181,22 @@ func TestThinNames(t *testing.T) {
 		t.Fatalf("got %v", got)
 	}
 }
+
+func TestTopCountriesCustomers(t *testing.T) {
+	rows := []CountryRow{
+		{Country: "B", Revenue: "1.00", Customers: 7},
+		{Country: "A", Revenue: "1.00", Customers: 7},
+		{Country: "C", Revenue: "1.00", Customers: 20},
+		{Country: "D", Revenue: "1.00", Customers: 1},
+	}
+	top, excl, err := TopCountries(rows, MetricCustomers, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(names(top), []string{"C", "A", "B"}) {
+		t.Fatalf("got %v", names(top))
+	}
+	if len(excl) != 0 {
+		t.Fatalf("excluded %v", excl)
+	}
+}

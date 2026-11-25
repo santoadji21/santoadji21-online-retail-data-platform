@@ -1,6 +1,6 @@
 # Konektor MCP (BYOK)
 
-Server MCP read-only yang membungkus API GraphQL BI (`http://127.0.0.1:28090/query`) sebagai 17 tool, 1 resource
+Server MCP read-only yang membungkus API GraphQL BI (`http://127.0.0.1:28090/query`) sebagai 21 tool, 1 resource
 (glossary), dan prompt. Pengguna menyambungkannya ke klien MCP (Claude Code, dst.) **memakai akun/token LLM milik
 sendiri**: sisi kita tidak menerima, menyimpan, atau menagih kunci LLM. Rancangan: `docs/superpowers/specs/2026-11-29-mcp-connector-design.md`.
 Kode: `api/cmd/mcp`, `api/internal/mcp`. Semua uang dalam GBP; setiap hasil sukses memuat `provenance` (mata uang, sumber,
@@ -73,18 +73,18 @@ Contoh `claude_desktop_config.json` (ganti `/ABSOLUT/PATH` dengan path absolut r
 }
 ```
 
-Konfigurasi ini hanya diuji lewat pipa stdio manual (initialize + tools/list, 17 tool), bukan lewat aplikasi Claude Desktop.
+Konfigurasi ini hanya diuji lewat pipa stdio manual (initialize + tools/list, 17 tool; belum diulang dengan 21 tool), bukan lewat aplikasi Claude Desktop.
 
-## 17 tool
+## 21 tool
 
 | Tool | Isi |
 |---|---|
-| `get_data_coverage` | rentang data, periode parsial |
+| `get_data_coverage` | rentang data, periode parsial, daftar potret RFM (`rfmSnapshots`) |
 | `get_kpis` | revenue, order, unit, pelanggan, AOV, YoY |
 | `get_sales_trend` | tren per grain MONTH/QUARTER/YEAR/WEEK_RETAIL |
-| `get_top_products` | produk teratas |
+| `get_top_products` | produk teratas; `sort` revenue/units/orders/customers; memuat orders, customers, maxOrderUnits, bulkDriven |
 | `list_countries` | semua negara (filter benua) |
-| `get_top_countries` | negara teratas per revenue/orders/aov/growth |
+| `get_top_countries` | negara teratas per revenue/orders/aov/growth/customers |
 | `get_country_profile` | profil satu negara (KPI, tren, produk) |
 | `compare_countries` | bandingkan 1 sampai 10 negara |
 | `get_continent_breakdown` | revenue per benua (opsi tanpa UK) |
@@ -96,6 +96,23 @@ Konfigurasi ini hanya diuji lewat pipa stdio manual (initialize + tools/list, 17
 | `get_year_forecast` | prakiraan sisa tahun (perkiraan, satu tahun basis) |
 | `get_pipeline_runs` | riwayat run pipeline |
 | `get_data_quality` | hasil cek DQ run terbaru atau run tertentu |
+| `get_new_customers` | pelanggan baru vs returning per periode (`grain` month/quarter, `country`, `from`/`to`); negara = negara transaksi pertama |
+| `compare_periods` | bandingkan dua jendela tanggal (`entity` product/country, `a_from`/`a_to`/`b_from`/`b_to`, `country` hanya untuk product, `limit` 1-100, `sort` diff/pct/revenue_b/rank_change) |
+| `get_country_retention` | retensi statis per negara: pelanggan, repeat, repeat rate, order per pelanggan, segmen RFM (`country` opsional) |
+| `get_rejects_by_reason` | baris yang ditolak per alasan untuk satu run (`run_id` kosong = run terbaru yang punya rincian) |
+
+Definisi dan batas yang dibawa konektor (juga ada di `glossary://caveats`):
+
+- Pelanggan baru = order pertama jatuh di periode itu; returning = sudah pernah membeli sebelum periode itu dan membeli lagi di
+  periode itu. Negara pelanggan = negara transaksi pertama (tepat satu negara per pelanggan). Tidak ada baris untuk periode/negara
+  tanpa pelanggan baru maupun returning (berarti 0). "Unspecified" adalah negara semu. 2009-12 mencakup pelanggan yang pertama
+  terlihat pada hari pertama data. Returning tidak dapat dijumlahkan antar baris atau antar grain.
+- `compare_periods`: produk yang hanya ada di satu jendela punya rank kosong, `pctChange` kosong bila A = 0. Urutan `diff`, `pct`,
+  `rank_change` memakai perubahan absolut. `partialPeriods` = parsial(A) atau parsial(B) untuk kedua entity; entity product memakai satu dokumen ringan `PeriodsPartial` (dua `kpis` beralias, biaya 102).
+- `bulkDriven`: satu invoice menyumbang >= 50% unit produk.
+- `get_country_retention`: statis, atas seluruh data, tersensor di kanan (data berakhir 2011-12-09).
+- `get_rejects_by_reason`: rincian hanya ada untuk run yang merekamnya; run tanpa rincian ditandai `detailRecorded=false`
+  dengan catatan. Satu run tanpa penolakan tampak sama dengan "belum direkam".
 
 ## Model keamanan
 
@@ -123,7 +140,7 @@ Konfigurasi ini hanya diuji lewat pipa stdio manual (initialize + tools/list, 17
 api/internal/mcp/                  paket mcp (perakitan + transport)
   config.go  server.go  prompts.go  glossary.md  httpauth.go  (+ tes)
   apiclient/                       klien GraphQL (Client, Do) dan ToolError
-  tools/                           17 tool: envelope, result, args, summary, country, analytics, countrystats
+  tools/                           21 tool: envelope, result, args, summary, country, analytics, countrystats, periods + periodscalc, acquisition, retention, rejects
   mcptest/                         API GraphQL palsu untuk tes (fakeapi.go)
 api/cmd/mcp/main.go                titik masuk (flag --transport http|stdio)
 ```
@@ -134,7 +151,11 @@ Daftar tool diuji di `api/internal/mcp/server_test.go`.
 ## Belum ada di irisan ini
 
 Klaster/insight negara lewat MCP, halaman Connect di web, OAuth, URL publik/tunnel, serta Claude.ai dan ChatGPT
-(belum dicoba). Claude Desktop belum dicoba. Pemakaian dari browser/CORS di luar lingkup: `MCP_ALLOWED_ORIGINS` hanya menolak Origin asing, server tidak mengirim header CORS dan preflight tidak membawa bearer, jadi klien browser tidak bisa bekerja. Token hanya diperiksa panjangnya (tidak ada pengukuran entropi). Tanpa mart baru, jadi tanpa kontrak ODCS baru.
+(belum dicoba). Claude Desktop belum dicoba. Kontrak ODCS untuk `ops.reject_reasons` belum ditulis. Empat kontrak mart baru (`customer_first_country`,
+`customer_acquisition_monthly`, `country_retention`, `country_rfm_segments`) lulus `datacontract` pada `make run`
+`run-20261125T215142-a09ce5` (tahap `validate_contract_marts`, 13 kontrak), tetapi belum masuk parametrisasi tes integrasi
+`test_contracts_marts.py` (masih 9 mart). Catatan UX: halaman Pipeline menampilkan raw/processed/rejected kosong untuk task selain clean, oleh rancangan API.
+Empat tool baru dan perluasan `get_top_products`/`get_top_countries`/`get_data_coverage` dibuktikan lewat klien MCP sekali pakai, belum lewat Claude Code (lihat Bukti 6). Pemakaian dari browser/CORS di luar lingkup: `MCP_ALLOWED_ORIGINS` hanya menolak Origin asing, server tidak mengirim header CORS dan preflight tidak membawa bearer, jadi klien browser tidak bisa bekerja. Token hanya diperiksa panjangnya (tidak ada pengukuran entropi). Irisan label tanggal proyek 2026-11-30 menambah empat mart dbt, tabel `ops.reject_reasons` (`sql/006_reject_reasons.sql`), dan kontrak mart; `make db-bi-role` mungkin perlu dijalankan ulang agar `bi_readonly` bisa membaca objek baru (pada mesin ini pembacaan sudah berjalan). Database yang dibuat sebelum irisan ini perlu `make db-init` (atau `make up`) untuk membuat `ops.reject_reasons` sebelum `make run` berikutnya; tanpa itu tahap `clean_to_processed` gagal karena tabelnya tidak ada.
 
 ## Bukti
 
@@ -265,3 +286,78 @@ menolak start (kode 1). Log awal mencetak peringatan bahwa konektor berjalan TAN
 
 `make api-test` hijau pada semua paket (cmd/mcp, config, graph, mcp, store; tanpa SKIP); `go test ./internal/mcp ./cmd/mcp -race -count=1` ok; 117 fungsi `Test` tingkat atas di `api/internal/mcp` + `api/cmd/mcp` (working tree sebelum commit) (`grep '^func Test'`; total modul tidak dihitung ulang). `make web-test` 724 tes lulus. Tes Claude Desktop, ChatGPT,
 URL publik, dan OAuth: **belum dicoba / belum ada**.
+
+### 6. Irisan 2026-11-30: 4 tool baru dan perluasan, pada data asli
+
+Label tanggal proyek 2026-11-30; working tree sebelum commit; API BI dibangun ulang dari kode baru (`docker compose --profile bi up -d --build bi-api`),
+konektor `MCP_AUTH=none` di port 28191, klien MCP sekali pakai (SDK Go, Streamable HTTP) di luar repo. Run DQ/pipeline terbaru `run-20261124T072552-570b5a`.
+
+**Semua 21 tool dipanggil sekali: 21 dari 21 sukses (`isError` false, tanpa galat protokol).** Tool baru dan yang diperluas dipanggil
+dengan argumen nyata; yang lama dengan argumen biasa (`get_sales_trend` QUARTER, `get_country_profile` Germany, `compare_countries` Germany/France/EIRE,
+`get_product_companions` 85123A, dst.). Satu panggilan galat sengaja: `compare_periods` dengan `a_from` > `a_to` mengembalikan
+`Masukan tidak valid: a_from tidak boleh sesudah a_to.` (`isError`, tanpa panggilan API).
+
+| # | Cek | Hasil MCP | psql |
+|---|---|---|---|
+| 1 | `get_new_customers` month, tanpa filter | `totals.newCustomers` 5852 (541 baris); `partialPeriods` true | `select count(*) from marts.customer_summary` = 5852 |
+| 2 | `get_new_customers` United Kingdom quarter, baris 2010-10-01 | 707 baru / 1752 returning | `select grain,period_start,country,new_customers,returning_customers from marts.customer_acquisition_monthly where country='United Kingdom' and grain='quarter' and period_start='2010-10-01'` = `quarter|2010-10-01|United Kingdom|707|1752` |
+| 2b | provenance parsial | jendela 2010-01-01..2010-12-31: `partialPeriods` false (total baru 3075); 2011-01-01..2011-12-09: true (1357) | jendela dalam 2010 tidak menyentuh tepi data |
+| 3 | `compare_periods` product, UK, A=2010-01-01..2010-12-31, B=2011-01-01..2011-12-31 (limit 10, diff) | 23843: A 0.00, B 168469.60, rankA null, rankB 1; 85123A: 127327.55 -> 85684.25, rank 2 -> 3; 22502: 7322.50 -> 45848.50, rank 203 -> 8; `partialPeriods` true | CTE `fact_sales` x `dim_product` x `dim_country` (UK) per jendela, `row_number() over (order by sum(revenue) desc, stock_code)`: 23843 0/168469.60 null/1; 85123A 127327.55/85684.25 2/3; 22502 7322.50/45848.50 203/8 (sama) |
+| 3b | sama dengan B berakhir 2011-11-30 (jendela yang diminta semula) | 23843 tidak muncul (satu-satunya order-nya 2011-12-09, di luar jendela); 85123A 127327.55 -> 83823.16 rank 2 -> 2; 22502 7322.50 -> 45848.50 rank 203 -> 7; `partialPeriods` false | query yang sama dengan B sampai 2011-11-30: 85123A 83823.16 (2/2), 22502 45848.50 (203/7), 23843 tidak ada (sama) |
+| 3c | `compare_periods` country, A=2010, B=2011-01-01..2011-11-30, limit 5, diff | United Kingdom A 6933431.41 B 6277356.69 diff -656074.72; Australia 30390.45 -> 137138.46 (+106748.01); EIRE 320959.63 -> 241670.32; France 128257.84 -> 168732.71; Denmark 48983.19 -> 16922.94; `thinCountries` [Australia, Denmark, EIRE] | `select c.country, sum(revenue)` per jendela dengan `full join`, urut `abs(diff)`: nilai yang sama |
+| 4 | `get_top_products` sort orders (limit 5) | 85123A (4895), 22423 (3317), 85099B (3260), 84879 (2652), 20725 (2579) | `count(distinct invoice)` per `stock_code`: urutan dan angka sama |
+| 4b | `get_top_products` sort customers (limit 5) | 85123A (1490), 22423 (1314), 22138, 21212, 84879 | `count(distinct customer_key)`: 85123A 1490, 22423 1314, 22138 1137, 21212 1115, 84879 1010 (urutan sama) |
+| 4c | `get_top_products` bawaan: 23843 PAPER CRAFT , LITTLE BIRDIE | `bulkDriven` true, `maxOrderUnits` 80995, `orders` 1 (23166 juga bulkDriven, maxOrderUnits 74215) | `23843|1|80995|80995` (invoice, jumlah unit, maks unit) |
+| 5 | `get_top_countries` metric customers (limit 8) | United Kingdom 5334, Germany 107, France 93, Spain 38, Belgium 29, Portugal 23, Netherlands 22, Switzerland 22 | `count(distinct customer_key)` per negara: nilai yang sama |
+| 6 | `get_data_coverage` `rfmSnapshots` | 9 potret: 2010-01-30, 2010-05-01, 2010-07-31, 2010-10-30, 2011-01-29, 2011-04-30, 2011-07-30, 2011-10-29, 2011-12-09 | - |
+| 6b | `get_segment_transitions` 2011-07-30 -> 2011-10-29 | label 2011 Q2 -> 2011 Q3, 25 aliran (mis. Champions -> Champions 914, Lost -> Lost 1172) | - (tidak dicocokkan dengan psql) |
+| 7 | `get_country_retention` tanpa argumen | 41 negara, jumlah `customers` 5852 | `select sum(customers) from marts.country_retention` = 5852 (41 baris) |
+| 7b | Germany | customers 107, repeatCustomers 84, repeatRatePct 78.5, ordersPerCustomer 7.05 | CTE negara transaksi pertama (`distinct on (customer_key) ... order by invoice_ts, invoice`) dan `count(distinct invoice) >= 2`: `Germany|107|84|78.5` |
+| 8 | `get_rejects_by_reason` bawaan | run `run-20261124T072552-570b5a`, raw 1067371, processed 776579, rejected 290792; enam alasan: missing_customer_id 238800, duplicate_row 26125, cancelled_invoice 19494, non_positive_quantity 3457, non_product_code 2846, non_positive_price 70 (jumlah 290792 = raw - processed); `detailRecorded` true | `select sum(rows), count(*) from ops.reject_reasons where run_id='run-20261124T072552-570b5a'` = `290792|6` |
+| 8b | run lama `run-20261123T131108-80400d` | raw 1067371, processed 776579, rejected 290792, `reasons` kosong, `detailRecorded` false, catatan "Rincian penolakan belum direkam untuk run ini (jalankan ulang tahap clean)" | run itu ada di `ops.pipeline_run_log` dan tidak punya baris di `ops.reject_reasons` |
+
+**Temuan pencocokan:** ekspektasi awal tugas (tiga produk 23843/85123A/22502 dengan B = 168469.60 / 85684.25 / peringkat 3 dan 8) cocok dengan psql
+dan API hanya untuk jendela B yang berakhir 2011-12-31; dengan B berakhir 2011-11-30 (seperti yang diminta) produk 23843 memang tidak ada
+di jendela B dan angka 85123A/22502 berbeda (baris 3 dan 3b di atas). Keduanya cocok dengan psql.
+
+**Pengungkapan data (backfill):** `ops.reject_reasons` untuk `run-20261124T072552-570b5a` adalah hasil BACKFILL dari eksekusi
+langkah clean yang berjalan kemudian atas data raw immutable yang sama: langkah clean dijalankan sekali dengan id ad-hoc, lalu baris-barisnya
+dipindahkan ke run nyata terbaru. Run yang lebih lama tidak punya rincian. Hasil clean-nya identik karena inputnya sama, tetapi rincian itu
+bukan direkam oleh run itu sendiri.
+
+**Waktu respons** (dari klien MCP; termasuk handshake satu proses klien, kira-kira 0,1 s; tanpa cache API untuk argumen yang berbeda-beda; satu pengukuran tiap angka, bukan rata-rata):
+
+| Panggilan | Waktu |
+|---|---|
+| `get_top_products` bawaan (revenue, limit 8) | 1,80 s |
+| `get_top_products` limit 9 / limit 10 | 1,79 s / 1,77 s |
+| `get_top_products` sort orders, limit 5 / limit 11 | 1,77 s / 1,79 s |
+| `compare_periods` product (semua negara), limit 11 | 1,57 s |
+| `compare_periods` product UK, jendela berubah (2010-02-01 awal) | 1,09 s |
+| `compare_periods` product Germany | 0,32 s |
+| `compare_periods` product UK, panggilan pertama | 1,27 s; pengulangan argumen sama 0,13 s (cache) |
+| `compare_periods` country | 1,63 s (panggilan pertama) |
+
+Koreksi performa: `topProducts` dengan `orders`/`customers`/`maxOrderUnits`/`bulkDriven` atau `sort` ORDERS/CUSTOMERS memakan sekitar
+1,7-1,8 s pada data penuh tanpa cache (diukur dari klien MCP; angka itu termasuk handshake); pilihan field web (Overview) tetap sekitar 0,7 s karena resolver memakai query lama bila
+field baru tidak diminta (dari laporan P3, tidak diukur ulang di sini). `productComparison` terukur 0,3-1,6 s, bergantung negara dan jendela (UK/semua negara lebih lambat).
+Pernyataan "<= 1,4 s" di `CLAUDE.md` hanya berlaku untuk query irisan 2-3 yang lebih lama, bukan untuk jalur baru ini.
+
+**Jumlah tes:** 169 fungsi `Test` tingkat atas di `api/internal/mcp` + `api/cmd/mcp` (`grep -c '^func Test'`, working tree sebelum commit).
+**Verifikasi akhir (gelombang perbaikan review akhir, working tree sebelum commit):** `make api-test GOFLAGS=-v` hijau pada semua paket (cmd/mcp, config, graph, mcp,
+mcp/apiclient, mcp/tools, store): 348 PASS, 0 FAIL, 0 SKIP (hitungan `--- PASS` termasuk subtes; `TestRejectReasonsRealRun` memakai run baru
+`run-20261125T215142-a09ce5`). `make test-integration`: 34 passed, 81 deselected (termasuk `test_idempotency_two_runs_identical`, kini dengan
+teardown `ops.reject_reasons` dan `ops.dq_results`), lalu `make dbt-build` PASS=274; sesudahnya 0 baris bulan fiktif di `raw_lake.sales`,
+kalender berakhir 2012-01-28, dan tidak ada baris `test-idem-%` baru di `ops.dq_results` (300 baris lama dihapus). `make run`:
+`run-20261125T215142-a09ce5` SUCCESS (alert Telegram gagal karena token bot kosong; tidak menghentikan run), semua tahap SUCCESS, `validate_contract_marts` 13 kontrak, dbt 274 node, rekonsiliasi 15 PASS,
+`ops.reject_reasons` 6 baris berjumlah 290792 (baris backfill `run-20261124T072552-570b5a` tetap ada). Pipeline Python unit: 81 passed.
+Verifikasi controller sebelumnya: 346 PASS. Satu run sebelumnya gagal pada `TestTopProductsMatchesFact` (`statement timeout`, 234 s) saat beban mesin 20-30+; tes itu lulus dalam 4,3 s
+bila dijalankan sendiri dan run penuh berikutnya hijau, jadi kegagalan itu diperlakukan sebagai efek beban mesin, bukan cacat kode (bukan bukti
+bahwa query produk cepat di bawah beban). `make web-test`: 724 lulus (tidak dijalankan ulang; web tidak berubah). `make dbt-build`: PASS=274, 0 error; `marts.dim_retail_calendar` berakhir 2012-01-28;
+`fact_sales` 776579 baris / 17068582.72.
+Tes mengganti `TestToolsListHas17ReadOnly` menjadi `TestToolsListHas21ReadOnly` (21 nama, semua `ReadOnlyHint` true dan deskripsi tidak kosong).
+
+**Belum dibuktikan:** panggilan dari Claude Code/Claude Desktop/ChatGPT pada 21 tool; `get_segment_transitions` tidak dicocokkan dengan psql pada irisan ini;
+konsistensi `thinCountries` pada `compare_periods` country hanya dilihat pada satu panggilan; kontrak ODCS `ops.reject_reasons`; perbaikan
+(perbaikan `partialPeriods` sudah dicoba lewat klien MCP sekali pakai pada API hidup: `get_new_customers` kuartal 2011-01-01..2011-11-30 true,
+bulan 2010 false, kuartal dari 2009-12-01 true; `compare_periods` B sampai 2011-11-30 false dan sampai 2011-12-09 true untuk product maupun country).

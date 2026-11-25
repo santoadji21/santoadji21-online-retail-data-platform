@@ -427,6 +427,8 @@ pipeline/src/retail_pipeline/notifier.py
 
 **Perubahan setelah fase 12 (2026-11-29):** konektor MCP read-only (BYOK) yang membungkus API GraphQL BI sebagai 17 tool, resource glossary, dan prompt (`api/cmd/mcp`, `api/internal/mcp`, port 28091, transport HTTP dengan bearer token atau stdio). Tanpa mart baru, tanpa kunci LLM di sisi kita. Desain di `docs/superpowers/specs/2026-11-29-mcp-connector-design.md`, cara pakai dan bukti di `docs/mcp.md`.
 
+**Perubahan setelah fase 12 (2026-11-30):** konektor MCP bertambah dari 17 ke 21 tool (`get_new_customers`, `compare_periods`, `get_country_retention`, `get_rejects_by_reason`) beserta perluasan `get_top_products`/`get_top_countries`/`get_data_coverage`. Mart dbt baru `customer_first_country`, `customer_acquisition_monthly`, `country_retention`, `country_rfm_segments` (dengan kontrak ODCS), tabel `ops.reject_reasons` (`sql/006_reject_reasons.sql`), dan query API `newCustomers`, `countryRetention`, `rejectReasons`, `productComparison`. Desain di `docs/superpowers/specs/2026-11-30-mcp-analytics-tools-design.md`, bukti di `docs/mcp.md` (Bukti 6).
+
 **Urutan prioritas bila waktu mepet (MVP):** fase 0–9 adalah inti pipeline dan wajib. BI buatan sendiri (fase 10–12) adalah bagian paling besar; bila terlambat, kecilkan ke satu halaman Overview + satu halaman Pipeline/DQ dan pertahankan kualitas pipeline.
 
 ## 16. Risiko

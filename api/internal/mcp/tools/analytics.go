@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -207,6 +208,11 @@ func registerAnalyticsTools(s *mcp.Server, c *apiclient.Client) {
 			SegmentTransitions json.RawMessage `json:"segmentTransitions"`
 		}
 		if err := c.Do(ctx, "SegmentTransitions", analyticsTransitionsQuery, map[string]any{"from": from, "to": to}, &out); err != nil {
+			// Tanggal potret tak dikenal dilaporkan API sebagai masukan tidak valid: arahkan ke daftar potret.
+			var te *apiclient.ToolError
+			if errors.As(err, &te) && strings.HasPrefix(te.Msg, "Masukan tidak valid") {
+				return ErrResult(&apiclient.ToolError{Msg: te.Msg + " Panggil get_data_coverage untuk melihat tanggal potret yang tersedia (rfmSnapshots)."})
+			}
 			return ErrResult(err)
 		}
 		return OkResult(out.SegmentTransitions, analyticsProv("segmentTransitions", from, to))
