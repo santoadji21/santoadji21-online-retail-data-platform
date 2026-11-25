@@ -2,7 +2,7 @@ SHELL := /bin/bash
 include .env
 export
 
-.PHONY: data up down db-init db-bi-role test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev
+.PHONY: data up down db-init db-bi-role test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev mcp-run
 
 # Siapkan data/online_retail_II.csv dari nol (idempotent: langkah yang keluarannya sudah ada dilewati).
 data:
@@ -91,3 +91,7 @@ bi-down:
 
 web-dev:
 	cd web && npm run dev
+
+# Konektor MCP (HTTP, butuh MCP_TOKEN di .env).
+mcp-run:
+	cd api && go run ./cmd/mcp --transport http

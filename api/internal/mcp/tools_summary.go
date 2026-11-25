@@ -1,0 +1,201 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+)
+
+// Dokumen GraphQL mencerminkan pilihan field web/src/graphql/*.graphql.
+const summaryKpisQuery = `query Kpis($filter: SalesFilter) {
+  kpis(filter: $filter) {
+    revenue orders units customers avgOrderValue dataFrom dataTo isPartial
+    yoy { revenuePct ordersPct customersPct avgOrderValuePct }
+  }
+}`
+
+const summaryTrendQuery = `query SalesTrend($filter: SalesFilter, $grain: TimeGrain!, $compareLastYear: Boolean = false) {
+  salesTrend(filter: $filter, grain: $grain, compareLastYear: $compareLastYear) {
+    period periodStart periodEnd revenue orders units customers lastYearRevenue yoyPct isPartial
+  }
+  kpis(filter: $filter) { isPartial dataFrom dataTo }
+}`
+
+const summaryTopQuery = `query TopProducts($filter: SalesFilter, $first: Int, $excludeServiceCodes: Boolean) {
+  topProducts(filter: $filter, first: $first, excludeServiceCodes: $excludeServiceCodes) {
+    stockCode description units revenue sharePct
+  }
+  kpis(filter: $filter) { isPartial dataFrom dataTo }
+}`
+
+const (
+	summaryDefaultGrain = "MONTH"
+	summaryDefaultLimit = 8
+	summaryMaxLimit     = 50
+)
+
+// summaryCaveats adalah catatan tetap tentang batas data.
+const summaryCaveats = "Semua uang dalam GBP (£). Data hanya 2009-12-01 s/d 2011-12-09; periode di tepi rentang bersifat parsial. " +
+	"Prakiraan hanya memakai satu tahun basis, jadi bukan janji."
+
+const summaryBounds = " Tanpa from/to berarti seluruh data. Batas data: 2009-12-01 s/d 2011-12-09 (partialPeriods=true bila jendela menyentuh periode parsial), uang dalam GBP."
+
+// summaryKpisPayload mempertahankan angka persis (revenue tetap string) lewat RawMessage.
+type summaryKpisPayload struct {
+	Kpis json.RawMessage `json:"kpis"`
+}
+
+type summaryKpisHead struct {
+	DataFrom  string `json:"dataFrom"`
+	DataTo    string `json:"dataTo"`
+	IsPartial bool   `json:"isPartial"`
+}
+
+type summaryCoverageArgs struct{}
+
+type summaryTrendArgs struct {
+	FilterArgs
+	Grain string `json:"grain,omitempty" jsonschema:"MONTH, QUARTER, YEAR, atau WEEK_RETAIL (bawaan MONTH)"`
+}
+
+type summaryTopArgs struct {
+	FilterArgs
+	Limit *int `json:"limit,omitempty" jsonschema:"jumlah produk 1 sampai 50 (bawaan 8)"`
+}
+
+func summaryFilterVars(f FilterArgs) map[string]any {
+	vars := map[string]any{}
+	if g := f.gql(); len(g) > 0 {
+		vars["filter"] = g
+	}
+	return vars
+}
+
+// summaryProv mengisi jendela jawaban: filter bila ada, selain itu batas data dari kpis.
+func summaryProv(f FilterArgs, head summaryKpisHead, source string, partial bool) Provenance {
+	from, to := f.From, f.To
+	if from == "" {
+		from = head.DataFrom
+	}
+	if to == "" {
+		to = head.DataTo
+	}
+	return Provenance{From: from, To: to, Currency: "GBP", PartialPeriods: partial, Source: source}
+}
+
+func summaryReadOnly() *mcp.ToolAnnotations { return &mcp.ToolAnnotations{ReadOnlyHint: true} }
+
+// registerSummaryTools mendaftarkan tool konteks dan ringkasan.
+func registerSummaryTools(s *mcp.Server, c *Client) {
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "get_data_coverage",
+		Description: "Mengembalikan rentang data yang tersedia (dataFrom, dataTo), apakah ujungnya parsial, dan catatan batas data. " +
+			"Panggil lebih dulu bila perlu tahu periode apa yang bisa ditanyakan. Contoh: \"Data mencakup periode apa?\", \"Apakah data tahun 2011 lengkap?\"." + summaryBounds,
+		Annotations: summaryReadOnly(),
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, _ summaryCoverageArgs) (*mcp.CallToolResult, Envelope, error) {
+		var out summaryKpisPayload
+		if err := c.Do(ctx, "Kpis", summaryKpisQuery, map[string]any{}, &out); err != nil {
+			return errResult(err)
+		}
+		var head summaryKpisHead
+		if err := json.Unmarshal(out.Kpis, &head); err != nil {
+			return errResult(&ToolError{Msg: "Terjadi kesalahan pada API."})
+		}
+		prov := Provenance{From: head.DataFrom, To: head.DataTo, Currency: "GBP", PartialPeriods: head.IsPartial, Source: "kpis"}
+		return okResult(map[string]any{
+			"dataFrom": head.DataFrom, "dataTo": head.DataTo, "isPartial": head.IsPartial, "caveats": summaryCaveats,
+		}, prov)
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "get_kpis",
+		Description: "KPI penjualan (revenue, pesanan, unit, pelanggan, nilai pesanan rata-rata) beserta perubahan tahun lalu (yoy) untuk rentang tanggal dan negara tertentu. " +
+			"Contoh: \"Berapa revenue 2011?\", \"Berapa pelanggan di Germany?\". Tanpa filter berarti seluruh data. Revenue berupa string desimal GBP; jangan dibulatkan." + summaryBounds,
+		Annotations: summaryReadOnly(),
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in FilterArgs) (*mcp.CallToolResult, Envelope, error) {
+		if err := in.validate(); err != nil {
+			return errResult(err)
+		}
+		var out summaryKpisPayload
+		if err := c.Do(ctx, "Kpis", summaryKpisQuery, summaryFilterVars(in), &out); err != nil {
+			return errResult(err)
+		}
+		var head summaryKpisHead
+		if err := json.Unmarshal(out.Kpis, &head); err != nil {
+			return errResult(&ToolError{Msg: "Terjadi kesalahan pada API."})
+		}
+		return okResult(out.Kpis, summaryProv(in, head, "kpis", head.IsPartial))
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "get_sales_trend",
+		Description: "Tren penjualan per periode (revenue, pesanan, unit, pelanggan, revenue tahun lalu, yoyPct). grain: MONTH (bawaan), QUARTER, YEAR, atau WEEK_RETAIL (minggu kalender retail). " +
+			"Contoh: \"Bagaimana tren revenue bulanan 2011?\", \"Kuartal mana yang terkuat?\". Periode parsial ditandai isPartial." + summaryBounds,
+		Annotations: summaryReadOnly(),
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in summaryTrendArgs) (*mcp.CallToolResult, Envelope, error) {
+		if err := in.validate(); err != nil {
+			return errResult(err)
+		}
+		grain := strings.ToUpper(strings.TrimSpace(in.Grain))
+		if grain == "" {
+			grain = summaryDefaultGrain
+		}
+		switch grain {
+		case "MONTH", "QUARTER", "YEAR", "WEEK_RETAIL":
+		default:
+			return errResult(&ToolError{Msg: "Masukan tidak valid: grain harus MONTH, QUARTER, YEAR, atau WEEK_RETAIL."})
+		}
+		vars := summaryFilterVars(in.FilterArgs)
+		vars["grain"] = grain
+		vars["compareLastYear"] = true
+		var out struct {
+			SalesTrend json.RawMessage `json:"salesTrend"`
+			Kpis       summaryKpisHead `json:"kpis"`
+		}
+		if err := c.Do(ctx, "SalesTrend", summaryTrendQuery, vars, &out); err != nil {
+			return errResult(err)
+		}
+		var pts []struct {
+			IsPartial bool `json:"isPartial"`
+		}
+		if err := json.Unmarshal(out.SalesTrend, &pts); err != nil {
+			return errResult(&ToolError{Msg: "Terjadi kesalahan pada API."})
+		}
+		partial := out.Kpis.IsPartial
+		for _, p := range pts {
+			partial = partial || p.IsPartial
+		}
+		return okResult(out.SalesTrend, summaryProv(in.FilterArgs, out.Kpis, "salesTrend", partial))
+	})
+
+	mcp.AddTool(s, &mcp.Tool{
+		Name: "get_top_products",
+		Description: "Produk teratas menurut revenue (kode, deskripsi, unit, revenue, sharePct); kode layanan non-produk dikecualikan. limit 1 sampai 50 (bawaan 8). " +
+			"Contoh: \"Produk apa yang paling laku di UK?\", \"10 produk teratas 2010\"." + summaryBounds,
+		Annotations: summaryReadOnly(),
+	}, func(ctx context.Context, _ *mcp.CallToolRequest, in summaryTopArgs) (*mcp.CallToolResult, Envelope, error) {
+		if err := in.validate(); err != nil {
+			return errResult(err)
+		}
+		limit := summaryDefaultLimit
+		if in.Limit != nil {
+			limit = *in.Limit
+		}
+		if limit < 1 || limit > summaryMaxLimit {
+			return errResult(&ToolError{Msg: "Masukan tidak valid: limit harus antara 1 dan 50."})
+		}
+		vars := summaryFilterVars(in.FilterArgs)
+		vars["first"] = limit
+		vars["excludeServiceCodes"] = true
+		var out struct {
+			TopProducts json.RawMessage `json:"topProducts"`
+			Kpis        summaryKpisHead `json:"kpis"`
+		}
+		if err := c.Do(ctx, "TopProducts", summaryTopQuery, vars, &out); err != nil {
+			return errResult(err)
+		}
+		return okResult(out.TopProducts, summaryProv(in.FilterArgs, out.Kpis, "topProducts", out.Kpis.IsPartial))
+	})
+}
