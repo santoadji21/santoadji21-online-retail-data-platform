@@ -169,3 +169,96 @@ def test_run_clean_writes_deterministic_partitions_and_is_idempotent(monkeypatch
     before = {k: f.objects[k] for k in keys}
     assert clean.run_clean("2011-12-09") == res
     assert {k: f.objects[k] for k in keys} == before
+
+
+def _raw_for_detail():
+    return frame(
+        row(), row(),  # duplicate_row: 1 baris, qty 2, price 2.55
+        row(invoice="C500002", qty="-1", price="10.00"),
+        row(invoice="C500003", qty="-4", price="0.25"),
+        row(invoice="500004", qty="3", price="0", ts="2011-01-05 10:00:00"),
+        row(invoice="500005", ts="bad"),
+    )
+
+
+def test_run_clean_reject_detail_per_reason(monkeypatch):
+    f = FakeStore()
+    monkeypatch.setattr(storage, "put_bytes", f.put_bytes)
+    monkeypatch.setattr(storage, "get_bytes", f.get_bytes)
+    monkeypatch.setattr(storage, "exists", f.exists)
+    f.objects["raw/online_retail_ii/ingest_date=2011-12-09/online_retail_ii.csv"] = _raw_for_detail().write_csv().encode()
+    res = clean.run_clean("2011-12-09")
+    d = res["reject_detail"]
+    assert sorted(d) == ["cancelled_invoice", "duplicate_row", "non_positive_price", "unparseable_row"]
+    assert d["cancelled_invoice"] == {"rows": 2, "quantity": -5, "revenue": Decimal("-11.00")}
+    assert d["duplicate_row"] == {"rows": 1, "quantity": 2, "revenue": Decimal("5.10")}
+    assert d["non_positive_price"] == {"rows": 1, "quantity": 3, "revenue": Decimal("0")}
+    assert d["unparseable_row"]["rows"] == 1
+    assert all(isinstance(v["revenue"], Decimal) for v in d.values())
+    # jumlah per alasan = rejected, kunci by_reason tidak berubah, rekonsiliasi lama utuh
+    assert sum(v["rows"] for v in d.values()) == res["rejected"] == 5
+    assert {k: v["rows"] for k, v in d.items()} == res["by_reason"]
+    assert res["raw"] == res["processed"] + res["rejected"]
+    assert sum(v["quantity"] for v in d.values()) == res["quantity"]["rejected"]
+    assert sum(v["revenue"] for v in d.values()) == res["revenue"]["rejected"]
+    assert res["reconciled"] is True
+
+
+class FakeConn:
+    """Tiruan koneksi psycopg: tabel reject_reasons berupa dict; transaction() mencatat penggunaan."""
+
+    def __init__(self):
+        self.table = {}
+        self.transactions = 0
+
+    def transaction(self):
+        conn = self
+
+        class _Tx:
+            def __enter__(self):
+                conn.transactions += 1
+
+            def __exit__(self, *exc):
+                return False
+
+        return _Tx()
+
+    def execute(self, sql, params=()):
+        assert sql.lstrip().upper().startswith("DELETE FROM OPS.REJECT_REASONS WHERE RUN_ID")
+        self.table = {k: v for k, v in self.table.items() if k[0] != params[0]}
+
+    def cursor(self):
+        conn = self
+
+        class _Cur:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *exc):
+                return False
+
+            def executemany(self, sql, seq):
+                assert "INSERT INTO ops.reject_reasons" in sql
+                for run_id, reason, rows, qty, rev in seq:
+                    conn.table[(run_id, reason)] = (rows, qty, rev)
+
+        return _Cur()
+
+
+def test_write_reject_reasons_idempotent_and_scoped_to_run_id():
+    detail = {
+        "cancelled_invoice": {"rows": 2, "quantity": -5, "revenue": Decimal("-11.00")},
+        "duplicate_row": {"rows": 1, "quantity": 2, "revenue": Decimal("5.10")},
+    }
+    conn = FakeConn()
+    conn.table[("other-run", "duplicate_row")] = (9, 9, Decimal("9"))
+    clean.write_reject_reasons(conn, "r1", detail)
+    first = dict(conn.table)
+    clean.write_reject_reasons(conn, "r1", detail)
+    assert conn.table == first
+    assert conn.table[("r1", "cancelled_invoice")] == (2, -5, Decimal("-11.00"))
+    assert conn.table[("other-run", "duplicate_row")] == (9, 9, Decimal("9"))
+    assert len(conn.table) == 3 and conn.transactions == 2
+    # jalan ulang dengan detail lebih sedikit menghapus alasan yang sudah tidak ada
+    clean.write_reject_reasons(conn, "r1", {"duplicate_row": detail["duplicate_row"]})
+    assert [k for k in conn.table if k[0] == "r1"] == [("r1", "duplicate_row")]

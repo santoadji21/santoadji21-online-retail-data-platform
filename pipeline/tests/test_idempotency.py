@@ -56,8 +56,21 @@ def _parquet_hashes() -> dict:
     return out
 
 
-def test_idempotency_two_runs_identical():
+@pytest.fixture
+def idem_run_ids():
+    """Kumpulkan run_id tes; run_all menulis ops.reject_reasons, ops.dq_results, dan ops.contract_results per run_id, jadi dihapus saat teardown."""
+    ids: list[str] = []
+    yield ids
+    if ids:
+        with psycopg.connect(Settings.from_env().postgres_dsn) as conn:
+            conn.execute("DELETE FROM ops.reject_reasons WHERE run_id = ANY(%s)", (ids,))
+            conn.execute("DELETE FROM ops.dq_results WHERE run_id = ANY(%s)", (ids,))
+            conn.execute("DELETE FROM ops.contract_results WHERE run_id = ANY(%s)", (ids,))
+
+
+def test_idempotency_two_runs_identical(idem_run_ids):
     first_id, second_id = (f"test-idem-{uuid.uuid4().hex[:8]}" for _ in range(2))
+    idem_run_ids.extend([first_id, second_id])
     assert run.run_all(INGEST_DATE, first_id) == "SUCCESS"
     snap1, files1 = _snapshot(), _parquet_hashes()
     assert run.run_all(INGEST_DATE, second_id) == "SUCCESS"

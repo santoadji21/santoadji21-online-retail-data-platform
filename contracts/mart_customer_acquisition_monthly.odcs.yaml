@@ -1,0 +1,81 @@
+# Kontrak data: marts.customer_acquisition_monthly (Postgres), keluaran dbt untuk API BI/konektor MCP. Contract-first: ditulis sebelum model dbt-nya.
+# ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+apiVersion: v3.2.0
+kind: DataContract
+id: mart_customer_acquisition_monthly
+name: mart_customer_acquisition_monthly
+version: 1.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: Pelanggan baru dan returning per periode (bulan/kuartal kalender) dan negara pelanggan.
+  usage: Dibaca API BI dan konektor MCP (role Postgres read-only pada schema marts).
+  limitations: >-
+    Data hanya 2009-12-01 s/d 2011-12-09. Negara pelanggan = negara transaksi pertama (tanggal terkecil, lalu invoice terkecil, lalu nama negara A-Z); pelanggan lintas negara dihitung tepat di satu negara. Hanya pelanggan teridentifikasi (Customer ID terisi). Pelanggan baru = first_order jatuh di periode. returning_customers adalah COUNT DISTINCT per (grain, periode, negara) dan tidak boleh dijumlahkan antar baris atau antar grain (returning kuartal bukan jumlah bulan). Periode kalender (bukan kalender retail); periode pertama/terakhir bisa parsial. (periode, negara) tanpa pelanggan baru maupun returning tidak punya baris (baris yang hilang = 0); periode yang hanya punya pelanggan returning tetap punya baris dengan new_customers = 0. "Unspecified" adalah negara semu dari sumber, bukan negara nyata.
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: marts
+
+schema:
+  - name: customer_acquisition_monthly
+    physicalName: customer_acquisition_monthly
+    physicalType: table
+    description: Satu baris per (grain, period_start, country).
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: grain_accepted_values
+        query: SELECT COUNT(*) FROM marts.customer_acquisition_monthly WHERE grain NOT IN ('month', 'quarter')
+        mustBe: 0
+        description: grain salah satu dari month, quarter.
+      - type: sql
+        name: counts_non_negative
+        query: SELECT COUNT(*) FROM marts.customer_acquisition_monthly WHERE new_customers < 0 OR returning_customers < 0
+        mustBe: 0
+        description: new_customers dan returning_customers >= 0.
+    properties:
+      - name: grain
+        logicalType: string
+        physicalType: text
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: "Salah satu dari: month, quarter."
+      - name: period_start
+        logicalType: date
+        physicalType: date
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+        description: Hari pertama bulan/kuartal kalender.
+      - name: country
+        logicalType: string
+        physicalType: text
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 3
+        description: Negara pelanggan (first_country).
+      - name: new_customers
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Pelanggan dengan first_order di periode.
+      - name: returning_customers
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: COUNT DISTINCT pelanggan dengan pesanan di periode dan first_order sebelum period_start.

@@ -215,3 +215,22 @@ def test_run_all_alert_failure_does_not_change_status(monkeypatch):
     monkeypatch.setattr(run.notifier, "send", boom)
     monkeypatch.setattr(run, "STAGES", (("a", lambda d, r: {}),))
     assert run.run_all("2011-12-09", "rid") == "SUCCESS"
+
+
+def test_stage_clean_writes_reject_detail_and_keeps_details_shape(monkeypatch):
+    from contextlib import contextmanager
+    from decimal import Decimal
+
+    detail = {"duplicate_row": {"rows": 2, "quantity": 4, "revenue": Decimal("10.20")}}
+    result = {"raw": 5, "processed": 3, "rejected": 2, "reject_detail": detail, "reconciled": True}
+    monkeypatch.setattr(run.clean, "run_clean", lambda d: result)
+    seen = []
+
+    @contextmanager
+    def fake_connect(dsn):
+        yield "CONN"
+
+    monkeypatch.setattr(run.psycopg, "connect", fake_connect)
+    monkeypatch.setattr(run.clean, "write_reject_reasons", lambda conn, rid, d: seen.append((conn, rid, d)))
+    assert run.stage_clean("2011-12-09", "rid-1") == {"raw": 5, "processed": 3, "rejected": 2}
+    assert seen == [("CONN", "rid-1", detail)]

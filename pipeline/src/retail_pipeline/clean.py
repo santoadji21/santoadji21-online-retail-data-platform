@@ -140,14 +140,41 @@ def run_clean(ingest_date: str) -> dict:
     p_r = (processed["quantity"].cast(pl.Decimal(18, 6)) * processed["price"].cast(PRICE_PARSE)).sum() or Decimal(0)
     j_q, j_r = _totals(rejected, "Quantity", "Price")
     by_reason = {r["reject_reason"]: r["n"] for r in rejected.group_by("reject_reason").len("n").to_dicts()}
+    # Rincian per alasan: baris, SUM quantity, SUM quantity*price (Decimal). Baris tak terparse dilewati
+    # di jumlah, sama seperti total rejected, sehingga jumlah semua alasan = total rejected.
+    reject_detail = {}
+    for reason in sorted(by_reason):
+        sub = rejected.filter(pl.col("reject_reason") == reason)
+        q, r = _totals(sub, "Quantity", "Price")
+        reject_detail[reason] = {"rows": sub.height, "quantity": q, "revenue": r}
     return {
         "raw": raw.height,
         "processed": processed.height,
         "rejected": rejected.height,
         "by_reason": dict(sorted(by_reason.items())),
+        "reject_detail": reject_detail,
         "quantity": {"raw": raw_q, "processed": p_q, "rejected": j_q},
         "revenue": {"raw": raw_r, "processed": p_r, "rejected": j_r},
         "reconciled": raw.height == processed.height + rejected.height
         and raw_q == p_q + j_q
         and raw_r == p_r + j_r,
     }
+
+
+def write_reject_reasons(conn, run_id: str, by_reason_detail: dict) -> None:
+    """Tulis rincian penolakan per alasan ke ops.reject_reasons; idempotent per run_id.
+
+    DELETE + INSERT dalam satu transaksi, jadi menjalankan ulang run_id yang sama (retry) menghasilkan
+    baris identik dan alasan yang sudah tidak ada ikut hilang. Hanya agregat, tanpa data baris.
+    """
+    with conn.transaction():
+        conn.execute("DELETE FROM ops.reject_reasons WHERE run_id = %s", (run_id,))
+        with conn.cursor() as cur:
+            cur.executemany(
+                "INSERT INTO ops.reject_reasons (run_id, reason, rows, quantity, revenue) "
+                "VALUES (%s, %s, %s, %s, %s)",
+                [
+                    (run_id, reason, d["rows"], d["quantity"], d["revenue"])
+                    for reason, d in sorted(by_reason_detail.items())
+                ],
+            )

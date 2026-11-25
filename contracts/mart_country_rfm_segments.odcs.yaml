@@ -1,0 +1,71 @@
+# Kontrak data: marts.country_rfm_segments (Postgres), keluaran dbt untuk API BI/konektor MCP. Contract-first: ditulis sebelum model dbt-nya.
+# ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+apiVersion: v3.2.0
+kind: DataContract
+id: mart_country_rfm_segments
+name: mart_country_rfm_segments
+version: 1.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: Sebaran segmen RFM per negara pelanggan.
+  usage: Dibaca API BI dan konektor MCP (role Postgres read-only pada schema marts).
+  limitations: >-
+    Data hanya 2009-12-01 s/d 2011-12-09. Negara pelanggan = negara transaksi pertama (tanggal terkecil, lalu invoice terkecil, lalu nama negara A-Z); pelanggan lintas negara dihitung tepat di satu negara. Hanya pelanggan teridentifikasi (Customer ID terisi). Segmen RFM global (skor ntile dihitung atas semua pelanggan, bukan per negara) lalu dikelompokkan menurut negara pelanggan. customers dan revenue per segmen tidak boleh dibaca sebagai RFM lokal negara.
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: marts
+
+schema:
+  - name: country_rfm_segments
+    physicalName: country_rfm_segments
+    physicalType: table
+    description: Satu baris per (country, segment).
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: segment_accepted_values
+        query: >-
+          SELECT COUNT(*) FROM marts.country_rfm_segments WHERE segment NOT IN
+          ('Champions', 'New Customers', 'Loyal Customers', 'At Risk', 'Lost', 'Needs Attention')
+        mustBe: 0
+        description: segment salah satu dari enam nilai yang diizinkan.
+    properties:
+      - name: country
+        logicalType: string
+        physicalType: text
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: Negara pelanggan (first_country).
+      - name: segment
+        logicalType: string
+        physicalType: text
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+        description: "Salah satu dari: Champions, New Customers, Loyal Customers, At Risk, Lost, Needs Attention."
+      - name: customers
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Jumlah pelanggan di segmen dan negara tersebut.
+      - name: revenue
+        logicalType: number
+        physicalType: numeric(14,2)
+        required: true
+        description: SUM revenue pelanggan di segmen dan negara tersebut, NUMERIC(14,2).

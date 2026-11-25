@@ -46,6 +46,9 @@ def stage_clean(ingest_date: str, run_id: str) -> dict:
     r = clean.run_clean(ingest_date)
     if not r["reconciled"]:
         raise StageFailed("rekonsiliasi clean gagal: raw != processed + rejected")
+    # Rincian per alasan untuk MCP/BI; idempotent per run_id (retry memakai run_id sama).
+    with psycopg.connect(Settings.from_env().postgres_dsn) as conn:
+        clean.write_reject_reasons(conn, run_id, r["reject_detail"])
     return {"raw": r["raw"], "processed": r["processed"], "rejected": r["rejected"]}
 
 

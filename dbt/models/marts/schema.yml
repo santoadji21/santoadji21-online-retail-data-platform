@@ -497,6 +497,87 @@ models:
               arguments:
                 values: [Champions, New Customers, Loyal Customers, At Risk, Lost, Needs Attention]
 
+  - name: customer_first_country
+    description: "Curated: 1 baris per pelanggan teridentifikasi; negara = negara transaksi pertama (tanggal, invoice, nama negara A-Z)."
+    columns:
+      - name: customer_key
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('customer_summary')
+                field: customer_key
+      - name: customer_id
+        data_tests: [unique, not_null]
+      - name: first_order
+        data_tests: [not_null]
+      - name: first_country
+        data_tests: [not_null]
+
+  - name: customer_acquisition_monthly
+    description: "Curated: pelanggan baru dan returning per (grain month|quarter, period_start, negara pelanggan). returning = COUNT DISTINCT, tidak boleh dijumlahkan antar baris."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [grain, period_start, country]
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "new_customers >= 0 and returning_customers >= 0"
+    columns:
+      - name: grain
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [month, quarter]
+      - name: period_start
+        data_tests: [not_null]
+      - name: country
+        data_tests: [not_null]
+      - name: new_customers
+        data_tests: [not_null]
+      - name: returning_customers
+        data_tests: [not_null]
+
+  - name: country_retention
+    description: "Curated: retensi per negara pelanggan; repeat = orders >= 2."
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "repeat_customers between 0 and customers"
+    columns:
+      - name: country
+        data_tests: [unique, not_null]
+      - name: customers
+        data_tests: [not_null]
+      - name: repeat_customers
+        data_tests: [not_null]
+      - name: repeat_rate_pct
+        data_tests: [not_null]
+      - name: orders_per_customer
+        data_tests: [not_null]
+
+  - name: country_rfm_segments
+    description: "Curated: sebaran segmen RFM global per negara pelanggan."
+    data_tests:
+      - dbt_utils.unique_combination_of_columns:
+          arguments:
+            combination_of_columns: [country, segment]
+    columns:
+      - name: country
+        data_tests: [not_null]
+      - name: segment
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Champions, New Customers, Loyal Customers, At Risk, Lost, Needs Attention]
+      - name: customers
+        data_tests: [not_null]
+      - name: revenue
+        data_tests: [not_null]
+
   - name: weekly_sales
     description: "Curated: revenue dan pesanan per (tahun retail, minggu retail), termasuk minggu tanpa penjualan (revenue 0). is_partial_week menandai minggu yang melewati batas data."
     data_tests:
