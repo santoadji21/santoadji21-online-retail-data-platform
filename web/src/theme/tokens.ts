@@ -11,120 +11,120 @@ export const rawColors = {
 
 export const semanticColors = {
   bg: {
-    canvas: v('#eceef5', '#0f1220'),
-    panel: v('#ffffff', '#181c2e'),
-    subtle: v('#f4f4fa', '#202539'),
+    canvas: v('#f0f1f4', '#16161e'),
+    panel: v('#ffffff', '#1a1b26'),
+    subtle: v('#f5f6f8', '#24283b'),
   },
   fg: {
-    default: v('#1a202c', '#e8eaf2'),
-    muted: v('#4a5568', '#a0a8bd'),
+    default: v('#1a202c', '#c0caf5'),
+    muted: v('#4a5568', '#9aa5ce'),
   },
   border: {
-    subtle: v('#dde1ea', '#2a3048'),
+    subtle: v('#d8dbe1', '#292e42'),
   },
   // Cincin titik-titik donat: harus terlihat di atas bg.panel pada kedua mode (border.subtle terlalu pudar di mode terang).
   ring: {
-    track: v('#c3c9d8', '#2a3048'),
+    track: v('#c4c8d0', '#3b4261'),
   },
   // Garis grid grafik: harus terbaca di atas bg.panel pada kedua mode (border.subtle terlalu pudar untuk garis putus-putus).
   // Garis pemisah baris daftar (legenda donat): lebih gelap dari border.subtle di mode gelap agar tidak menyilaukan.
   divider: {
-    line: v('#dde1ea', '#292f47'),
+    line: v('#dcdfe4', '#292e42'),
   },
   // Isian hari di dalam rentang date picker: lebih terang dari accent.subtle di mode gelap agar rentang terbaca terhadap panel.
   range: {
-    fill: v('#e8f0ff', '#2b3f7a'),
+    fill: v('#e8f0ff', '#33467c'),
   },
   grid: {
-    line: v('#c3c9d8', '#454e6c'),
+    line: v('#c4c8d0', '#414868'),
   },
   accent: {
-    solid: v('#1f5fe0', '#5b8cff'),
-    subtle: v('#e8f0ff', '#1b2a52'),
-    fg: v('#1648b0', '#9db9ff'),
-    contrast: v('#ffffff', '#0b1020'),
+    solid: v('#1f5fe0', '#7aa2f7'),
+    subtle: v('#e8f0ff', '#283457'),
+    fg: v('#1648b0', '#9ab8fa'),
+    contrast: v('#ffffff', '#16161e'),
   },
   delta: {
-    up: { fg: v('#15803d', '#4ade80'), bg: v('#dcfce7', '#12301f') },
-    down: { fg: v('#b91c1c', '#f87171'), bg: v('#fee2e2', '#3a1618') },
+    up: { fg: v('#15803d', '#9ece6a'), bg: v('#dcfce7', '#202f27') },
+    down: { fg: v('#b91c1c', '#f7768e'), bg: v('#fee2e2', '#37212d') },
   },
   partial: {
     // Periode parsial: isian solid berwarna sendiri (tanpa garis putus-putus), terpisah dari biru revenue dan kuning tahun lalu.
-    fill: v('#a78bfa', '#8b7cf0'),
+    fill: v('#a78bfa', '#9d7cd8'),
   },
   // Garis proyeksi Analytics: ungu yang terbaca >= 4.5:1 di atas bg.panel pada kedua mode (partial.fill terlalu pucat di mode terang).
   forecast: {
-    line: v('#6d4fd6', '#a99cff'),
+    line: v('#6d4fd6', '#bb9af7'),
   },
-  avgline: v('#e53e3e', '#fc8181'),
-  avglineText: v('#c53030', '#fc8181'),
+  avgline: v('#e53e3e', '#f7768e'),
+  avglineText: v('#c53030', '#f7768e'),
   heat: {
-    low: v('#dbe7ff', '#1b2a52'),
-    high: v('#1d4ed8', '#7aa2ff'),
+    low: v('#dbe7ff', '#283457'),
+    high: v('#1d4ed8', '#7aa2f7'),
   },
   // Matriks transisi segmen: empat tingkat intensitas (isian) dan teks di atasnya; kontras dijaga contrast.test.ts.
   matrix: {
-    1: v('#e8f0ff', '#1b2a52'),
-    2: v('#c3d6ff', '#2b3f7a'),
-    3: v('#7aa2ff', '#4a6fd0'),
-    4: v('#1d4ed8', '#9db9ff'),
+    1: v('#e8f0ff', '#283457'),
+    2: v('#c3d6ff', '#33467c'),
+    3: v('#7aa2ff', '#3d59a1'),
+    4: v('#1d4ed8', '#7aa2f7'),
   },
   matrixOn: {
-    1: v('#1a202c', '#e8eaf2'),
-    2: v('#1a202c', '#e8eaf2'),
+    1: v('#1a202c', '#c0caf5'),
+    2: v('#1a202c', '#c0caf5'),
     3: v('#0b1020', '#ffffff'),
-    4: v('#ffffff', '#0b1020'),
+    4: v('#ffffff', '#16161e'),
   },
   map: {
-    land: v('#e2e8f0', '#2a3048'),
+    land: v('#e0e3e8', '#292e42'),
   },
   rfm: {
-    champions: v('#38b2ac', '#4fd1c5'),
-    loyal: v('#2b6cb0', '#63a4e8'),
-    new: v('#b7791f', '#d69e2e'),
-    attention: v('#ecc94b', '#f6e05e'),
-    atRisk: v('#285e61', '#3a8a8f'),
-    lost: v('#90cdf4', '#3b6a94'),
+    champions: v('#38b2ac', '#73daca'),
+    loyal: v('#2b6cb0', '#7aa2f7'),
+    new: v('#b7791f', '#9ece6a'),
+    attention: v('#ecc94b', '#e0af68'),
+    atRisk: v('#285e61', '#ff9e64'),
+    lost: v('#90cdf4', '#565f89'),
   },
   // Teks DI ATAS isian segmen RFM (strip proporsi); dipilih agar kontras >= 4.5:1 per mode (contrast.test.ts).
   rfmOn: {
-    champions: v('#0b1020', '#0b1020'),
-    loyal: v('#ffffff', '#0b1020'),
-    new: v('#0b1020', '#0b1020'),
-    attention: v('#0b1020', '#0b1020'),
-    atRisk: v('#ffffff', '#0b1020'),
+    champions: v('#0b1020', '#16161e'),
+    loyal: v('#ffffff', '#16161e'),
+    new: v('#0b1020', '#16161e'),
+    attention: v('#0b1020', '#16161e'),
+    atRisk: v('#ffffff', '#16161e'),
     lost: v('#0b1020', '#ffffff'),
   },
   ly: {
-    from: v('#fbbf24', '#fcd34d'),
-    to: v('#f59e0b', '#d97706'),
+    from: v('#fbbf24', '#e0af68'),
+    to: v('#f59e0b', '#c4863a'),
   },
   bar: {
-    from: v('#60a5fa', '#7aa2ff'),
-    to: v('#1d4ed8', '#3b6cf0'),
-    track: v('#eef1f8', '#2a3048'),
+    from: v('#60a5fa', '#7aa2f7'),
+    to: v('#1d4ed8', '#3d59a1'),
+    track: v('#eceef2', '#292e42'),
   },
   podium: {
     gold: {
-      from: v('#fff7de', '#3a2f12'), to: v('#ffffff', '#181c2e'),
-      icon: v('#b7791f', '#b7791f'), number: v('#7a4a00', '#fcd34d'),
+      from: v('#fff7de', '#332d20'), to: v('#ffffff', '#1a1b26'),
+      icon: v('#b7791f', '#e0af68'), number: v('#7a4a00', '#e0af68'),
       shadow: v('rgba(245,184,28,.22)', 'rgba(245,184,28,.12)'),
     },
     silver: {
-      from: v('#eef1f6', '#262c3d'), to: v('#ffffff', '#181c2e'),
-      icon: v('#64748b', '#64748b'), number: v('#3f4a5c', '#cbd5e1'),
+      from: v('#eff1f4', '#24283b'), to: v('#ffffff', '#1a1b26'),
+      icon: v('#64748b', '#737aa2'), number: v('#3f4a5c', '#a9b1d6'),
     },
     bronze: {
-      from: v('#fde9da', '#3a2518'), to: v('#ffffff', '#181c2e'),
-      icon: v('#c05621', '#c05621'), number: v('#8a3a0f', '#fdba74'),
+      from: v('#fde9da', '#33261f'), to: v('#ffffff', '#1a1b26'),
+      icon: v('#c05621', '#ff9e64'), number: v('#8a3a0f', '#ff9e64'),
     },
   },
   kpi: {
     icon: {
-      1: { from: v('#34d399', '#34d399'), to: v('#16a34a', '#15803d') },
-      2: { from: v('#60a5fa', '#7aa2ff'), to: v('#1f5fe0', '#3b6cf0') },
-      3: { from: v('#ffc46b', '#fcd34d'), to: v('#f59e0b', '#d97706') },
-      4: { from: v('#ff8a9a', '#fb7185'), to: v('#e5314f', '#be123c') },
+      1: { from: v('#34d399', '#9ece6a'), to: v('#16a34a', '#5c9a3a') },
+      2: { from: v('#60a5fa', '#7aa2f7'), to: v('#1f5fe0', '#3d59a1') },
+      3: { from: v('#ffc46b', '#e0af68'), to: v('#f59e0b', '#c4863a') },
+      4: { from: v('#ff8a9a', '#f7768e'), to: v('#e5314f', '#c53b53') },
     },
   },
 }
@@ -136,9 +136,9 @@ export const radii = {
 }
 
 export const shadows = {
-  card: { value: '0 2px 16px rgba(40,40,90,.06)' },
-  pop: { value: '0 12px 30px rgba(40,40,90,.18)' },
-  soft: { value: '0 1px 6px rgba(40,40,90,.08)' },
+  card: { value: '0 2px 16px rgba(20,24,40,.07)' },
+  pop: { value: '0 12px 30px rgba(20,24,40,.2)' },
+  soft: { value: '0 1px 6px rgba(20,24,40,.09)' },
 }
 
 export const fonts = {

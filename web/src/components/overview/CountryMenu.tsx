@@ -186,7 +186,7 @@ export function CountryMenu({ options, selected, onChange }: Props) {
             </Box>
           </Box>
 
-          <Box role="group" aria-label={t('filters.countryList')} maxH="min(288px, 45vh)" overflowY="auto" overscrollBehavior="contain" p="1.5">
+          <Flex role="group" direction="column" gap="1" aria-label={t('filters.countryList')} maxH="min(288px, 45vh)" overflowY="auto" overscrollBehavior="contain" p="1.5">
             {shown.length === 0 ? (
               <Flex direction="column" align="center" gap="2" py="8" px="4" color="fg.muted" textAlign="center">
                 <SearchIcon />
@@ -265,7 +265,7 @@ export function CountryMenu({ options, selected, onChange }: Props) {
                 )
               })
             )}
-          </Box>
+          </Flex>
 
           <Flex align="center" gap="2" px="3" py="2.5" borderTopWidth="1px" borderColor="border.subtle">
             <Text aria-live="polite" fontSize="13px" color="fg.muted" mr="auto" fontVariantNumeric="tabular-nums" whiteSpace="nowrap">

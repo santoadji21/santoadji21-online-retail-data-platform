@@ -5,6 +5,7 @@ import { useT } from '../../i18n'
 import { useFiltersStore } from '../../state/filters'
 import { RetailDatePicker } from '../RetailDatePicker'
 import { CountryMenu } from './CountryMenu'
+import { CountryPills } from './CountryPills'
 
 interface Props {
   min: string
@@ -50,6 +51,7 @@ export function FilterBarV4({ min, max, countryOptions, onResetSegments }: Props
           {t('filters.reset')}
         </Button>
       </Flex>
+      <CountryPills selected={countries} onChange={(next) => set({ countries: next })} />
     </Flex>
   )
 }
