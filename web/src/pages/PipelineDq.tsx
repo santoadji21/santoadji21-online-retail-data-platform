@@ -1,12 +1,12 @@
-import { Box, Heading, Stack, Text } from '@chakra-ui/react'
+import { Box, Flex, Heading, Stack, Text } from '@chakra-ui/react'
 import { useMemo } from 'react'
-import { DqTable } from '../components/DqTable'
+import { DqSection } from '../components/pipeline/DqSection'
+import { LatestRunCard, RowSummaryCard } from '../components/pipeline/LatestRunCard'
 import { QueryState } from '../components/QueryState'
 import { RunsTable } from '../components/RunsTable'
-import { StatusBadge } from '../components/StatusBadge'
 import { useT } from '../i18n'
 import { useDataQualityQuery, usePipelineRunsQuery } from '../gql/hooks'
-import { RUNS_FETCH_ROWS, count, formatDuration, formatTime, groupRuns, type RunGroup } from '../lib/pipeline'
+import { RUNS_FETCH_ROWS, formatTime, groupRuns } from '../lib/pipeline'
 
 /**
  * API mengembalikan satu baris per task (bukan per run). Diminta 100 baris (batas API) supaya run terbaru
@@ -15,42 +15,7 @@ import { RUNS_FETCH_ROWS, count, formatDuration, formatTime, groupRuns, type Run
 const FETCH_ROWS = RUNS_FETCH_ROWS
 const SHOW_RUNS = 10
 
-function LatestRun({ run }: { run: RunGroup }) {
-  const t = useT()
-  const running = run.running
-  const duration = formatDuration(run.startedAt, run.finishedAt)
-  const s = run.summary
-  return (
-    <Box data-testid="latest-run" bg="bg.subtle" borderRadius="chip" p="4">
-      <Stack gap="2">
-        <Text>
-          {t('pipeline.runLabel')} <b>{run.runId}</b> <StatusBadge status={run.status} />{running && run.status !== 'RUNNING' ? ` ${t('pipeline.runningSuffix')}` : ''}
-        </Text>
-        <Text>{t('pipeline.started', { time: formatTime(run.startedAt) })}</Text>
-        <Text data-testid="finished">{t('pipeline.finished', { time: running ? t('pipeline.running') : formatTime(run.finishedAt) })}</Text>
-        <Text>{t('pipeline.lastTask', { task: run.lastTask })}</Text>
-        {run.status === 'FAILED' && run.failedTasks.length > 0 && <Text color="delta.down.fg">{t('pipeline.failedTasks', { tasks: run.failedTasks.join(', ') })}</Text>}
-        {duration && (
-          <Text data-testid="span">
-            {t('pipeline.span', {
-              duration,
-              rows: t.n('pipeline.taskRows', run.taskRows),
-              retries: t.n('pipeline.retries', run.retries),
-            })}
-          </Text>
-        )}
-        {run.incomplete && <Text color="fg.muted">{t('pipeline.incompleteNote')}</Text>}
-        <Text data-testid="recon-summary">
-          {t('pipeline.summary', {
-            value: s
-              ? t('pipeline.reconValue', { raw: count(s.raw), processed: count(s.processed), rejected: count(s.rejected) })
-              : t('pipeline.na'),
-          })}
-        </Text>
-      </Stack>
-    </Box>
-  )
-}
+const CARD = { borderRadius: 'card', bg: 'bg.panel', boxShadow: 'card' } as const
 
 export function PipelineDq() {
   const t = useT()
@@ -67,50 +32,64 @@ export function PipelineDq() {
     }
     return all.slice(0, SHOW_RUNS)
   }, [runs.data])
-  const latestRunId = groups[0]?.runId
+  const latest = groups[0]
   const rows = dq.data?.dataQuality ?? []
   const pass = rows.filter((r) => r.status === 'PASS').length
   const fail = rows.filter((r) => r.status === 'FAIL').length
   const other = rows.length - pass - fail
+  const okRuns = groups.filter((g) => g.status === 'SUCCESS').length
+  // "Diperbarui": waktu terakhir yang diketahui dari run terbaru (selesai, atau mulai bila masih berjalan).
+  const updatedAt = latest ? latest.finishedAt ?? latest.startedAt : null
 
   return (
-    <Stack gap="8">
-      <Heading size="lg" color="fg.default">{t('pipeline.pageTitle')}</Heading>
+    <Stack gap="5">
+      <Flex justify="space-between" align="flex-end" wrap="wrap" gap="3">
+        <Heading as="h1" fontSize="3xl" fontWeight="semibold" letterSpacing="-0.02em" color="fg.default">{t('pipeline.pageTitle')}</Heading>
+        {updatedAt && <Text fontSize="13px" color="fg.muted">{t('pipeline.updated', { time: formatTime(updatedAt) })}</Text>}
+      </Flex>
 
-      <Stack gap="3" as="section" aria-label={t('pipeline.latestRunSection')} bg="bg.panel" borderRadius="card" boxShadow="card" p="5">
-        <Heading size="md" color="fg.default">{t('pipeline.latestRunHeading')}</Heading>
-        <QueryState isLoading={runs.isPending} error={runs.error} isEmpty={false} onRetry={() => void runs.refetch()}>
-          {groups.length === 0 ? (
-            <Text color="fg.muted">{t('pipeline.noRuns')}</Text>
-          ) : (
-            <>
-              <LatestRun run={groups[0]} />
-              <Heading size="sm" color="fg.default">{t('pipeline.historyHeading')}</Heading>
+      <QueryState isLoading={runs.isPending} error={runs.error} isEmpty={false} onRetry={() => void runs.refetch()}>
+        {groups.length === 0 ? (
+          <Text color="fg.muted">{t('pipeline.noRuns')}</Text>
+        ) : (
+          <>
+            <Flex data-testid="latest-run" wrap="wrap" gap="4" align="stretch">
+              <LatestRunCard run={groups[0]} />
+              <RowSummaryCard run={groups[0]} />
+            </Flex>
+
+            <Stack as="section" aria-label={t('pipeline.historyHeading')} gap="4" p={{ base: '5', md: '6' }} {...CARD}>
+              <Flex justify="space-between" align="flex-end" wrap="wrap" gap="2">
+                <Box>
+                  <Heading as="h2" fontSize="lg" fontWeight="semibold" color="fg.default">{t('pipeline.historyHeading')}</Heading>
+                  <Text fontSize="13px" color="fg.muted">{t('pipeline.runsLimit', { max: SHOW_RUNS })}</Text>
+                </Box>
+                <Box as="span" px="3" py="1" borderRadius="pill" bg="delta.up.bg" color="delta.up.fg" fontSize="13px" fontWeight="semibold">
+                  {t('pipeline.successCount', { ok: okRuns, total: groups.length })}
+                </Box>
+              </Flex>
               <RunsTable runs={groups} />
-              <Text fontSize="sm" color="fg.muted">{t('pipeline.runsLimit', { max: SHOW_RUNS })}</Text>
-            </>
-          )}
-        </QueryState>
-      </Stack>
+            </Stack>
+          </>
+        )}
+      </QueryState>
 
-      <Stack gap="3" as="section" aria-label={t('pipeline.dqSection')} bg="bg.panel" borderRadius="card" boxShadow="card" p="5">
-        <Heading size="md" color="fg.default">{t('pipeline.dqHeading')}</Heading>
-        <QueryState isLoading={dq.isPending} error={dq.error} isEmpty={false} onRetry={() => void dq.refetch()}>
-          {rows.length === 0 ? (
+      <QueryState isLoading={dq.isPending} error={dq.error} isEmpty={false} onRetry={() => void dq.refetch()}>
+        {rows.length === 0 ? (
+          <Stack as="section" aria-label={t('pipeline.dqSection')} gap="3" p={{ base: '5', md: '6' }} {...CARD}>
+            <Heading as="h2" fontSize="lg" fontWeight="semibold" color="fg.default">{t('pipeline.dqHeading')}</Heading>
             <Text color="fg.muted">{t('pipeline.noDq')}</Text>
-          ) : (
-            <>
-              {latestRunId && rows[0].runId !== latestRunId && (
-                <Text color="fg.muted">{t('pipeline.dqOtherRun', { runId: rows[0].runId })}</Text>
-              )}
-              <Text data-testid="dq-summary">
-                {t('pipeline.dqSummary', { runId: rows[0].runId, pass, fail, other: other > 0 ? t('pipeline.dqOther', { n: other }) : '' })}
-              </Text>
-              <DqTable rows={rows} />
-            </>
-          )}
-        </QueryState>
-      </Stack>
+          </Stack>
+        ) : (
+          <DqSection
+            rows={rows}
+            pass={pass}
+            fail={fail}
+            other={other}
+            otherRunNote={latest && rows[0].runId !== latest.runId ? t('pipeline.dqOtherRun', { runId: rows[0].runId }) : undefined}
+          />
+        )}
+      </QueryState>
     </Stack>
   )
 }

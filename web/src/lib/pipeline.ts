@@ -140,3 +140,13 @@ const STATUS: Record<string, { palette: string; label: string }> = {
   RUNNING: { palette: 'blue', label: 'RUNNING' },
 }
 export const statusStyle = (s: string) => STATUS[s] ?? { palette: 'gray', label: s }
+
+/** Kode grup pendek untuk nama cek DQ, menurut awalan nama (lake_*, staging_*, curated_*, yearly_*, calendar_*); selebihnya CORE. */
+export function checkGroup(name: string): string {
+  if (name.startsWith('curated')) return 'CUR'
+  if (name.startsWith('yearly')) return 'YR'
+  if (name.startsWith('lake')) return 'LAKE'
+  if (name.startsWith('staging')) return 'STG'
+  if (name.startsWith('calendar')) return 'CAL'
+  return 'CORE'
+}
