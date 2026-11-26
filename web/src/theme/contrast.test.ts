@@ -129,3 +129,46 @@ describe('garis proyeksi Analytics', () => {
     })
   }
 })
+
+describe('blok kode (Docs)', () => {
+  for (const mode of MODES) {
+    const name = mode === 'base' ? 'terang' : 'gelap'
+    for (const t of ['key', 'string', 'literal', 'punct', 'lineno']) {
+      it(`code.${t} di atas code.bg >= 4.5:1 (${name})`, () => {
+        expect(contrast(hex(`code.${t}`, mode), hex('code.bg', mode))).toBeGreaterThanOrEqual(4.5)
+      })
+    }
+    for (const t of ['key', 'string', 'literal']) {
+      it(`code.${t} terbaca di atas bg.canvas (teks Docs berwarna duduk di kanvas) >= 4.5:1 (${name})`, () => {
+        expect(contrast(hex(`code.${t}`, mode), hex('bg.canvas', mode))).toBeGreaterThanOrEqual(4.5)
+      })
+    }
+    it(`accent.contrast di atas accent.solid (menu aktif Docs) >= 4.5:1 (${name})`, () => {
+      expect(contrast(hex('accent.contrast', mode), hex('accent.solid', mode))).toBeGreaterThanOrEqual(4.5)
+    })
+    it(`fg.default di atas code.bg >= 4.5:1 (${name})`, () => {
+      expect(contrast(hex('fg.default', mode), hex('code.bg', mode))).toBeGreaterThanOrEqual(4.5)
+    })
+    it(`code.bg terpisah dari bg.canvas, tempat blok kode duduk (${name})`, () => {
+      expect(hex('code.bg', mode)).not.toBe(hex('bg.canvas', mode))
+    })
+  }
+})
+
+describe('tint Docs (chip ikon, kepala tabel, lencana)', () => {
+  for (const mode of MODES) {
+    const name = mode === 'base' ? 'terang' : 'gelap'
+    for (const t of ['key', 'string', 'literal', 'accent']) {
+      it(`chipFg.${t} di atas tint.${t} >= 4.5:1 (${name})`, () => {
+        expect(contrast(hex(`chipFg.${t}`, mode), hex(`tint.${t}`, mode))).toBeGreaterThanOrEqual(4.5)
+      })
+      it(`chipFg.${t} terbaca di atas bg.canvas >= 4.5:1 (${name})`, () => {
+        expect(contrast(hex(`chipFg.${t}`, mode), hex('bg.canvas', mode))).toBeGreaterThanOrEqual(4.5)
+      })
+    }
+    it(`tint.* berbeda dari bg.canvas (${name})`, () => {
+      for (const t of ['key', 'string', 'literal', 'accent']) expect(hex(`tint.${t}`, mode)).not.toBe(hex('bg.canvas', mode))
+    })
+  }
+})
+
