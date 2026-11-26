@@ -2,7 +2,7 @@ SHELL := /bin/bash
 include .env
 export
 
-.PHONY: data up down db-init db-bi-role test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev mcp-run docs-gen
+.PHONY: data up down db-init db-bi-role test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev mcp-run docs-gen catalog-gen
 
 # Siapkan data/online_retail_II.csv dari nol (idempotent: langkah yang keluarannya sudah ada dilewati).
 data:
@@ -99,3 +99,7 @@ mcp-run:
 # Bangkitkan katalog tool halaman /docs dari server MCP sungguhan (tools/list lewat stdio).
 docs-gen:
 	node web/scripts/gen-mcp-catalog.mjs
+
+# Bangkitkan katalog data halaman /catalog dari kontrak ODCS dan schema.yml dbt.
+catalog-gen:
+	node web/scripts/gen-catalog.mjs

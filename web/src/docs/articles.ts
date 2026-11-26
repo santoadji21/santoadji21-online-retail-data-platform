@@ -69,7 +69,10 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
                 ['Overview', 'KPI dengan delta tahun lalu, tren bulanan, kuartal, atau tahunan, segmentasi RFM, revenue per negara, produk teratas, dan peta heksagon. Filter rentang tanggal (kalender retail) dan negara.'],
                 ['Analytics', 'Keranjang belanja (pasangan produk dengan support, confidence, lift), prakiraan sisa tahun, jembatan pertumbuhan YoY, dan transisi segmen RFM antar kuartal.'],
                 ['Negara', 'Sorotan portofolio, revenue per benua, klaster negara, tabel perbandingan, dan profil satu negara.'],
+                ['Pelanggan', 'Pelanggan baru dan returning per periode, retensi per negara, dan ringkasan segmen RFM.'],
                 ['Pipeline & DQ', 'Status run pipeline dan hasil cek kualitas data.'],
+                ['Katalog Data', 'Tabel mart dan kontrak data (kolom, tipe, aturan kualitas) beserta alur lapisan data.'],
+                ['Kalender', 'Kalender retail NRF per tahun dan pola, dengan penanda batas data.'],
                 ['Docs', 'Halaman ini: produk, platform, definisi data, dan konektor MCP.'],
               ],
             },
@@ -116,7 +119,6 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
             {
               kind: 'list',
               items: [
-                'Halaman Pelanggan terpisah, Calendar, dan Data Catalog.',
                 'Klaster pelanggan dan model churn.',
                 'Pesan Telegram sungguhan: alert sudah dikodekan tetapi butuh token bot yang belum diisi.',
                 'Konektor MCP belum dicoba dari Claude Desktop, ChatGPT, atau Claude.ai, dan belum punya URL publik atau OAuth.',
@@ -317,7 +319,10 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
                 ['Overview', 'KPIs with last-year deltas, a monthly, quarterly or yearly trend, RFM segmentation, revenue by country, top products, and a hexagon map. Filters by date range (retail calendar) and country.'],
                 ['Analytics', 'Market basket (product pairs with support, confidence, lift), a rest-of-year forecast, a YoY growth bridge, and RFM segment transitions between quarters.'],
                 ['Countries', 'Portfolio highlights, revenue by continent, country clusters, a comparison table, and a single-country profile.'],
+                ['Customers', 'New and returning customers per period, retention by country, and an RFM segment summary.'],
                 ['Pipeline & DQ', 'Pipeline run status and data quality check results.'],
+                ['Data Catalog', 'Mart tables and data contracts (columns, types, quality rules) with the data layer flow.'],
+                ['Calendar', 'The NRF retail calendar per year and pattern, with data-limit markers.'],
                 ['Docs', 'This page: the product, the platform, data definitions, and the MCP connector.'],
               ],
             },
@@ -364,7 +369,6 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
             {
               kind: 'list',
               items: [
-                'A separate Customer page, Calendar, and Data Catalog.',
                 'Customer clustering and a churn model.',
                 'Real Telegram messages: alerting is coded but needs a bot token that is not set.',
                 'The MCP connector has not been tried from Claude Desktop, ChatGPT, or Claude.ai, and has no public URL or OAuth.',

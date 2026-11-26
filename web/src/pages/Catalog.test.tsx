@@ -1,0 +1,83 @@
+import { cleanup, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { readdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it } from 'vitest'
+import { CATALOG_TABLES, UNCONTRACTED_MARTS } from '../catalog/catalog'
+import { renderWithProviders } from '../test/helpers'
+import { Catalog } from './Catalog'
+import type { Lang } from '../i18n'
+
+const show = (url = '/catalog', lang: Lang = 'id') =>
+  renderWithProviders(<MemoryRouter initialEntries={[url]}><Catalog /></MemoryRouter>, lang)
+
+afterEach(cleanup)
+
+describe('data katalog bangkitan', () => {
+  it('jumlah tabel bersertifikat = jumlah berkas kontrak, dan tiap kontrak punya kolom', () => {
+    const files = readdirSync(resolve(__dirname, '../../../contracts')).filter((f) => f.endsWith('.odcs.yaml'))
+    expect(files).toHaveLength(14)
+    expect(CATALOG_TABLES).toHaveLength(files.length)
+    for (const tb of CATALOG_TABLES) expect(tb.columns.length, tb.name).toBeGreaterThanOrEqual(1)
+  })
+  it('processed_sales di lapisan processed, tabel lain marts', () => {
+    expect(CATALOG_TABLES.filter((x) => x.layer === 'processed').map((x) => x.name)).toEqual(['processed_sales'])
+  })
+  it('mart tanpa kontrak tidak tumpang tindih dengan yang bersertifikat', () => {
+    const names = new Set(CATALOG_TABLES.map((x) => x.name))
+    for (const m of UNCONTRACTED_MARTS) expect(names.has(m.name), m.name).toBe(false)
+  })
+})
+
+describe('halaman Katalog Data', () => {
+  it('judul, ringkasan, strip alur, dan daftar terkelompok', () => {
+    show()
+    expect(screen.getByRole('heading', { level: 1, name: 'Katalog Data' })).toBeInTheDocument()
+    expect(screen.getByTestId('catalog-summary')).toHaveTextContent('14 tabel bersertifikat kontrak ODCS')
+    expect(within(screen.getByTestId('layer-flow')).getAllByRole('listitem').length).toBeGreaterThanOrEqual(6)
+    expect(screen.getByRole('region', { name: 'Lapisan processed' })).toHaveTextContent('processed_sales')
+    expect(screen.getByRole('region', { name: 'Mart tanpa kontrak ODCS' })).toHaveTextContent('dim_product')
+    expect(screen.getByText(/Pilih tabel di daftar/)).toBeInTheDocument()
+  })
+
+  it('?table= memilih tabel dan menampilkan kolom serta versi', () => {
+    show('/catalog?table=country_retention')
+    const d = screen.getByTestId('table-detail')
+    expect(within(d).getByRole('heading', { level: 2, name: 'country_retention' })).toBeInTheDocument()
+    expect(within(d).getByRole('table', { name: 'Kolom country_retention' })).toHaveTextContent('repeat_rate_pct')
+    expect(d).toHaveTextContent('1.0.0')
+    expect(within(d).getByRole('table', { name: 'Aturan kualitas country_retention' })).toBeInTheDocument()
+  })
+
+  it('mengklik tabel mengubah pilihan', async () => {
+    show()
+    await userEvent.click(screen.getByRole('button', { name: 'fact_sales' }))
+    expect(within(screen.getByTestId('table-detail')).getByRole('heading', { level: 2 })).toHaveTextContent('fact_sales')
+  })
+
+  it('mart tanpa kontrak tampil jujur', () => {
+    show('/catalog?table=dim_product')
+    expect(screen.getByTestId('table-detail')).toHaveTextContent('belum punya kontrak ODCS')
+  })
+
+  it('pencarian menyaring menurut nama tabel dan nama kolom, dan kosong menampilkan pesan', async () => {
+    show()
+    const box = screen.getByRole('searchbox', { name: 'Cari tabel atau kolom' })
+    await userEvent.type(box, 'repeat_rate_pct')
+    expect(screen.getByRole('button', { name: 'country_retention' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'fact_sales' })).not.toBeInTheDocument()
+    await userEvent.clear(box)
+    await userEvent.type(box, 'zzzz-tidak-ada')
+    expect(screen.getByText(/Tidak ada tabel atau kolom yang cocok/)).toBeInTheDocument()
+  })
+
+  it('bahasa Inggris', () => {
+    show('/catalog?table=country_retention', 'en')
+    expect(screen.getByRole('heading', { level: 1, name: 'Data Catalog' })).toBeInTheDocument()
+    expect(screen.getByRole('searchbox', { name: 'Search tables or columns' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Marts layer' })).toBeInTheDocument()
+    expect(screen.getByTestId('table-detail')).toHaveTextContent('Contract version')
+    expect(screen.getByTestId('table-detail')).toHaveTextContent(/\d+ columns/)
+  })
+})

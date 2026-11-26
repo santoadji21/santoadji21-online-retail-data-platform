@@ -59,6 +59,7 @@ export function Products() {
         <Text data-testid="gbp-note" fontSize="13px" color="fg.muted" mt="1">{t('productsPage.gbp')}</Text>
       </div>
       <StickyBar testId="products-sticky">
+        <Flex direction="column" gap="3">
         <Flex data-testid="products-filter" columnGap="3" rowGap="2" wrap="wrap" align="center" fontSize="13px">
           <RetailDatePicker value={{ from, to }} min={min} max={max} onApply={(r) => (r.from === min && r.to === max ? set({ from: undefined, to: undefined }) : set({ from: r.from, to: r.to }))} />
           {hasRange && (
@@ -70,6 +71,7 @@ export function Products() {
           <Text color="fg.muted">{t('productsPage.dateNote')}</Text>
         </Flex>
         <CountryPills selected={countries} onChange={(next) => set({ countries: next })} />
+        </Flex>
       </StickyBar>
 
       <Flex align="center" gap="3" wrap="wrap">

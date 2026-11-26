@@ -1,7 +1,10 @@
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { Analytics } from '../pages/Analytics'
+import { Calendar } from '../pages/Calendar'
+import { Catalog } from '../pages/Catalog'
 import { Countries } from '../pages/Countries'
+import { Customers } from '../pages/Customers'
 import { Docs } from '../pages/Docs'
 import { Overview } from '../pages/Overview'
 import { Products } from '../pages/Products'
@@ -25,7 +28,10 @@ export function App() {
           <Route path="countries" element={<Countries />} />
           <Route path="docs/*" element={<Docs />} />
           <Route path="insight" element={<InsightRedirect />} />
+          <Route path="customers" element={<Customers />} />
           <Route path="pipeline" element={<PipelineDq />} />
+          <Route path="catalog" element={<Catalog />} />
+          <Route path="calendar" element={<Calendar />} />
         </Route>
       </Routes>
     </ErrorBoundary>

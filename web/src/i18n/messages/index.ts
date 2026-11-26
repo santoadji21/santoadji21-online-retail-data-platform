@@ -1,5 +1,8 @@
+import { messages as calendar } from './calendar'
+import { messages as catalog } from './catalog'
 import { messages as common } from './common'
 import { messages as country } from './country'
+import { messages as customers } from './customers'
 import { messages as countries } from './countries'
 import { messages as datepicker } from './datepicker'
 import { messages as docs } from './docs'
@@ -18,7 +21,7 @@ import { messages as trend } from './trend'
 import type { Lang } from '../core'
 
 /** Domain -> pesan. Menambah domain baru: impor di atas lalu daftarkan di sini. */
-export const DOMAINS = { common, country, countries, datepicker, docs, errors, analytics, filters, kpi, layout, map, overview, pipeline, products, productsPage, rfm, trend }
+export const DOMAINS = { calendar, catalog, common, country, countries, customers, datepicker, docs, errors, analytics, filters, kpi, layout, map, overview, pipeline, products, productsPage, rfm, trend }
 
 type Domains = typeof DOMAINS
 /** Gabungan semua kunci `domain.key`. */

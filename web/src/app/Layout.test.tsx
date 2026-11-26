@@ -40,14 +40,15 @@ describe('shell', () => {
     expect(Array.from(tabs.querySelectorAll('a')).map((a) => a.textContent)).toEqual(['Overview', 'Analytics'])
   })
 
-  it('kelompok aktif memakai aria-current="page"; kelompok satu-tab tidak menampilkan bilah tab', async () => {
+  it('kelompok aktif memakai aria-current="page"; Data punya tiga tab', async () => {
     mount()
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Data' })).not.toHaveAttribute('aria-current')
     await userEvent.click(screen.getByRole('link', { name: 'Data' }))
     expect(screen.getByRole('link', { name: 'Data' })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
-    expect(screen.queryByRole('navigation', { name: 'Sub-navigasi' })).not.toBeInTheDocument()
+    const tabs = screen.getByRole('navigation', { name: 'Sub-navigasi' })
+    expect(Array.from(tabs.querySelectorAll('a')).map((a) => a.textContent)).toEqual(['Pipeline & DQ', 'Katalog Data', 'Kalender'])
   })
 
   it('tab Analytics pindah rute tanpa mengganti kelompok aktif, dan menandai dirinya', async () => {
