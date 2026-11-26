@@ -433,6 +433,8 @@ pipeline/src/retail_pipeline/notifier.py
 
 **Perubahan setelah fase 12 (2026-11-30, lanjutan):** halaman Produk (`/products`) dibuat di kelompok Jelajahi (item 2 daftar halaman 13.2 asli): daftar produk teratas dengan urutan dari server, filter tanggal dan negara, penanda pembelian massal, dan detail produk yang sering dibeli bersama. Tanpa mart atau query API baru di sisi Go; hanya dokumen GraphQL `ProductsPage` di web.
 
+**Perubahan setelah fase 12 (2026-11-30, halaman lanjutan):** halaman Kalender (`/calendar`) dan Katalog Data (`/catalog`) di kelompok Data (fase 12 asli), serta halaman Pelanggan v1 (`/customers`, kelompok Jelajahi) di atas API yang sudah ada. Katalog Data dibangkitkan dari kontrak ODCS dan schema.yml dbt. Klaster pelanggan dan model churn BELUM dibuat dan memerlukan perubahan PLAN tersendiri (mart baru, tahap Python, query API, kontrak ODCS). Rancangan: `docs/superpowers/specs/2026-11-30-halaman-lanjutan-design.md`.
+
 **Urutan prioritas bila waktu mepet (MVP):** fase 0–9 adalah inti pipeline dan wajib. BI buatan sendiri (fase 10–12) adalah bagian paling besar; bila terlambat, kecilkan ke satu halaman Overview + satu halaman Pipeline/DQ dan pertahankan kualitas pipeline.
 
 ## 16. Risiko
