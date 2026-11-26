@@ -49,7 +49,7 @@ describe('Header', () => {
     act(() => useFiltersStore.getState().set({ grain: 'QUARTER', countries: ['EIRE'] }))
     // Kelompok menaut ke tab pertamanya; Docs tidak memakai filter.
     expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/?grain=QUARTER&country=EIRE')
-    expect(screen.getByRole('link', { name: 'Jelajahi' })).toHaveAttribute('href', '/countries?grain=QUARTER&country=EIRE')
+    expect(screen.getByRole('link', { name: 'Jelajahi' })).toHaveAttribute('href', '/products?grain=QUARTER&country=EIRE')
     expect(screen.getByRole('link', { name: 'Data' })).toHaveAttribute('href', '/pipeline?grain=QUARTER&country=EIRE')
     expect(screen.getByRole('link', { name: 'Docs' })).toHaveAttribute('href', '/docs')
   })

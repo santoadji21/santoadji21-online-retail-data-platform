@@ -4,6 +4,7 @@ import { Analytics } from '../pages/Analytics'
 import { Countries } from '../pages/Countries'
 import { Docs } from '../pages/Docs'
 import { Overview } from '../pages/Overview'
+import { Products } from '../pages/Products'
 import { PipelineDq } from '../pages/PipelineDq'
 import { Layout } from './Layout'
 
@@ -20,6 +21,7 @@ export function App() {
         <Route element={<Layout />}>
           <Route index element={<Overview />} />
           <Route path="analytics" element={<Analytics />} />
+          <Route path="products" element={<Products />} />
           <Route path="countries" element={<Countries />} />
           <Route path="docs/*" element={<Docs />} />
           <Route path="insight" element={<InsightRedirect />} />

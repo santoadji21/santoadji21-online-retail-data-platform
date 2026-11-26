@@ -11,12 +11,14 @@ import {
   RfmSegmentsDocument,
   SalesTrendDocument,
   TopProductsDocument,
+  ProductsPageDocument,
   type CountrySummaryQueryVariables,
   type DataQualityQueryVariables,
   type KpisQueryVariables,
   type PipelineRunsQueryVariables,
   type SalesTrendQueryVariables,
   type TopProductsQueryVariables,
+  type ProductsPageQueryVariables,
 } from './generated'
 import { BasketPairsDocument, GrowthBridgeDocument, ProductCompanionsDocument, RfmSnapshotsDocument, SegmentTransitionsDocument, YearForecastDocument, type BasketSort, type DateFilter } from './analytics'
 
@@ -66,6 +68,13 @@ export const useTopProductsQuery = (variables: TopProductsQueryVariables = {}) =
     queryKey: ['TopProducts', variables],
     placeholderData: keepPreviousData,
     queryFn: ({ signal }) => graphqlClient.request({ document: TopProductsDocument, variables, signal }),
+  })
+
+export const useProductsPageQuery = (variables: ProductsPageQueryVariables = {}) =>
+  useQuery({
+    queryKey: ['ProductsPage', variables],
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => graphqlClient.request({ document: ProductsPageDocument, variables, signal }),
   })
 
 export const useRfmSegmentsQuery = () =>

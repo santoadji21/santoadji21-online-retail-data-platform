@@ -65,6 +65,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
               kind: 'table',
               head: ['Halaman', 'Isi'],
               rows: [
+                ['Produk', 'Produk terlaris menurut revenue, unit, pesanan, atau pelanggan, dengan penanda pembelian massal dan detail "sering dibeli bersama".'],
                 ['Overview', 'KPI dengan delta tahun lalu, tren bulanan, kuartal, atau tahunan, segmentasi RFM, revenue per negara, produk teratas, dan peta heksagon. Filter rentang tanggal (kalender retail) dan negara.'],
                 ['Analytics', 'Keranjang belanja (pasangan produk dengan support, confidence, lift), prakiraan sisa tahun, jembatan pertumbuhan YoY, dan transisi segmen RFM antar kuartal.'],
                 ['Negara', 'Sorotan portofolio, revenue per benua, klaster negara, tabel perbandingan, dan profil satu negara.'],
@@ -115,7 +116,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
             {
               kind: 'list',
               items: [
-                'Halaman Produk dan Pelanggan terpisah, Calendar, dan Data Catalog.',
+                'Halaman Pelanggan terpisah, Calendar, dan Data Catalog.',
                 'Klaster pelanggan dan model churn.',
                 'Pesan Telegram sungguhan: alert sudah dikodekan tetapi butuh token bot yang belum diisi.',
                 'Konektor MCP belum dicoba dari Claude Desktop, ChatGPT, atau Claude.ai, dan belum punya URL publik atau OAuth.',
@@ -312,6 +313,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
               kind: 'table',
               head: ['Page', 'Contents'],
               rows: [
+                ['Products', 'Best-selling products by revenue, units, orders, or customers, with a bulk-purchase flag and an "often bought together" detail.'],
                 ['Overview', 'KPIs with last-year deltas, a monthly, quarterly or yearly trend, RFM segmentation, revenue by country, top products, and a hexagon map. Filters by date range (retail calendar) and country.'],
                 ['Analytics', 'Market basket (product pairs with support, confidence, lift), a rest-of-year forecast, a YoY growth bridge, and RFM segment transitions between quarters.'],
                 ['Countries', 'Portfolio highlights, revenue by continent, country clusters, a comparison table, and a single-country profile.'],
@@ -362,7 +364,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
             {
               kind: 'list',
               items: [
-                'Separate Product and Customer pages, Calendar, and Data Catalog.',
+                'A separate Customer page, Calendar, and Data Catalog.',
                 'Customer clustering and a churn model.',
                 'Real Telegram messages: alerting is coded but needs a bot token that is not set.',
                 'The MCP connector has not been tried from Claude Desktop, ChatGPT, or Claude.ai, and has no public URL or OAuth.',

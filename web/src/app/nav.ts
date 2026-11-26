@@ -16,7 +16,7 @@ export interface NavGroup {
  */
 export const NAV_GROUPS: NavGroup[] = [
   { id: 'dashboard', label: 'layout.navDashboard', tabs: [{ to: '/', label: 'layout.navOverview', end: true }, { to: '/analytics', label: 'layout.navAnalytics' }] },
-  { id: 'explore', label: 'layout.navExplore', tabs: [{ to: '/countries', label: 'layout.navCountries' }] },
+  { id: 'explore', label: 'layout.navExplore', tabs: [{ to: '/products', label: 'layout.navProducts' }, { to: '/countries', label: 'layout.navCountries' }] },
   { id: 'data', label: 'layout.navData', tabs: [{ to: '/pipeline', label: 'layout.navPipeline' }] },
   { id: 'docs', label: 'layout.navDocs', plain: true, tabs: [{ to: '/docs', label: 'layout.navDocs' }] },
 ]

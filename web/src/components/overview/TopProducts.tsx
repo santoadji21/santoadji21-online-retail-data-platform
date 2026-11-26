@@ -33,7 +33,7 @@ export function summarizeProducts(rows: readonly ProductRow[]): { totalText: str
 const COMPANION_LIMIT = 5
 
 /** "Sering dibeli bersama": 5 pendamping teratas produk, memakai filter tanggal Overview (negara diabaikan API). */
-function Companions({ stockCode, filter }: { stockCode: string; filter: DateFilter }) {
+export function Companions({ stockCode, filter }: { stockCode: string; filter: DateFilter }) {
   const t = useT()
   const lang = useLocale()
   const q = useProductCompanionsQuery({ stockCode, filter, limit: COMPANION_LIMIT })

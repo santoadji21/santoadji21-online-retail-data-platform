@@ -131,7 +131,7 @@ describe('Docs', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Online Retail II' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Tentang produk' })).toHaveAttribute('aria-current', 'page')
     const pages = screen.getByRole('table', { name: 'Yang bisa dilakukan' })
-    for (const p of ['Overview', 'Analytics', 'Negara', 'Pipeline & DQ']) expect(within(pages).getByText(p)).toBeInTheDocument()
+    for (const p of ['Produk', 'Overview', 'Analytics', 'Negara', 'Pipeline & DQ']) expect(within(pages).getByText(p)).toBeInTheDocument()
     expect(screen.getByText('£17.068.582,72')).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'Belum ada' })).toBeInTheDocument()
   })

@@ -19,6 +19,7 @@ describe('navigasi bertingkat', () => {
   it('activeGroup memetakan rute ke kelompoknya; rute asing tidak punya kelompok', () => {
     expect(activeGroup('/')?.id).toBe('dashboard')
     expect(activeGroup('/analytics')?.id).toBe('dashboard')
+    expect(activeGroup('/products')?.id).toBe('explore')
     expect(activeGroup('/countries')?.id).toBe('explore')
     expect(activeGroup('/pipeline')?.id).toBe('data')
     expect(activeGroup('/docs/connect')?.id).toBe('docs')
