@@ -15,7 +15,7 @@ export function SectionTabs() {
   const group = activeGroup(pathname)
   if (!group || group.tabs.length < 2) return null
   return (
-    <Flex as="nav" aria-label={t('layout.subNavLabel')} gap="1" mb="4" overflowX="auto" css={{ scrollbarWidth: 'none' }}>
+    <Flex as="nav" aria-label={t('layout.subNavLabel')} gap="1" mb="4" p="1" w="fit-content" maxW="full" bg="bg.panel" borderRadius="pill" boxShadow="soft" overflowX="auto" css={{ scrollbarWidth: 'none' }}>
       {group.tabs.map((tab) => (
         <NavLink key={tab.to} to={{ pathname: tab.to, search: group.plain ? '' : search }} end={tab.end} style={{ textDecoration: 'none', flexShrink: 0 }}>
           {({ isActive }) => (
@@ -23,14 +23,14 @@ export function SectionTabs() {
               as="span"
               display="inline-block"
               px="4"
-              py="1.5"
+              py="2"
               borderRadius="pill"
-              fontSize="sm"
-              fontWeight="medium"
+              fontSize="13px"
+              fontWeight={isActive ? 'semibold' : 'normal'}
               whiteSpace="nowrap"
-              bg={isActive ? 'accent.subtle' : 'transparent'}
-              color={isActive ? 'accent.fg' : 'fg.muted'}
-              _hover={{ bg: isActive ? 'accent.subtle' : 'bg.subtle' }}
+              bg={isActive ? 'blue.subtle' : 'transparent'}
+              color={isActive ? 'blue.fg' : 'fg.muted'}
+              _hover={{ bg: isActive ? 'blue.subtle' : 'bg.muted' }}
             >
               {t(tab.label)}
             </Box>

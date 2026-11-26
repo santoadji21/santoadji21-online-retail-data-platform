@@ -17,7 +17,7 @@ export function ContinentCard({ rows }: { rows: readonly CountryRow[] }) {
     <AnalyticsCard testId="countries-continents" title={t('countries.ct.title')} sub={t('countries.ct.sub')} glyph="globe" isLoading={false} error={null} onRetry={() => undefined} isNull={data.length === 0}>
       <Flex justify="space-between" align="center" gap="3" wrap="wrap">
         <Text fontSize="xs" color="fg.muted" maxW="62ch">{t('countries.ct.note')}</Text>
-        <Segmented
+        <Segmented track="subtle"
           testId="continent-mode"
           label={t('countries.ct.view')}
           value={mode}

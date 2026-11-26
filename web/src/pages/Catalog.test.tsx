@@ -38,7 +38,9 @@ describe('halaman Katalog Data', () => {
     expect(within(screen.getByTestId('layer-flow')).getAllByRole('listitem').length).toBeGreaterThanOrEqual(6)
     expect(screen.getByRole('region', { name: 'Lapisan processed' })).toHaveTextContent('processed_sales')
     expect(screen.getByRole('region', { name: 'Mart tanpa kontrak ODCS' })).toHaveTextContent('dim_product')
-    expect(screen.getByText(/Pilih tabel di daftar/)).toBeInTheDocument()
+    // Tanpa ?table=, tabel teratas (processed_sales) terbuka; nama tak dikenal tetap menampilkan ajakan memilih.
+    expect(screen.getByTestId('table-detail')).toHaveTextContent('processed_sales')
+    expect(screen.queryByText(/Pilih tabel di daftar/)).toBeNull()
   })
 
   it('?table= memilih tabel dan menampilkan kolom serta versi', () => {

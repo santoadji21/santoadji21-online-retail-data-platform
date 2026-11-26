@@ -83,8 +83,8 @@ export function FlowCard() {
       glyph="globe"
       toolbar={
         <>
-          <Segmented testId="flow-group" label={t('countries.fl.group')} value={group} onChange={setGroup} options={[{ value: 'country', label: t('countries.fl.byCountry') }, { value: 'continent', label: t('countries.fl.byContinent') }]} />
-          <Segmented testId="flow-uk" label={t('countries.ct.view')} value={noUk ? 'noUk' : 'all'} onChange={(v) => setNoUk(v === 'noUk')} options={[{ value: 'all', label: t('countries.ct.withUk') }, { value: 'noUk', label: t('countries.ct.excludeUk') }]} />
+          <Segmented track="subtle" testId="flow-group" label={t('countries.fl.group')} value={group} onChange={setGroup} options={[{ value: 'country', label: t('countries.fl.byCountry') }, { value: 'continent', label: t('countries.fl.byContinent') }]} />
+          <Segmented track="subtle" testId="flow-uk" label={t('countries.ct.view')} value={noUk ? 'noUk' : 'all'} onChange={(v) => setNoUk(v === 'noUk')} options={[{ value: 'all', label: t('countries.ct.withUk') }, { value: 'noUk', label: t('countries.ct.excludeUk') }]} />
         </>
       }
       isLoading={qs.some((q) => q.isPending)}

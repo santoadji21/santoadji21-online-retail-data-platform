@@ -95,12 +95,11 @@ export function AcquisitionSection({ rows, grain, onGrain, dataFrom, dataTo }: {
                 px="4"
                 borderRadius="pill"
                 fontSize="sm"
-                fontWeight="medium"
                 cursor="pointer"
-                color="fg.default"
-                bg={on ? 'bg.panel' : 'transparent'}
-                boxShadow={on ? 'soft' : 'none'}
-                _hover={{ bg: on ? 'bg.panel' : 'bg.subtle' }}
+                bg={on ? 'blue.subtle' : 'transparent'}
+                color={on ? 'blue.fg' : 'fg.muted'}
+                fontWeight={on ? 'semibold' : 'normal'}
+                _hover={{ bg: on ? 'blue.subtle' : 'bg.muted' }}
                 _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '1px' }}
               >
                 {t(g === 'MONTH' ? 'customers.acq.month' : 'customers.acq.quarter')}
@@ -137,13 +136,12 @@ export function AcquisitionSection({ rows, grain, onGrain, dataFrom, dataTo }: {
                     gap="2"
                     borderRadius="pill"
                     fontSize="sm"
-                    fontWeight="medium"
+                    fontWeight={on ? 'semibold' : 'normal'}
                     whiteSpace="nowrap"
                     cursor="pointer"
-                    color="fg.default"
-                    bg={on ? 'bg.panel' : 'transparent'}
-                    boxShadow={on ? 'soft' : 'none'}
-                    _hover={{ bg: on ? 'bg.panel' : 'bg.subtle' }}
+                    bg={on ? 'blue.subtle' : 'transparent'}
+                    color={on ? 'blue.fg' : 'fg.muted'}
+                    _hover={{ bg: on ? 'blue.subtle' : 'bg.muted' }}
                     _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '1px' }}
                   >
                     {t(`customers.acq.filter${f}` as const)}

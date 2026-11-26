@@ -129,7 +129,7 @@ function LanguageToggle() {
   const lang = useLangStore((s) => s.lang)
   const setLang = useLangStore((s) => s.setLang)
   return (
-    <Flex role="group" aria-label={t('layout.language')} borderRadius="pill" bg="bg.subtle" p="0.5" gap="0.5">
+    <Flex role="group" aria-label={t('layout.language')} borderRadius="pill" bg="bg.panel" p="0.5" gap="0.5">
       {LANGS.map((l) => (
         <chakra.button
           key={l}
@@ -144,9 +144,9 @@ function LanguageToggle() {
           fontSize="xs"
           fontWeight="semibold"
           cursor="pointer"
-          bg={lang === l ? 'accent.subtle' : 'transparent'}
-          color={lang === l ? 'accent.fg' : 'fg.muted'}
-          _hover={{ bg: lang === l ? 'accent.subtle' : 'bg.panel' }}
+          bg={lang === l ? 'blue.subtle' : 'transparent'}
+          color={lang === l ? 'blue.fg' : 'fg.muted'}
+          _hover={{ bg: lang === l ? 'blue.subtle' : 'bg.muted' }}
           _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid' }}
         >
           {LANG_LABEL[l].short}

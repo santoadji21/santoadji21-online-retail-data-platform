@@ -25,9 +25,9 @@ export function FilterBarV4({ min, max, countryOptions, onResetSegments }: Props
 
   return (
     <Flex data-testid="filter-bar" fontSize="13px" columnGap="3" rowGap="2.5" wrap="wrap" align="center">
-      <Flex role="group" aria-label={t('filters.grainGroup')} gap="0.5" p="1" flexWrap="wrap" maxW="full" bg="bg.panel" boxShadow="soft" borderRadius="chip">
+      <Flex role="group" aria-label={t('filters.grainGroup')} gap="0.5" p="1" flexWrap="wrap" maxW="full" bg="bg.panel" boxShadow="soft" borderRadius="pill">
         {GRAINS.map((g) => (
-          <Button key={g} size="xs" h="8" px={{ base: 3, sm: 4 }} fontSize="13px" fontWeight="normal" borderRadius="chip" variant="ghost" aria-pressed={g === grain} bg={g === grain ? 'accent.subtle' : 'transparent'} color={g === grain ? 'accent.fg' : 'fg.muted'} onClick={() => set({ grain: g })}>
+          <Button key={g} size="xs" h="8" px={{ base: 3, sm: 4 }} fontSize="13px" fontWeight={g === grain ? 'semibold' : 'normal'} borderRadius="pill" variant="ghost" aria-pressed={g === grain} bg={g === grain ? 'blue.subtle' : 'transparent'} color={g === grain ? 'blue.fg' : 'fg.muted'} _hover={{ bg: g === grain ? 'blue.subtle' : 'bg.muted' }} onClick={() => set({ grain: g })}>
             {t(GRAIN_KEY[g])}
           </Button>
         ))}

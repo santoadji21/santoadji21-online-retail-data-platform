@@ -106,7 +106,7 @@ export function ForecastCard() {
             <Text data-testid="forecast-estimate-label" px="3" py="1" borderRadius="pill" bg="accent.subtle" color="accent.fg" fontSize="xs" fontWeight="semibold">
               {t('analytics.fc.estimateLabel')}
             </Text>
-            <Segmented
+            <Segmented track="subtle"
               testId="forecast-view"
               label={t('analytics.fc.view')}
               value={mode}

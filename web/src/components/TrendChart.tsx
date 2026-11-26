@@ -63,7 +63,7 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
             <LegendItem label={t('trend.lastYear')} off={hidden.has('lastYear')} onToggle={() => toggle('lastYear')} swatch={{ bgGradient: 'to-b', gradientFrom: 'ly.from', gradientTo: 'ly.to' }} />
           )}
         </Flex>
-        <Flex role="group" aria-label={t('trend.viewGroup')} gap="0.5" p="1" bg="bg.subtle" borderRadius="chip">
+        <Flex role="group" aria-label={t('trend.viewGroup')} gap="0.5" p="1" bg="bg.subtle" borderRadius="pill">
           {(['chart', 'table'] as const).map((v) => (
             <Button
               key={v}
@@ -73,13 +73,13 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
               w="9"
               minW="9"
               px="0"
-              borderRadius="chip"
+              borderRadius="pill"
               variant="ghost"
               aria-pressed={view === v}
               aria-label={t(v === 'chart' ? 'trend.viewChart' : 'trend.viewTable')}
               title={t(v === 'chart' ? 'trend.viewChart' : 'trend.viewTable')}
-              bg={view === v ? 'accent.subtle' : 'transparent'}
-              color={view === v ? 'accent.fg' : 'fg.muted'}
+              bg={view === v ? 'blue.subtle' : 'transparent'}
+              color={view === v ? 'blue.fg' : 'fg.muted'}
               onClick={() => setView(v)}
             >
               <ViewIcon kind={v} />
