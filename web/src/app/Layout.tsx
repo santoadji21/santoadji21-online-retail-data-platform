@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react'
 import { Outlet } from 'react-router-dom'
 import { useKpisQuery } from '../gql/hooks'
 import { Header } from './Header'
+import { SectionTabs } from './SectionTabs'
 
 export function Layout() {
   // Rentang data tanpa filter; bila gagal dimuat, header tidak menampilkan rentang.
@@ -28,6 +29,7 @@ export function Layout() {
         <Header dataFrom={kpis?.dataFrom} dataTo={kpis?.dataTo} isPartial={kpis?.isPartial} />
       </Box>
       <Box as="main" flex="1" px="2">
+        <SectionTabs />
         <Outlet />
       </Box>
     </Stack>

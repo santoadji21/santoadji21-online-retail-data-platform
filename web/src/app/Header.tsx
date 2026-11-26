@@ -1,6 +1,6 @@
 import { Box, Flex, Text, chakra } from '@chakra-ui/react'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { NavLink } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { LANGS, getLang, t as translate, useLangStore, useT, type Lang, type MessageKey } from '../i18n'
 import { PartialBadge } from '../components/PartialBadge'
 import { usePipelineRunsQuery } from '../gql/hooks'
@@ -8,16 +8,7 @@ import { RUNS_FETCH_ROWS, groupRuns } from '../lib/pipeline'
 import { serializeFilters } from '../lib/url'
 import { useFiltersStore } from '../state/filters'
 import { useColorModeStore } from '../state/colorMode'
-
-// Hanya halaman yang sudah ada; halaman irisan berikutnya menyusul.
-const NAV_ITEMS: { to: string; label: MessageKey; end: boolean; plain?: boolean }[] = [
-  { to: '/', label: 'layout.navOverview', end: true },
-  { to: '/analytics', label: 'layout.navAnalytics', end: false },
-  { to: '/countries', label: 'layout.navCountries', end: false },
-  { to: '/pipeline', label: 'layout.navPipeline', end: false },
-  // Dokumentasi tidak memakai filter, jadi tautannya tanpa query string.
-  { to: '/docs', label: 'layout.navDocs', end: false, plain: true },
-]
+import { NAV_GROUPS, activeGroup } from './nav'
 
 export interface HeaderProps {
   /** Rentang data; bila kosong tidak ditampilkan (tidak ada angka karangan). */
@@ -50,6 +41,7 @@ export function Header({ dataFrom, dataTo, isPartial }: HeaderProps) {
   )
   const status = usePipelineIndicator()
   const t = useT()
+  const current = activeGroup(useLocation().pathname)?.id
   return (
     <Flex as="header" px="0" py="0" align="center" gap={{ base: '3', md: '6' }} wrap="wrap">
       <Flex align="center" gap="3">
@@ -59,14 +51,15 @@ export function Header({ dataFrom, dataTo, isPartial }: HeaderProps) {
         <Text fontWeight="semibold" color="fg.default">Online Retail II</Text>
       </Flex>
       <Flex as="nav" aria-label={t('layout.navLabel')} gap="1" wrap="wrap">
-        {NAV_ITEMS.map((item) => (
-          <NavLink
-            key={item.to}
-            to={{ pathname: item.to, search: item.plain ? '' : search }}
-            end={item.end}
-            style={{ textDecoration: 'none' }}
-          >
-            {({ isActive }) => (
+        {NAV_GROUPS.map((g) => {
+          const isActive = g.id === current
+          return (
+            <Link
+              key={g.id}
+              to={{ pathname: g.tabs[0].to, search: g.plain ? '' : search }}
+              aria-current={isActive ? 'page' : undefined}
+              style={{ textDecoration: 'none' }}
+            >
               <Box
                 as="span"
                 display="inline-block"
@@ -77,13 +70,13 @@ export function Header({ dataFrom, dataTo, isPartial }: HeaderProps) {
                 fontWeight="medium"
                 bg={isActive ? 'accent.subtle' : 'transparent'}
                 color={isActive ? 'accent.fg' : 'fg.muted'}
-                _hover={{ bg: 'bg.subtle' }}
+                _hover={{ bg: isActive ? 'accent.subtle' : 'bg.subtle' }}
               >
-                {t(item.label)}
+                {t(g.label)}
               </Box>
-            )}
-          </NavLink>
-        ))}
+            </Link>
+          )
+        })}
       </Flex>
       <Flex ml="auto" align="center" gap="3" wrap="wrap">
         {dataFrom && dataTo && (

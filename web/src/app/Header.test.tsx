@@ -45,11 +45,13 @@ describe('Header', () => {
     mount()
     expect(screen.getByText('Online Retail II')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Navigasi utama' })
-    expect(Array.from(nav.querySelectorAll('a')).map((a) => a.textContent)).toEqual(['Overview', 'Analytics', 'Negara', 'Pipeline & DQ', 'Docs'])
+    expect(Array.from(nav.querySelectorAll('a')).map((a) => a.textContent)).toEqual(['Dashboard', 'Jelajahi', 'Data', 'Docs'])
     act(() => useFiltersStore.getState().set({ grain: 'QUARTER', countries: ['EIRE'] }))
-    expect(screen.getByRole('link', { name: 'Pipeline & DQ' })).toHaveAttribute('href', '/pipeline?grain=QUARTER&country=EIRE')
-    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/?grain=QUARTER&country=EIRE')
-    expect(screen.getByRole('link', { name: 'Analytics' })).toHaveAttribute('href', '/analytics?grain=QUARTER&country=EIRE')
+    // Kelompok menaut ke tab pertamanya; Docs tidak memakai filter.
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/?grain=QUARTER&country=EIRE')
+    expect(screen.getByRole('link', { name: 'Jelajahi' })).toHaveAttribute('href', '/countries?grain=QUARTER&country=EIRE')
+    expect(screen.getByRole('link', { name: 'Data' })).toHaveAttribute('href', '/pipeline?grain=QUARTER&country=EIRE')
+    expect(screen.getByRole('link', { name: 'Docs' })).toHaveAttribute('href', '/docs')
   })
 
   it('menampilkan rentang data dan badge parsial dari props; tanpa props tidak mengarang angka', () => {

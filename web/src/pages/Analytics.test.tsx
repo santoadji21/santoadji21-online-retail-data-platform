@@ -211,11 +211,11 @@ describe('intensityStep', () => {
 })
 
 describe('navigasi', () => {
-  it('item Analytics menaut ke /analytics dan aktif di halamannya', async () => {
+  it('kelompok Dashboard (induk Analytics) aktif di /analytics', async () => {
     api()
     renderWithProviders(<MemoryRouter initialEntries={['/analytics']}><Header /></MemoryRouter>)
-    const link = screen.getByRole('link', { name: 'Analytics' })
-    expect(link.getAttribute('href')).toMatch(/^\/analytics/)
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Data' })).not.toHaveAttribute('aria-current')
   })
 })
 

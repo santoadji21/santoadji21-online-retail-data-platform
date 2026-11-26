@@ -1,7 +1,7 @@
 import { ChakraProvider } from '@chakra-ui/react'
 import { system } from '../theme'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { BrowserRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -32,20 +32,42 @@ describe('shell', () => {
     vi.unstubAllGlobals()
   })
 
-  it('menampilkan navigasi Overview, Analytics, Negara, Pipeline & DQ, dan Docs di landmark nav', () => {
+  it('navbar menampilkan empat kelompok; bilah tab menampilkan tab kelompok aktif', () => {
     mount()
     const nav = screen.getByRole('navigation', { name: 'Navigasi utama' })
-    const links = Array.from(nav.querySelectorAll('a')).map((a) => a.textContent)
-    expect(links).toEqual(['Overview', 'Analytics', 'Negara', 'Pipeline & DQ', 'Docs'])
+    expect(Array.from(nav.querySelectorAll('a')).map((a) => a.textContent)).toEqual(['Dashboard', 'Jelajahi', 'Data', 'Docs'])
+    const tabs = screen.getByRole('navigation', { name: 'Sub-navigasi' })
+    expect(Array.from(tabs.querySelectorAll('a')).map((a) => a.textContent)).toEqual(['Overview', 'Analytics'])
   })
 
-  it('tautan aktif memakai aria-current="page"', async () => {
+  it('kelompok aktif memakai aria-current="page"; kelompok satu-tab tidak menampilkan bilah tab', async () => {
     mount()
-    expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Pipeline & DQ' })).not.toHaveAttribute('aria-current')
-    await userEvent.click(screen.getByRole('link', { name: 'Pipeline & DQ' }))
-    expect(screen.getByRole('link', { name: 'Pipeline & DQ' })).toHaveAttribute('aria-current', 'page')
-    expect(screen.getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Data' })).not.toHaveAttribute('aria-current')
+    await userEvent.click(screen.getByRole('link', { name: 'Data' }))
+    expect(screen.getByRole('link', { name: 'Data' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute('aria-current')
+    expect(screen.queryByRole('navigation', { name: 'Sub-navigasi' })).not.toBeInTheDocument()
+  })
+
+  it('tab Analytics pindah rute tanpa mengganti kelompok aktif, dan menandai dirinya', async () => {
+    mount()
+    const tabs = () => screen.getByRole('navigation', { name: 'Sub-navigasi' })
+    expect(within(tabs()).getByRole('link', { name: 'Overview' })).toHaveAttribute('aria-current', 'page')
+    await userEvent.click(within(tabs()).getByRole('link', { name: 'Analytics' }))
+    expect(window.location.pathname).toBe('/analytics')
+    expect(within(tabs()).getByRole('link', { name: 'Analytics' })).toHaveAttribute('aria-current', 'page')
+    expect(within(tabs()).getByRole('link', { name: 'Overview' })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('Docs tidak memakai bilah tab dan tautannya tanpa filter', async () => {
+    mount()
+    act(() => useFiltersStore.getState().set({ grain: 'YEAR' }))
+    expect(screen.getByRole('link', { name: 'Docs' })).toHaveAttribute('href', '/docs')
+    await userEvent.click(screen.getByRole('link', { name: 'Docs' }))
+    expect(screen.getByRole('link', { name: 'Docs' })).toHaveAttribute('aria-current', 'page')
+    expect(screen.queryByRole('navigation', { name: 'Sub-navigasi' })).not.toBeInTheDocument()
   })
 
   it('filter bertahan saat berpindah halaman, termasuk back/forward', async () => {
@@ -54,7 +76,7 @@ describe('shell', () => {
     const expected = '?grain=QUARTER&country=EIRE&yoy=0'
     expect(window.location.search).toBe(expected)
 
-    await userEvent.click(screen.getByRole('link', { name: 'Pipeline & DQ' }))
+    await userEvent.click(screen.getByRole('link', { name: 'Data' }))
     expect(window.location.pathname).toBe('/pipeline')
     expect(window.location.search).toBe(expected)
     expect(useFiltersStore.getState().grain).toBe('QUARTER')
@@ -75,7 +97,7 @@ describe('shell', () => {
     mount()
     act(() => useFiltersStore.getState().set({ grain: 'YEAR' }))
     await waitFor(() =>
-      expect(screen.getByRole('link', { name: 'Pipeline & DQ' })).toHaveAttribute('href', '/pipeline?grain=YEAR'),
+      expect(screen.getByRole('link', { name: 'Data' })).toHaveAttribute('href', '/pipeline?grain=YEAR'),
     )
   })
 })
