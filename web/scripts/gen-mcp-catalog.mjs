@@ -8,6 +8,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { EN } from './mcp-catalog-en.mjs'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const api = resolve(here, '../../api')
@@ -84,6 +85,15 @@ const missing = listed.filter((n) => !byName.has(n))
 const extra = tools.map((t) => t.name).filter((n) => !listed.includes(n))
 if (missing.length || extra.length) throw new Error(`pengelompokan tidak cocok dengan server. hilang: ${missing} ; belum dikelompokkan: ${extra}`)
 for (const n of listed) if (!(n in EXAMPLES)) throw new Error(`contoh argumen untuk ${n} belum ada`)
+// Terjemahan Inggris wajib lengkap: setiap tool dan setiap argumennya, tanpa yang berlebih.
+for (const n of listed) {
+  const en = EN[n]
+  if (!en || !en.description) throw new Error(`terjemahan Inggris deskripsi ${n} belum ada (scripts/mcp-catalog-en.mjs)`)
+  const argNames = Object.keys(byName.get(n).inputSchema.properties ?? {})
+  for (const a of argNames) if (!en.args?.[a]) throw new Error(`terjemahan Inggris argumen ${n}.${a} belum ada`)
+  for (const a of Object.keys(en.args ?? {})) if (!argNames.includes(a)) throw new Error(`terjemahan Inggris berlebih: ${n}.${a} tidak ada di server`)
+}
+for (const n of Object.keys(EN)) if (!listed.includes(n)) throw new Error(`terjemahan Inggris untuk tool yang tidak ada: ${n}`)
 
 const catalog = GROUPS.map((g) => ({
   id: g.id,
@@ -94,16 +104,17 @@ const catalog = GROUPS.map((g) => ({
     return {
       name,
       description: t.description,
+      descriptionEn: EN[name].description,
       readOnly: t.annotations?.readOnlyHint === true,
-      args: Object.entries(props).map(([k, s]) => ({ name: k, type: typeOf(s), required: required.has(k), description: s.description ?? '' })),
+      args: Object.entries(props).map(([k, s]) => ({ name: k, type: typeOf(s), required: required.has(k), description: s.description ?? '', descriptionEn: EN[name].args[k] })),
       example: EXAMPLES[name],
     }
   }),
 }))
 
 const header = `// DIBANGKITKAN oleh web/scripts/gen-mcp-catalog.mjs dari tools/list server MCP (make docs-gen). Jangan diedit tangan.\n`
-const body = `export interface DocArg { name: string; type: string; required: boolean; description: string }
-export interface DocTool { name: string; description: string; readOnly: boolean; args: DocArg[]; example: Record<string, unknown> }
+const body = `export interface DocArg { name: string; type: string; required: boolean; description: string; descriptionEn: string }
+export interface DocTool { name: string; description: string; descriptionEn: string; readOnly: boolean; args: DocArg[]; example: Record<string, unknown> }
 export interface DocGroup { id: 'summary' | 'products' | 'countries' | 'customers' | 'analytics' | 'pipeline'; tools: DocTool[] }
 
 export const MCP_CATALOG: DocGroup[] = ${JSON.stringify(catalog, null, 2)}

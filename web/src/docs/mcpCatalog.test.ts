@@ -14,6 +14,24 @@ describe('katalog tool MCP (dibangkitkan dari server)', () => {
       expect(x.description.length, x.name).toBeGreaterThan(20)
     }
   })
+  it('terjemahan Inggris lengkap untuk tool dan argumen, dan berbeda dari teks Indonesia', () => {
+    for (const x of tools) {
+      expect(x.descriptionEn.length, x.name).toBeGreaterThan(20)
+      expect(x.descriptionEn, x.name).not.toBe(x.description)
+      for (const a of x.args) {
+        expect(a.descriptionEn.length, `${x.name}.${a.name}`).toBeGreaterThan(3)
+        // Nilai yang berupa identifier (enum, nama kolom) boleh sama; teks bebas harus diterjemahkan.
+        if (a.description.split(' ').length > 3) expect(a.descriptionEn, `${x.name}.${a.name}`).not.toBe(a.description)
+      }
+    }
+  })
+  it('terjemahan tidak memuat kata-kata Indonesia yang tersisa', () => {
+    const id = /\b(tanggal|bawaan|jumlah|negara|nama|opsional|kosong|atau|untuk|yang|dengan|dari|pada|tidak|berarti)\b/i
+    for (const x of tools) {
+      expect(x.descriptionEn, x.name).not.toMatch(id)
+      for (const a of x.args) expect(a.descriptionEn, `${x.name}.${a.name}`).not.toMatch(id)
+    }
+  })
   it('contoh argumen hanya memakai argumen yang ada dan memuat semua yang wajib', () => {
     for (const x of tools) {
       const names = x.args.map((a) => a.name)

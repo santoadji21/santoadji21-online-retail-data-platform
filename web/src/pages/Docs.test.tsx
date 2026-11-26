@@ -115,7 +115,15 @@ describe('Docs', () => {
     cleanup()
     mount('/docs/tools/get_top_countries', 'en')
     expect(screen.getByRole('table', { name: 'Arguments' })).toBeInTheDocument()
-    expect(screen.getByText('Tool descriptions come straight from the server and are written in Indonesian.')).toBeInTheDocument()
+    // Deskripsi tool dan argumen diterjemahkan, bukan teks Indonesia dari server.
+    expect(screen.getByText(/^Top countries by metric/)).toBeInTheDocument()
+    expect(screen.queryByText(/^Negara teratas menurut metrik/)).not.toBeInTheDocument()
+    expect(screen.getByText('number of countries 1 to 50 (default 5)')).toBeInTheDocument()
+    expect(screen.getByText(/Translated from the server's description/)).toBeInTheDocument()
+    cleanup()
+    mount('/docs/tools/get_top_countries')
+    expect(screen.getByText(/^Negara teratas menurut metrik/)).toBeInTheDocument()
+    expect(screen.getByText('jumlah negara 1 sampai 50 (bawaan 5)')).toBeInTheDocument()
   })
 
   it('halaman awal adalah produk: halaman, angka nyata, dan bagian "Belum ada"', () => {

@@ -2,7 +2,7 @@ import { Box, Flex, Heading, Text } from '@chakra-ui/react'
 import { IconBolt, IconCode, IconLayoutGrid, IconListDetails, IconPackage, IconPlugConnected, IconSettings, IconShieldCheck, IconTerminal2, type Icon } from '@tabler/icons-react'
 import { Link } from 'react-router-dom'
 import { MCP_CATALOG, type DocTool } from '../../docs/mcpCatalog'
-import { useT } from '../../i18n'
+import { useLangStore, useT } from '../../i18n'
 import type { MessageKey } from '../../i18n/messages'
 import { CodeBlock } from './CodeBlock'
 import { Chip, DocTable } from './DocTable'
@@ -129,10 +129,11 @@ const RESPONSE = JSON.stringify(
 
 export function ToolDoc({ tool }: { tool: DocTool }) {
   const t = useT()
+  const en = useLangStore((s) => s.lang) === 'en'
   return (
     <>
       <H1>{tool.name}</H1>
-      <Lead>{tool.description}</Lead>
+      <Lead>{en ? tool.descriptionEn : tool.description}</Lead>
       <Text color="fg.muted" fontSize="13px" mt="2">{t('docs.descNote')}</Text>
       <H2 icon={IconBolt}>{t('docs.callHeading')}</H2>
       <MethodBar method="tools/call" value={tool.name} tag={tool.readOnly ? t('docs.readOnlyBadge') : undefined} />
@@ -159,7 +160,7 @@ export function ToolDoc({ tool }: { tool: DocTool }) {
               <Chip key="n" tone="key">{a.name}</Chip>,
               <Chip key="t" tone="string">{a.type}</Chip>,
               a.required ? <Chip key="r" tone="literal">{t('docs.yes')}</Chip> : t('docs.no'),
-              a.description,
+              en ? a.descriptionEn : a.description,
             ],
           }))}
         />

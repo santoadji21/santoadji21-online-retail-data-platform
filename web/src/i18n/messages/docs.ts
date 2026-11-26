@@ -135,7 +135,7 @@ export const messages = defineMessages({
     tabRequest: 'json',
     tabResponse: 'response',
     responseNote: 'The shape of the result envelope, not sample numbers. The data differs per tool.',
-    descNote: 'Tool descriptions come straight from the server and are written in Indonesian.',
+    descNote: "Translated from the server's description. The server itself returns Indonesian, so an MCP client receives the Indonesian original.",
     prev: 'Previous',
     next: 'Next',
     pagerLabel: 'Page navigation',
