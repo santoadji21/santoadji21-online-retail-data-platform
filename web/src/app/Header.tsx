@@ -10,11 +10,13 @@ import { useFiltersStore } from '../state/filters'
 import { useColorModeStore } from '../state/colorMode'
 
 // Hanya halaman yang sudah ada; halaman irisan berikutnya menyusul.
-const NAV_ITEMS: { to: string; label: MessageKey; end: boolean }[] = [
+const NAV_ITEMS: { to: string; label: MessageKey; end: boolean; plain?: boolean }[] = [
   { to: '/', label: 'layout.navOverview', end: true },
   { to: '/analytics', label: 'layout.navAnalytics', end: false },
   { to: '/countries', label: 'layout.navCountries', end: false },
   { to: '/pipeline', label: 'layout.navPipeline', end: false },
+  // Dokumentasi tidak memakai filter, jadi tautannya tanpa query string.
+  { to: '/docs', label: 'layout.navDocs', end: false, plain: true },
 ]
 
 export interface HeaderProps {
@@ -54,13 +56,13 @@ export function Header({ dataFrom, dataTo, isPartial }: HeaderProps) {
         <Flex aria-hidden w="8" h="8" borderRadius="chip" bg="accent.solid" color="bg.panel" align="center" justify="center" fontWeight="bold">
           R
         </Flex>
-        <Text fontWeight="semibold" color="fg.default">Retail BI</Text>
+        <Text fontWeight="semibold" color="fg.default">Online Retail II</Text>
       </Flex>
-      <Flex as="nav" aria-label={t('layout.navLabel')} gap="1">
+      <Flex as="nav" aria-label={t('layout.navLabel')} gap="1" wrap="wrap">
         {NAV_ITEMS.map((item) => (
           <NavLink
             key={item.to}
-            to={{ pathname: item.to, search }}
+            to={{ pathname: item.to, search: item.plain ? '' : search }}
             end={item.end}
             style={{ textDecoration: 'none' }}
           >

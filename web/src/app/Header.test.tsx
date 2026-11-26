@@ -43,9 +43,9 @@ describe('Header', () => {
   it('memuat logo, nama, dan tautan navigasi yang membawa query string filter', () => {
     mockGraphql(() => ({ pipelineRuns: [] }))
     mount()
-    expect(screen.getByText('Retail BI')).toBeInTheDocument()
+    expect(screen.getByText('Online Retail II')).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Navigasi utama' })
-    expect(Array.from(nav.querySelectorAll('a')).map((a) => a.textContent)).toEqual(['Overview', 'Analytics', 'Negara', 'Pipeline & DQ'])
+    expect(Array.from(nav.querySelectorAll('a')).map((a) => a.textContent)).toEqual(['Overview', 'Analytics', 'Negara', 'Pipeline & DQ', 'Docs'])
     act(() => useFiltersStore.getState().set({ grain: 'QUARTER', countries: ['EIRE'] }))
     expect(screen.getByRole('link', { name: 'Pipeline & DQ' })).toHaveAttribute('href', '/pipeline?grain=QUARTER&country=EIRE')
     expect(screen.getByRole('link', { name: 'Overview' })).toHaveAttribute('href', '/?grain=QUARTER&country=EIRE')

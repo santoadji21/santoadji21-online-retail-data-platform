@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { ErrorBoundary } from '../components/ErrorBoundary'
 import { Analytics } from '../pages/Analytics'
 import { Countries } from '../pages/Countries'
+import { Docs } from '../pages/Docs'
 import { Overview } from '../pages/Overview'
 import { PipelineDq } from '../pages/PipelineDq'
 import { Layout } from './Layout'
@@ -20,6 +21,7 @@ export function App() {
           <Route index element={<Overview />} />
           <Route path="analytics" element={<Analytics />} />
           <Route path="countries" element={<Countries />} />
+          <Route path="docs/*" element={<Docs />} />
           <Route path="insight" element={<InsightRedirect />} />
           <Route path="pipeline" element={<PipelineDq />} />
         </Route>

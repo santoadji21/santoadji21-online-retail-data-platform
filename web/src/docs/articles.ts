@@ -1,0 +1,530 @@
+import type { Lang } from '../i18n/core'
+
+/** Artikel panjang Docs (produk, platform, data). Struktur id dan en wajib sama; dijaga articles.test.ts. */
+export type Block =
+  | { kind: 'card'; blocks: Block[] }
+  | { kind: 'p'; text: string }
+  | { kind: 'list'; items: string[] }
+  | { kind: 'steps'; items: { title: string; text: string }[] }
+  | { kind: 'table'; head: string[]; rows: string[][]; monoFirst?: boolean; valueCol?: number }
+  | { kind: 'code'; code: string }
+  | { kind: 'link'; text: string; href: string }
+export type SectionIcon = 'users' | 'database' | 'layout' | 'chart' | 'book' | 'clock' | 'route' | 'shield' | 'stack' | 'plug' | 'terminal' | 'folders' | 'filter' | 'calendar'
+export interface Section { heading: string; icon: SectionIcon; blocks: Block[] }
+export interface Article { title: string; lead: string; sections: Section[] }
+export type ArticleId = 'product' | 'platform' | 'data'
+
+const RUN = `make data          # unduh zip UCI, konversi xlsx ke CSV
+make up            # Postgres, MinIO
+make run           # extract, clean, load, dbt, kontrak, DQ
+make dbt-build     # bangun ulang marts
+make bi-up         # API BI di http://127.0.0.1:28090
+make web-dev       # web di http://localhost:25173
+make mcp-run       # konektor MCP di http://127.0.0.1:28091/mcp`
+
+const REPO: [string, string, string][] = [
+  ['pipeline/', 'Python: extract, clean, load, quality, notifier', 'Python: extract, clean, load, quality, notifier'],
+  ['contracts/', 'kontrak ODCS (*.odcs.yaml)', 'ODCS contracts (*.odcs.yaml)'],
+  ['dbt/', 'staging, intermediate, marts, retail calendar', 'staging, intermediate, marts, retail calendar'],
+  ['api/', 'Go: API GraphQL dan konektor MCP', 'Go: GraphQL API and the MCP connector'],
+  ['web/', 'React: dashboard BI dan halaman Docs ini', 'React: the BI dashboard and this Docs page'],
+  ['airflow/', 'DAG orkestrasi', 'orchestration DAG'],
+  ['diagrams/', 'diagram arsitektur', 'architecture diagrams'],
+]
+
+export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
+  id: {
+    product: {
+      title: 'Online Retail II',
+      lead: 'Dashboard BI untuk penjualan ritel online (dataset UCI Online Retail II, Desember 2009 sampai Desember 2011), dibangun di atas data platform kami sendiri.',
+      sections: [
+        {
+          heading: 'Tentang proyek', icon: 'users',
+          blocks: [
+            { kind: 'p', text: 'Ini adalah Capstone Project Advanced Data Engineer FSB. Online Retail II adalah data platform dan dashboard BI penjualan ritel online yang kami bangun dari ujung ke ujung: pipeline data lake, pemodelan dbt, kontrak data, API, web, dan konektor MCP.' },
+            {
+              kind: 'card',
+              blocks: [
+                { kind: 'p', text: 'Kelompok: Group 1 DE Advanced. Anggota:' },
+                { kind: 'list', items: ['Aji', 'Fahmi', 'Nurochman', 'Farid'] },
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Sumber data', icon: 'database',
+          blocks: [
+            { kind: 'p', text: 'Dataset berasal dari UCI Machine Learning Repository, Online Retail II (transaksi toko ritel online di Inggris, Desember 2009 sampai Desember 2011).' },
+            { kind: 'link', text: 'archive.ics.uci.edu/dataset/502/online+retail+ii', href: 'https://archive.ics.uci.edu/dataset/502/online+retail+ii' },
+          ],
+        },
+        {
+          heading: 'Yang bisa dilakukan', icon: 'layout',
+          blocks: [
+            {
+              kind: 'table',
+              head: ['Halaman', 'Isi'],
+              rows: [
+                ['Overview', 'KPI dengan delta tahun lalu, tren bulanan, kuartal, atau tahunan, segmentasi RFM, revenue per negara, produk teratas, dan peta heksagon. Filter rentang tanggal (kalender retail) dan negara.'],
+                ['Analytics', 'Keranjang belanja (pasangan produk dengan support, confidence, lift), prakiraan sisa tahun, jembatan pertumbuhan YoY, dan transisi segmen RFM antar kuartal.'],
+                ['Negara', 'Sorotan portofolio, revenue per benua, klaster negara, tabel perbandingan, dan profil satu negara.'],
+                ['Pipeline & DQ', 'Status run pipeline dan hasil cek kualitas data.'],
+                ['Docs', 'Halaman ini: produk, platform, definisi data, dan konektor MCP.'],
+              ],
+            },
+            { kind: 'p', text: 'Di luar dashboard, konektor MCP membiarkan pengguna menanyakan data yang sama dari klien LLM miliknya sendiri (21 tool, read-only).' },
+          ],
+        },
+        {
+          heading: 'Angka pada data asli', icon: 'chart',
+          blocks: [
+            {
+              kind: 'table',
+              head: ['Ukuran', 'Nilai'],
+              valueCol: 1,
+              rows: [
+                ['Revenue total', '£17.068.582,72'],
+                ['Baris bersih (processed)', '776.579'],
+                ['Baris sumber (raw)', '1.067.371'],
+                ['Baris ditolak', '290.792'],
+                ['Pelanggan teridentifikasi', '5.852'],
+                ['Rentang data', '2009-12-01 sampai 2011-12-09'],
+              ],
+            },
+            { kind: 'p', text: 'Revenue yang dilaporkan API sama dengan jumlah revenue di tabel fakta, dan raw sama dengan processed ditambah rejected.' },
+          ],
+        },
+        {
+          heading: 'Cara membaca angkanya', icon: 'book',
+          blocks: [
+            {
+              kind: 'list',
+              items: [
+                'Semua uang dalam GBP (£), mata uang sumber dataset.',
+                'Awal dan akhir rentang data adalah periode parsial dan ditandai, bukan disembunyikan.',
+                'Delta tahun lalu tampil "–" bila tidak ada data tahun sebelumnya.',
+                'Prakiraan sisa tahun hanya punya satu tahun basis, jadi bacalah sebagai perkiraan, bukan janji.',
+                'Segmentasi RFM dihitung atas seluruh data dan tidak mengikuti filter tanggal atau negara.',
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Belum ada', icon: 'clock',
+          blocks: [
+            {
+              kind: 'list',
+              items: [
+                'Halaman Produk dan Pelanggan terpisah, Calendar, dan Data Catalog.',
+                'Klaster pelanggan dan model churn.',
+                'Pesan Telegram sungguhan: alert sudah dikodekan tetapi butuh token bot yang belum diisi.',
+                'Konektor MCP belum dicoba dari Claude Desktop, ChatGPT, atau Claude.ai, dan belum punya URL publik atau OAuth.',
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    platform: {
+      title: 'Yang kita bangun',
+      lead: 'Pipeline data lake dari file sumber sampai dashboard. Tiap tahap idempotent dan bisa direkonsiliasi.',
+      sections: [
+        {
+          heading: 'Alur data', icon: 'route',
+          blocks: [
+            {
+              kind: 'steps',
+              items: [
+                { title: 'Extract', text: 'Xlsx UCI dikonversi sekali ke CSV. CSV disimpan apa adanya di MinIO zona raw, immutable, dengan SHA-256.' },
+                { title: 'Clean', text: 'Python (pandas, pyarrow) membersihkan data. Hasilnya Parquet per bulan di zona processed; baris ditolak masuk zona rejected dengan satu alasan.' },
+                { title: 'Load', text: 'Parquet dimuat ke PostgreSQL schema raw_lake: hapus per partisi bulan lalu sisipkan, dalam satu transaksi.' },
+                { title: 'Transform', text: 'dbt membangun staging, intermediate, dan marts (dimensi, fakta, ringkasan) lengkap dengan tes.' },
+                { title: 'Serve', text: 'API Go GraphQL read-only (role bi_readonly pada schema marts dan ops) melayani web React dan konektor MCP.' },
+                { title: 'Orkestrasi', text: 'Airflow menjalankan tahap-tahap itu dan mengirim alert Telegram atau Slack.' },
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Jaminan kualitas', icon: 'shield',
+          blocks: [
+            {
+              kind: 'list',
+              items: [
+                'Idempotent: menjalankan dua kali menghasilkan data identik.',
+                'Rekonsiliasi: raw = processed + rejected (1.067.371 = 776.579 + 290.792), dan total revenue cocok antar tahap.',
+                'Kontrak data ODCS ditulis lebih dulu (contract-first) dan divalidasi otomatis; 13 kontrak mart lulus pada run terakhir.',
+                '15 cek kualitas data lulus; tes dbt lulus (PASS=274).',
+                'API memakai role Postgres read-only; alert tidak memuat Customer ID atau data baris.',
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Teknologi', icon: 'stack',
+          blocks: [
+            {
+              kind: 'table',
+              head: ['Lapisan', 'Teknologi'],
+              rows: [
+                ['Pipeline', 'Python 3.12 dan uv'],
+                ['Data lake', 'MinIO'],
+                ['Warehouse', 'PostgreSQL 16'],
+                ['Transformasi', 'dbt-postgres'],
+                ['Kontrak data', 'ODCS dan datacontract-cli'],
+                ['Orkestrasi', 'Airflow 2.x'],
+                ['API', 'Go dan gqlgen (GraphQL)'],
+                ['Web', 'React, TypeScript, Vite, Chakra UI v3'],
+                ['Konektor', 'Go, Model Context Protocol (go-sdk)'],
+                ['Infra', 'Docker Compose'],
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Port lokal', icon: 'plug',
+          blocks: [
+            {
+              kind: 'table',
+              head: ['Layanan', 'Alamat'],
+              valueCol: 1,
+              rows: [
+                ['Postgres', '127.0.0.1:15432'],
+                ['MinIO', '127.0.0.1:19000 (konsol 19001)'],
+                ['API BI', '127.0.0.1:28090'],
+                ['Konektor MCP', '127.0.0.1:28091'],
+                ['Web (dev)', '127.0.0.1:25173'],
+                ['Airflow', '127.0.0.1:28088'],
+              ],
+            },
+          ],
+        },
+        { heading: 'Menjalankan', icon: 'terminal', blocks: [{ kind: 'code', code: RUN }] },
+        {
+          heading: 'Struktur repo', icon: 'folders',
+          blocks: [{ kind: 'table', head: ['Folder', 'Isi'], monoFirst: true, rows: REPO.map(([a, b]) => [a, b]) }],
+        },
+      ],
+    },
+    data: {
+      title: 'Data dan definisi',
+      lead: 'Dari mana data berasal, bagaimana dibersihkan, dan apa arti istilah yang dipakai di dashboard dan konektor.',
+      sections: [
+        {
+          heading: 'Dataset', icon: 'database',
+          blocks: [
+            { kind: 'p', text: 'UCI Online Retail II: sekitar 1,06 juta baris transaksi, 2009-12-01 sampai 2011-12-09. Kolomnya Invoice, StockCode, Description, Quantity, InvoiceDate, Price, Customer ID, dan Country. Pipeline tidak membaca xlsx; xlsx dikonversi sekali ke CSV dengan semua kolom sebagai teks, dan pengetikan baru terjadi di tahap clean.' },
+            {
+              kind: 'table',
+              head: ['Zona', 'Isi'],
+              monoFirst: true,
+              rows: [
+                ['raw/', 'CSV sumber, immutable, dengan SHA-256'],
+                ['processed/', 'Parquet per bulan (year=YYYY/month=MM)'],
+                ['rejected/', 'baris yang ditolak beserta alasannya'],
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Aturan pembersihan', icon: 'filter',
+          blocks: [
+            { kind: 'p', text: 'Aturan berurutan dan satu baris hanya mendapat satu alasan pertama, supaya rekonsiliasi tidak menghitung ganda. StockCode dinormalisasi (UPPER, TRIM) sebelum dedup dan agregasi, dan revenue memakai NUMERIC(14,2), bukan float.' },
+            {
+              kind: 'table',
+              head: ['Alasan penolakan', 'Baris'],
+              valueCol: 1,
+              monoFirst: true,
+              rows: [
+                ['missing_customer_id', '238.800'],
+                ['duplicate_row', '26.125'],
+                ['cancelled_invoice', '19.494'],
+                ['non_positive_quantity', '3.457'],
+                ['non_product_code', '2.846'],
+                ['non_positive_price', '70'],
+              ],
+            },
+            { kind: 'p', text: 'Jumlahnya 290.792. Rincian per alasan hanya ada untuk run yang merekamnya; untuk run terbaru ini adalah backfill dari eksekusi tahap clean atas raw yang sama.' },
+          ],
+        },
+        {
+          heading: 'Dua konsep waktu', icon: 'calendar',
+          blocks: [
+            {
+              kind: 'table',
+              head: ['Konsep', 'Arti'],
+              rows: [
+                ['FY (fiscal year)', 'Berbasis bulan di dim_date (kolom fiscal_*), dimulai 1 April secara bawaan dan bisa dikonfigurasi.'],
+                ['TR (Tahun Retail)', 'Kalender retail NRF 4-5-4 di dim_retail_calendar (kolom retail_*), 52 atau 53 minggu.'],
+              ],
+            },
+            { kind: 'p', text: 'Tahun retail dalam data: TR 2009 = 2009-02-01 sampai 2010-01-30, TR 2010 = 2010-01-31 sampai 2011-01-29, TR 2011 = 2011-01-30 sampai 2012-01-28. Pemilih tanggal di dashboard memakai kalender retail.' },
+          ],
+        },
+        {
+          heading: 'Definisi pelanggan dan produk', icon: 'users',
+          blocks: [
+            {
+              kind: 'list',
+              items: [
+                'Hanya pelanggan teridentifikasi (punya Customer ID) yang dihitung sebagai pelanggan.',
+                'Negara pelanggan = negara transaksi pertama; tepat satu negara per pelanggan.',
+                'Pelanggan baru pada suatu periode = pesanan pertamanya jatuh di periode itu; returning = sudah membeli sebelumnya dan membeli lagi di periode itu. Periode adalah bulan atau kuartal kalender.',
+                'Enam segmen RFM: Champions, Pelanggan setia, Pelanggan baru, Perlu perhatian, Berisiko, dan Hilang.',
+                'Negara dengan kurang dari 10 pelanggan ditandai data tipis.',
+                'Produk "bulkDriven": satu invoice menyumbang setidaknya separuh dari seluruh unit produk itu.',
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
+  en: {
+    product: {
+      title: 'Online Retail II',
+      lead: 'A BI dashboard for online retail sales (the UCI Online Retail II dataset, December 2009 to December 2011), built on our own data platform.',
+      sections: [
+        {
+          heading: 'About the project', icon: 'users',
+          blocks: [
+            { kind: 'p', text: 'This is the Advanced Data Engineer FSB Capstone Project. Online Retail II is an online retail sales data platform and BI dashboard that we built end to end: a data lake pipeline, dbt modelling, data contracts, an API, a web app, and an MCP connector.' },
+            {
+              kind: 'card',
+              blocks: [
+                { kind: 'p', text: 'Group: Group 1 DE Advanced. Members:' },
+                { kind: 'list', items: ['Aji', 'Fahmi', 'Nurochman', 'Farid'] },
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Data source', icon: 'database',
+          blocks: [
+            { kind: 'p', text: 'The dataset comes from the UCI Machine Learning Repository, Online Retail II (transactions of a UK online retail store, December 2009 to December 2011).' },
+            { kind: 'link', text: 'archive.ics.uci.edu/dataset/502/online+retail+ii', href: 'https://archive.ics.uci.edu/dataset/502/online+retail+ii' },
+          ],
+        },
+        {
+          heading: 'What you can do', icon: 'layout',
+          blocks: [
+            {
+              kind: 'table',
+              head: ['Page', 'Contents'],
+              rows: [
+                ['Overview', 'KPIs with last-year deltas, a monthly, quarterly or yearly trend, RFM segmentation, revenue by country, top products, and a hexagon map. Filters by date range (retail calendar) and country.'],
+                ['Analytics', 'Market basket (product pairs with support, confidence, lift), a rest-of-year forecast, a YoY growth bridge, and RFM segment transitions between quarters.'],
+                ['Countries', 'Portfolio highlights, revenue by continent, country clusters, a comparison table, and a single-country profile.'],
+                ['Pipeline & DQ', 'Pipeline run status and data quality check results.'],
+                ['Docs', 'This page: the product, the platform, data definitions, and the MCP connector.'],
+              ],
+            },
+            { kind: 'p', text: 'Beyond the dashboard, the MCP connector lets users ask about the same data from an LLM client of their own (21 read-only tools).' },
+          ],
+        },
+        {
+          heading: 'Numbers on the real data', icon: 'chart',
+          blocks: [
+            {
+              kind: 'table',
+              head: ['Measure', 'Value'],
+              valueCol: 1,
+              rows: [
+                ['Total revenue', '£17,068,582.72'],
+                ['Clean rows (processed)', '776,579'],
+                ['Source rows (raw)', '1,067,371'],
+                ['Rejected rows', '290,792'],
+                ['Identified customers', '5,852'],
+                ['Data range', '2009-12-01 to 2011-12-09'],
+              ],
+            },
+            { kind: 'p', text: 'The revenue the API reports equals the sum of revenue in the fact table, and raw equals processed plus rejected.' },
+          ],
+        },
+        {
+          heading: 'How to read the numbers', icon: 'book',
+          blocks: [
+            {
+              kind: 'list',
+              items: [
+                'All money is in GBP (£), the dataset source currency.',
+                'The start and end of the data range are partial periods and are flagged, not hidden.',
+                'The last-year delta shows "–" when there is no earlier-year data.',
+                'The rest-of-year forecast has only one base year, so read it as an estimate, not a promise.',
+                'RFM segmentation is computed over all data and does not follow the date or country filters.',
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Not built yet', icon: 'clock',
+          blocks: [
+            {
+              kind: 'list',
+              items: [
+                'Separate Product and Customer pages, Calendar, and Data Catalog.',
+                'Customer clustering and a churn model.',
+                'Real Telegram messages: alerting is coded but needs a bot token that is not set.',
+                'The MCP connector has not been tried from Claude Desktop, ChatGPT, or Claude.ai, and has no public URL or OAuth.',
+              ],
+            },
+          ],
+        },
+      ],
+    },
+    platform: {
+      title: 'What we build',
+      lead: 'A data lake pipeline from the source file to the dashboard. Every stage is idempotent and reconcilable.',
+      sections: [
+        {
+          heading: 'Data flow', icon: 'route',
+          blocks: [
+            {
+              kind: 'steps',
+              items: [
+                { title: 'Extract', text: 'The UCI xlsx is converted once to CSV. The CSV is stored as-is in the MinIO raw zone, immutable, with a SHA-256.' },
+                { title: 'Clean', text: 'Python (pandas, pyarrow) cleans the data. The result is monthly Parquet in the processed zone; rejected rows go to the rejected zone with one reason each.' },
+                { title: 'Load', text: 'Parquet is loaded into the PostgreSQL raw_lake schema: delete per monthly partition then insert, in one transaction.' },
+                { title: 'Transform', text: 'dbt builds staging, intermediate and marts (dimensions, facts, summaries) with tests.' },
+                { title: 'Serve', text: 'A read-only Go GraphQL API (the bi_readonly role on the marts and ops schemas) serves the React web app and the MCP connector.' },
+                { title: 'Orchestration', text: 'Airflow runs those stages and sends Telegram or Slack alerts.' },
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Quality guarantees', icon: 'shield',
+          blocks: [
+            {
+              kind: 'list',
+              items: [
+                'Idempotent: running twice produces identical data.',
+                'Reconciliation: raw = processed + rejected (1,067,371 = 776,579 + 290,792), and total revenue matches across stages.',
+                'ODCS data contracts are written first (contract-first) and validated automatically; 13 mart contracts passed on the latest run.',
+                '15 data quality checks pass; dbt tests pass (PASS=274).',
+                'The API uses a read-only Postgres role; alerts never carry a Customer ID or row data.',
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Stack', icon: 'stack',
+          blocks: [
+            {
+              kind: 'table',
+              head: ['Layer', 'Technology'],
+              rows: [
+                ['Pipeline', 'Python 3.12 and uv'],
+                ['Data lake', 'MinIO'],
+                ['Warehouse', 'PostgreSQL 16'],
+                ['Transformation', 'dbt-postgres'],
+                ['Data contracts', 'ODCS and datacontract-cli'],
+                ['Orchestration', 'Airflow 2.x'],
+                ['API', 'Go and gqlgen (GraphQL)'],
+                ['Web', 'React, TypeScript, Vite, Chakra UI v3'],
+                ['Connector', 'Go, Model Context Protocol (go-sdk)'],
+                ['Infra', 'Docker Compose'],
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Local ports', icon: 'plug',
+          blocks: [
+            {
+              kind: 'table',
+              head: ['Service', 'Address'],
+              valueCol: 1,
+              rows: [
+                ['Postgres', '127.0.0.1:15432'],
+                ['MinIO', '127.0.0.1:19000 (console 19001)'],
+                ['BI API', '127.0.0.1:28090'],
+                ['MCP connector', '127.0.0.1:28091'],
+                ['Web (dev)', '127.0.0.1:25173'],
+                ['Airflow', '127.0.0.1:28088'],
+              ],
+            },
+          ],
+        },
+        { heading: 'Running it', icon: 'terminal', blocks: [{ kind: 'code', code: RUN.replace('unduh zip UCI, konversi xlsx ke CSV', 'download the UCI zip, convert xlsx to CSV').replace('extract, clean, load, dbt, kontrak, DQ', 'extract, clean, load, dbt, contracts, DQ').replace('bangun ulang marts', 'rebuild the marts').replace('API BI di', 'BI API at').replace('web di', 'web at').replace('konektor MCP di', 'MCP connector at') }] },
+        {
+          heading: 'Repo layout', icon: 'folders',
+          blocks: [{ kind: 'table', head: ['Folder', 'Contents'], monoFirst: true, rows: REPO.map(([a, , c]) => [a, c]) }],
+        },
+      ],
+    },
+    data: {
+      title: 'Data and definitions',
+      lead: 'Where the data comes from, how it is cleaned, and what the terms used in the dashboard and connector mean.',
+      sections: [
+        {
+          heading: 'Dataset', icon: 'database',
+          blocks: [
+            { kind: 'p', text: 'UCI Online Retail II: about 1.06 million transaction rows, 2009-12-01 to 2011-12-09. Columns are Invoice, StockCode, Description, Quantity, InvoiceDate, Price, Customer ID and Country. The pipeline never reads the xlsx; it is converted once to CSV with every column as text, and typing only happens in the clean stage.' },
+            {
+              kind: 'table',
+              head: ['Zone', 'Contents'],
+              monoFirst: true,
+              rows: [
+                ['raw/', 'source CSV, immutable, with a SHA-256'],
+                ['processed/', 'monthly Parquet (year=YYYY/month=MM)'],
+                ['rejected/', 'rejected rows with their reason'],
+              ],
+            },
+          ],
+        },
+        {
+          heading: 'Cleaning rules', icon: 'filter',
+          blocks: [
+            { kind: 'p', text: 'Rules run in order and a row only gets its first matching reason, so reconciliation never double-counts. StockCode is normalized (UPPER, TRIM) before dedup and aggregation, and revenue uses NUMERIC(14,2), not float.' },
+            {
+              kind: 'table',
+              head: ['Reject reason', 'Rows'],
+              valueCol: 1,
+              monoFirst: true,
+              rows: [
+                ['missing_customer_id', '238,800'],
+                ['duplicate_row', '26,125'],
+                ['cancelled_invoice', '19,494'],
+                ['non_positive_quantity', '3,457'],
+                ['non_product_code', '2,846'],
+                ['non_positive_price', '70'],
+              ],
+            },
+            { kind: 'p', text: 'They add up to 290,792. The per-reason breakdown only exists for runs that recorded it; for the latest run it is a backfill from running the clean stage over the same raw data.' },
+          ],
+        },
+        {
+          heading: 'Two notions of time', icon: 'calendar',
+          blocks: [
+            {
+              kind: 'table',
+              head: ['Concept', 'Meaning'],
+              rows: [
+                ['FY (fiscal year)', 'Month-based in dim_date (fiscal_* columns), starting 1 April by default and configurable.'],
+                ['TR (retail year, "Tahun Retail")', 'The NRF 4-5-4 retail calendar in dim_retail_calendar (retail_* columns), 52 or 53 weeks.'],
+              ],
+            },
+            { kind: 'p', text: 'Retail years in the data: TR 2009 = 2009-02-01 to 2010-01-30, TR 2010 = 2010-01-31 to 2011-01-29, TR 2011 = 2011-01-30 to 2012-01-28. The dashboard date picker uses the retail calendar.' },
+          ],
+        },
+        {
+          heading: 'Customer and product definitions', icon: 'users',
+          blocks: [
+            {
+              kind: 'list',
+              items: [
+                'Only identified customers (with a Customer ID) count as customers.',
+                'Customer country = the country of their first transaction; exactly one country per customer.',
+                'A new customer in a period = their first order falls in that period; returning = bought before and bought again in that period. Periods are calendar months or quarters.',
+                'Six RFM segments: Champions, Loyal customers, New customers, Needs attention, At risk, and Lost.',
+                'Countries with fewer than 10 customers are flagged as thin data.',
+                'A "bulkDriven" product: a single invoice contributes at least half of all units of that product.',
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
+}
