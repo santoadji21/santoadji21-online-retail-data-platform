@@ -288,9 +288,12 @@ describe('RetailDatePicker: batas data', () => {
     setup()
     await openPicker()
     const pills = screen.getByRole('group', { name: 'Tahun retail' })
-    expect(within(pills).getAllByRole('button').map((o) => o.textContent)).toEqual(['TR 2009', 'TR 2010', 'TR 2011'])
+    const all = within(pills).getAllByRole('button')
+    expect(all.length).toBeGreaterThan(3) // deretan lebih lebar dari data
+    expect(all.filter((o) => !(o as HTMLButtonElement).disabled).map((o) => o.textContent)).toEqual(['TR 2009', 'TR 2010', 'TR 2011'])
     await click('Tahunan')
-    expect(screen.getAllByRole('button', { name: /Pilih tahun retail/ }).map((b) => b.textContent)).toEqual(['2009', '2010', '2011'])
+    const chips = screen.getAllByRole('button', { name: /Pilih tahun retail/ })
+    expect(chips.filter((b) => !(b as HTMLButtonElement).disabled).map((b) => b.textContent)).toEqual(['2009', '2010', '2011'])
   })
 
   it('FY2009 terpilih penuh terpotong ke awal data', async () => {
@@ -355,7 +358,7 @@ describe('RetailDatePicker: pola dan tahun 53 minggu', () => {
     await click('5-4-4')
     // indeks bulan yang tampil dipertahankan (bukan dicari ulang lewat tanggal): tetap bulan ke-2 TR 2010
     expect(screen.getByText('Maret (4 mgg) · TR 2010')).toBeInTheDocument()
-    expect(screen.queryByText(/^Februari/)).toBeNull()
+    expect(screen.queryByText(/^Februari \(/)).toBeNull()
   })
 
   it('tampilan Tahunan menampilkan minggu per bulan sesuai pola', async () => {
@@ -685,7 +688,7 @@ describe('RetailDatePicker: mode Kalender (tanpa pola)', () => {
     await openPicker()
     await pickCalendar()
     await click('Tahunan')
-    expect(screen.getAllByRole('button', { name: /^Pilih tahun \d{4}$/ }).map((b) => b.textContent)).toEqual(['2009', '2010', '2011'])
+    expect(screen.getAllByRole('button', { name: /^Pilih tahun \d{4}$/ }).filter((b) => !(b as HTMLButtonElement).disabled).map((b) => b.textContent)).toEqual(['2009', '2010', '2011'])
     expect(screen.getByRole('group', { name: 'Tahun' })).toHaveAccessibleDescription('Tahun kalender (1 Jan – 31 Des)')
     expect(screen.getByText('2010: 365 hari')).toBeInTheDocument()
     await click('Pilih tahun 2009')
@@ -719,7 +722,7 @@ describe('RetailDatePicker: mode Kalender (tanpa pola)', () => {
     await openPicker()
     await pickCalendar()
     const pills = screen.getByRole('group', { name: 'Tahun' })
-    expect(within(pills).getAllByRole('button').map((o) => o.textContent)).toEqual(['2009', '2010', '2011'])
+    expect(within(pills).getAllByRole('button').filter((o) => !(o as HTMLButtonElement).disabled).map((o) => o.textContent)).toEqual(['2009', '2010', '2011'])
     await userEvent.click(within(pills).getByRole('button', { name: '2011' }))
     expect(screen.getByText('2011: 365 hari')).toBeInTheDocument()
   })
@@ -776,3 +779,52 @@ describe('RetailDatePicker: mode Kalender (tanpa pola)', () => {
     expect(document.activeElement).toHaveAttribute('data-iso', '2010-04-01')
   })
 })
+
+describe('RetailDatePicker: pil bulan dan tahun', () => {
+  const pickCalendar = async () => { await click('Kalender') }
+
+  it('tahun di luar data tampil tetapi nonaktif; hanya 2009-2011 yang bisa dipilih', async () => {
+    setup()
+    await openPicker()
+    await pickCalendar()
+    const pills = screen.getByRole('group', { name: 'Tahun' })
+    const all = within(pills).getAllByRole('button') as HTMLButtonElement[]
+    expect(all.map((b) => b.textContent)).toEqual(['2006', '2007', '2008', '2009', '2010', '2011', '2012', '2013'])
+    expect(all.filter((b) => b.disabled).map((b) => b.textContent)).toEqual(['2006', '2007', '2008', '2012', '2013'])
+  })
+
+  it('pil bulan: satu klik memilih seluruh bulan dan bisa diterapkan', async () => {
+    const { onApply } = setup()
+    await openPicker()
+    await pickCalendar()
+    const months = screen.getByRole('group', { name: 'Bulan' })
+    expect(within(months).getAllByRole('button')).toHaveLength(12)
+    await userEvent.click(within(screen.getByRole('group', { name: 'Tahun' })).getByRole('button', { name: '2010' }))
+    await userEvent.click(within(months).getByRole('button', { name: 'Pilih bulan Maret' }))
+    await click('Terapkan')
+    expect(onApply).toHaveBeenCalledWith({ from: '2010-03-01', to: '2010-03-31' })
+  })
+
+  it('dua pil bulan membentuk satu rentang', async () => {
+    const { onApply } = setup()
+    await openPicker()
+    await pickCalendar()
+    await userEvent.click(within(screen.getByRole('group', { name: 'Tahun' })).getByRole('button', { name: '2010' }))
+    const months = screen.getByRole('group', { name: 'Bulan' })
+    await userEvent.click(within(months).getByRole('button', { name: 'Pilih bulan Februari' }))
+    await userEvent.click(within(months).getByRole('button', { name: 'Pilih bulan April' }))
+    await click('Terapkan')
+    expect(onApply).toHaveBeenCalledWith({ from: '2010-02-01', to: '2010-04-30' })
+  })
+
+  it('bulan di luar data (Januari-November 2009) nonaktif', async () => {
+    setup()
+    await openPicker()
+    await pickCalendar()
+    await userEvent.click(within(screen.getByRole('group', { name: 'Tahun' })).getByRole('button', { name: '2009' }))
+    const months = screen.getByRole('group', { name: 'Bulan' })
+    expect(within(months).getByRole('button', { name: 'Pilih bulan Januari' })).toBeDisabled()
+    expect(within(months).getByRole('button', { name: 'Pilih bulan Desember' })).toBeEnabled()
+  })
+})
+
