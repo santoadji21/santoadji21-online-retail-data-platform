@@ -84,7 +84,7 @@ export function Header({ dataFrom, dataTo, isPartial }: HeaderProps) {
         )}
         {isPartial && <PartialBadge />}
         <Flex align="center" gap="2">
-          <Box aria-hidden w="2" h="2" borderRadius="pill" bg={TONE_COLOR[status.tone]} />
+          <Box aria-hidden data-pulse={status.tone === 'ok' ? 'true' : undefined} w="2" h="2" borderRadius="pill" bg={TONE_COLOR[status.tone]} color={TONE_COLOR[status.tone]} />
           <Text fontSize="sm" color="fg.default">{t(status.text)}</Text>
         </Flex>
         <StatusAnnouncer textKey={status.text} />

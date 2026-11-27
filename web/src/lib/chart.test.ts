@@ -152,11 +152,11 @@ describe('lebar batang proporsional', () => {
 })
 
 describe('tema dan rata-rata', () => {
-  it('batang revenue bergradien bar.from -> bar.to dan membulat', () => {
+  it('batang revenue bergradien bar.from -> bar.to dan sudut atasnya membulat sedikit', () => {
     const s = (buildTrendOption(pts, { compareLastYear: false }).series as any[])[0]
     expect(s.name).toBe('Revenue')
     expect(s.itemStyle.color.colorStops.map((c: any) => c.color)).toEqual(['c-bar-from', 'c-bar-to'])
-    expect(s.itemStyle.borderRadius[0]).toBeLessThanOrEqual(9)
+    expect(s.itemStyle.borderRadius).toEqual([3, 3, 0, 0])
   })
   it('seri Tahun lalu hanya bila compareLastYear, lebih tipis, gradien ly', () => {
     const o = buildTrendOption(pts, { compareLastYear: true }).series as any[]

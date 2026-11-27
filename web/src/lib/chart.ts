@@ -128,13 +128,13 @@ export function buildTrendOption(points: readonly TrendPointData[], opts: TrendO
   const avg = averageRevenue(points)
   // Lebar batang proporsional terhadap slot kategori (bukan piksel): 1 batang = 56% slot;
   // mode banding: 2 batang + celah 10% => masing-masing ~30% slot. barMaxWidth menahan grafik kuartal/tahun.
-  // DAY (~600 batang) dan WEEK_RETAIL (~100): celah sempit, batang tipis tanpa sudut membulat.
+  // DAY (~600 batang) dan WEEK_RETAIL (~100): celah sempit, batang tipis. Sudut atas membulat sedikit (3 px), kecuali DAY.
   const hidden = opts.hidden ?? new Set<LegendKey>()
   const dense = opts.grain === 'DAY' || opts.grain === 'WEEK_RETAIL'
   const sizing = dense
     ? { barCategoryGap: opts.grain === 'DAY' ? '15%' : '25%', barGap: '0%', barMaxWidth: 28 }
     : { barCategoryGap: opts.compareLastYear ? '37%' : '44%', barGap: '10%', barMaxWidth: 28 }
-  const radius = (r: number) => (opts.grain === 'DAY' ? 0 : opts.grain === 'WEEK_RETAIL' ? Math.min(r, 3) : r)
+  const radius = (_r: number) => (opts.grain === 'DAY' ? 0 : 3) // sudut atas membulat sedikit; DAY (~600 batang) tetap rata
   const series: Record<string, unknown>[] = [
     {
       name: t(lang, 'trend.revenue'),

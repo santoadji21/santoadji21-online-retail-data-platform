@@ -50,9 +50,7 @@ export function LatestRunCard({ run }: { run: RunGroup }) {
       p={{ base: '5', md: '6' }}
       borderRadius="card"
       color={{ base: 'accent.contrast', _dark: 'fg.default' }}
-      bgGradient="to-br"
-      gradientFrom={{ base: 'accent.solid', _dark: 'tint.accent' }}
-      gradientTo={{ base: 'accent.fg', _dark: 'bg.panel' }}
+      bg={{ base: 'accent.solid', _dark: 'tint.accent' }}
       boxShadow="card"
       aria-label={t('pipeline.latestRunSection')}
       as="section"
