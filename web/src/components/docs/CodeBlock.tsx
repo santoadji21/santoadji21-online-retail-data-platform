@@ -3,7 +3,16 @@ import { useId, useState } from 'react'
 import { KIND_COLOR, tokenizeJsonLine } from '../../lib/highlight'
 import { CopyButton } from './CopyButton'
 
-export interface CodeTab { id: string; label: string; code: string; lang: 'json' | 'sh' }
+/** Logo kecil di tab: `mono` memakai berkas sebagai topeng berwarna teks (mengikuti mode terang/gelap); selain itu berkas dipakai apa adanya. */
+export interface TabIcon { src: string; mono?: boolean }
+export interface CodeTab { id: string; label: string; code: string; lang: 'json' | 'sh'; icon?: TabIcon }
+
+function TabLogo({ icon }: { icon: TabIcon }) {
+  if (icon.mono) {
+    return <Box as="span" aria-hidden="true" flexShrink={0} w="4" h="4" bg="currentColor" css={{ maskImage: `url(${icon.src})`, WebkitMaskImage: `url(${icon.src})`, maskRepeat: 'no-repeat', WebkitMaskRepeat: 'no-repeat', maskPosition: 'center', WebkitMaskPosition: 'center', maskSize: 'contain', WebkitMaskSize: 'contain' }} />
+  }
+  return <chakra.img src={icon.src} alt="" aria-hidden="true" flexShrink={0} w="4" h="4" objectFit="contain" />
+}
 
 const TabBtn = chakra('button')
 
@@ -36,6 +45,9 @@ export function CodeBlock({ tabs, label }: { tabs: CodeTab[]; label: string }) {
                   document.getElementById(`${uid}-tab-${next.id}`)?.focus()
                 }
               }}
+              display="inline-flex"
+              alignItems="center"
+              gap="2"
               px="3"
               h="7"
               borderRadius="chip"
@@ -48,6 +60,7 @@ export function CodeBlock({ tabs, label }: { tabs: CodeTab[]; label: string }) {
               _hover={{ color: 'fg.default' }}
               _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '1px' }}
             >
+              {x.icon && <TabLogo icon={x.icon} />}
               {x.label}
             </TabBtn>
           ))}

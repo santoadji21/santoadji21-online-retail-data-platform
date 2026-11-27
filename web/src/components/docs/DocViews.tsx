@@ -1,5 +1,5 @@
-import { Box, Flex, Heading, Text } from '@chakra-ui/react'
-import { IconBolt, IconCode, IconLayoutGrid, IconListDetails, IconPackage, IconPlugConnected, IconSettings, IconShieldCheck, IconTerminal2, type Icon } from '@tabler/icons-react'
+import { Box, Flex, Grid, Heading, Text } from '@chakra-ui/react'
+import { IconBolt, IconCode, IconLayoutGrid, IconListDetails, IconPackage, IconPlugConnected, IconSettings, IconShieldCheck, IconTerminal2, IconWorld, type Icon } from '@tabler/icons-react'
 import { Link } from 'react-router-dom'
 import { MCP_CATALOG, type DocTool } from '../../docs/mcpCatalog'
 import { useLangStore, useT } from '../../i18n'
@@ -87,6 +87,39 @@ const STDIO = JSON.stringify(
   2,
 )
 
+// Per klien: tanpa token (MCP_AUTH=none, hanya loopback). Disusun dari dokumentasi tiap klien; belum dicoba dari aplikasinya.
+const VSCODE = JSON.stringify({ servers: { 'retail-bi': { type: 'http', url: ENDPOINT } } }, null, 2)
+const CODEX = `codex mcp add retail-bi --url ${ENDPOINT}
+
+# setara di ~/.codex/config.toml:
+# [mcp_servers.retail-bi]
+# url = "${ENDPOINT}"`
+const GEMINI = JSON.stringify({ mcpServers: { 'retail-bi': { httpUrl: ENDPOINT } } }, null, 2)
+
+/** Status klien: "sudah dicoba" memakai nada delta.up, "belum dicoba" netral. Hanya teks dan latar, tanpa titik. */
+function StatusPill({ tried, children }: { tried: boolean; children: React.ReactNode }) {
+  return (
+    <Box as="span" display="inline-block" px="2.5" py="0.5" borderRadius="pill" fontSize="13px" fontWeight="semibold" whiteSpace="nowrap" bg={tried ? 'delta.up.bg' : 'bg.subtle'} color={tried ? 'delta.up.fg' : 'fg.muted'}>
+      {children}
+    </Box>
+  )
+}
+
+/** Catatan pendek bersisian: chip ikon, judul, isi. Tanpa kartu; isi duduk di atas kanvas seperti bagian Docs lain. */
+function Note({ icon: IconCmp, tone, title, children }: { icon: Icon; tone: Tone; title: string; children: React.ReactNode }) {
+  return (
+    <Flex gap="3" align="flex-start" minW="0">
+      <Box as="span" aria-hidden="true" flexShrink={0} w="8" h="8" display="inline-flex" alignItems="center" justifyContent="center" borderRadius="10px" bg={toneBg(tone)} color={toneFg(tone)}>
+        <IconCmp size={18} stroke={1.9} />
+      </Box>
+      <Box minW="0">
+        <Heading as="h3" fontSize="15px" fontWeight="semibold" color="fg.default" lineHeight="1.4">{title}</Heading>
+        <Text color="fg.muted" fontSize="14px" lineHeight="1.6" mt="1">{children}</Text>
+      </Box>
+    </Flex>
+  )
+}
+
 export function ConnectDoc() {
   const t = useT()
   const env: [string, MessageKey][] = [['MCP_AUTH', 'docs.envAuth'], ['MCP_TOKEN', 'docs.envToken'], ['MCP_PORT', 'docs.envPort'], ['MCP_HOST', 'docs.envHost']]
@@ -107,6 +140,36 @@ export function ConnectDoc() {
         ]}
       />
       <Text color="fg.muted" fontSize="14px" mt="2" maxW="70ch">{t('docs.connectLocalNote')} {t('docs.connectTokenNote')} {t('docs.connectStdioNote')}</Text>
+      <H2 icon={IconPlugConnected} tone="accent">{t('docs.connectOtherHeading')}</H2>
+      <CodeBlock
+        label={t('docs.connectOtherHeading')}
+        tabs={[
+          { id: 'claude-code', label: 'Claude Code', code: LOCAL, lang: 'sh', icon: { src: '/logos/claude.svg' } },
+          { id: 'claude-desktop', label: 'Claude Desktop', code: STDIO, lang: 'json', icon: { src: '/logos/claude.svg' } },
+          { id: 'vscode', label: 'VS Code', code: VSCODE, lang: 'json', icon: { src: '/logos/vscode.svg' } },
+          { id: 'codex', label: 'Codex CLI', code: CODEX, lang: 'sh', icon: { src: '/logos/codex.svg', mono: true } },
+          { id: 'gemini', label: 'Gemini CLI', code: GEMINI, lang: 'json', icon: { src: '/logos/gemini.svg' } },
+        ]}
+      />
+      <DocTable
+        label={t('docs.connectStatusLabel')}
+        head={[t('docs.colClient'), t('docs.colConfig'), t('docs.colStatus')]}
+        rows={([
+          ['claude-code', 'Claude Code', 'claude mcp add', true],
+          ['claude-desktop', 'Claude Desktop', 'stdio', false],
+          ['vscode', 'VS Code', '.vscode/mcp.json', false],
+          ['codex', 'Codex CLI', '~/.codex/config.toml', false],
+          ['gemini', 'Gemini CLI', '~/.gemini/settings.json', false],
+        ] as const).map(([key, name, config, tried]) => ({
+          key,
+          cells: [name, <Chip key="c" tone="key">{config}</Chip>, <StatusPill key="s" tried={tried}>{t(tried ? 'docs.statusTried' : 'docs.statusUntried')}</StatusPill>],
+        }))}
+      />
+      <Text color="fg.muted" fontSize="13px" mt="2" maxW="70ch">{t('docs.connectUntriedNote')}</Text>
+      <Grid mt="6" gap={{ base: '5', md: '8' }} gridTemplateColumns={{ base: 'minmax(0, 1fr)', md: 'repeat(2, minmax(0, 1fr))' }}>
+        <Note icon={IconShieldCheck} tone="string" title={t('docs.connectLocalTitle')}>{t('docs.connectLocalBody')}</Note>
+        <Note icon={IconWorld} tone="literal" title={t('docs.connectWebTitle')}>{t('docs.connectWebBody')}</Note>
+      </Grid>
       <H2 icon={IconSettings} tone="literal">{t('docs.connectEnvHeading')}</H2>
       <DocTable
         label={t('docs.connectEnvHeading')}

@@ -50,6 +50,19 @@ claude -p "negara mana di luar UK dengan revenue terbesar?" --allowedTools "mcp_
 claude mcp remove --scope local retail-bi      # bila sudah selesai
 ```
 
+### Per klien (selain Claude Code: BELUM dicoba dari aplikasinya)
+
+Tanpa token (`MCP_AUTH=none`, hanya loopback), alamat `http://127.0.0.1:28091/mcp`. Disusun dari dokumentasi tiap klien
+(diperiksa 2026-11-27), bukan dari percobaan. Bila server memakai token, tambahkan header `Authorization: Bearer ...` di klien.
+
+- **VS Code**, `.vscode/mcp.json`: `{"servers":{"retail-bi":{"type":"http","url":"http://127.0.0.1:28091/mcp"}}}`
+- **Codex CLI**: `codex mcp add retail-bi --url http://127.0.0.1:28091/mcp`
+  (setara `[mcp_servers.retail-bi]` dengan `url` di `~/.codex/config.toml`).
+- **Gemini CLI**, `~/.gemini/settings.json`: `{"mcpServers":{"retail-bi":{"httpUrl":"http://127.0.0.1:28091/mcp"}}}`
+
+Windsurf dan Cursor tidak dimasukkan. ChatGPT dan Claude.ai (web) butuh URL HTTPS publik dan OAuth, yang belum ada,
+jadi konektor hanya untuk klien di mesin yang sama.
+
 ### Claude Desktop (stdio; BELUM dicoba)
 
 Mode stdio tidak memakai token HTTP; proses dijalankan klien. Aplikasi GUI tidak selalu punya `go` di PATH dan

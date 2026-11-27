@@ -72,10 +72,33 @@ describe('Docs', () => {
     mount('/docs/connect')
     expect(screen.getByText('http://127.0.0.1:28091/mcp')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: 'Dengan token' }))
-    expect(screen.getByRole('tabpanel').textContent).toContain('Authorization: Bearer $MCP_TOKEN')
+    expect(screen.getAllByRole('tabpanel')[0].textContent).toContain('Authorization: Bearer $MCP_TOKEN')
     await userEvent.click(screen.getByRole('tab', { name: 'stdio' }))
-    expect(screen.getByRole('tabpanel').textContent).toContain('"--transport"')
+    expect(screen.getAllByRole('tabpanel')[0].textContent).toContain('"--transport"')
     expect(within(screen.getByRole('table', { name: 'Variabel .env' })).getByText('MCP_AUTH')).toBeInTheDocument()
+  })
+
+  it('sambungkan: per klien (Claude Code/Desktop, VS Code, Codex CLI, Gemini CLI) memakai alamat dan token yang sama', async () => {
+    mount('/docs/connect')
+    expect(screen.getByRole('heading', { name: 'Per klien' })).toBeInTheDocument()
+    const panel = () => screen.getAllByRole('tabpanel')[1].textContent ?? ''
+    expect(panel()).toContain('MCP_AUTH=none') // Claude Code tampil lebih dulu, tanpa token
+    expect(panel()).not.toContain('Authorization')
+    expect(panel()).toContain('http://127.0.0.1:28091/mcp')
+    await userEvent.click(screen.getByRole('tab', { name: 'Claude Desktop' }))
+    expect(panel()).toContain('"--transport"')
+    await userEvent.click(screen.getByRole('tab', { name: 'VS Code' }))
+    expect(panel()).toContain('"type": "http"')
+    await userEvent.click(screen.getByRole('tab', { name: 'Codex CLI' }))
+    expect(panel()).toContain('codex mcp add retail-bi --url')
+    expect(panel()).not.toContain('token')
+    await userEvent.click(screen.getByRole('tab', { name: 'Gemini CLI' }))
+    expect(panel()).toContain('"httpUrl"')
+    const status = within(screen.getByRole('table', { name: 'Status per klien' }))
+    expect(status.getAllByText('Sudah dicoba')).toHaveLength(1) // hanya Claude Code
+    expect(status.getAllByText('Belum dicoba')).toHaveLength(4)
+    expect(screen.getByRole('heading', { name: 'Klien web belum didukung' })).toBeInTheDocument()
+    expect(screen.getByText(/ChatGPT dan Claude\.ai butuh alamat HTTPS publik dan OAuth/)).toBeInTheDocument()
   })
 
   it('tombol salin menulis teks blok aktif ke clipboard dan memberi umpan balik', async () => {
