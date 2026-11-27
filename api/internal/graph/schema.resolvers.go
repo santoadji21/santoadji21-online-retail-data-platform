@@ -129,6 +129,16 @@ func (r *queryResolver) CountryRetention(ctx context.Context) ([]*model.CountryR
 	return (&store.Store{Pool: r.Pool}).CountryRetention(ctx)
 }
 
+// ChurnOverview is the resolver for the churnOverview field.
+func (r *queryResolver) ChurnOverview(ctx context.Context) (*model.ChurnOverview, error) {
+	return (&store.Store{Pool: r.Pool}).ChurnOverview(ctx)
+}
+
+// CustomerClusters is the resolver for the customerClusters field.
+func (r *queryResolver) CustomerClusters(ctx context.Context) (*model.CustomerClusters, error) {
+	return (&store.Store{Pool: r.Pool}).CustomerClusters(ctx)
+}
+
 // YearForecast is the resolver for the yearForecast field.
 func (r *queryResolver) YearForecast(ctx context.Context) (*model.YearForecast, error) {
 	st := &store.Store{Pool: r.Pool}

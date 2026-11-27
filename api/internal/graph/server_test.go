@@ -1059,3 +1059,92 @@ func TestCustomerQueriesViaGraphQL(t *testing.T) {
 		t.Fatalf("run tak dikenal: %+v data %s", resp.Errors, resp.Data)
 	}
 }
+
+// Dua query model ML lewat server pada data fixture: nilai tepat; tanpa run -> null (data kosong, tanpa galat).
+func TestChurnAndClusterQueriesViaGraphQL(t *testing.T) {
+	pool, _ := testdb.Pool(t)
+	admin := testdb.AdminPool(t)
+	ctx := context.Background()
+	const doc = `{
+  churnOverview { runId algorithm asOf horizonDays auc scoredCustomers bands { band customers avgProbability } }
+  customerClusters { runId k silhouette asOf clusters { cluster label customers avgRevenue revenueSharePct } }
+}`
+	h := graph.NewServer(testOpts(), graph.NewSchema(&graph.Resolver{Pool: pool}), nil)
+
+	var real int
+	if err := admin.QueryRow(ctx, "SELECT count(*) FROM ops.model_runs WHERE run_id NOT LIKE 'bi-test-%'").Scan(&real); err != nil {
+		t.Fatal(err)
+	}
+	if real == 0 {
+		_, resp := post(t, h, doc, nil)
+		if len(resp.Errors) > 0 || string(resp.Data) != `{"churnOverview":null,"customerClusters":null}` {
+			t.Fatalf("tanpa run: %+v data %s", resp.Errors, resp.Data)
+		}
+	}
+
+	churnID := fmt.Sprintf("bi-test-gql-churn-%d", time.Now().UnixNano())
+	cluID := fmt.Sprintf("bi-test-gql-clu-%d", time.Now().UnixNano())
+	t.Cleanup(func() {
+		for _, q := range []string{
+			"DELETE FROM marts.customer_churn_score WHERE model_run_id LIKE 'bi-test-gql-%'",
+			"DELETE FROM marts.customer_cluster_summary WHERE model_run_id LIKE 'bi-test-gql-%'",
+			"DELETE FROM ops.model_runs WHERE run_id LIKE 'bi-test-gql-%'",
+		} {
+			if _, err := admin.Exec(context.Background(), q); err != nil {
+				t.Errorf("cleanup: %v", err)
+			}
+		}
+	})
+	for _, q := range []string{
+		fmt.Sprintf(`INSERT INTO ops.model_runs VALUES ('%s','churn', now() + interval '9 seconds','logistic_regression','{}',
+ '{"as_of":"2011-12-09","horizon_days":90,"train_until":"2011-06-30","test_from":"2011-07-01","train_rows":10,"test_rows":5,"base_rate":0.3,"auc":0.8,"precision":0.6,"recall":0.5,"threshold":0.5,"scored_customers":2}')`, churnID),
+		fmt.Sprintf(`INSERT INTO marts.customer_churn_score VALUES (%d,'2011-12-09',0.25,'LOW','%s'),(%d,'2011-12-09',0.75,'HIGH','%s')`,
+			900000000+time.Now().UnixNano()%100000000, churnID, 900000000+(time.Now().UnixNano()+1)%100000000, churnID),
+		fmt.Sprintf(`INSERT INTO ops.model_runs VALUES ('%s','cluster', now() + interval '9 seconds','kmeans','{}','{"k":1,"silhouette":0.6,"as_of":"2011-12-09"}')`, cluID),
+		fmt.Sprintf(`INSERT INTO marts.customer_cluster_summary VALUES ('%s',0,'loyal',7,100,12.5,3.25,1500.5,100)`, cluID),
+	} {
+		if _, err := admin.Exec(ctx, q); err != nil {
+			t.Fatalf("fixture: %v", err)
+		}
+	}
+	_, resp := post(t, h, doc, nil)
+	if len(resp.Errors) > 0 {
+		t.Fatalf("galat: %+v", resp.Errors)
+	}
+	var d struct {
+		ChurnOverview *struct {
+			RunID, Algorithm, AsOf       string
+			HorizonDays, ScoredCustomers int
+			Auc                          float64
+			Bands                        []*model.ChurnBand
+		}
+		CustomerClusters *struct {
+			RunID, AsOf string
+			K           int
+			Silhouette  float64
+			Clusters    []*model.CustomerCluster
+		}
+	}
+	if err := json.Unmarshal(resp.Data, &d); err != nil {
+		t.Fatal(err)
+	}
+	co, cc := d.ChurnOverview, d.CustomerClusters
+	if co == nil || co.RunID != churnID || co.Auc != 0.8 || co.HorizonDays != 90 || co.ScoredCustomers != 2 || len(co.Bands) != 3 ||
+		co.Bands[0].Band != model.RiskBandLow || co.Bands[0].Customers != 1 || co.Bands[1].Customers != 0 || co.Bands[2].Customers != 1 || co.Bands[2].AvgProbability != 0.75 {
+		t.Fatalf("churnOverview: %s", resp.Data)
+	}
+	if cc == nil || cc.RunID != cluID || cc.K != 1 || cc.Silhouette != 0.6 || len(cc.Clusters) != 1 || cc.Clusters[0].AvgRevenue != "1500.50" || cc.Clusters[0].Label != "loyal" {
+		t.Fatalf("customerClusters: %s", resp.Data)
+	}
+	// Bobot query: dokumen satu kali lolos; 40 alias ditolak (10 + seleksi per alias).
+	var sb strings.Builder
+	sb.WriteString("{")
+	for i := 0; i < 40; i++ {
+		fmt.Fprintf(&sb, " a%d: churnOverview { runId }", i)
+	}
+	sb.WriteString(" }")
+	_, resp = post(t, noDBServer(), sb.String(), nil)
+	if len(resp.Errors) == 0 || resp.Errors[0].Extensions["code"] != "COMPLEXITY_LIMIT_EXCEEDED" {
+		t.Fatalf("40 alias churnOverview harus ditolak: %+v", resp.Errors)
+	}
+}

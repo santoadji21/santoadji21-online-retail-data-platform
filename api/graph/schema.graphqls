@@ -187,6 +187,10 @@ type Query {
   newCustomers(filter: SalesFilter, grain: AcquisitionGrain = MONTH): [AcquisitionPoint!]!
   "Retensi per negara pelanggan (statis, tanpa filter) dengan segmen RFM global per negara; urut customers turun lalu negara."
   countryRetention: [CountryRetention!]!
+  "Model churn terbaru: metrik uji (pemisahan menurut waktu) dan jumlah pelanggan per pita risiko; null bila model belum pernah dilatih. Tanpa Customer ID."
+  churnOverview: ChurnOverview
+  "Klaster pelanggan terbaru (K-Means atas RFM log, dilatih di pipeline): ringkasan per klaster; null bila belum pernah dihitung. Tanpa Customer ID."
+  customerClusters: CustomerClusters
   "Prakiraan total tahun retail berjalan dari satu tahun basis penuh; null bila data tidak cukup (kurang dari 8 minggu teramati, tanpa tahun basis penuh)."
   yearForecast: YearForecast
   "Jembatan pertumbuhan YoY (LMDI) minggu 1..k tahun berjalan vs basis; null bila tidak cukup data atau R0/R1 <= 0."
@@ -365,4 +369,62 @@ type RejectSummary {
   rejected: Int
   reasons: [RejectReason!]!
   detailRecorded: Boolean!
+}
+
+enum RiskBand {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+type ChurnBand {
+  band: RiskBand!
+  customers: Int!
+  "Rata-rata probabilitas churn pelanggan di pita ini (0..1)."
+  avgProbability: Float!
+}
+
+"Metrik dihitung pada data uji yang LEBIH AKHIR dari data latih. Churn = tidak ada pesanan dalam horizonDays hari sesudah tanggal potret."
+type ChurnOverview {
+  runId: String!
+  algorithm: String!
+  "Tanggal potret yang diberi skor (hari data terakhir)."
+  asOf: Date!
+  horizonDays: Int!
+  trainUntil: Date!
+  testFrom: Date!
+  trainRows: Int!
+  testRows: Int!
+  "Porsi churn pada data uji (0..1): pembanding untuk presisi."
+  baseRate: Float!
+  auc: Float!
+  precision: Float!
+  recall: Float!
+  "Ambang probabilitas yang dipakai untuk presisi dan recall."
+  threshold: Float!
+  scoredCustomers: Int!
+  "Urut LOW, MEDIUM, HIGH; pita tanpa pelanggan tetap ada dengan 0."
+  bands: [ChurnBand!]!
+}
+
+type CustomerCluster {
+  cluster: Int!
+  "Kunci label (snake_case Inggris) yang diterjemahkan di UI: high_value, loyal, at_risk, new, occasional, dormant."
+  label: String!
+  customers: Int!
+  sharePct: Float!
+  avgRecencyDays: Float!
+  avgOrders: Float!
+  avgRevenue: Decimal!
+  revenueSharePct: Float!
+}
+
+type CustomerClusters {
+  runId: String!
+  k: Int!
+  "Silhouette (-1..1) pada fitur terstandar; makin tinggi makin terpisah."
+  silhouette: Float!
+  asOf: Date!
+  "Urut revenueSharePct turun."
+  clusters: [CustomerCluster!]!
 }

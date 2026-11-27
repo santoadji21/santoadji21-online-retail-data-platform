@@ -56,6 +56,36 @@ type BridgeEffect struct {
 	Pct float64 `json:"pct"`
 }
 
+type ChurnBand struct {
+	Band      RiskBand `json:"band"`
+	Customers int      `json:"customers"`
+	// Rata-rata probabilitas churn pelanggan di pita ini (0..1).
+	AvgProbability float64 `json:"avgProbability"`
+}
+
+// Metrik dihitung pada data uji yang LEBIH AKHIR dari data latih. Churn = tidak ada pesanan dalam horizonDays hari sesudah tanggal potret.
+type ChurnOverview struct {
+	RunID     string `json:"runId"`
+	Algorithm string `json:"algorithm"`
+	// Tanggal potret yang diberi skor (hari data terakhir).
+	AsOf        time.Time `json:"asOf"`
+	HorizonDays int       `json:"horizonDays"`
+	TrainUntil  time.Time `json:"trainUntil"`
+	TestFrom    time.Time `json:"testFrom"`
+	TrainRows   int       `json:"trainRows"`
+	TestRows    int       `json:"testRows"`
+	// Porsi churn pada data uji (0..1): pembanding untuk presisi.
+	BaseRate  float64 `json:"baseRate"`
+	Auc       float64 `json:"auc"`
+	Precision float64 `json:"precision"`
+	Recall    float64 `json:"recall"`
+	// Ambang probabilitas yang dipakai untuk presisi dan recall.
+	Threshold       float64 `json:"threshold"`
+	ScoredCustomers int     `json:"scoredCustomers"`
+	// Urut LOW, MEDIUM, HIGH; pita tanpa pelanggan tetap ada dengan 0.
+	Bands []*ChurnBand `json:"bands"`
+}
+
 type Companion struct {
 	StockCode  string  `json:"stockCode"`
 	Name       string  `json:"name"`
@@ -94,6 +124,28 @@ type CountryStat struct {
 	SharePct float64 `json:"sharePct"`
 	// Delta persen revenue terhadap jendela 364 hari sebelumnya; null bila LY di luar data atau = 0.
 	YoyPct *float64 `json:"yoyPct,omitempty"`
+}
+
+type CustomerCluster struct {
+	Cluster int `json:"cluster"`
+	// Kunci label (snake_case Inggris) yang diterjemahkan di UI: high_value, loyal, at_risk, new, occasional, dormant.
+	Label           string  `json:"label"`
+	Customers       int     `json:"customers"`
+	SharePct        float64 `json:"sharePct"`
+	AvgRecencyDays  float64 `json:"avgRecencyDays"`
+	AvgOrders       float64 `json:"avgOrders"`
+	AvgRevenue      string  `json:"avgRevenue"`
+	RevenueSharePct float64 `json:"revenueSharePct"`
+}
+
+type CustomerClusters struct {
+	RunID string `json:"runId"`
+	K     int    `json:"k"`
+	// Silhouette (-1..1) pada fitur terstandar; makin tinggi makin terpisah.
+	Silhouette float64   `json:"silhouette"`
+	AsOf       time.Time `json:"asOf"`
+	// Urut revenueSharePct turun.
+	Clusters []*CustomerCluster `json:"clusters"`
 }
 
 type DqResult struct {
@@ -521,6 +573,63 @@ func (e *ProductSort) UnmarshalJSON(b []byte) error {
 }
 
 func (e ProductSort) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type RiskBand string
+
+const (
+	RiskBandLow    RiskBand = "LOW"
+	RiskBandMedium RiskBand = "MEDIUM"
+	RiskBandHigh   RiskBand = "HIGH"
+)
+
+var AllRiskBand = []RiskBand{
+	RiskBandLow,
+	RiskBandMedium,
+	RiskBandHigh,
+}
+
+func (e RiskBand) IsValid() bool {
+	switch e {
+	case RiskBandLow, RiskBandMedium, RiskBandHigh:
+		return true
+	}
+	return false
+}
+
+func (e RiskBand) String() string {
+	return string(e)
+}
+
+func (e *RiskBand) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = RiskBand(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid RiskBand", str)
+	}
+	return nil
+}
+
+func (e RiskBand) MarshalGQL(w io.Writer) {
+	fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *RiskBand) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e RiskBand) MarshalJSON() ([]byte, error) {
 	var buf bytes.Buffer
 	e.MarshalGQL(&buf)
 	return buf.Bytes(), nil

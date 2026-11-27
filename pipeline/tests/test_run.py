@@ -73,7 +73,7 @@ def _fake_dbt(monkeypatch, tmp_path, statuses: dict, returncode: int = 0):
     monkeypatch.setattr(run, "_dbt", fake)
 
 
-ALL_PASS = {"recon_curated": "pass", "recon_yearly": "pass", "recon_staging_to_fact": "pass", "recon_rfm": "pass"}
+ALL_PASS = {"recon_curated": "pass", "recon_yearly": "pass", "recon_staging_to_fact": "pass", "recon_rfm": "pass", "recon_churn_features": "pass"}
 
 
 def test_dbt_stage_fails_when_recon_test_missing(monkeypatch, tmp_path):
@@ -100,7 +100,7 @@ def test_dbt_stage_fails_on_nonzero_exit_and_reports_exit_first(monkeypatch, tmp
 def test_dbt_stage_success_returns_aggregate_summary(monkeypatch, tmp_path):
     _fake_dbt(monkeypatch, tmp_path, ALL_PASS)
     details = run.stage_dbt_build("d", "r")
-    assert details == {"nodes": 5, "tests": 4, "statuses": {"pass": 4, "success": 1}}
+    assert details == {"nodes": 6, "tests": 5, "statuses": {"pass": 5, "success": 1}}
 
 
 # --- run_stage (dipakai run_all dan task Airflow) dan stage_notify ---

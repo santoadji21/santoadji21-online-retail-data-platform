@@ -17,7 +17,7 @@ afterEach(cleanup)
 describe('data katalog bangkitan', () => {
   it('jumlah tabel bersertifikat = jumlah berkas kontrak, dan tiap kontrak punya kolom', () => {
     const files = readdirSync(resolve(__dirname, '../../../contracts')).filter((f) => f.endsWith('.odcs.yaml'))
-    expect(files).toHaveLength(14)
+    expect(files).toHaveLength(17)
     expect(CATALOG_TABLES).toHaveLength(files.length)
     for (const tb of CATALOG_TABLES) expect(tb.columns.length, tb.name).toBeGreaterThanOrEqual(1)
   })
@@ -34,7 +34,7 @@ describe('halaman Katalog Data', () => {
   it('judul, ringkasan, strip alur, dan daftar terkelompok', () => {
     show()
     expect(screen.getByRole('heading', { level: 1, name: 'Katalog Data' })).toBeInTheDocument()
-    expect(screen.getByTestId('catalog-summary')).toHaveTextContent('14 tabel bersertifikat kontrak ODCS')
+    expect(screen.getByTestId('catalog-summary')).toHaveTextContent('17 tabel bersertifikat kontrak ODCS')
     expect(within(screen.getByTestId('layer-flow')).getAllByRole('listitem').length).toBeGreaterThanOrEqual(6)
     expect(screen.getByRole('region', { name: 'Lapisan processed' })).toHaveTextContent('processed_sales')
     expect(screen.getByRole('region', { name: 'Mart tanpa kontrak ODCS' })).toHaveTextContent('dim_product')

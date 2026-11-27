@@ -32,6 +32,7 @@ TASKS = (
     "validate_contract_processed",
     "load_raw_lake",
     "dbt_build",
+    "ml_models",
     "validate_contract_marts",
     "reconcile",
     "notify",

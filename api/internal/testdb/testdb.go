@@ -83,6 +83,18 @@ func SweepFixtures(ctx context.Context, admin *pgxpool.Pool) (int64, error) {
 		}
 		total += tag.RowsAffected()
 	}
+	// Keluaran model ML: fixture memakai model_run_id/run_id berawalan sama; baris run nyata tidak disentuh.
+	for _, t := range []struct{ tbl, col string }{
+		{"marts.customer_churn_score", "model_run_id"},
+		{"marts.customer_cluster_summary", "model_run_id"},
+		{"ops.model_runs", "run_id"},
+	} {
+		tag, err := tx.Exec(ctx, "DELETE FROM "+t.tbl+" WHERE "+t.col+" LIKE $1", FixturePrefix+"%")
+		if err != nil {
+			return 0, err
+		}
+		total += tag.RowsAffected()
+	}
 	return total, tx.Commit(ctx)
 }
 

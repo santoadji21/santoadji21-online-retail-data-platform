@@ -1,0 +1,76 @@
+// Dokumen dan hook bagian ML halaman Pelanggan (klaster dan churn). Ditulis tangan; bentuknya mengikuti skema API.
+// Kedua query bisa null: model belum pernah dilatih.
+import type { TypedDocumentNode } from '@graphql-typed-document-node/core'
+import { useQuery } from '@tanstack/react-query'
+import { parse } from 'graphql'
+import { graphqlClient } from './client'
+
+export interface CustomerCluster {
+  cluster: number
+  label: string
+  customers: number
+  sharePct: number
+  avgRecencyDays: number
+  avgOrders: number
+  avgRevenue: string
+  revenueSharePct: number
+}
+export interface CustomerClusters {
+  runId: string
+  k: number
+  silhouette: number
+  asOf: string
+  clusters: CustomerCluster[]
+}
+export interface ChurnBand {
+  band: 'LOW' | 'MEDIUM' | 'HIGH' | string
+  customers: number
+  avgProbability: number
+}
+export interface ChurnOverview {
+  runId: string
+  algorithm: string
+  asOf: string
+  horizonDays: number
+  trainUntil: string
+  testFrom: string
+  trainRows: number
+  testRows: number
+  baseRate: number
+  auc: number
+  precision: number
+  recall: number
+  threshold: number
+  scoredCustomers: number
+  bands: ChurnBand[]
+}
+
+const doc = <R,>(src: string) => parse(src) as unknown as TypedDocumentNode<R, Record<string, never>>
+
+export const CustomerClustersDocument = doc<{ customerClusters: CustomerClusters | null }>(`
+query CustomerClusters {
+  customerClusters {
+    runId k silhouette asOf
+    clusters { cluster label customers sharePct avgRecencyDays avgOrders avgRevenue revenueSharePct }
+  }
+}`)
+
+export const ChurnOverviewDocument = doc<{ churnOverview: ChurnOverview | null }>(`
+query ChurnOverview {
+  churnOverview {
+    runId algorithm asOf horizonDays trainUntil testFrom trainRows testRows baseRate auc precision recall threshold scoredCustomers
+    bands { band customers avgProbability }
+  }
+}`)
+
+export const useCustomerClustersQuery = () =>
+  useQuery({
+    queryKey: ['CustomerClusters'],
+    queryFn: ({ signal }) => graphqlClient.request({ document: CustomerClustersDocument, signal }),
+  })
+
+export const useChurnOverviewQuery = () =>
+  useQuery({
+    queryKey: ['ChurnOverview'],
+    queryFn: ({ signal }) => graphqlClient.request({ document: ChurnOverviewDocument, signal }),
+  })

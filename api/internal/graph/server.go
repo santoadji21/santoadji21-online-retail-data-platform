@@ -101,6 +101,9 @@ func NewSchema(r *Resolver) graphql.ExecutableSchema {
 	}
 	cfg.Complexity.Query.CountryRetention = func(child int) int { return ExpensiveFieldCost + child }
 	cfg.Complexity.Query.RejectReasons = func(child int, _ *string) int { return OpsFieldCost + child }
+	// churnOverview dan customerClusters membaca tabel keluaran model yang kecil: bobot ops.
+	cfg.Complexity.Query.ChurnOverview = func(child int) int { return OpsFieldCost + child }
+	cfg.Complexity.Query.CustomerClusters = func(child int) int { return OpsFieldCost + child }
 	return generated.NewExecutableSchema(cfg)
 }
 

@@ -79,6 +79,30 @@ type ComplexityRoot struct {
 		Pct    func(childComplexity int) int
 	}
 
+	ChurnBand struct {
+		AvgProbability func(childComplexity int) int
+		Band           func(childComplexity int) int
+		Customers      func(childComplexity int) int
+	}
+
+	ChurnOverview struct {
+		Algorithm       func(childComplexity int) int
+		AsOf            func(childComplexity int) int
+		Auc             func(childComplexity int) int
+		Bands           func(childComplexity int) int
+		BaseRate        func(childComplexity int) int
+		HorizonDays     func(childComplexity int) int
+		Precision       func(childComplexity int) int
+		Recall          func(childComplexity int) int
+		RunID           func(childComplexity int) int
+		ScoredCustomers func(childComplexity int) int
+		TestFrom        func(childComplexity int) int
+		TestRows        func(childComplexity int) int
+		Threshold       func(childComplexity int) int
+		TrainRows       func(childComplexity int) int
+		TrainUntil      func(childComplexity int) int
+	}
+
 	Companion struct {
 		Confidence func(childComplexity int) int
 		Lift       func(childComplexity int) int
@@ -110,6 +134,25 @@ type ComplexityRoot struct {
 		Revenue   func(childComplexity int) int
 		SharePct  func(childComplexity int) int
 		YoyPct    func(childComplexity int) int
+	}
+
+	CustomerCluster struct {
+		AvgOrders       func(childComplexity int) int
+		AvgRecencyDays  func(childComplexity int) int
+		AvgRevenue      func(childComplexity int) int
+		Cluster         func(childComplexity int) int
+		Customers       func(childComplexity int) int
+		Label           func(childComplexity int) int
+		RevenueSharePct func(childComplexity int) int
+		SharePct        func(childComplexity int) int
+	}
+
+	CustomerClusters struct {
+		AsOf       func(childComplexity int) int
+		Clusters   func(childComplexity int) int
+		K          func(childComplexity int) int
+		RunID      func(childComplexity int) int
+		Silhouette func(childComplexity int) int
 	}
 
 	DqResult struct {
@@ -197,8 +240,10 @@ type ComplexityRoot struct {
 
 	Query struct {
 		BasketPairs        func(childComplexity int, filter *model.SalesFilter, sort *model.BasketSort, minPairOrders *int, limit *int) int
+		ChurnOverview      func(childComplexity int) int
 		CountryRetention   func(childComplexity int) int
 		CountrySummary     func(childComplexity int, filter *model.SalesFilter) int
+		CustomerClusters   func(childComplexity int) int
 		DataQuality        func(childComplexity int, runID *string) int
 		GrowthBridge       func(childComplexity int) int
 		Kpis               func(childComplexity int, filter *model.SalesFilter) int
@@ -305,6 +350,8 @@ type QueryResolver interface {
 	RejectReasons(ctx context.Context, runID *string) (*model.RejectSummary, error)
 	NewCustomers(ctx context.Context, filter *model.SalesFilter, grain *model.AcquisitionGrain) ([]*model.AcquisitionPoint, error)
 	CountryRetention(ctx context.Context) ([]*model.CountryRetention, error)
+	ChurnOverview(ctx context.Context) (*model.ChurnOverview, error)
+	CustomerClusters(ctx context.Context) (*model.CustomerClusters, error)
 	YearForecast(ctx context.Context) (*model.YearForecast, error)
 	GrowthBridge(ctx context.Context) (*model.GrowthBridge, error)
 	RfmSnapshots(ctx context.Context) ([]*model.SnapshotInfo, error)
@@ -456,6 +503,116 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.BridgeEffect.Pct(childComplexity), true
 
+	case "ChurnBand.avgProbability":
+		if e.complexity.ChurnBand.AvgProbability == nil {
+			break
+		}
+
+		return e.complexity.ChurnBand.AvgProbability(childComplexity), true
+	case "ChurnBand.band":
+		if e.complexity.ChurnBand.Band == nil {
+			break
+		}
+
+		return e.complexity.ChurnBand.Band(childComplexity), true
+	case "ChurnBand.customers":
+		if e.complexity.ChurnBand.Customers == nil {
+			break
+		}
+
+		return e.complexity.ChurnBand.Customers(childComplexity), true
+
+	case "ChurnOverview.algorithm":
+		if e.complexity.ChurnOverview.Algorithm == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.Algorithm(childComplexity), true
+	case "ChurnOverview.asOf":
+		if e.complexity.ChurnOverview.AsOf == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.AsOf(childComplexity), true
+	case "ChurnOverview.auc":
+		if e.complexity.ChurnOverview.Auc == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.Auc(childComplexity), true
+	case "ChurnOverview.bands":
+		if e.complexity.ChurnOverview.Bands == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.Bands(childComplexity), true
+	case "ChurnOverview.baseRate":
+		if e.complexity.ChurnOverview.BaseRate == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.BaseRate(childComplexity), true
+	case "ChurnOverview.horizonDays":
+		if e.complexity.ChurnOverview.HorizonDays == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.HorizonDays(childComplexity), true
+	case "ChurnOverview.precision":
+		if e.complexity.ChurnOverview.Precision == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.Precision(childComplexity), true
+	case "ChurnOverview.recall":
+		if e.complexity.ChurnOverview.Recall == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.Recall(childComplexity), true
+	case "ChurnOverview.runId":
+		if e.complexity.ChurnOverview.RunID == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.RunID(childComplexity), true
+	case "ChurnOverview.scoredCustomers":
+		if e.complexity.ChurnOverview.ScoredCustomers == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.ScoredCustomers(childComplexity), true
+	case "ChurnOverview.testFrom":
+		if e.complexity.ChurnOverview.TestFrom == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.TestFrom(childComplexity), true
+	case "ChurnOverview.testRows":
+		if e.complexity.ChurnOverview.TestRows == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.TestRows(childComplexity), true
+	case "ChurnOverview.threshold":
+		if e.complexity.ChurnOverview.Threshold == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.Threshold(childComplexity), true
+	case "ChurnOverview.trainRows":
+		if e.complexity.ChurnOverview.TrainRows == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.TrainRows(childComplexity), true
+	case "ChurnOverview.trainUntil":
+		if e.complexity.ChurnOverview.TrainUntil == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.TrainUntil(childComplexity), true
+
 	case "Companion.confidence":
 		if e.complexity.Companion.Confidence == nil {
 			break
@@ -585,6 +742,86 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.CountryStat.YoyPct(childComplexity), true
+
+	case "CustomerCluster.avgOrders":
+		if e.complexity.CustomerCluster.AvgOrders == nil {
+			break
+		}
+
+		return e.complexity.CustomerCluster.AvgOrders(childComplexity), true
+	case "CustomerCluster.avgRecencyDays":
+		if e.complexity.CustomerCluster.AvgRecencyDays == nil {
+			break
+		}
+
+		return e.complexity.CustomerCluster.AvgRecencyDays(childComplexity), true
+	case "CustomerCluster.avgRevenue":
+		if e.complexity.CustomerCluster.AvgRevenue == nil {
+			break
+		}
+
+		return e.complexity.CustomerCluster.AvgRevenue(childComplexity), true
+	case "CustomerCluster.cluster":
+		if e.complexity.CustomerCluster.Cluster == nil {
+			break
+		}
+
+		return e.complexity.CustomerCluster.Cluster(childComplexity), true
+	case "CustomerCluster.customers":
+		if e.complexity.CustomerCluster.Customers == nil {
+			break
+		}
+
+		return e.complexity.CustomerCluster.Customers(childComplexity), true
+	case "CustomerCluster.label":
+		if e.complexity.CustomerCluster.Label == nil {
+			break
+		}
+
+		return e.complexity.CustomerCluster.Label(childComplexity), true
+	case "CustomerCluster.revenueSharePct":
+		if e.complexity.CustomerCluster.RevenueSharePct == nil {
+			break
+		}
+
+		return e.complexity.CustomerCluster.RevenueSharePct(childComplexity), true
+	case "CustomerCluster.sharePct":
+		if e.complexity.CustomerCluster.SharePct == nil {
+			break
+		}
+
+		return e.complexity.CustomerCluster.SharePct(childComplexity), true
+
+	case "CustomerClusters.asOf":
+		if e.complexity.CustomerClusters.AsOf == nil {
+			break
+		}
+
+		return e.complexity.CustomerClusters.AsOf(childComplexity), true
+	case "CustomerClusters.clusters":
+		if e.complexity.CustomerClusters.Clusters == nil {
+			break
+		}
+
+		return e.complexity.CustomerClusters.Clusters(childComplexity), true
+	case "CustomerClusters.k":
+		if e.complexity.CustomerClusters.K == nil {
+			break
+		}
+
+		return e.complexity.CustomerClusters.K(childComplexity), true
+	case "CustomerClusters.runId":
+		if e.complexity.CustomerClusters.RunID == nil {
+			break
+		}
+
+		return e.complexity.CustomerClusters.RunID(childComplexity), true
+	case "CustomerClusters.silhouette":
+		if e.complexity.CustomerClusters.Silhouette == nil {
+			break
+		}
+
+		return e.complexity.CustomerClusters.Silhouette(childComplexity), true
 
 	case "DqResult.actual":
 		if e.complexity.DqResult.Actual == nil {
@@ -959,6 +1196,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.BasketPairs(childComplexity, args["filter"].(*model.SalesFilter), args["sort"].(*model.BasketSort), args["minPairOrders"].(*int), args["limit"].(*int)), true
+	case "Query.churnOverview":
+		if e.complexity.Query.ChurnOverview == nil {
+			break
+		}
+
+		return e.complexity.Query.ChurnOverview(childComplexity), true
 	case "Query.countryRetention":
 		if e.complexity.Query.CountryRetention == nil {
 			break
@@ -976,6 +1219,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Query.CountrySummary(childComplexity, args["filter"].(*model.SalesFilter)), true
+	case "Query.customerClusters":
+		if e.complexity.Query.CustomerClusters == nil {
+			break
+		}
+
+		return e.complexity.Query.CustomerClusters(childComplexity), true
 	case "Query.dataQuality":
 		if e.complexity.Query.DataQuality == nil {
 			break
@@ -1700,6 +1949,10 @@ type Query {
   newCustomers(filter: SalesFilter, grain: AcquisitionGrain = MONTH): [AcquisitionPoint!]!
   "Retensi per negara pelanggan (statis, tanpa filter) dengan segmen RFM global per negara; urut customers turun lalu negara."
   countryRetention: [CountryRetention!]!
+  "Model churn terbaru: metrik uji (pemisahan menurut waktu) dan jumlah pelanggan per pita risiko; null bila model belum pernah dilatih. Tanpa Customer ID."
+  churnOverview: ChurnOverview
+  "Klaster pelanggan terbaru (K-Means atas RFM log, dilatih di pipeline): ringkasan per klaster; null bila belum pernah dihitung. Tanpa Customer ID."
+  customerClusters: CustomerClusters
   "Prakiraan total tahun retail berjalan dari satu tahun basis penuh; null bila data tidak cukup (kurang dari 8 minggu teramati, tanpa tahun basis penuh)."
   yearForecast: YearForecast
   "Jembatan pertumbuhan YoY (LMDI) minggu 1..k tahun berjalan vs basis; null bila tidak cukup data atau R0/R1 <= 0."
@@ -1878,6 +2131,64 @@ type RejectSummary {
   rejected: Int
   reasons: [RejectReason!]!
   detailRecorded: Boolean!
+}
+
+enum RiskBand {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+type ChurnBand {
+  band: RiskBand!
+  customers: Int!
+  "Rata-rata probabilitas churn pelanggan di pita ini (0..1)."
+  avgProbability: Float!
+}
+
+"Metrik dihitung pada data uji yang LEBIH AKHIR dari data latih. Churn = tidak ada pesanan dalam horizonDays hari sesudah tanggal potret."
+type ChurnOverview {
+  runId: String!
+  algorithm: String!
+  "Tanggal potret yang diberi skor (hari data terakhir)."
+  asOf: Date!
+  horizonDays: Int!
+  trainUntil: Date!
+  testFrom: Date!
+  trainRows: Int!
+  testRows: Int!
+  "Porsi churn pada data uji (0..1): pembanding untuk presisi."
+  baseRate: Float!
+  auc: Float!
+  precision: Float!
+  recall: Float!
+  "Ambang probabilitas yang dipakai untuk presisi dan recall."
+  threshold: Float!
+  scoredCustomers: Int!
+  "Urut LOW, MEDIUM, HIGH; pita tanpa pelanggan tetap ada dengan 0."
+  bands: [ChurnBand!]!
+}
+
+type CustomerCluster {
+  cluster: Int!
+  "Kunci label (snake_case Inggris) yang diterjemahkan di UI: high_value, loyal, at_risk, new, occasional, dormant."
+  label: String!
+  customers: Int!
+  sharePct: Float!
+  avgRecencyDays: Float!
+  avgOrders: Float!
+  avgRevenue: Decimal!
+  revenueSharePct: Float!
+}
+
+type CustomerClusters {
+  runId: String!
+  k: Int!
+  "Silhouette (-1..1) pada fitur terstandar; makin tinggi makin terpisah."
+  silhouette: Float!
+  asOf: Date!
+  "Urut revenueSharePct turun."
+  clusters: [CustomerCluster!]!
 }
 `, BuiltIn: false},
 }
@@ -2762,6 +3073,536 @@ func (ec *executionContext) fieldContext_BridgeEffect_pct(_ context.Context, fie
 	return fc, nil
 }
 
+func (ec *executionContext) _ChurnBand_band(ctx context.Context, field graphql.CollectedField, obj *model.ChurnBand) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnBand_band,
+		func(ctx context.Context) (any, error) {
+			return obj.Band, nil
+		},
+		nil,
+		ec.marshalNRiskBand2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRiskBand,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnBand_band(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnBand",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type RiskBand does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnBand_customers(ctx context.Context, field graphql.CollectedField, obj *model.ChurnBand) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnBand_customers,
+		func(ctx context.Context) (any, error) {
+			return obj.Customers, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnBand_customers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnBand",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnBand_avgProbability(ctx context.Context, field graphql.CollectedField, obj *model.ChurnBand) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnBand_avgProbability,
+		func(ctx context.Context) (any, error) {
+			return obj.AvgProbability, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnBand_avgProbability(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnBand",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_runId(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_runId,
+		func(ctx context.Context) (any, error) {
+			return obj.RunID, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_runId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_algorithm(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_algorithm,
+		func(ctx context.Context) (any, error) {
+			return obj.Algorithm, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_algorithm(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_asOf(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_asOf,
+		func(ctx context.Context) (any, error) {
+			return obj.AsOf, nil
+		},
+		nil,
+		ec.marshalNDate2timeᚐTime,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_asOf(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Date does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_horizonDays(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_horizonDays,
+		func(ctx context.Context) (any, error) {
+			return obj.HorizonDays, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_horizonDays(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_trainUntil(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_trainUntil,
+		func(ctx context.Context) (any, error) {
+			return obj.TrainUntil, nil
+		},
+		nil,
+		ec.marshalNDate2timeᚐTime,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_trainUntil(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Date does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_testFrom(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_testFrom,
+		func(ctx context.Context) (any, error) {
+			return obj.TestFrom, nil
+		},
+		nil,
+		ec.marshalNDate2timeᚐTime,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_testFrom(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Date does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_trainRows(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_trainRows,
+		func(ctx context.Context) (any, error) {
+			return obj.TrainRows, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_trainRows(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_testRows(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_testRows,
+		func(ctx context.Context) (any, error) {
+			return obj.TestRows, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_testRows(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_baseRate(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_baseRate,
+		func(ctx context.Context) (any, error) {
+			return obj.BaseRate, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_baseRate(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_auc(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_auc,
+		func(ctx context.Context) (any, error) {
+			return obj.Auc, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_auc(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_precision(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_precision,
+		func(ctx context.Context) (any, error) {
+			return obj.Precision, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_precision(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_recall(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_recall,
+		func(ctx context.Context) (any, error) {
+			return obj.Recall, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_recall(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_threshold(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_threshold,
+		func(ctx context.Context) (any, error) {
+			return obj.Threshold, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_threshold(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_scoredCustomers(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_scoredCustomers,
+		func(ctx context.Context) (any, error) {
+			return obj.ScoredCustomers, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_scoredCustomers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_bands(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_bands,
+		func(ctx context.Context) (any, error) {
+			return obj.Bands, nil
+		},
+		nil,
+		ec.marshalNChurnBand2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐChurnBandᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_bands(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "band":
+				return ec.fieldContext_ChurnBand_band(ctx, field)
+			case "customers":
+				return ec.fieldContext_ChurnBand_customers(ctx, field)
+			case "avgProbability":
+				return ec.fieldContext_ChurnBand_avgProbability(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ChurnBand", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Companion_stockCode(ctx context.Context, field graphql.CollectedField, obj *model.Companion) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -3374,6 +4215,401 @@ func (ec *executionContext) fieldContext_CountryStat_yoyPct(_ context.Context, f
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CustomerCluster_cluster(ctx context.Context, field graphql.CollectedField, obj *model.CustomerCluster) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerCluster_cluster,
+		func(ctx context.Context) (any, error) {
+			return obj.Cluster, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerCluster_cluster(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerCluster",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CustomerCluster_label(ctx context.Context, field graphql.CollectedField, obj *model.CustomerCluster) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerCluster_label,
+		func(ctx context.Context) (any, error) {
+			return obj.Label, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerCluster_label(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerCluster",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CustomerCluster_customers(ctx context.Context, field graphql.CollectedField, obj *model.CustomerCluster) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerCluster_customers,
+		func(ctx context.Context) (any, error) {
+			return obj.Customers, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerCluster_customers(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerCluster",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CustomerCluster_sharePct(ctx context.Context, field graphql.CollectedField, obj *model.CustomerCluster) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerCluster_sharePct,
+		func(ctx context.Context) (any, error) {
+			return obj.SharePct, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerCluster_sharePct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerCluster",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CustomerCluster_avgRecencyDays(ctx context.Context, field graphql.CollectedField, obj *model.CustomerCluster) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerCluster_avgRecencyDays,
+		func(ctx context.Context) (any, error) {
+			return obj.AvgRecencyDays, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerCluster_avgRecencyDays(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerCluster",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CustomerCluster_avgOrders(ctx context.Context, field graphql.CollectedField, obj *model.CustomerCluster) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerCluster_avgOrders,
+		func(ctx context.Context) (any, error) {
+			return obj.AvgOrders, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerCluster_avgOrders(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerCluster",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CustomerCluster_avgRevenue(ctx context.Context, field graphql.CollectedField, obj *model.CustomerCluster) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerCluster_avgRevenue,
+		func(ctx context.Context) (any, error) {
+			return obj.AvgRevenue, nil
+		},
+		nil,
+		ec.marshalNDecimal2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerCluster_avgRevenue(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerCluster",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CustomerCluster_revenueSharePct(ctx context.Context, field graphql.CollectedField, obj *model.CustomerCluster) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerCluster_revenueSharePct,
+		func(ctx context.Context) (any, error) {
+			return obj.RevenueSharePct, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerCluster_revenueSharePct(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerCluster",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CustomerClusters_runId(ctx context.Context, field graphql.CollectedField, obj *model.CustomerClusters) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerClusters_runId,
+		func(ctx context.Context) (any, error) {
+			return obj.RunID, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerClusters_runId(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerClusters",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CustomerClusters_k(ctx context.Context, field graphql.CollectedField, obj *model.CustomerClusters) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerClusters_k,
+		func(ctx context.Context) (any, error) {
+			return obj.K, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerClusters_k(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerClusters",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CustomerClusters_silhouette(ctx context.Context, field graphql.CollectedField, obj *model.CustomerClusters) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerClusters_silhouette,
+		func(ctx context.Context) (any, error) {
+			return obj.Silhouette, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerClusters_silhouette(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerClusters",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CustomerClusters_asOf(ctx context.Context, field graphql.CollectedField, obj *model.CustomerClusters) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerClusters_asOf,
+		func(ctx context.Context) (any, error) {
+			return obj.AsOf, nil
+		},
+		nil,
+		ec.marshalNDate2timeᚐTime,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerClusters_asOf(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerClusters",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Date does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CustomerClusters_clusters(ctx context.Context, field graphql.CollectedField, obj *model.CustomerClusters) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerClusters_clusters,
+		func(ctx context.Context) (any, error) {
+			return obj.Clusters, nil
+		},
+		nil,
+		ec.marshalNCustomerCluster2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCustomerClusterᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerClusters_clusters(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerClusters",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "cluster":
+				return ec.fieldContext_CustomerCluster_cluster(ctx, field)
+			case "label":
+				return ec.fieldContext_CustomerCluster_label(ctx, field)
+			case "customers":
+				return ec.fieldContext_CustomerCluster_customers(ctx, field)
+			case "sharePct":
+				return ec.fieldContext_CustomerCluster_sharePct(ctx, field)
+			case "avgRecencyDays":
+				return ec.fieldContext_CustomerCluster_avgRecencyDays(ctx, field)
+			case "avgOrders":
+				return ec.fieldContext_CustomerCluster_avgOrders(ctx, field)
+			case "avgRevenue":
+				return ec.fieldContext_CustomerCluster_avgRevenue(ctx, field)
+			case "revenueSharePct":
+				return ec.fieldContext_CustomerCluster_revenueSharePct(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type CustomerCluster", field.Name)
 		},
 	}
 	return fc, nil
@@ -5712,6 +6948,108 @@ func (ec *executionContext) fieldContext_Query_countryRetention(_ context.Contex
 				return ec.fieldContext_CountryRetention_segments(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type CountryRetention", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_churnOverview(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_churnOverview,
+		func(ctx context.Context) (any, error) {
+			return ec.resolvers.Query().ChurnOverview(ctx)
+		},
+		nil,
+		ec.marshalOChurnOverview2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐChurnOverview,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_churnOverview(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "runId":
+				return ec.fieldContext_ChurnOverview_runId(ctx, field)
+			case "algorithm":
+				return ec.fieldContext_ChurnOverview_algorithm(ctx, field)
+			case "asOf":
+				return ec.fieldContext_ChurnOverview_asOf(ctx, field)
+			case "horizonDays":
+				return ec.fieldContext_ChurnOverview_horizonDays(ctx, field)
+			case "trainUntil":
+				return ec.fieldContext_ChurnOverview_trainUntil(ctx, field)
+			case "testFrom":
+				return ec.fieldContext_ChurnOverview_testFrom(ctx, field)
+			case "trainRows":
+				return ec.fieldContext_ChurnOverview_trainRows(ctx, field)
+			case "testRows":
+				return ec.fieldContext_ChurnOverview_testRows(ctx, field)
+			case "baseRate":
+				return ec.fieldContext_ChurnOverview_baseRate(ctx, field)
+			case "auc":
+				return ec.fieldContext_ChurnOverview_auc(ctx, field)
+			case "precision":
+				return ec.fieldContext_ChurnOverview_precision(ctx, field)
+			case "recall":
+				return ec.fieldContext_ChurnOverview_recall(ctx, field)
+			case "threshold":
+				return ec.fieldContext_ChurnOverview_threshold(ctx, field)
+			case "scoredCustomers":
+				return ec.fieldContext_ChurnOverview_scoredCustomers(ctx, field)
+			case "bands":
+				return ec.fieldContext_ChurnOverview_bands(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ChurnOverview", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _Query_customerClusters(ctx context.Context, field graphql.CollectedField) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_Query_customerClusters,
+		func(ctx context.Context) (any, error) {
+			return ec.resolvers.Query().CustomerClusters(ctx)
+		},
+		nil,
+		ec.marshalOCustomerClusters2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCustomerClusters,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_Query_customerClusters(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "Query",
+		Field:      field,
+		IsMethod:   true,
+		IsResolver: true,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "runId":
+				return ec.fieldContext_CustomerClusters_runId(ctx, field)
+			case "k":
+				return ec.fieldContext_CustomerClusters_k(ctx, field)
+			case "silhouette":
+				return ec.fieldContext_CustomerClusters_silhouette(ctx, field)
+			case "asOf":
+				return ec.fieldContext_CustomerClusters_asOf(ctx, field)
+			case "clusters":
+				return ec.fieldContext_CustomerClusters_clusters(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type CustomerClusters", field.Name)
 		},
 	}
 	return fc, nil
@@ -9352,6 +10690,164 @@ func (ec *executionContext) _BridgeEffect(ctx context.Context, sel ast.Selection
 	return out
 }
 
+var churnBandImplementors = []string{"ChurnBand"}
+
+func (ec *executionContext) _ChurnBand(ctx context.Context, sel ast.SelectionSet, obj *model.ChurnBand) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, churnBandImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ChurnBand")
+		case "band":
+			out.Values[i] = ec._ChurnBand_band(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "customers":
+			out.Values[i] = ec._ChurnBand_customers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "avgProbability":
+			out.Values[i] = ec._ChurnBand_avgProbability(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var churnOverviewImplementors = []string{"ChurnOverview"}
+
+func (ec *executionContext) _ChurnOverview(ctx context.Context, sel ast.SelectionSet, obj *model.ChurnOverview) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, churnOverviewImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ChurnOverview")
+		case "runId":
+			out.Values[i] = ec._ChurnOverview_runId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "algorithm":
+			out.Values[i] = ec._ChurnOverview_algorithm(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "asOf":
+			out.Values[i] = ec._ChurnOverview_asOf(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "horizonDays":
+			out.Values[i] = ec._ChurnOverview_horizonDays(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "trainUntil":
+			out.Values[i] = ec._ChurnOverview_trainUntil(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "testFrom":
+			out.Values[i] = ec._ChurnOverview_testFrom(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "trainRows":
+			out.Values[i] = ec._ChurnOverview_trainRows(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "testRows":
+			out.Values[i] = ec._ChurnOverview_testRows(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "baseRate":
+			out.Values[i] = ec._ChurnOverview_baseRate(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "auc":
+			out.Values[i] = ec._ChurnOverview_auc(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "precision":
+			out.Values[i] = ec._ChurnOverview_precision(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "recall":
+			out.Values[i] = ec._ChurnOverview_recall(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "threshold":
+			out.Values[i] = ec._ChurnOverview_threshold(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "scoredCustomers":
+			out.Values[i] = ec._ChurnOverview_scoredCustomers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "bands":
+			out.Values[i] = ec._ChurnOverview_bands(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var companionImplementors = []string{"Companion"}
 
 func (ec *executionContext) _Companion(ctx context.Context, sel ast.SelectionSet, obj *model.Companion) graphql.Marshaler {
@@ -9567,6 +11063,139 @@ func (ec *executionContext) _CountryStat(ctx context.Context, sel ast.SelectionS
 			}
 		case "yoyPct":
 			out.Values[i] = ec._CountryStat_yoyPct(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var customerClusterImplementors = []string{"CustomerCluster"}
+
+func (ec *executionContext) _CustomerCluster(ctx context.Context, sel ast.SelectionSet, obj *model.CustomerCluster) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, customerClusterImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CustomerCluster")
+		case "cluster":
+			out.Values[i] = ec._CustomerCluster_cluster(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "label":
+			out.Values[i] = ec._CustomerCluster_label(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "customers":
+			out.Values[i] = ec._CustomerCluster_customers(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "sharePct":
+			out.Values[i] = ec._CustomerCluster_sharePct(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "avgRecencyDays":
+			out.Values[i] = ec._CustomerCluster_avgRecencyDays(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "avgOrders":
+			out.Values[i] = ec._CustomerCluster_avgOrders(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "avgRevenue":
+			out.Values[i] = ec._CustomerCluster_avgRevenue(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "revenueSharePct":
+			out.Values[i] = ec._CustomerCluster_revenueSharePct(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var customerClustersImplementors = []string{"CustomerClusters"}
+
+func (ec *executionContext) _CustomerClusters(ctx context.Context, sel ast.SelectionSet, obj *model.CustomerClusters) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, customerClustersImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CustomerClusters")
+		case "runId":
+			out.Values[i] = ec._CustomerClusters_runId(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "k":
+			out.Values[i] = ec._CustomerClusters_k(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "silhouette":
+			out.Values[i] = ec._CustomerClusters_silhouette(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "asOf":
+			out.Values[i] = ec._CustomerClusters_asOf(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "clusters":
+			out.Values[i] = ec._CustomerClusters_clusters(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -10352,6 +11981,44 @@ func (ec *executionContext) _Query(ctx context.Context, sel ast.SelectionSet) gr
 				if res == graphql.Null {
 					atomic.AddUint32(&fs.Invalids, 1)
 				}
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "churnOverview":
+			field := field
+
+			innerFunc := func(ctx context.Context, _ *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_churnOverview(ctx, field)
+				return res
+			}
+
+			rrm := func(ctx context.Context) graphql.Marshaler {
+				return ec.OperationContext.RootResolverMiddleware(ctx,
+					func(ctx context.Context) graphql.Marshaler { return innerFunc(ctx, out) })
+			}
+
+			out.Concurrently(i, func(ctx context.Context) graphql.Marshaler { return rrm(innerCtx) })
+		case "customerClusters":
+			field := field
+
+			innerFunc := func(ctx context.Context, _ *graphql.FieldSet) (res graphql.Marshaler) {
+				defer func() {
+					if r := recover(); r != nil {
+						ec.Error(ctx, ec.Recover(ctx, r))
+					}
+				}()
+				res = ec._Query_customerClusters(ctx, field)
 				return res
 			}
 
@@ -11580,6 +13247,60 @@ func (ec *executionContext) marshalNBridgeEffect2ᚖcapstoneᚋbiᚑapiᚋintern
 	return ec._BridgeEffect(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNChurnBand2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐChurnBandᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ChurnBand) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNChurnBand2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐChurnBand(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNChurnBand2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐChurnBand(ctx context.Context, sel ast.SelectionSet, v *model.ChurnBand) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._ChurnBand(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNCompanion2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCompanionᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.Companion) graphql.Marshaler {
 	ret := make(graphql.Array, len(v))
 	var wg sync.WaitGroup
@@ -11794,6 +13515,60 @@ func (ec *executionContext) marshalNCountryStat2ᚖcapstoneᚋbiᚑapiᚋinterna
 		return graphql.Null
 	}
 	return ec._CountryStat(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNCustomerCluster2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCustomerClusterᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CustomerCluster) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNCustomerCluster2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCustomerCluster(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNCustomerCluster2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCustomerCluster(ctx context.Context, sel ast.SelectionSet, v *model.CustomerCluster) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._CustomerCluster(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNDate2timeᚐTime(ctx context.Context, v any) (time.Time, error) {
@@ -12304,6 +14079,16 @@ func (ec *executionContext) marshalNRfmSummary2ᚖcapstoneᚋbiᚑapiᚋinternal
 		return graphql.Null
 	}
 	return ec._RfmSummary(ctx, sel, v)
+}
+
+func (ec *executionContext) unmarshalNRiskBand2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRiskBand(ctx context.Context, v any) (model.RiskBand, error) {
+	var res model.RiskBand
+	err := res.UnmarshalGQL(v)
+	return res, graphql.ErrorOnPath(ctx, err)
+}
+
+func (ec *executionContext) marshalNRiskBand2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRiskBand(ctx context.Context, sel ast.SelectionSet, v model.RiskBand) graphql.Marshaler {
+	return v
 }
 
 func (ec *executionContext) unmarshalNSalesFilter2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSalesFilter(ctx context.Context, v any) (model.SalesFilter, error) {
@@ -12858,6 +14643,13 @@ func (ec *executionContext) marshalOBoolean2ᚖbool(ctx context.Context, sel ast
 	return res
 }
 
+func (ec *executionContext) marshalOChurnOverview2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐChurnOverview(ctx context.Context, sel ast.SelectionSet, v *model.ChurnOverview) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._ChurnOverview(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalOComparisonSort2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐComparisonSort(ctx context.Context, v any) (*model.ComparisonSort, error) {
 	if v == nil {
 		return nil, nil
@@ -12872,6 +14664,13 @@ func (ec *executionContext) marshalOComparisonSort2ᚖcapstoneᚋbiᚑapiᚋinte
 		return graphql.Null
 	}
 	return v
+}
+
+func (ec *executionContext) marshalOCustomerClusters2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCustomerClusters(ctx context.Context, sel ast.SelectionSet, v *model.CustomerClusters) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._CustomerClusters(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalODate2ᚖtimeᚐTime(ctx context.Context, v any) (*time.Time, error) {

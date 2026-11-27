@@ -16,12 +16,12 @@ from pathlib import Path
 
 import psycopg
 
-from retail_pipeline import clean, contracts, extract, load, notifier, quality, run_log, storage
+from retail_pipeline import clean, contracts, extract, load, ml_models, notifier, quality, run_log, storage
 from retail_pipeline.config import DEFAULT_INGEST_DATE, Settings
 
 log = logging.getLogger(__name__)
 REPO_ROOT = Path(os.environ.get("PROJECT_ROOT") or Path(__file__).resolve().parents[3])
-REQUIRED_DBT_TESTS = ("recon_curated", "recon_yearly", "recon_staging_to_fact", "recon_rfm")
+REQUIRED_DBT_TESTS = ("recon_curated", "recon_yearly", "recon_staging_to_fact", "recon_rfm", "recon_churn_features")
 PROCESSED_KEY_RE = re.compile(r"/year=(\d{4})/month=(\d{2})/part\.parquet$")
 
 
@@ -116,6 +116,14 @@ def stage_dbt_build(ingest_date: str, run_id: str) -> dict:
     return summary
 
 
+def stage_ml_models(ingest_date: str, run_id: str) -> dict:
+    """Latih klaster pelanggan dan model churn; keluaran ke marts.* dan metrik ke ops.model_runs (hanya angka agregat di log)."""
+    try:
+        return ml_models.run_models(run_id)
+    except ValueError as exc:  # data tidak cukup/tak valid: pesan kita sendiri, agregat
+        raise StageFailed(f"pelatihan model gagal: {exc}") from exc
+
+
 def stage_validate_marts(ingest_date: str, run_id: str) -> dict:
     paths = sorted((REPO_ROOT / "contracts").glob("mart_*.odcs.yaml"))
     if not paths:
@@ -140,6 +148,7 @@ STAGES = (
     ("validate_contract_processed", stage_validate_processed),
     ("load_raw_lake", stage_load),
     ("dbt_build", stage_dbt_build),
+    ("ml_models", stage_ml_models),
     ("validate_contract_marts", stage_validate_marts),
     ("reconcile", stage_reconcile),
 )

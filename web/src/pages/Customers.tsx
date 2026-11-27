@@ -4,12 +4,15 @@ import { useShallow } from 'zustand/react/shallow'
 import { StickyBar } from '../app/StickyBar'
 import { AcquisitionSection } from '../components/customers/AcquisitionSection'
 import { RetentionSection } from '../components/customers/RetentionSection'
+import { ChurnSection } from '../components/customers/ChurnSection'
+import { ClustersSection } from '../components/customers/ClustersSection'
 import { RfmSection } from '../components/customers/RfmSection'
 import { CountryMenu } from '../components/overview/CountryMenu'
 import { CountryPills } from '../components/overview/CountryPills'
 import { QueryState } from '../components/QueryState'
 import { RetailDatePicker } from '../components/RetailDatePicker'
 import { useCountryRetentionQuery, useNewCustomersQuery, type AcquisitionGrain } from '../gql/customers'
+import { useChurnOverviewQuery, useCustomerClustersQuery } from '../gql/ml'
 import { useCountrySummaryQuery, useKpisQuery, useRfmSegmentsQuery } from '../gql/hooks'
 import { useT } from '../i18n'
 import { aggregatePeriods } from '../lib/customers'
@@ -28,6 +31,8 @@ export function Customers() {
   const acq = useNewCustomersQuery({ filter, grain })
   const ret = useCountryRetentionQuery()
   const rfm = useRfmSegmentsQuery()
+  const clusters = useCustomerClustersQuery()
+  const churn = useChurnOverviewQuery()
   const kpis = useKpisQuery({})
   const countryOptions = useCountrySummaryQuery({}).data?.countrySummary.map((c) => c.country) ?? []
   const min = kpis.data?.kpis.dataFrom ?? DATA_FROM
@@ -68,6 +73,14 @@ export function Customers() {
 
       <QueryState isLoading={rfm.isPending} error={rfm.error} isEmpty={false} onRetry={() => void rfm.refetch()}>
         {rfm.data && rfm.data.rfmSegments.segments.length > 0 ? <RfmSection rfm={rfm.data.rfmSegments} /> : <Text data-testid="rfm-empty" color="fg.muted">{t('customers.rfm.empty')}</Text>}
+      </QueryState>
+
+      <QueryState isLoading={clusters.isPending} error={clusters.error} isEmpty={false} onRetry={() => void clusters.refetch()}>
+        <ClustersSection data={clusters.data?.customerClusters} />
+      </QueryState>
+
+      <QueryState isLoading={churn.isPending} error={churn.error} isEmpty={false} onRetry={() => void churn.refetch()}>
+        <ChurnSection data={churn.data?.churnOverview} />
       </QueryState>
     </Flex>
   )

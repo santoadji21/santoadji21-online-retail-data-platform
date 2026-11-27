@@ -334,6 +334,351 @@ export const CATALOG_TABLES: CatalogTable[] = [
     "contract": "mart_customer_acquisition_monthly.odcs.yaml"
   },
   {
+    "name": "customer_churn_features",
+    "layer": "marts",
+    "version": "1.0.0",
+    "status": "active",
+    "description": "Satu baris per (potret, pelanggan) dengan fitur dan label churn.",
+    "purpose": "Fitur potret per (tanggal potret, pelanggan) dan label churn 90 hari untuk melatih model churn.",
+    "limitations": "Data hanya 2009-12-01 s/d 2011-12-09; potret berlabel hanya yang jendela 90 harinya penuh di dalam data (akhir bulan sampai 2011-08-31), potret skor (2011-12-09) tanpa label. Musiman Natal membuat churn tinggi pada potret sesudah Oktober; pelanggan tanpa Customer ID tidak punya baris.",
+    "columns": [
+      {
+        "name": "snapshot_date",
+        "logicalType": "date",
+        "physicalType": "date",
+        "description": "Tanggal potret (fitur memakai order <= tanggal ini).",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "is_scoring",
+        "logicalType": "boolean",
+        "physicalType": "boolean",
+        "description": "true untuk potret terakhir (diberi skor, tanpa label).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "customer_id",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "ID pelanggan sumber. Tidak boleh masuk pesan alert.",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "recency_days",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Hari dari order terakhir sampai potret.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "tenure_days",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Hari dari order pertama sampai potret.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "orders",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Jumlah faktur distinct sampai potret.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "revenue",
+        "logicalType": "number",
+        "physicalType": "numeric(14,2)",
+        "description": "Total revenue sampai potret (GBP).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "orders_90d",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Faktur dalam 90 hari terakhir sebelum potret.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "revenue_90d",
+        "logicalType": "number",
+        "physicalType": "numeric(14,2)",
+        "description": "Revenue dalam 90 hari terakhir sebelum potret.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "avg_gap_days",
+        "logicalType": "number",
+        "physicalType": "numeric(10,2)",
+        "description": "Jeda rata-rata antar order; satu order memakai masa kenal.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "churned",
+        "logicalType": "boolean",
+        "physicalType": "boolean",
+        "description": "true bila tidak ada order dalam 90 hari sesudah potret; null untuk potret skor.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      }
+    ],
+    "quality": [
+      {
+        "name": "rowCount",
+        "type": "library",
+        "description": "",
+        "check": "mustBeGreaterThan 0"
+      },
+      {
+        "name": "recency_non_negative",
+        "type": "sql",
+        "description": "Recency dan tenure >= 0, orders >= 1.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "label_matches_scoring_flag",
+        "type": "sql",
+        "description": "Label null tepat untuk potret skor.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "unique_snapshot_customer",
+        "type": "sql",
+        "description": "Satu baris per (potret, pelanggan).",
+        "check": "mustBe 0"
+      }
+    ],
+    "contract": "mart_customer_churn_features.odcs.yaml"
+  },
+  {
+    "name": "customer_churn_score",
+    "layer": "marts",
+    "version": "1.0.0",
+    "status": "active",
+    "description": "Satu baris per pelanggan teridentifikasi dengan probabilitas churn.",
+    "purpose": "Probabilitas churn 90 hari per pelanggan pada potret terakhir dan pita risikonya.",
+    "limitations": "Probabilitas dari regresi logistik atas fitur RFM; bukan kepastian. Metrik uji ada di ops.model_runs. Dua tahun data, jendela label 90 hari dengan sensor kanan, musiman Natal.",
+    "columns": [
+      {
+        "name": "customer_id",
+        "logicalType": "integer",
+        "physicalType": "bigint",
+        "description": "ID pelanggan sumber. Tidak boleh masuk pesan alert.",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "snapshot_date",
+        "logicalType": "date",
+        "physicalType": "date",
+        "description": "Tanggal potret yang diberi skor.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "churn_probability",
+        "logicalType": "number",
+        "physicalType": "numeric(7,6)",
+        "description": "Probabilitas tidak ada order dalam 90 hari sesudah potret.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "risk_band",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "LOW (< 0,4), MEDIUM (0,4 sampai < 0,7), HIGH (>= 0,7).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "model_run_id",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "run_id yang melatih model (ops.model_runs).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      }
+    ],
+    "quality": [
+      {
+        "name": "rowCount",
+        "type": "library",
+        "description": "",
+        "check": "mustBeGreaterThan 0"
+      },
+      {
+        "name": "probability_in_range",
+        "type": "sql",
+        "description": "Probabilitas 0..1.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "band_accepted_values",
+        "type": "sql",
+        "description": "Pita salah satu dari LOW, MEDIUM, HIGH.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "band_matches_probability",
+        "type": "sql",
+        "description": "Pita sesuai ambang 0,4 dan 0,7.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "one_snapshot_date",
+        "type": "sql",
+        "description": "Semua baris pada satu tanggal potret.",
+        "check": "mustBe 0"
+      }
+    ],
+    "contract": "mart_customer_churn_score.odcs.yaml"
+  },
+  {
+    "name": "customer_cluster_summary",
+    "layer": "marts",
+    "version": "1.0.0",
+    "status": "active",
+    "description": "Satu baris per klaster dengan ringkasan agregat.",
+    "purpose": "Ringkasan klaster pelanggan (K-Means atas recency, orders, revenue log-terstandar).",
+    "limitations": "Deskriptif, bukan prediksi; k dipilih dengan silhouette tertinggi (3 sampai 6). Potret tunggal 2011-12-09; label klaster dari aturan atas rata-rata, bukan pengetahuan bisnis.",
+    "columns": [
+      {
+        "name": "model_run_id",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "run_id yang menghitung klaster.",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "cluster",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Nomor klaster; 0 = porsi revenue terbesar.",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "label",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Kunci label: high_value, loyal, at_risk, new, occasional, dormant.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "customers",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Jumlah pelanggan di klaster.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "share_pct",
+        "logicalType": "number",
+        "physicalType": "numeric(5,2)",
+        "description": "Porsi pelanggan (persen).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "avg_recency_days",
+        "logicalType": "number",
+        "physicalType": "numeric(8,1)",
+        "description": "Rata-rata recency (hari).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "avg_orders",
+        "logicalType": "number",
+        "physicalType": "numeric(8,2)",
+        "description": "Rata-rata jumlah faktur.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "avg_revenue",
+        "logicalType": "number",
+        "physicalType": "numeric(14,2)",
+        "description": "Rata-rata revenue per pelanggan (GBP).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "revenue_share_pct",
+        "logicalType": "number",
+        "physicalType": "numeric(5,2)",
+        "description": "Porsi revenue klaster (persen).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      }
+    ],
+    "quality": [
+      {
+        "name": "rowCount",
+        "type": "library",
+        "description": "",
+        "check": "mustBeGreaterThan 0"
+      },
+      {
+        "name": "shares_sum_to_100",
+        "type": "sql",
+        "description": "Porsi pelanggan dan revenue masing-masing berjumlah 100 (toleransi pembulatan 0,5).",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "customers_total_matches_summary",
+        "type": "sql",
+        "description": "Jumlah pelanggan klaster = jumlah pelanggan di customer_summary.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "label_accepted_values",
+        "type": "sql",
+        "description": "Label salah satu dari enam kunci.",
+        "check": "mustBe 0"
+      }
+    ],
+    "contract": "mart_customer_cluster_summary.odcs.yaml"
+  },
+  {
     "name": "customer_first_country",
     "layer": "marts",
     "version": "1.0.0",
