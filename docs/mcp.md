@@ -50,7 +50,7 @@ claude -p "negara mana di luar UK dengan revenue terbesar?" --allowedTools "mcp_
 claude mcp remove --scope local retail-bi      # bila sudah selesai
 ```
 
-### Per klien (selain Claude Code: BELUM dicoba dari aplikasinya)
+### Per klien (Claude Code dan Codex CLI sudah dicoba; sisanya BELUM dicoba dari aplikasinya)
 
 Tanpa token (`MCP_AUTH=none`, hanya loopback), alamat `http://127.0.0.1:28091/mcp`. Disusun dari dokumentasi tiap klien
 (diperiksa 2026-11-27), bukan dari percobaan. Bila server memakai token, tambahkan header `Authorization: Bearer ...` di klien.

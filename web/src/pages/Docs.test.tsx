@@ -95,8 +95,8 @@ describe('Docs', () => {
     await userEvent.click(screen.getByRole('tab', { name: 'Gemini CLI' }))
     expect(panel()).toContain('"httpUrl"')
     const status = within(screen.getByRole('table', { name: 'Status per klien' }))
-    expect(status.getAllByText('Sudah dicoba')).toHaveLength(1) // hanya Claude Code
-    expect(status.getAllByText('Belum dicoba')).toHaveLength(4)
+    expect(status.getAllByText('Sudah dicoba')).toHaveLength(2) // Claude Code dan Codex CLI
+    expect(status.getAllByText('Belum dicoba')).toHaveLength(3)
     expect(screen.getByRole('heading', { name: 'Klien web belum didukung' })).toBeInTheDocument()
     expect(screen.getByText(/ChatGPT dan Claude\.ai butuh alamat HTTPS publik dan OAuth/)).toBeInTheDocument()
   })

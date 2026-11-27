@@ -158,7 +158,7 @@ export function ConnectDoc() {
           ['claude-code', 'Claude Code', 'claude mcp add', true],
           ['claude-desktop', 'Claude Desktop', 'stdio', false],
           ['vscode', 'VS Code', '.vscode/mcp.json', false],
-          ['codex', 'Codex CLI', '~/.codex/config.toml', false],
+          ['codex', 'Codex CLI', '~/.codex/config.toml', true],
           ['gemini', 'Gemini CLI', '~/.gemini/settings.json', false],
         ] as const).map(([key, name, config, tried]) => ({
           key,
