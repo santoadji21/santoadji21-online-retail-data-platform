@@ -1,5 +1,6 @@
 import { Box, Flex, Grid, Heading, Table, Text } from '@chakra-ui/react'
-import { useT } from '../../i18n'
+import { useLocale, useT } from '../../i18n'
+import { trCatalog } from '../../catalog/catalogEn'
 import { zebraCell, zebraHead, zebraTable } from '../pipeline/rowStyle'
 import type { CatalogColumn, CatalogTable, UncontractedMart } from '../../catalog/catalog'
 
@@ -52,10 +53,11 @@ function Head({ eyebrow, name, pill }: { eyebrow: string; name: string; pill: Re
 
 export function UncontractedDetail({ mart }: { mart: UncontractedMart }) {
   const t = useT()
+  const lang = useLocale()
   return (
     <Flex direction="column" gap="4" minW="0" p={{ base: '5', md: '6' }} {...CARD} data-testid="table-detail">
       <Head eyebrow={t('catalog.layerOf', { layer: 'marts' })} name={mart.name} pill={<Pill tone="literal">{t('catalog.noContract')}</Pill>} />
-      <Text color="fg.default" lineHeight="1.55">{mart.description || t('catalog.noDescription')}</Text>
+      <Text color="fg.default" lineHeight="1.55">{mart.description ? trCatalog(mart.description, lang) : t('catalog.noDescription')}</Text>
       <Callout tone="literal">{t('catalog.detailUncontracted')}</Callout>
     </Flex>
   )
@@ -63,6 +65,8 @@ export function UncontractedDetail({ mart }: { mart: UncontractedMart }) {
 
 export function TableDetail({ table }: { table: CatalogTable }) {
   const t = useT()
+  const lang = useLocale()
+  const tr = (x: string) => trCatalog(x, lang)
   const flagPills = (c: CatalogColumn) => {
     const f: string[] = []
     if (c.primaryKey) f.push(t('catalog.flagPk'))
@@ -86,15 +90,15 @@ export function TableDetail({ table }: { table: CatalogTable }) {
           <Tile label={t('catalog.layerLabel')} value={table.layer} />
           <Tile label={t('catalog.version')} value={table.version} />
           <Tile label={t('catalog.status')} value={table.status} />
-          <Tile label={t('catalog.colName')} value={t.n('catalog.columnCount', table.columns.length)} />
+          <Tile label={t('catalog.columnsHeading')} value={t.n('catalog.columnCount', table.columns.length)} />
           <Tile label={t('catalog.contractFile')} value={<Text as="span" fontFamily="mono" fontSize="13px">{table.contract}</Text>} />
         </Grid>
         <Text color="fg.muted" fontSize="13px">{t('catalog.contractNote')}</Text>
-        {table.description && <Text color="fg.default" lineHeight="1.55">{table.description}</Text>}
+        {table.description && <Text color="fg.default" lineHeight="1.55">{tr(table.description)}</Text>}
         {(table.purpose || table.limitations) && (
           <Flex direction="column" gap="2">
-            {table.purpose && <Callout tone="accent" label={t('catalog.purpose')}>{table.purpose}</Callout>}
-            {table.limitations && <Callout tone="literal" label={t('catalog.limitations')}>{table.limitations}</Callout>}
+            {table.purpose && <Callout tone="accent" label={t('catalog.purpose')}>{tr(table.purpose)}</Callout>}
+            {table.limitations && <Callout tone="literal" label={t('catalog.limitations')}>{tr(table.limitations)}</Callout>}
           </Flex>
         )}
       </Flex>
@@ -115,7 +119,7 @@ export function TableDetail({ table }: { table: CatalogTable }) {
                   <Table.Cell {...zebraCell(i, 0, 3)} verticalAlign="top"><Text as="span" fontFamily="mono" fontSize="13px" fontWeight="medium" color="blue.fg" overflowWrap="anywhere">{c.name}</Text></Table.Cell>
                   <Table.Cell {...zebraCell(i, 1, 3)} verticalAlign="top"><TypeChip>{c.physicalType || c.logicalType}</TypeChip></Table.Cell>
                   <Table.Cell {...zebraCell(i, 2, 3)} verticalAlign="top">{flagPills(c)}</Table.Cell>
-                  <Table.Cell {...zebraCell(i, 3, 3)} verticalAlign="top" color="fg.muted" lineHeight="1.45">{c.description || '–'}</Table.Cell>
+                  <Table.Cell {...zebraCell(i, 3, 3)} verticalAlign="top" color="fg.muted" lineHeight="1.45">{c.description ? tr(c.description) : '–'}</Table.Cell>
                 </Table.Row>
               ))}
             </Table.Body>
@@ -135,7 +139,7 @@ export function TableDetail({ table }: { table: CatalogTable }) {
                   <Text role="cell" as="span" fontFamily="mono" fontSize="13px" fontWeight="medium" color="blue.fg" overflowWrap="anywhere">{q.name}</Text>
                   {q.check && <Text role="cell" as="span" px="2" borderRadius="8px" bg="bg.panel" fontFamily="mono" fontSize="11px" color="fg.default" whiteSpace="nowrap">{q.check}</Text>}
                 </Flex>
-                <Text role="cell" fontSize="13px" lineHeight="1.5" color="fg.muted">{q.description || '–'}</Text>
+                <Text role="cell" fontSize="13px" lineHeight="1.5" color="fg.muted">{q.description ? tr(q.description) : '–'}</Text>
               </Flex>
             ))}
           </Grid>
