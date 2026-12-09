@@ -17,6 +17,175 @@ export interface UncontractedMart { name: string; description: string }
 
 export const CATALOG_TABLES: CatalogTable[] = [
   {
+    "name": "basket_pair_weekly",
+    "layer": "marts",
+    "version": "1.0.0",
+    "status": "active",
+    "description": "Satu baris per (tahun retail, minggu retail, product_a, product_b) dengan product_a < product_b.",
+    "purpose": "Jumlah faktur distinct yang memuat dua produk sekaligus per minggu retail; basis pasangan produk (support, confidence, lift).",
+    "limitations": "Data hanya 2009-12-01 s/d 2011-12-09. Hanya pasangan antar N produk teratas (lihat basket_product_weekly). Tiap pasangan disimpan satu arah (product_a < product_b secara leksikografis). Support, confidence, dan lift dihitung saat dibaca, tidak disimpan.",
+    "columns": [
+      {
+        "name": "retail_year",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Tahun retail NRF.",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "retail_week",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Nomor minggu dalam tahun retail (1-53).",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "product_a",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Kunci produk pertama (product_key lebih kecil secara leksikografis).",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "product_b",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Kunci produk kedua (product_key lebih besar).",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "pair_orders",
+        "logicalType": "integer",
+        "physicalType": "bigint",
+        "description": "Faktur distinct yang memuat kedua produk pada minggu itu.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      }
+    ],
+    "quality": [
+      {
+        "name": "rowCount",
+        "type": "library",
+        "description": "",
+        "check": "mustBeGreaterThan 0"
+      },
+      {
+        "name": "pair_orders_positive",
+        "type": "sql",
+        "description": "pair_orders >= 1.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "pair_ordered",
+        "type": "sql",
+        "description": "Tiap pasangan satu arah: product_a < product_b.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "retail_week_in_range",
+        "type": "sql",
+        "description": "retail_week bernilai 1 sampai 53.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "unique_pair_week",
+        "type": "sql",
+        "description": "(retail_year, retail_week, product_a, product_b) unik.",
+        "check": "mustBe 0"
+      }
+    ],
+    "contract": "mart_basket_pair_weekly.odcs.yaml"
+  },
+  {
+    "name": "basket_product_weekly",
+    "layer": "marts",
+    "version": "1.0.0",
+    "status": "active",
+    "description": "Satu baris per (tahun retail, minggu retail, produk) untuk N produk teratas.",
+    "purpose": "Jumlah faktur distinct per (minggu retail, produk) untuk produk teratas; basis analisis keranjang belanja.",
+    "limitations": "Data hanya 2009-12-01 s/d 2011-12-09. Hanya N produk teratas (var dbt basket_top_products, default 300; peringkat = jumlah faktur distinct seluruh data), bukan semua produk.",
+    "columns": [
+      {
+        "name": "retail_year",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Tahun retail NRF.",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "retail_week",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Nomor minggu dalam tahun retail (1-53).",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "product_key",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Kunci surrogate produk (dim_product).",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "orders",
+        "logicalType": "integer",
+        "physicalType": "bigint",
+        "description": "Faktur distinct yang memuat produk itu pada minggu itu.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      }
+    ],
+    "quality": [
+      {
+        "name": "rowCount",
+        "type": "library",
+        "description": "",
+        "check": "mustBeGreaterThan 0"
+      },
+      {
+        "name": "orders_positive",
+        "type": "sql",
+        "description": "orders >= 1.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "retail_week_in_range",
+        "type": "sql",
+        "description": "retail_week bernilai 1 sampai 53.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "unique_year_week_product",
+        "type": "sql",
+        "description": "(retail_year, retail_week, product_key) unik.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "product_exists_in_dim",
+        "type": "sql",
+        "description": "Setiap product_key ada di dim_product.",
+        "check": "mustBe 0"
+      }
+    ],
+    "contract": "mart_basket_product_weekly.odcs.yaml"
+  },
+  {
     "name": "country_retention",
     "layer": "marts",
     "version": "1.0.0",
@@ -869,6 +1038,161 @@ export const CATALOG_TABLES: CatalogTable[] = [
     "contract": "mart_customer_rfm.odcs.yaml"
   },
   {
+    "name": "customer_rfm_quarterly",
+    "layer": "marts",
+    "version": "1.0.0",
+    "status": "active",
+    "description": "Satu baris per (snapshot_date, customer_key) untuk pelanggan yang sudah punya order pada tanggal potret.",
+    "purpose": "Potret segmentasi RFM per akhir kuartal retail, satu baris per (potret, pelanggan).",
+    "limitations": "Data hanya 2009-12-01 s/d 2011-12-09. Aturan skor dan segmen identik dengan customer_rfm, tetapi tanggal acuan = tanggal potret dan hanya order sampai potret yang dihitung. Pelanggan tanpa Customer ID tidak punya baris. Kuartal berjalan memakai tanggal data terakhir sebagai potret.",
+    "columns": [
+      {
+        "name": "snapshot_date",
+        "logicalType": "date",
+        "physicalType": "date",
+        "description": "Tanggal potret (akhir kuartal retail, atau tanggal data terakhir untuk kuartal berjalan).",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "retail_year",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Tahun retail NRF dari kuartal potret.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "retail_quarter",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Kuartal retail (1-4).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "customer_key",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Kunci surrogate pelanggan (dim_customer).",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "orders",
+        "logicalType": "integer",
+        "physicalType": "bigint",
+        "description": "Jumlah faktur distinct sampai tanggal potret (frequency).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "revenue",
+        "logicalType": "number",
+        "physicalType": "numeric(14,2)",
+        "description": "SUM revenue sampai tanggal potret, NUMERIC(14,2) (monetary).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "recency_days",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Hari dari order terakhir sampai tanggal potret.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "r_score",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "ntile(5) recency per potret, 5 = terbaru.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "f_score",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "ntile(5) frequency per potret, 5 = terbanyak.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "m_score",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "ntile(5) monetary per potret, 5 = terbesar.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "segment",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Salah satu dari: Champions, New Customers, Loyal Customers, At Risk, Lost, Needs Attention.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      }
+    ],
+    "quality": [
+      {
+        "name": "rowCount",
+        "type": "library",
+        "description": "",
+        "check": "mustBeGreaterThan 0"
+      },
+      {
+        "name": "recency_non_negative",
+        "type": "sql",
+        "description": "recency_days >= 0.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "scores_in_range",
+        "type": "sql",
+        "description": "Skor R, F, M bernilai 1 sampai 5.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "segment_accepted_values",
+        "type": "sql",
+        "description": "segment salah satu dari enam nilai yang diizinkan.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "retail_quarter_in_range",
+        "type": "sql",
+        "description": "retail_quarter bernilai 1 sampai 4.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "orders_positive",
+        "type": "sql",
+        "description": "orders >= 1.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "unique_snapshot_customer",
+        "type": "sql",
+        "description": "(snapshot_date, customer_key) unik.",
+        "check": "mustBe 0"
+      }
+    ],
+    "contract": "mart_customer_rfm_quarterly.odcs.yaml"
+  },
+  {
     "name": "customer_summary",
     "layer": "marts",
     "version": "1.0.0",
@@ -1102,6 +1426,365 @@ export const CATALOG_TABLES: CatalogTable[] = [
       }
     ],
     "contract": "mart_daily_sales.odcs.yaml"
+  },
+  {
+    "name": "dim_country",
+    "layer": "marts",
+    "version": "1.0.0",
+    "status": "active",
+    "description": "Satu baris per negara.",
+    "purpose": "Dimensi negara, satu baris per negara, dengan benua.",
+    "limitations": "Benua dari seed country_continent; negara tanpa pemetaan bernilai 'Unspecified'. Hanya negara yang muncul di data (2009-12-01 s/d 2011-12-09).",
+    "columns": [
+      {
+        "name": "country_key",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Kunci surrogate negara (hash dari country).",
+        "required": true,
+        "unique": true,
+        "primaryKey": true
+      },
+      {
+        "name": "country",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Nama negara sumber.",
+        "required": true,
+        "unique": true,
+        "primaryKey": false
+      },
+      {
+        "name": "continent",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Benua dari seed country_continent; 'Unspecified' bila negara tidak terpetakan.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      }
+    ],
+    "quality": [
+      {
+        "name": "rowCount",
+        "type": "library",
+        "description": "",
+        "check": "mustBeGreaterThan 0"
+      },
+      {
+        "name": "country_key_unique",
+        "type": "sql",
+        "description": "country_key unik.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "country_unique",
+        "type": "sql",
+        "description": "country unik.",
+        "check": "mustBe 0"
+      }
+    ],
+    "contract": "mart_dim_country.odcs.yaml"
+  },
+  {
+    "name": "dim_customer",
+    "layer": "marts",
+    "version": "1.0.0",
+    "status": "active",
+    "description": "Satu baris per customer_id.",
+    "purpose": "Dimensi pelanggan teridentifikasi, satu baris per customer_id.",
+    "limitations": "Pelanggan tanpa Customer ID tidak punya baris. customer_id tidak boleh masuk pesan alert.",
+    "columns": [
+      {
+        "name": "customer_key",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Kunci surrogate pelanggan (hash dari customer_id).",
+        "required": true,
+        "unique": true,
+        "primaryKey": true
+      },
+      {
+        "name": "customer_id",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "ID pelanggan sumber. Tidak boleh masuk pesan alert.",
+        "required": true,
+        "unique": true,
+        "primaryKey": false
+      }
+    ],
+    "quality": [
+      {
+        "name": "rowCount",
+        "type": "library",
+        "description": "",
+        "check": "mustBeGreaterThan 0"
+      },
+      {
+        "name": "customer_key_unique",
+        "type": "sql",
+        "description": "customer_key unik.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "customer_id_unique",
+        "type": "sql",
+        "description": "customer_id unik.",
+        "check": "mustBe 0"
+      }
+    ],
+    "contract": "mart_dim_customer.odcs.yaml"
+  },
+  {
+    "name": "dim_date",
+    "layer": "marts",
+    "version": "1.0.0",
+    "status": "active",
+    "description": "Satu baris per tanggal kalender.",
+    "purpose": "Dimensi tanggal kalender dan fiscal year (fiscal_*), satu baris per tanggal.",
+    "limitations": "Mencakup fiscal year utuh yang memuat rentang data (2009-04-01 s/d 2012-03-31 pada konfigurasi default awal FY 1 April); FY yang tidak tercakup penuh ditandai is_partial_fiscal_year. FY diberi nama tahun saat berakhir.",
+    "columns": [
+      {
+        "name": "date_key",
+        "logicalType": "date",
+        "physicalType": "date",
+        "description": "Tanggal kalender.",
+        "required": true,
+        "unique": true,
+        "primaryKey": true
+      },
+      {
+        "name": "calendar_year",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Tahun kalender.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "calendar_quarter",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Kuartal kalender (1-4).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "calendar_month",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Bulan kalender (1-12).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "calendar_month_name",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Nama bulan kalender.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "day_of_month",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Tanggal dalam bulan.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "day_of_week",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "ISO: 1 = Senin, 7 = Minggu.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "day_name",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Nama hari.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "is_weekend",
+        "logicalType": "boolean",
+        "physicalType": "boolean",
+        "description": "True bila Sabtu atau Minggu.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "fiscal_year",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Nama FY = tahun saat FY berakhir (default FY2011 = 2010-04-01 s/d 2011-03-31).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "fiscal_quarter",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Kuartal fiscal (1-4).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "fiscal_month",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Bulan fiscal (1-12).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "fiscal_year_start",
+        "logicalType": "date",
+        "physicalType": "date",
+        "description": "Tanggal awal fiscal year.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "fiscal_year_end",
+        "logicalType": "date",
+        "physicalType": "date",
+        "description": "Tanggal akhir fiscal year.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "is_partial_fiscal_year",
+        "logicalType": "boolean",
+        "physicalType": "boolean",
+        "description": "True bila fiscal year tidak tercakup penuh oleh rentang data.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      }
+    ],
+    "quality": [
+      {
+        "name": "rowCount",
+        "type": "library",
+        "description": "",
+        "check": "mustBeGreaterThan 0"
+      },
+      {
+        "name": "date_key_unique",
+        "type": "sql",
+        "description": "date_key unik.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "calendar_quarter_in_range",
+        "type": "sql",
+        "description": "calendar_quarter bernilai 1 sampai 4.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "calendar_month_in_range",
+        "type": "sql",
+        "description": "calendar_month bernilai 1 sampai 12.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "day_of_week_in_range",
+        "type": "sql",
+        "description": "day_of_week ISO 1 (Senin) sampai 7 (Minggu).",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "fiscal_range_valid",
+        "type": "sql",
+        "description": "Setiap tanggal berada di dalam fiscal year-nya.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "fiscal_year_name",
+        "type": "sql",
+        "description": "fiscal_year = tahun saat FY berakhir.",
+        "check": "mustBe 0"
+      }
+    ],
+    "contract": "mart_dim_date.odcs.yaml"
+  },
+  {
+    "name": "dim_product",
+    "layer": "marts",
+    "version": "1.0.0",
+    "status": "active",
+    "description": "Satu baris per stock_code (kunci alami); deskripsi terbaru dipilih deterministik.",
+    "purpose": "Dimensi produk, satu baris per stock_code.",
+    "limitations": "Deskripsi = yang terbaru per stock_code (seri dipecah deterministik lewat description); riwayat deskripsi tidak disimpan. StockCode sudah dinormalisasi UPPER(TRIM(...)).",
+    "columns": [
+      {
+        "name": "product_key",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Kunci surrogate produk (hash dari stock_code).",
+        "required": true,
+        "unique": true,
+        "primaryKey": true
+      },
+      {
+        "name": "stock_code",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Kode produk ternormalisasi (UPPER(TRIM)).",
+        "required": true,
+        "unique": true,
+        "primaryKey": false
+      },
+      {
+        "name": "description",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Deskripsi produk terbaru untuk stock_code itu.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      }
+    ],
+    "quality": [
+      {
+        "name": "rowCount",
+        "type": "library",
+        "description": "",
+        "check": "mustBeGreaterThan 0"
+      },
+      {
+        "name": "product_key_unique",
+        "type": "sql",
+        "description": "product_key unik.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "stock_code_unique",
+        "type": "sql",
+        "description": "stock_code unik.",
+        "check": "mustBe 0"
+      }
+    ],
+    "contract": "mart_dim_product.odcs.yaml"
   },
   {
     "name": "dim_retail_calendar",
@@ -1682,6 +2365,113 @@ export const CATALOG_TABLES: CatalogTable[] = [
     "contract": "mart_top_products.odcs.yaml"
   },
   {
+    "name": "weekly_sales",
+    "layer": "marts",
+    "version": "1.0.0",
+    "status": "active",
+    "description": "Satu baris per (tahun retail, minggu retail) yang beririsan dengan rentang data.",
+    "purpose": "Revenue dan jumlah pesanan per minggu retail, termasuk minggu tanpa penjualan (revenue 0).",
+    "limitations": "Data hanya 2009-12-01 s/d 2011-12-09. Minggu yang melewati batas data (awal atau akhir) ditandai is_partial_week. Minggu tanpa penjualan tetap muncul dengan revenue 0 (jeda libur nyata).",
+    "columns": [
+      {
+        "name": "retail_year",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Tahun retail NRF (retail_*, bukan fiscal).",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "retail_week",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Nomor minggu dalam tahun retail (1-53).",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "week_start",
+        "logicalType": "date",
+        "physicalType": "date",
+        "description": "Tanggal awal minggu retail (Minggu).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "week_end",
+        "logicalType": "date",
+        "physicalType": "date",
+        "description": "Tanggal akhir minggu retail (Sabtu).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "revenue",
+        "logicalType": "number",
+        "physicalType": "numeric(14,2)",
+        "description": "SUM revenue minggu itu, NUMERIC(14,2); 0 bila tanpa penjualan.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "orders",
+        "logicalType": "integer",
+        "physicalType": "bigint",
+        "description": "Jumlah faktur distinct pada minggu itu.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "is_partial_week",
+        "logicalType": "boolean",
+        "physicalType": "boolean",
+        "description": "True bila minggu melewati batas data (awal atau akhir).",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      }
+    ],
+    "quality": [
+      {
+        "name": "rowCount",
+        "type": "library",
+        "description": "",
+        "check": "mustBeGreaterThan 0"
+      },
+      {
+        "name": "revenue_orders_non_negative",
+        "type": "sql",
+        "description": "revenue dan orders >= 0.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "week_range_valid",
+        "type": "sql",
+        "description": "week_end tidak lebih awal dari week_start.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "retail_week_in_range",
+        "type": "sql",
+        "description": "retail_week bernilai 1 sampai 53.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "unique_year_week",
+        "type": "sql",
+        "description": "(retail_year, retail_week) unik.",
+        "check": "mustBe 0"
+      }
+    ],
+    "contract": "mart_weekly_sales.odcs.yaml"
+  },
+  {
     "name": "yearly_sales",
     "layer": "marts",
     "version": "1.0.0",
@@ -1927,37 +2717,4 @@ export const CATALOG_TABLES: CatalogTable[] = [
   }
 ]
 
-export const UNCONTRACTED_MARTS: UncontractedMart[] = [
-  {
-    "name": "basket_pair_weekly",
-    "description": "Curated: invoice distinct yang memuat dua produk (product_a < product_b) per minggu retail. Aditif terhadap minggu."
-  },
-  {
-    "name": "basket_product_weekly",
-    "description": "Curated: invoice distinct per (tahun retail, minggu retail, produk) untuk N produk teratas (var basket_top_products). Aditif terhadap minggu."
-  },
-  {
-    "name": "customer_rfm_quarterly",
-    "description": "Curated: potret RFM per akhir kuartal retail, 1 baris per (potret, pelanggan). Aturan identik customer_rfm."
-  },
-  {
-    "name": "dim_country",
-    "description": "Satu baris per negara."
-  },
-  {
-    "name": "dim_customer",
-    "description": "Satu baris per customer_id."
-  },
-  {
-    "name": "dim_date",
-    "description": "Satu baris per tanggal kalender, mencakup fiscal year utuh yang memuat rentang data. Kolom fiscal_* mengikuti var fiscal_settings; FY diberi nama tahun saat berakhir."
-  },
-  {
-    "name": "dim_product",
-    "description": "Satu baris per stock_code (kunci alami); deskripsi terbaru dipilih deterministik."
-  },
-  {
-    "name": "weekly_sales",
-    "description": "Curated: revenue dan pesanan per (tahun retail, minggu retail), termasuk minggu tanpa penjualan (revenue 0). is_partial_week menandai minggu yang melewati batas data."
-  }
-]
+export const UNCONTRACTED_MARTS: UncontractedMart[] = []

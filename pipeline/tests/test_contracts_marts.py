@@ -21,6 +21,14 @@ MART_CONTRACTS = [
     "mart_customer_summary",
     "mart_customer_rfm",
     "mart_dim_retail_calendar",
+    "mart_weekly_sales",
+    "mart_customer_rfm_quarterly",
+    "mart_basket_product_weekly",
+    "mart_basket_pair_weekly",
+    "mart_dim_country",
+    "mart_dim_customer",
+    "mart_dim_date",
+    "mart_dim_product",
 ]
 
 

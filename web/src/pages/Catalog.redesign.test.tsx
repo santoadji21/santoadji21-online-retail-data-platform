@@ -22,7 +22,7 @@ describe('Katalog Data (redesain)', () => {
     show()
     const marts = screen.getByRole('region', { name: 'Lapisan marts' })
     expect(marts).toHaveTextContent(String(CATALOG_TABLES.filter((x) => x.layer === 'marts').length))
-    expect(screen.getByRole('button', { name: /dim_product.*tanpa kontrak ODCS/ })).toBeInTheDocument()
+    expect(UNCONTRACTED_MARTS).toHaveLength(0) // semua mart kini punya kontrak; jalur tanpa-kontrak dites di Catalog.uncontracted.test.tsx
     expect(screen.getByRole('button', { name: 'fact_sales' })).not.toHaveAttribute('aria-current')
     await userEvent.click(screen.getByRole('button', { name: 'fact_sales' }))
     expect(screen.getByRole('button', { name: 'fact_sales' })).toHaveAttribute('aria-current', 'true')
@@ -44,14 +44,6 @@ describe('Katalog Data (redesain)', () => {
     const rules = screen.getByRole('table', { name: 'Aturan kualitas processed_sales' })
     expect(within(rules).getAllByRole('row').length).toBeGreaterThan(0)
     expect(within(rules).getAllByRole('cell').length).toBeGreaterThan(0)
-  })
-
-  it('mart tanpa kontrak: pil dan kotak catatan, tanpa tabel kolom', () => {
-    show('/catalog?table=dim_product')
-    const d = screen.getByTestId('table-detail')
-    expect(d).toHaveTextContent('tanpa kontrak ODCS')
-    expect(d).toHaveTextContent('belum punya kontrak ODCS')
-    expect(within(d).queryByRole('table')).not.toBeInTheDocument()
   })
 
   it('strip alur bernomor 1 sampai 6', () => {

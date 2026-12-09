@@ -1,0 +1,90 @@
+# Kontrak data: marts.basket_product_weekly (Postgres), keluaran dbt. Contract-first: ditulis menyusul model dbt yang sudah ada (celah yang ditutup).
+# ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+# Catatan ekspor dbt dan SLA freshness: lihat contracts/mart_fact_sales.odcs.yaml.
+apiVersion: v3.2.0
+kind: DataContract
+id: mart_basket_product_weekly
+name: mart_basket_product_weekly
+version: 1.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: "Jumlah faktur distinct per (minggu retail, produk) untuk produk teratas; basis analisis keranjang belanja."
+  usage: "Basis kartu Keranjang belanja (BI irisan 3), aditif terhadap minggu; dibaca API BI lewat role Postgres read-only pada schema marts."
+  limitations: "Data hanya 2009-12-01 s/d 2011-12-09. Hanya N produk teratas (var dbt basket_top_products, default 300; peringkat = jumlah faktur distinct seluruh data), bukan semua produk."
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: marts
+
+schema:
+  - name: basket_product_weekly
+    physicalName: basket_product_weekly
+    physicalType: table
+    description: "Satu baris per (tahun retail, minggu retail, produk) untuk N produk teratas."
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: orders_positive
+        query: >-
+          SELECT COUNT(*) FROM marts.basket_product_weekly WHERE orders < 1
+        mustBe: 0
+        description: "orders >= 1."
+      - type: sql
+        name: retail_week_in_range
+        query: >-
+          SELECT COUNT(*) FROM marts.basket_product_weekly WHERE retail_week NOT BETWEEN 1 AND 53
+        mustBe: 0
+        description: "retail_week bernilai 1 sampai 53."
+      - type: sql
+        name: unique_year_week_product
+        query: >-
+          SELECT COUNT(*) - COUNT(DISTINCT (retail_year, retail_week, product_key)) FROM marts.basket_product_weekly
+        mustBe: 0
+        description: "(retail_year, retail_week, product_key) unik."
+      - type: sql
+        name: product_exists_in_dim
+        query: >-
+          SELECT COUNT(*) FROM marts.basket_product_weekly b LEFT JOIN marts.dim_product p ON p.product_key = b.product_key WHERE p.product_key IS NULL
+        mustBe: 0
+        description: "Setiap product_key ada di dim_product."
+    properties:
+      - name: retail_year
+        logicalType: integer
+        physicalType: integer
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: "Tahun retail NRF."
+      - name: retail_week
+        logicalType: integer
+        physicalType: integer
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+        description: "Nomor minggu dalam tahun retail (1-53)."
+      - name: product_key
+        logicalType: string
+        physicalType: text
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 3
+        description: "Kunci surrogate produk (dim_product)."
+      - name: orders
+        logicalType: integer
+        physicalType: bigint
+        required: true
+        description: "Faktur distinct yang memuat produk itu pada minggu itu."

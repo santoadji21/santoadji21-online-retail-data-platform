@@ -17,7 +17,7 @@ afterEach(cleanup)
 describe('data katalog bangkitan', () => {
   it('jumlah tabel bersertifikat = jumlah berkas kontrak, dan tiap kontrak punya kolom', () => {
     const files = readdirSync(resolve(__dirname, '../../../contracts')).filter((f) => f.endsWith('.odcs.yaml'))
-    expect(files).toHaveLength(17)
+    expect(files.length).toBeGreaterThanOrEqual(25)
     expect(CATALOG_TABLES).toHaveLength(files.length)
     for (const tb of CATALOG_TABLES) expect(tb.columns.length, tb.name).toBeGreaterThanOrEqual(1)
   })
@@ -34,10 +34,10 @@ describe('halaman Katalog Data', () => {
   it('judul, ringkasan, strip alur, dan daftar terkelompok', () => {
     show()
     expect(screen.getByRole('heading', { level: 1, name: 'Katalog Data' })).toBeInTheDocument()
-    expect(screen.getByTestId('catalog-summary')).toHaveTextContent('17 tabel bersertifikat kontrak ODCS')
+    expect(screen.getByTestId('catalog-summary')).toHaveTextContent(`${CATALOG_TABLES.length} tabel bersertifikat kontrak ODCS`)
     expect(within(screen.getByTestId('layer-flow')).getAllByRole('listitem').length).toBeGreaterThanOrEqual(6)
     expect(screen.getByRole('region', { name: 'Lapisan processed' })).toHaveTextContent('processed_sales')
-    expect(screen.getByRole('region', { name: 'Mart tanpa kontrak ODCS' })).toHaveTextContent('dim_product')
+    expect(screen.queryByRole('region', { name: 'Mart tanpa kontrak ODCS' })).toBeNull() // tidak ada lagi mart tanpa kontrak
     // Tanpa ?table=, tabel teratas (processed_sales) terbuka; nama tak dikenal tetap menampilkan ajakan memilih.
     expect(screen.getByTestId('table-detail')).toHaveTextContent('processed_sales')
     expect(screen.queryByText(/Pilih tabel di daftar/)).toBeNull()
@@ -58,9 +58,9 @@ describe('halaman Katalog Data', () => {
     expect(within(screen.getByTestId('table-detail')).getByRole('heading', { level: 2 })).toHaveTextContent('fact_sales')
   })
 
-  it('mart tanpa kontrak tampil jujur', () => {
+  it('dim_product kini bersertifikat kontrak', () => {
     show('/catalog?table=dim_product')
-    expect(screen.getByTestId('table-detail')).toHaveTextContent('belum punya kontrak ODCS')
+    expect(screen.getByTestId('table-detail')).toHaveTextContent('bersertifikat ODCS')
   })
 
   it('pencarian menyaring menurut nama tabel dan nama kolom, dan kosong menampilkan pesan', async () => {

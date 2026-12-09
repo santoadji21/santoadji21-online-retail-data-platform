@@ -398,20 +398,182 @@ export const CATALOG_EN: Record<string, string> = {
     "Unique per row. The key used is all 8 source columns, the same as the dedup definition in clean; (invoice, stock_code) alone is not unique in the real data because one invoice can hold the same product on several rows with different price/quantity.",
   "invoice_ts harus dalam cakupan data 2009-12-01 00:00:00 s/d 2011-12-09 23:59:59.":
     "invoice_ts must fall inside the data range 2009-12-01 00:00:00 to 2011-12-09 23:59:59.",
-  "Curated: invoice distinct yang memuat dua produk (product_a < product_b) per minggu retail. Aditif terhadap minggu.":
-    "Curated: distinct invoices that contain two products (product_a < product_b) per retail week. Additive over weeks.",
-  "Curated: invoice distinct per (tahun retail, minggu retail, produk) untuk N produk teratas (var basket_top_products). Aditif terhadap minggu.":
-    "Curated: distinct invoices per (retail year, retail week, product) for the top N products (var basket_top_products). Additive over weeks.",
-  "Curated: potret RFM per akhir kuartal retail, 1 baris per (potret, pelanggan). Aturan identik customer_rfm.":
-    "Curated: RFM snapshots at each retail quarter end, 1 row per (snapshot, customer). Same rules as customer_rfm.",
   "Satu baris per customer_id.":
     "One row per customer_id.",
-  "Satu baris per tanggal kalender, mencakup fiscal year utuh yang memuat rentang data. Kolom fiscal_* mengikuti var fiscal_settings; FY diberi nama tahun saat berakhir.":
-    "One row per calendar date, covering the complete fiscal years that contain the data range. The fiscal_* columns follow the fiscal_settings var; the FY is named after the year in which it ends.",
   "Satu baris per stock_code (kunci alami); deskripsi terbaru dipilih deterministik.":
     "One row per stock_code (natural key); the latest description is chosen deterministically.",
-  "Curated: revenue dan pesanan per (tahun retail, minggu retail), termasuk minggu tanpa penjualan (revenue 0). is_partial_week menandai minggu yang melewati batas data.":
-    "Curated: revenue and orders per (retail year, retail week), including weeks with no sales (revenue 0). is_partial_week flags weeks that cross the data boundary.",
+  "Satu baris per (tahun retail, minggu retail, product_a, product_b) dengan product_a < product_b.":
+    "One row per (retail year, retail week, product_a, product_b) with product_a < product_b.",
+  "Jumlah faktur distinct yang memuat dua produk sekaligus per minggu retail; basis pasangan produk (support, confidence, lift).":
+    "Distinct invoices containing two products together, per retail week; basis for product pairs (support, confidence, lift).",
+  "Data hanya 2009-12-01 s/d 2011-12-09. Hanya pasangan antar N produk teratas (lihat basket_product_weekly). Tiap pasangan disimpan satu arah (product_a < product_b secara leksikografis). Support, confidence, dan lift dihitung saat dibaca, tidak disimpan.":
+    "Data only 2009-12-01 to 2011-12-09. Only pairs among the top N products (see basket_product_weekly). Each pair is stored in one direction (product_a < product_b lexicographically). Support, confidence, and lift are computed at read time, not stored.",
+  "Tahun retail NRF.":
+    "NRF retail year.",
+  "Nomor minggu dalam tahun retail (1-53).":
+    "Week number within the retail year (1-53).",
+  "Kunci produk pertama (product_key lebih kecil secara leksikografis).":
+    "Key of the first product (the lexicographically smaller product_key).",
+  "Kunci produk kedua (product_key lebih besar).":
+    "Key of the second product (the larger product_key).",
+  "Faktur distinct yang memuat kedua produk pada minggu itu.":
+    "Distinct invoices containing both products in that week.",
+  "pair_orders >= 1.":
+    "pair_orders >= 1.",
+  "Tiap pasangan satu arah: product_a < product_b.":
+    "Each pair has one direction: product_a < product_b.",
+  "retail_week bernilai 1 sampai 53.":
+    "retail_week is between 1 and 53.",
+  "(retail_year, retail_week, product_a, product_b) unik.":
+    "(retail_year, retail_week, product_a, product_b) is unique.",
+  "Satu baris per (tahun retail, minggu retail, produk) untuk N produk teratas.":
+    "One row per (retail year, retail week, product) for the top N products.",
+  "Jumlah faktur distinct per (minggu retail, produk) untuk produk teratas; basis analisis keranjang belanja.":
+    "Distinct invoices per (retail week, product) for top products; basis for market basket analysis.",
+  "Data hanya 2009-12-01 s/d 2011-12-09. Hanya N produk teratas (var dbt basket_top_products, default 300; peringkat = jumlah faktur distinct seluruh data), bukan semua produk.":
+    "Data only 2009-12-01 to 2011-12-09. Only the top N products (dbt var basket_top_products, default 300; rank = distinct invoices over all data), not every product.",
+  "Kunci surrogate produk (dim_product).":
+    "Surrogate key of the product (dim_product).",
+  "Faktur distinct yang memuat produk itu pada minggu itu.":
+    "Distinct invoices containing that product in that week.",
+  "orders >= 1.":
+    "orders >= 1.",
+  "(retail_year, retail_week, product_key) unik.":
+    "(retail_year, retail_week, product_key) is unique.",
+  "Setiap product_key ada di dim_product.":
+    "Every product_key exists in dim_product.",
+  "Satu baris per (snapshot_date, customer_key) untuk pelanggan yang sudah punya order pada tanggal potret.":
+    "One row per (snapshot_date, customer_key) for customers who already have an order on the snapshot date.",
+  "Potret segmentasi RFM per akhir kuartal retail, satu baris per (potret, pelanggan).":
+    "RFM segmentation snapshot at the end of each retail quarter, one row per (snapshot, customer).",
+  "Data hanya 2009-12-01 s/d 2011-12-09. Aturan skor dan segmen identik dengan customer_rfm, tetapi tanggal acuan = tanggal potret dan hanya order sampai potret yang dihitung. Pelanggan tanpa Customer ID tidak punya baris. Kuartal berjalan memakai tanggal data terakhir sebagai potret.":
+    "Data only 2009-12-01 to 2011-12-09. Score and segment rules are identical to customer_rfm, but the reference date = the snapshot date and only orders up to the snapshot count. Customers without a Customer ID have no row. The current quarter uses the last data date as its snapshot.",
+  "Tanggal potret (akhir kuartal retail, atau tanggal data terakhir untuk kuartal berjalan).":
+    "Snapshot date (end of the retail quarter, or the last data date for the current quarter).",
+  "Tahun retail NRF dari kuartal potret.":
+    "NRF retail year of the snapshot quarter.",
+  "Kuartal retail (1-4).":
+    "Retail quarter (1-4).",
+  "Jumlah faktur distinct sampai tanggal potret (frequency).":
+    "Distinct invoices up to the snapshot date (frequency).",
+  "SUM revenue sampai tanggal potret, NUMERIC(14,2) (monetary).":
+    "SUM of revenue up to the snapshot date, NUMERIC(14,2) (monetary).",
+  "Hari dari order terakhir sampai tanggal potret.":
+    "Days from the last order to the snapshot date.",
+  "ntile(5) recency per potret, 5 = terbaru.":
+    "ntile(5) of recency per snapshot, 5 = most recent.",
+  "ntile(5) frequency per potret, 5 = terbanyak.":
+    "ntile(5) of frequency per snapshot, 5 = most frequent.",
+  "ntile(5) monetary per potret, 5 = terbesar.":
+    "ntile(5) of monetary value per snapshot, 5 = largest.",
+  "retail_quarter bernilai 1 sampai 4.":
+    "retail_quarter is between 1 and 4.",
+  "(snapshot_date, customer_key) unik.":
+    "(snapshot_date, customer_key) is unique.",
+  "Dimensi negara, satu baris per negara, dengan benua.":
+    "Country dimension, one row per country, with continent.",
+  "Benua dari seed country_continent; negara tanpa pemetaan bernilai 'Unspecified'. Hanya negara yang muncul di data (2009-12-01 s/d 2011-12-09).":
+    "Continent comes from the country_continent seed; a country without a mapping is 'Unspecified'. Only countries that appear in the data (2009-12-01 to 2011-12-09).",
+  "Kunci surrogate negara (hash dari country).":
+    "Surrogate key of the country (hash of country).",
+  "Nama negara sumber.":
+    "Source country name.",
+  "Benua dari seed country_continent; 'Unspecified' bila negara tidak terpetakan.":
+    "Continent from the country_continent seed; 'Unspecified' if the country is not mapped.",
+  "country_key unik.":
+    "country_key is unique.",
+  "country unik.":
+    "country is unique.",
+  "Dimensi pelanggan teridentifikasi, satu baris per customer_id.":
+    "Identified-customer dimension, one row per customer_id.",
+  "Pelanggan tanpa Customer ID tidak punya baris. customer_id tidak boleh masuk pesan alert.":
+    "Customers without a Customer ID have no row. customer_id must not appear in alert messages.",
+  "Kunci surrogate pelanggan (hash dari customer_id).":
+    "Surrogate key of the customer (hash of customer_id).",
+  "customer_id unik.":
+    "customer_id is unique.",
+  "Dimensi tanggal kalender dan fiscal year (fiscal_*), satu baris per tanggal.":
+    "Calendar and fiscal-year (fiscal_*) date dimension, one row per date.",
+  "Mencakup fiscal year utuh yang memuat rentang data (2009-04-01 s/d 2012-03-31 pada konfigurasi default awal FY 1 April); FY yang tidak tercakup penuh ditandai is_partial_fiscal_year. FY diberi nama tahun saat berakhir.":
+    "Covers whole fiscal years that contain the data range (2009-04-01 to 2012-03-31 with the default FY start of 1 April); fiscal years not fully covered are flagged is_partial_fiscal_year. A FY is named after the year it ends.",
+  "Tanggal kalender.":
+    "Calendar date.",
+  "Kuartal kalender (1-4).":
+    "Calendar quarter (1-4).",
+  "Bulan kalender (1-12).":
+    "Calendar month (1-12).",
+  "Nama bulan kalender.":
+    "Calendar month name.",
+  "Tanggal dalam bulan.":
+    "Day of the month.",
+  "ISO: 1 = Senin, 7 = Minggu.":
+    "ISO: 1 = Monday, 7 = Sunday.",
+  "Nama hari.":
+    "Day name.",
+  "True bila Sabtu atau Minggu.":
+    "True on Saturday or Sunday.",
+  "Nama FY = tahun saat FY berakhir (default FY2011 = 2010-04-01 s/d 2011-03-31).":
+    "FY name = the year in which the FY ends (default FY2011 = 2010-04-01 to 2011-03-31).",
+  "Kuartal fiscal (1-4).":
+    "Fiscal quarter (1-4).",
+  "Bulan fiscal (1-12).":
+    "Fiscal month (1-12).",
+  "Tanggal awal fiscal year.":
+    "Fiscal year start date.",
+  "Tanggal akhir fiscal year.":
+    "Fiscal year end date.",
+  "True bila fiscal year tidak tercakup penuh oleh rentang data.":
+    "True if the fiscal year is not fully covered by the data range.",
+  "date_key unik.":
+    "date_key is unique.",
+  "calendar_quarter bernilai 1 sampai 4.":
+    "calendar_quarter is between 1 and 4.",
+  "calendar_month bernilai 1 sampai 12.":
+    "calendar_month is between 1 and 12.",
+  "day_of_week ISO 1 (Senin) sampai 7 (Minggu).":
+    "day_of_week is ISO 1 (Monday) to 7 (Sunday).",
+  "Setiap tanggal berada di dalam fiscal year-nya.":
+    "Every date falls within its fiscal year.",
+  "fiscal_year = tahun saat FY berakhir.":
+    "fiscal_year = the year in which the FY ends.",
+  "Dimensi produk, satu baris per stock_code.":
+    "Product dimension, one row per stock_code.",
+  "Deskripsi = yang terbaru per stock_code (seri dipecah deterministik lewat description); riwayat deskripsi tidak disimpan. StockCode sudah dinormalisasi UPPER(TRIM(...)).":
+    "Description = the latest per stock_code (ties broken deterministically by description); description history is not kept. StockCode is already normalized with UPPER(TRIM(...)).",
+  "Kunci surrogate produk (hash dari stock_code).":
+    "Surrogate key of the product (hash of stock_code).",
+  "Kode produk ternormalisasi (UPPER(TRIM)).":
+    "Normalized product code (UPPER(TRIM)).",
+  "Deskripsi produk terbaru untuk stock_code itu.":
+    "Latest product description for that stock_code.",
+  "product_key unik.":
+    "product_key is unique.",
+  "stock_code unik.":
+    "stock_code is unique.",
+  "Satu baris per (tahun retail, minggu retail) yang beririsan dengan rentang data.":
+    "One row per (retail year, retail week) that overlaps the data range.",
+  "Revenue dan jumlah pesanan per minggu retail, termasuk minggu tanpa penjualan (revenue 0).":
+    "Revenue and order count per retail week, including weeks with no sales (revenue 0).",
+  "Data hanya 2009-12-01 s/d 2011-12-09. Minggu yang melewati batas data (awal atau akhir) ditandai is_partial_week. Minggu tanpa penjualan tetap muncul dengan revenue 0 (jeda libur nyata).":
+    "Data only 2009-12-01 to 2011-12-09. Weeks that cross the data boundary (start or end) are flagged is_partial_week. Weeks without sales still appear with revenue 0 (a real holiday gap).",
+  "Tahun retail NRF (retail_*, bukan fiscal).":
+    "NRF retail year (retail_*, not fiscal).",
+  "Tanggal awal minggu retail (Minggu).":
+    "Retail week start date (Sunday).",
+  "Tanggal akhir minggu retail (Sabtu).":
+    "Retail week end date (Saturday).",
+  "SUM revenue minggu itu, NUMERIC(14,2); 0 bila tanpa penjualan.":
+    "SUM of revenue for that week, NUMERIC(14,2); 0 if no sales.",
+  "Jumlah faktur distinct pada minggu itu.":
+    "Distinct invoices in that week.",
+  "True bila minggu melewati batas data (awal atau akhir).":
+    "True if the week crosses the data boundary (start or end).",
+  "revenue dan orders >= 0.":
+    "revenue and orders >= 0.",
+  "week_end tidak lebih awal dari week_start.":
+    "week_end is not earlier than week_start.",
+  "(retail_year, retail_week) unik.":
+    "(retail_year, retail_week) is unique.",
 }
 
 /** Teks katalog menurut bahasa; id memakai teks kontrak apa adanya, en memakai terjemahan (jatuh ke teks asli bila belum ada). */
