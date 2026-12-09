@@ -15,4 +15,5 @@ func Register(s *mcp.Server, c *apiclient.Client) {
 	registerAcquisitionTools(s, c)
 	registerRetentionTools(s, c)
 	registerRejectsTools(s, c)
+	registerMLTools(s, c)
 }

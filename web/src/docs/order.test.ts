@@ -3,8 +3,8 @@ import { MCP_CATALOG } from './mcpCatalog'
 import { DOC_PAGES, neighbours } from './order'
 
 describe('urutan baca docs', () => {
-  it('memuat 5 halaman tetap dan semua 21 tool, tanpa path ganda', () => {
-    expect(DOC_PAGES).toHaveLength(5 + 21)
+  it('memuat 5 halaman tetap dan semua 23 tool, tanpa path ganda', () => {
+    expect(DOC_PAGES).toHaveLength(5 + 23)
     expect(new Set(DOC_PAGES.map((p) => p.path)).size).toBe(DOC_PAGES.length)
   })
   it('urutan tool mengikuti sidebar', () => {

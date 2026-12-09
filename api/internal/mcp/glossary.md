@@ -48,6 +48,14 @@ Baca ini sebelum menjawab. Semua angka berasal dari API BI yang sama dengan dash
 - Penolakan per alasan (`get_rejects_by_reason`): rincian hanya ada untuk run yang merekamnya. Run lama
   tanpa rincian ditandai "belum direkam". Satu run tanpa penolakan tampak sama dengan "belum direkam".
 
+## Churn dan klaster pelanggan
+- Churn (`get_churn_overview`): tidak ada pesanan dalam 90 hari sesudah tanggal potret. Pita LOW/MEDIUM/HIGH
+  berasal dari probabilitas model; itu perkiraan, bukan kepastian per pelanggan. Metrik (AUC, presisi,
+  recall) diukur pada potret uji yang lebih akhir dari data latih; data hanya sekitar 2 tahun dan tersensor
+  di kanan, dan churn sesudah Oktober tinggi karena musim Natal.
+- Klaster pelanggan (`get_customer_clusters`): K-Means dengan k dipilih silhouette. Label klaster berasal dari
+  aturan atas rata-rata klaster, bukan temuan model. Klaster negara (K-Means di browser) tetap tidak tersedia.
+
 ## Yang tidak tersedia lewat konektor ini
 - Klaster negara K-Means (dihitung di browser, bukan di mart) dan insight negara.
 - Data tingkat pelanggan atau baris: tidak ada Customer ID, hanya angka agregat.

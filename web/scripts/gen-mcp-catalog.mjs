@@ -19,7 +19,7 @@ const GROUPS = [
   { id: 'summary', tools: ['get_data_coverage', 'get_kpis', 'get_sales_trend'] },
   { id: 'products', tools: ['get_top_products', 'compare_periods', 'get_basket_pairs', 'get_product_companions'] },
   { id: 'countries', tools: ['list_countries', 'get_top_countries', 'get_country_profile', 'compare_countries', 'get_continent_breakdown', 'get_country_retention'] },
-  { id: 'customers', tools: ['get_rfm_segments', 'get_segment_transitions', 'get_new_customers'] },
+  { id: 'customers', tools: ['get_rfm_segments', 'get_segment_transitions', 'get_new_customers', 'get_customer_clusters', 'get_churn_overview'] },
   { id: 'analytics', tools: ['get_growth_bridge', 'get_year_forecast'] },
   { id: 'pipeline', tools: ['get_pipeline_runs', 'get_data_quality', 'get_rejects_by_reason'] },
 ]
@@ -47,6 +47,8 @@ const EXAMPLES = {
   get_pipeline_runs: { last: 5 },
   get_data_quality: {},
   get_rejects_by_reason: {},
+  get_customer_clusters: {},
+  get_churn_overview: {},
 }
 
 function typeOf(s) {

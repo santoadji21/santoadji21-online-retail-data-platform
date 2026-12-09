@@ -4,9 +4,9 @@ import { MCP_CATALOG } from './mcpCatalog'
 const tools = MCP_CATALOG.flatMap((g) => g.tools)
 
 describe('katalog tool MCP (dibangkitkan dari server)', () => {
-  it('memuat 21 tool dengan nama unik', () => {
-    expect(tools).toHaveLength(21)
-    expect(new Set(tools.map((x) => x.name)).size).toBe(21)
+  it('memuat 23 tool dengan nama unik', () => {
+    expect(tools).toHaveLength(23)
+    expect(new Set(tools.map((x) => x.name)).size).toBe(23)
   })
   it('semua tool read-only dan punya deskripsi', () => {
     for (const x of tools) {

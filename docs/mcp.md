@@ -1,6 +1,6 @@
 # Konektor MCP (BYOK)
 
-Server MCP read-only yang membungkus API GraphQL BI (`http://127.0.0.1:28090/query`) sebagai 21 tool, 1 resource
+Server MCP read-only yang membungkus API GraphQL BI (`http://127.0.0.1:28090/query`) sebagai 23 tool, 1 resource
 (glossary), dan prompt. Pengguna menyambungkannya ke klien MCP (Claude Code, dst.) **memakai akun/token LLM milik
 sendiri**: sisi kita tidak menerima, menyimpan, atau menagih kunci LLM. Rancangan: `docs/superpowers/specs/2026-11-29-mcp-connector-design.md`.
 Kode: `api/cmd/mcp`, `api/internal/mcp`. Semua uang dalam GBP; setiap hasil sukses memuat `provenance` (mata uang, sumber,
@@ -86,9 +86,9 @@ Contoh `claude_desktop_config.json` (ganti `/ABSOLUT/PATH` dengan path absolut r
 }
 ```
 
-Konfigurasi ini hanya diuji lewat pipa stdio manual (initialize + tools/list, 17 tool; belum diulang dengan 21 tool), bukan lewat aplikasi Claude Desktop.
+Konfigurasi ini hanya diuji lewat pipa stdio manual (initialize + tools/list, 17 tool; belum diulang dengan 23 tool), bukan lewat aplikasi Claude Desktop.
 
-## 21 tool
+## 23 tool
 
 | Tool | Isi |
 |---|---|
@@ -113,6 +113,8 @@ Konfigurasi ini hanya diuji lewat pipa stdio manual (initialize + tools/list, 17
 | `compare_periods` | bandingkan dua jendela tanggal (`entity` product/country, `a_from`/`a_to`/`b_from`/`b_to`, `country` hanya untuk product, `limit` 1-100, `sort` diff/pct/revenue_b/rank_change) |
 | `get_country_retention` | retensi statis per negara: pelanggan, repeat, repeat rate, order per pelanggan, segmen RFM (`country` opsional) |
 | `get_rejects_by_reason` | baris yang ditolak per alasan untuk satu run (`run_id` kosong = run terbaru yang punya rincian) |
+| `get_churn_overview` | model churn run terbaru: metrik uji (AUC, presisi, recall, baseRate), jumlah pelanggan diskor, sebaran pita risiko LOW/MEDIUM/HIGH; tanpa argumen, tanpa Customer ID |
+| `get_customer_clusters` | klaster pelanggan K-Means run terbaru: k, silhouette, per klaster label/pelanggan/porsi/rata-rata recency, pesanan, revenue; tanpa argumen, tanpa Customer ID |
 
 Definisi dan batas yang dibawa konektor (juga ada di `glossary://caveats`):
 
@@ -122,6 +124,9 @@ Definisi dan batas yang dibawa konektor (juga ada di `glossary://caveats`):
   terlihat pada hari pertama data. Returning tidak dapat dijumlahkan antar baris atau antar grain.
 - `compare_periods`: produk yang hanya ada di satu jendela punya rank kosong, `pctChange` kosong bila A = 0. Urutan `diff`, `pct`,
   `rank_change` memakai perubahan absolut. `partialPeriods` = parsial(A) atau parsial(B) untuk kedua entity; entity product memakai satu dokumen ringan `PeriodsPartial` (dua `kpis` beralias, biaya 102).
+- `get_churn_overview` / `get_customer_clusters`: agregat saja (tanpa Customer ID). Churn = tanpa pesanan 90 hari sesudah potret 2011-12-09;
+  pita risiko adalah probabilitas model, bukan kepastian; data sekitar 2 tahun dan tersensor di kanan. Label klaster berasal dari aturan atas
+  rata-rata klaster (bukan temuan model) dan k dipilih silhouette. Model belum dilatih = `data` null dengan catatan (bukan galat).
 - `bulkDriven`: satu invoice menyumbang >= 50% unit produk.
 - `get_country_retention`: statis, atas seluruh data, tersensor di kanan (data berakhir 2011-12-09).
 - `get_rejects_by_reason`: rincian hanya ada untuk run yang merekamnya; run tanpa rincian ditandai `detailRecorded=false`
@@ -153,7 +158,7 @@ Definisi dan batas yang dibawa konektor (juga ada di `glossary://caveats`):
 api/internal/mcp/                  paket mcp (perakitan + transport)
   config.go  server.go  prompts.go  glossary.md  httpauth.go  (+ tes)
   apiclient/                       klien GraphQL (Client, Do) dan ToolError
-  tools/                           21 tool: envelope, result, args, summary, country, analytics, countrystats, periods + periodscalc, acquisition, retention, rejects
+  tools/                           23 tool: envelope, result, args, summary, country, analytics, countrystats, periods + periodscalc, acquisition, retention, rejects, ml (churn + klaster)
   mcptest/                         API GraphQL palsu untuk tes (fakeapi.go)
 api/cmd/mcp/main.go                titik masuk (flag --transport http|stdio)
 ```
@@ -163,7 +168,7 @@ Daftar tool diuji di `api/internal/mcp/server_test.go`.
 
 ## Belum ada di irisan ini
 
-Klaster/insight negara lewat MCP, halaman Connect di web, OAuth, URL publik/tunnel, serta Claude.ai dan ChatGPT
+Klaster/insight negara lewat MCP (klaster pelanggan dan churn kini ada), halaman Connect di web, OAuth, URL publik/tunnel, serta Claude.ai dan ChatGPT
 (belum dicoba). Claude Desktop belum dicoba. Kontrak ODCS untuk `ops.reject_reasons` belum ditulis. Empat kontrak mart baru (`customer_first_country`,
 `customer_acquisition_monthly`, `country_retention`, `country_rfm_segments`) lulus `datacontract` pada `make run`
 `run-20261125T215142-a09ce5` (tahap `validate_contract_marts`, 13 kontrak), tetapi belum masuk parametrisasi tes integrasi
@@ -374,3 +379,21 @@ Tes mengganti `TestToolsListHas17ReadOnly` menjadi `TestToolsListHas21ReadOnly` 
 konsistensi `thinCountries` pada `compare_periods` country hanya dilihat pada satu panggilan; kontrak ODCS `ops.reject_reasons`; perbaikan
 (perbaikan `partialPeriods` sudah dicoba lewat klien MCP sekali pakai pada API hidup: `get_new_customers` kuartal 2011-01-01..2011-11-30 true,
 bulan 2010 false, kuartal dari 2009-12-01 true; `compare_periods` B sampai 2011-11-30 false dan sampai 2011-12-09 true untuk product maupun country).
+
+### 7. Irisan 2026-11-30 (label tanggal proyek): `get_churn_overview` dan `get_customer_clusters`
+
+Dua tool baru (jumlah tool akhir 23), hanya agregat, tanpa Customer ID. Diukur pada working tree sebelum commit, lewat server MCP stdio
+(`MCP_AUTH=none`) yang dibangun dari kode baru dan API BI yang sudah berjalan (kode API tidak berubah). Tes: `go test ./internal/mcp/... ./cmd/mcp/...`
+174 fungsi Test tingkat atas, 0 gagal, 0 SKIP; `make api-test` hijau pada semua paket; dokumen GraphQL kedua tool divalidasi terhadap skema nyata dan
+kompleksitasnya <= 400. Katalog docs web dibangkitkan ulang (`make docs-gen`, 23 tool).
+
+| Cek | Tool | psql |
+|---|---|---|
+| metrik churn | auc 0,80024; presisi 0,76383; recall 0,848619; baseRate 0,617699; scoredCustomers 5852; train 41665, uji 15357 | `ops.model_runs.metrics` run `airflow-manual__2011-12-09...` sama persis |
+| k klaster | k=4, silhouette 0,365244 | k=4 (`customer_cluster_summary`: high_value 1110, at_risk 1468, new 1220, dormant 2054) |
+
+**Tidak cocok dan tidak diperbaiki di irisan ini:** pada saat pengukuran, `bands` churn = 0 pelanggan dan `clusters` kosong (di tool maupun GraphQL langsung).
+Penyebabnya keadaan data, bukan tool: baris terbaru `ops.model_runs` (`airflow-manual__2011-12-09T00_00_00_00_00`, 2026-11-29) tidak punya baris
+di `marts.customer_churn_score` / `customer_cluster_summary`, yang kini berisi `model_run_id` `test-idem-877f9538` (5852 pelanggan: HIGH 2421, LOW 1551, MEDIUM 1880),
+yaitu sisa tes idempotensi. Angka psql itu sama dengan hasil lama (2421/1551/1880), tetapi belum terbukti lewat tool; menjalankan ulang tahap `ml_models` akan menyelaraskannya.
+Catatan: algoritma churn yang tercatat `logistic_regression`.

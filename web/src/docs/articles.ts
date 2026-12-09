@@ -76,7 +76,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
                 ['Docs', 'Halaman ini: produk, platform, definisi data, dan konektor MCP.'],
               ],
             },
-            { kind: 'p', text: 'Di luar dashboard, konektor MCP membiarkan pengguna menanyakan data yang sama dari klien LLM miliknya sendiri (21 tool, read-only).' },
+            { kind: 'p', text: 'Di luar dashboard, konektor MCP membiarkan pengguna menanyakan data yang sama dari klien LLM miliknya sendiri (23 tool, read-only).' },
           ],
         },
         {
@@ -326,7 +326,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
                 ['Docs', 'This page: the product, the platform, data definitions, and the MCP connector.'],
               ],
             },
-            { kind: 'p', text: 'Beyond the dashboard, the MCP connector lets users ask about the same data from an LLM client of their own (21 read-only tools).' },
+            { kind: 'p', text: 'Beyond the dashboard, the MCP connector lets users ask about the same data from an LLM client of their own (23 read-only tools).' },
           ],
         },
         {
