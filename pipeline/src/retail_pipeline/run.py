@@ -38,21 +38,36 @@ def _zip_path() -> Path:
 
 
 def stage_extract(ingest_date: str, run_id: str) -> dict:
+    """extract_to_raw: simpan CSV mentah ke zona raw/ (MinIO) beserta SHA-256-nya.
+
+    raw/ tidak boleh diubah. Bila ingest_date yang sama sudah ada dan isinya sama, langkah ini dilewati;
+    bila isinya berbeda, tahap gagal.
+    """
     r = extract.extract_to_raw(_csv_path(), _zip_path(), ingest_date)
     return {"rows": r["rows"], "skipped": r["skipped"]}
 
 
 def stage_clean(ingest_date: str, run_id: str) -> dict:
+    """clean_to_processed: bersihkan data mentah lalu pisahkan jadi processed (lolos) dan rejected (ditolak).
+
+    Task gagal bila jumlah baris, unit, atau revenue tidak cocok: raw harus sama dengan processed + rejected.
+    Yang diperiksa di sini jumlahnya antar zona; isi processed diperiksa task berikutnya.
+    """
     r = clean.run_clean(ingest_date)
     if not r["reconciled"]:
         raise StageFailed("rekonsiliasi clean gagal: raw != processed + rejected")
-    # Rincian per alasan untuk MCP/BI; idempotent per run_id (retry memakai run_id sama).
+    # Alasan penolakan disimpan per run_id untuk MCP dan BI. Retry memakai run_id yang sama, jadi hasilnya tidak ganda.
     with psycopg.connect(Settings.from_env().postgres_dsn) as conn:
         clean.write_reject_reasons(conn, run_id, r["reject_detail"])
     return {"raw": r["raw"], "processed": r["processed"], "rejected": r["rejected"]}
 
 
 def stage_validate_processed(ingest_date: str, run_id: str) -> dict:
+    """validate_contract_processed: cek isi processed terhadap kontrak ODCS processed_sales.
+
+    Yang dicek: kolom dan tipe, kolom wajib, tidak kosong, baris unik, dan tanggal dalam cakupan data.
+    Hasilnya masuk ke ops.contract_results. Task load berikutnya hanya jalan bila kontrak lulus.
+    """
     if not contracts.validate(REPO_ROOT / "contracts" / "processed_sales.odcs.yaml", run_id):
         raise StageFailed("kontrak processed_sales gagal")
     return {"contracts": 1}
@@ -79,6 +94,10 @@ def load_all_months(run_id: str, processed_prefix: str = load.PROCESSED_PREFIX) 
 
 
 def stage_load(ingest_date: str, run_id: str) -> dict:
+    """load_raw_lake: muat Parquet processed/ ke tabel raw_lake.sales di Postgres, per bulan.
+
+    Tiap bulan diganti utuh (DELETE + INSERT satu transaksi), jadi menjalankan ulang tidak menggandakan baris.
+    """
     return {"months": len(lake_months()), "rows": load_all_months(run_id)}
 
 
@@ -89,6 +108,10 @@ def _dbt(*args: str) -> subprocess.CompletedProcess:
 
 
 def stage_dbt_build(ingest_date: str, run_id: str) -> dict:
+    """dbt_build: bangun staging dan marts (dimensi, fakta, tabel analitik) lalu jalankan tes dbt.
+
+    Gagal bila dbt gagal, atau bila salah satu tes rekonsiliasi wajib (REQUIRED_DBT_TESTS) tidak jalan atau tidak lulus.
+    """
     results_path = REPO_ROOT / "dbt" / "target" / "run_results.json"
     results_path.unlink(missing_ok=True)  # jangan pernah membaca hasil run lama
     if (deps := _dbt("deps")).returncode != 0:
@@ -125,6 +148,10 @@ def stage_ml_models(ingest_date: str, run_id: str) -> dict:
 
 
 def stage_validate_marts(ingest_date: str, run_id: str) -> dict:
+    """validate_contract_marts: cek setiap mart terhadap kontrak ODCS-nya (contracts/mart_*.odcs.yaml).
+
+    Hasil tiap kontrak masuk ke ops.contract_results. Gagal bila ada satu kontrak yang tidak lulus.
+    """
     paths = sorted((REPO_ROOT / "contracts").glob("mart_*.odcs.yaml"))
     if not paths:
         raise StageFailed("tidak ada kontrak mart ditemukan")
@@ -135,6 +162,10 @@ def stage_validate_marts(ingest_date: str, run_id: str) -> dict:
 
 
 def stage_reconcile(ingest_date: str, run_id: str) -> dict:
+    """reconcile: cocokkan angka antar tahap (baris, unit, revenue) dan tulis hasilnya ke ops.dq_results.
+
+    Gagal bila ada cek berstatus FAIL. Hasil cek inilah yang tampil di halaman Pipeline & DQ.
+    """
     results = quality.reconcile(run_id, ingest_date)
     failed = [r.check_name for r in results if r.status == "FAIL"]
     if failed:

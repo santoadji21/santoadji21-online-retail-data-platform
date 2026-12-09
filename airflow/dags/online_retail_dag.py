@@ -26,16 +26,18 @@ log = logging.getLogger(__name__)
 PIPELINE_PYTHON = os.environ.get("PIPELINE_PYTHON", "/opt/airflow/pipeline-venv/bin/python")
 SLA = timedelta(minutes=30)  # run normal ~2 menit, dengan 2 retry ~12 menit
 DEFAULT_INGEST_DATE = "2011-12-09"  # dataset statis: snapshot terakhir UCI Online Retail II
+# Urutan task = urutan tahap pipeline; tiap task bergantung pada task sebelumnya.
+# Fungsi masing-masing tahap ada di docstring retail_pipeline.run (stage_*).
 TASKS = (
-    "extract_to_raw",
-    "clean_to_processed",
-    "validate_contract_processed",
-    "load_raw_lake",
-    "dbt_build",
-    "ml_models",
-    "validate_contract_marts",
-    "reconcile",
-    "notify",
+    "extract_to_raw",  # simpan CSV mentah ke raw/ dengan SHA-256 (raw tidak boleh berubah)
+    "clean_to_processed",  # bersihkan data: lolos ke processed/, ditolak ke rejected/; cek raw = processed + rejected
+    "validate_contract_processed",  # cek isi processed terhadap kontrak; bila gagal, load tidak jalan
+    "load_raw_lake",  # muat processed/ ke raw_lake.sales di Postgres, per bulan (DELETE + INSERT)
+    "dbt_build",  # bangun staging dan marts, jalankan tes dbt termasuk tes rekonsiliasi wajib
+    "ml_models",  # latih klaster pelanggan dan model churn, tulis skor dan metrik
+    "validate_contract_marts",  # cek setiap mart terhadap kontrak ODCS-nya
+    "reconcile",  # cocokkan angka antar tahap, tulis hasil cek ke ops.dq_results
+    "notify",  # kirim ringkasan run ke Telegram/Slack (hanya angka agregat)
 )
 
 
