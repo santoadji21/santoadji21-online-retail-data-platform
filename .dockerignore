@@ -1,0 +1,5 @@
+# Konteks build hanya butuh berkas ini (image airflow); data/ dan .env tidak boleh masuk image.
+*
+!airflow/requirements.txt
+!pipeline/pyproject.toml
+!pipeline/uv.lock

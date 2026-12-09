@@ -1,0 +1,18 @@
+query Kpis($filter: SalesFilter) {
+  kpis(filter: $filter) {
+    revenue
+    orders
+    units
+    customers
+    avgOrderValue
+    dataFrom
+    dataTo
+    isPartial
+    yoy {
+      revenuePct
+      ordersPct
+      customersPct
+      avgOrderValuePct
+    }
+  }
+}

@@ -1,0 +1,163 @@
+# Kontrak data: marts.dim_date (Postgres), keluaran dbt. Contract-first: ditulis menyusul model dbt yang sudah ada (celah yang ditutup).
+# ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+# Catatan ekspor dbt dan SLA freshness: lihat contracts/mart_fact_sales.odcs.yaml.
+apiVersion: v3.2.0
+kind: DataContract
+id: mart_dim_date
+name: mart_dim_date
+version: 1.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: "Dimensi tanggal kalender dan fiscal year (fiscal_*), satu baris per tanggal."
+  usage: "Dibaca fact_sales dan API BI. Terpisah dari retail calendar (dim_retail_calendar, prefix retail_*)."
+  limitations: "Mencakup fiscal year utuh yang memuat rentang data (2009-04-01 s/d 2012-03-31 pada konfigurasi default awal FY 1 April); FY yang tidak tercakup penuh ditandai is_partial_fiscal_year. FY diberi nama tahun saat berakhir."
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: marts
+
+slaProperties:
+  - property: freshness
+    value: 7300
+    unit: d
+    element: dim_date.date_key
+    description: >-
+      Ambang longgar 7300 hari (20 tahun): dataset historis statis dan CLI mengukur terhadap waktu sekarang.
+      Bukan SLA operasional; lihat mart_fact_sales untuk penjelasan.
+
+schema:
+  - name: dim_date
+    physicalName: dim_date
+    physicalType: table
+    description: "Satu baris per tanggal kalender."
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: date_key_unique
+        query: >-
+          SELECT COUNT(*) - COUNT(DISTINCT date_key) FROM marts.dim_date
+        mustBe: 0
+        description: "date_key unik."
+      - type: sql
+        name: calendar_quarter_in_range
+        query: >-
+          SELECT COUNT(*) FROM marts.dim_date WHERE calendar_quarter NOT BETWEEN 1 AND 4
+        mustBe: 0
+        description: "calendar_quarter bernilai 1 sampai 4."
+      - type: sql
+        name: calendar_month_in_range
+        query: >-
+          SELECT COUNT(*) FROM marts.dim_date WHERE calendar_month NOT BETWEEN 1 AND 12
+        mustBe: 0
+        description: "calendar_month bernilai 1 sampai 12."
+      - type: sql
+        name: day_of_week_in_range
+        query: >-
+          SELECT COUNT(*) FROM marts.dim_date WHERE day_of_week NOT BETWEEN 1 AND 7
+        mustBe: 0
+        description: "day_of_week ISO 1 (Senin) sampai 7 (Minggu)."
+      - type: sql
+        name: fiscal_range_valid
+        query: >-
+          SELECT COUNT(*) FROM marts.dim_date WHERE date_key NOT BETWEEN fiscal_year_start AND fiscal_year_end
+        mustBe: 0
+        description: "Setiap tanggal berada di dalam fiscal year-nya."
+      - type: sql
+        name: fiscal_year_name
+        query: >-
+          SELECT COUNT(*) FROM marts.dim_date WHERE fiscal_year <> EXTRACT(year FROM fiscal_year_end)
+        mustBe: 0
+        description: "fiscal_year = tahun saat FY berakhir."
+    properties:
+      - name: date_key
+        logicalType: date
+        physicalType: date
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        unique: true
+        description: "Tanggal kalender."
+      - name: calendar_year
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "Tahun kalender."
+      - name: calendar_quarter
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "Kuartal kalender (1-4)."
+      - name: calendar_month
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "Bulan kalender (1-12)."
+      - name: calendar_month_name
+        logicalType: string
+        physicalType: text
+        required: true
+        description: "Nama bulan kalender."
+      - name: day_of_month
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "Tanggal dalam bulan."
+      - name: day_of_week
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "ISO: 1 = Senin, 7 = Minggu."
+      - name: day_name
+        logicalType: string
+        physicalType: text
+        required: true
+        description: "Nama hari."
+      - name: is_weekend
+        logicalType: boolean
+        physicalType: boolean
+        required: true
+        description: "True bila Sabtu atau Minggu."
+      - name: fiscal_year
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "Nama FY = tahun saat FY berakhir (default FY2011 = 2010-04-01 s/d 2011-03-31)."
+      - name: fiscal_quarter
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "Kuartal fiscal (1-4)."
+      - name: fiscal_month
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "Bulan fiscal (1-12)."
+      - name: fiscal_year_start
+        logicalType: date
+        physicalType: date
+        required: true
+        description: "Tanggal awal fiscal year."
+      - name: fiscal_year_end
+        logicalType: date
+        physicalType: date
+        required: true
+        description: "Tanggal akhir fiscal year."
+      - name: is_partial_fiscal_year
+        logicalType: boolean
+        physicalType: boolean
+        required: true
+        description: "True bila fiscal year tidak tercakup penuh oleh rentang data."

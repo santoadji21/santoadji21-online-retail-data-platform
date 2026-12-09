@@ -1,0 +1,32 @@
+version: 2
+
+seeds:
+  - name: calendar_config
+    description: >
+      Pola retail calendar yang didukung. Pola aktif dipilih lewat var retail_calendar.pattern.
+      Setiap pola terdiri dari 3 periode per kuartal dan berjumlah tepat 13 minggu.
+    data_tests:
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "weeks_period_1 + weeks_period_2 + weeks_period_3 = 13"
+      - dbt_utils.expression_is_true:
+          arguments:
+            expression: "pattern = concat_ws('-', weeks_period_1, weeks_period_2, weeks_period_3)"
+    columns:
+      - name: pattern
+        data_tests: [unique, not_null]
+
+  - name: country_continent
+    description: >
+      Pengelompokan geografis negara ke benua untuk analisis per benua. Negara yang tidak ada di sini
+      (termasuk "Unspecified") jatuh ke benua 'Unspecified' di dim_country. "European Community" dan
+      "Channel Islands" dikelompokkan ke Europe; "West Indies" ke North America; Timur Tengah ke Asia.
+    columns:
+      - name: country
+        data_tests: [unique, not_null]
+      - name: continent
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [Europe, Asia, Oceania, North America, South America, Africa]

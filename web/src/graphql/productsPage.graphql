@@ -1,0 +1,15 @@
+# Halaman Produk: daftar produk teratas dengan semua metrik (orders, customers, pembelian massal) dan urutan dari server.
+# Memakai kolom berat (orders/customers/maxOrderUnits), jadi sekitar 2 detik pada data penuh; hanya halaman ini yang memintanya.
+query ProductsPage($filter: SalesFilter, $first: Int, $sort: ProductSort, $excludeServiceCodes: Boolean) {
+  topProducts(filter: $filter, first: $first, sort: $sort, excludeServiceCodes: $excludeServiceCodes) {
+    stockCode
+    description
+    units
+    revenue
+    sharePct
+    orders
+    customers
+    maxOrderUnitsSharePct
+    bulkDriven
+  }
+}

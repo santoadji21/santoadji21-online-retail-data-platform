@@ -1,0 +1,4 @@
+pattern,weeks_period_1,weeks_period_2,weeks_period_3,is_default
+4-5-4,4,5,4,true
+4-4-5,4,4,5,false
+5-4-4,5,4,4,false

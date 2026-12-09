@@ -1,0 +1,14 @@
+query SalesTrend($filter: SalesFilter, $grain: TimeGrain!, $compareLastYear: Boolean = false) {
+  salesTrend(filter: $filter, grain: $grain, compareLastYear: $compareLastYear) {
+    period
+    periodStart
+    periodEnd
+    revenue
+    orders
+    units
+    customers
+    lastYearRevenue
+    yoyPct
+    isPartial
+  }
+}

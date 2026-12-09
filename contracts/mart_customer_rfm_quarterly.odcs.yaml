@@ -1,0 +1,144 @@
+# Kontrak data: marts.customer_rfm_quarterly (Postgres), keluaran dbt. Contract-first: ditulis menyusul model dbt yang sudah ada (celah yang ditutup).
+# ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+# Catatan ekspor dbt dan SLA freshness: lihat contracts/mart_fact_sales.odcs.yaml.
+apiVersion: v3.2.0
+kind: DataContract
+id: mart_customer_rfm_quarterly
+name: mart_customer_rfm_quarterly
+version: 1.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: "Potret segmentasi RFM per akhir kuartal retail, satu baris per (potret, pelanggan)."
+  usage: "Basis transisi segmen RFM antar kuartal (BI irisan 3); dibaca API BI lewat role Postgres read-only pada schema marts."
+  limitations: "Data hanya 2009-12-01 s/d 2011-12-09. Aturan skor dan segmen identik dengan customer_rfm, tetapi tanggal acuan = tanggal potret dan hanya order sampai potret yang dihitung. Pelanggan tanpa Customer ID tidak punya baris. Kuartal berjalan memakai tanggal data terakhir sebagai potret."
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: marts
+
+slaProperties:
+  - property: freshness
+    value: 7300
+    unit: d
+    element: customer_rfm_quarterly.snapshot_date
+    description: >-
+      Ambang longgar 7300 hari (20 tahun): dataset historis statis dan CLI mengukur terhadap waktu sekarang.
+      Bukan SLA operasional; lihat mart_fact_sales untuk penjelasan.
+
+schema:
+  - name: customer_rfm_quarterly
+    physicalName: customer_rfm_quarterly
+    physicalType: table
+    description: "Satu baris per (snapshot_date, customer_key) untuk pelanggan yang sudah punya order pada tanggal potret."
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: recency_non_negative
+        query: >-
+          SELECT COUNT(*) FROM marts.customer_rfm_quarterly WHERE recency_days < 0
+        mustBe: 0
+        description: "recency_days >= 0."
+      - type: sql
+        name: scores_in_range
+        query: >-
+          SELECT COUNT(*) FROM marts.customer_rfm_quarterly WHERE r_score NOT BETWEEN 1 AND 5 OR f_score NOT BETWEEN 1 AND 5 OR m_score NOT BETWEEN 1 AND 5
+        mustBe: 0
+        description: "Skor R, F, M bernilai 1 sampai 5."
+      - type: sql
+        name: segment_accepted_values
+        query: >-
+          SELECT COUNT(*) FROM marts.customer_rfm_quarterly WHERE segment NOT IN ('Champions', 'New Customers', 'Loyal Customers', 'At Risk', 'Lost', 'Needs Attention')
+        mustBe: 0
+        description: "segment salah satu dari enam nilai yang diizinkan."
+      - type: sql
+        name: retail_quarter_in_range
+        query: >-
+          SELECT COUNT(*) FROM marts.customer_rfm_quarterly WHERE retail_quarter NOT BETWEEN 1 AND 4
+        mustBe: 0
+        description: "retail_quarter bernilai 1 sampai 4."
+      - type: sql
+        name: orders_positive
+        query: >-
+          SELECT COUNT(*) FROM marts.customer_rfm_quarterly WHERE orders < 1
+        mustBe: 0
+        description: "orders >= 1."
+      - type: sql
+        name: unique_snapshot_customer
+        query: >-
+          SELECT COUNT(*) - COUNT(DISTINCT (snapshot_date, customer_key)) FROM marts.customer_rfm_quarterly
+        mustBe: 0
+        description: "(snapshot_date, customer_key) unik."
+    properties:
+      - name: snapshot_date
+        logicalType: date
+        physicalType: date
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: "Tanggal potret (akhir kuartal retail, atau tanggal data terakhir untuk kuartal berjalan)."
+      - name: retail_year
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "Tahun retail NRF dari kuartal potret."
+      - name: retail_quarter
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "Kuartal retail (1-4)."
+      - name: customer_key
+        logicalType: string
+        physicalType: text
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+        description: "Kunci surrogate pelanggan (dim_customer)."
+      - name: orders
+        logicalType: integer
+        physicalType: bigint
+        required: true
+        description: "Jumlah faktur distinct sampai tanggal potret (frequency)."
+      - name: revenue
+        logicalType: number
+        physicalType: numeric(14,2)
+        required: true
+        description: "SUM revenue sampai tanggal potret, NUMERIC(14,2) (monetary)."
+      - name: recency_days
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "Hari dari order terakhir sampai tanggal potret."
+      - name: r_score
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "ntile(5) recency per potret, 5 = terbaru."
+      - name: f_score
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "ntile(5) frequency per potret, 5 = terbanyak."
+      - name: m_score
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: "ntile(5) monetary per potret, 5 = terbesar."
+      - name: segment
+        logicalType: string
+        physicalType: text
+        required: true
+        description: "Salah satu dari: Champions, New Customers, Loyal Customers, At Risk, Lost, Needs Attention."

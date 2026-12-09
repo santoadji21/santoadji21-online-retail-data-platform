@@ -1,0 +1,619 @@
+---
+theme: dracula
+title: Data Platform Penjualan Ritel Online
+info: |
+  Capstone Advanced Data Engineering, Group 1 DE Advanced.
+  Demo teknis. Slide demo berisi tautan ke aplikasi di http://127.0.0.1:25173 (jalankan server dulu).
+transition: slide-left
+mdc: true
+colorSchema: dark
+layout: cover
+---
+
+# Data Platform Penjualan Ritel Online
+
+Dari CSV mentah sampai dashboard BI, konektor MCP, dan model churn
+
+<div class="mt-8 opacity-80">
+<b>Group 1 DE Advanced</b><br>
+Aji · Fahmi · Nurochman · Farid
+</div>
+
+<div class="mt-4 opacity-60 text-sm">
+Capstone Advanced Data Engineering · dataset UCI Online Retail II · demo teknis
+</div>
+
+<!--
+Platform data end-to-end: dari CSV mentah, lapisan data, mart dbt, sampai dashboard dan konektor MCP.
+-->
+
+---
+
+# Agenda
+
+<v-clicks>
+
+1. Masalah, profil dataset, alur bisnis, dan kamus data
+2. Tech stack
+3. Arsitektur dan alur data
+4. Zona data, cleansing, DDL, dan idempotensi
+5. Kontrak ODCS dan data quality
+6. Pemodelan dbt dan ERD
+7. Orkestrasi Airflow dan alert
+8. API GraphQL dan web BI (demo langsung)
+9. Klaster pelanggan dan model churn
+10. Konektor MCP
+11. Rekonsiliasi angka, keterbatasan data, dan langkah berikutnya
+
+</v-clicks>
+
+---
+
+# Masalah
+
+Data transaksi mentah memuat baris yang belum bisa langsung dianalisis.
+
+<v-clicks>
+
+- Satu faktur bisa memuat banyak baris; ada faktur batal, harga nol, dan kode non-produk
+- Sebagian transaksi **tanpa Customer ID**, sebagian baris duplikat
+- Total revenue di setiap lapisan harus bisa **direkonsiliasi** ke sumber
+- Analis perlu bertanya ke data tanpa menulis SQL
+
+</v-clicks>
+
+<div v-click class="mt-6 p-4 rounded bg-blue-500/10">
+Kebutuhan teknis: tahap <b>idempotent</b>, setiap tahap <b>direkonsiliasi</b>, hasil dapat dibaca manusia (web) dan agen (MCP).
+</div>
+
+---
+
+# Profil dataset: tugas analitik yang didukung
+
+Transaksi ritel online dengan banyak fitur dan urutan waktu (**multivariate**), mendukung klasifikasi, clustering, dan regresi.
+
+<div class="tech text-[15px]">
+
+| Karakteristik UCI | Nilai | Penerapan di data ini |
+|---|---|---|
+| Dataset Characteristics | Multivariate, Sequential, Time-Series, Text | 8 kolom per baris (faktur, produk, deskripsi, jumlah, waktu, harga, pelanggan, negara), berurutan waktu 2 tahun |
+| Feature Type | Integer, Real | `quantity` dan `customer_id` integer, `price` desimal |
+| Associated Tasks | **Classification** | Churn pelanggan: regresi logistik, AUC 0,800 |
+| | **Clustering** | Segmen pelanggan: K-Means, k = 4 |
+| | Regression | Belum ada model regresi; prakiraan memakai rasio musiman, bukan ML |
+
+</div>
+
+<div class="text-xs opacity-60 mt-2">Sumber karakteristik: halaman dataset UCI Online Retail II.</div>
+
+<style>
+.tech td, .tech th { padding: 3px 10px !important; }
+</style>
+
+---
+
+# Sumber data
+
+**UCI Online Retail II**: transaksi toko ritel online di Inggris.
+<a href="https://archive.ics.uci.edu/dataset/502/online+retail+ii" target="_blank" rel="noopener">archive.ics.uci.edu/dataset/502/online+retail+ii ↗</a>
+
+| | |
+|---|---|
+| Rentang | 2009-12-01 s/d 2011-12-09 (Desember 2011 parsial) |
+| Baris mentah | 1.067.371 |
+| Mata uang | GBP (£) |
+| Format asli | xlsx, dikonversi **sekali** ke CSV (semua kolom teks) |
+
+<v-click>
+
+Pipeline **tidak pernah membaca xlsx**: semua kolom CSV dibaca sebagai teks. Zona `raw/` immutable dan menyimpan SHA-256.
+
+</v-click>
+
+---
+
+# Alur bisnis di balik data
+
+<div class="bz">
+
+<div class="bz-steps">
+<div class="bz-step"><div class="bz-n">1</div><div class="bz-t">Pelanggan memesan</div><div class="bz-d">Toko gift-ware online di Inggris; banyak pelanggan grosir (menurut UCI)</div></div>
+<div class="bz-ar">→</div>
+<div class="bz-step"><div class="bz-n">2</div><div class="bz-t">Faktur terbit</div><div class="bz-d"><code>Invoice</code>: satu nomor untuk satu transaksi</div></div>
+<div class="bz-ar">→</div>
+<div class="bz-step"><div class="bz-n">3</div><div class="bz-t">Baris faktur</div><div class="bz-d">Satu baris per produk:<br><code>StockCode</code> × <code>Quantity</code> × <code>Price</code></div></div>
+</div>
+
+<div class="bz-cap">Yang ikut tercatat di sumber tetapi bukan penjualan produk</div>
+
+<div class="bz-ex">
+<div class="bz-e"><div class="bz-en">19.494</div><div class="bz-et">Pembatalan</div><div class="bz-ed"><code>Invoice</code> berawalan <code>C</code>, jumlah negatif</div></div>
+<div class="bz-e"><div class="bz-en">2.846</div><div class="bz-et">Baris non-produk</div><div class="bz-ed"><code>POST</code> ongkir, <code>D</code> diskon, <code>M</code> manual, <code>BANK CHARGES</code></div></div>
+<div class="bz-e"><div class="bz-en">238.800</div><div class="bz-et">Tanpa Customer ID</div><div class="bz-ed">Tidak terkait pelanggan yang teridentifikasi</div></div>
+</div>
+
+<div class="bz-foot">Baris-baris ini masuk zona <b>rejected</b>, sisanya ke <b>processed</b>.</div>
+
+</div>
+
+<style>
+.bz-steps { display: flex; align-items: stretch; gap: 10px; margin-top: 10px; }
+.bz-step { flex: 1; padding: 16px 18px; border-radius: 14px; background: rgba(189,147,249,.10); border: 1px solid rgba(189,147,249,.45); }
+.bz-n { width: 30px; height: 30px; border-radius: 99px; background: #bd93f9; color: #282a36; font-weight: 800; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
+.bz-t { font-size: 20px; font-weight: 700; margin-bottom: 6px; }
+.bz-d { font-size: 14px; opacity: .8; line-height: 1.45; }
+.bz-ar { align-self: center; font-size: 28px; color: #bd93f9; }
+.bz-cap { margin: 26px 0 10px; font-size: 14px; opacity: .65; }
+.bz-ex { display: flex; gap: 12px; }
+.bz-e { flex: 1; padding: 14px 18px; border-radius: 14px; background: rgba(255,184,108,.08); border: 1px solid rgba(255,184,108,.5); }
+.bz-en { font-size: 34px; font-weight: 800; color: #ffb86c; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.bz-et { font-size: 17px; font-weight: 700; margin: 4px 0; }
+.bz-ed { font-size: 13px; opacity: .75; line-height: 1.4; }
+.bz-foot { margin-top: 18px; font-size: 15px; opacity: .85; }
+</style>
+
+---
+
+# Kamus data: wajib atau tidak
+
+<div class="kd-wrap">
+<div class="kd kh"><span>Kolom sumber</span><span>Arti</span><span>Di processed</span><span>Ditolak bila</span><span class="kn">Baris</span></div>
+<div class="kd"><code class="kc">Invoice</code><span class="km">Nomor faktur</span><span class="pill req">Wajib</span><span class="kr">berawalan <code>C</code> → <code>cancelled_invoice</code></span><span class="kn">19.494</span></div>
+<div class="kd"><code class="kc">StockCode</code><span class="km">Kode produk</span><span class="pill req">Wajib</span><span class="kr">kode non-produk → <code>non_product_code</code></span><span class="kn">2.846</span></div>
+<div class="kd"><code class="kc">Description</code><span class="km">Nama produk</span><span class="pill opt">Opsional</span><span class="kr">boleh kosong</span><span class="kn"></span></div>
+<div class="kd"><code class="kc">Quantity</code><span class="km">Jumlah unit</span><span class="pill req">Wajib &gt; 0</span><span class="kr">jumlah &lt;= 0 → <code>non_positive_quantity</code></span><span class="kn">3.457</span></div>
+<div class="kd"><code class="kc">InvoiceDate</code><span class="km">Waktu faktur</span><span class="pill req">Wajib</span><span class="kr">tidak terbaca → <code>unparseable_row</code></span><span class="kn"></span></div>
+<div class="kd"><code class="kc">Price</code><span class="km">Harga satuan (GBP)</span><span class="pill req">Wajib &gt; 0</span><span class="kr">harga &lt;= 0 → <code>non_positive_price</code></span><span class="kn">70</span></div>
+<div class="kd"><code class="kc">Customer ID</code><span class="km">ID pelanggan</span><span class="pill req">Wajib</span><span class="kr">kosong → <code>missing_customer_id</code></span><span class="kn">238.800</span></div>
+<div class="kd"><code class="kc">Country</code><span class="km">Negara pelanggan</span><span class="pill req">Wajib</span><span class="kr dim">tidak ada aturan tolak</span><span class="kn"></span></div>
+</div>
+
+<div class="kd-foot">Baris dengan seluruh kolom identik ditolak sebagai <code>duplicate_row</code> (26.125). Status wajib/opsional dari kontrak ODCS <code>processed_sales</code>.</div>
+
+<style>
+.kd-wrap { margin-top: 8px; }
+.kd { display: grid; grid-template-columns: 150px 170px 110px 1fr 70px; gap: 12px; align-items: center; padding: 7px 4px; border-bottom: 1px solid rgba(255,255,255,.08); font-size: 15px; }
+.kh { font-size: 12px; opacity: .6; border-bottom: 1px solid rgba(255,255,255,.25); }
+.kc { font-size: 14px; }
+.km { opacity: .85; }
+.pill { display: inline-block; text-align: center; padding: 2px 10px; border-radius: 99px; font-size: 13px; font-weight: 700; }
+.pill.req { background: rgba(189,147,249,.18); color: #bd93f9; }
+.pill.opt { background: rgba(255,255,255,.08); color: #bd93f9; border: 1px dashed rgba(189,147,249,.6); }
+.kr { font-size: 14px; opacity: .85; }
+.kr code { font-size: 12px; }
+.kr.dim { opacity: .4; }
+.kn { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; color: #ffb86c; }
+.kd-foot { margin-top: 12px; font-size: 13px; opacity: .7; }
+</style>
+
+---
+layout: default
+---
+
+# Tech stack
+
+<div class="tech text-[15px]">
+
+| Lapisan | Teknologi |
+|---|---|
+| Ekstrak, bersihkan, muat | Python 3.12 + `uv`, polars, Parquet |
+| Data lake | MinIO (raw / processed / rejected) |
+| Warehouse | PostgreSQL 16 |
+| Transformasi | dbt-postgres |
+| Kontrak | ODCS + `datacontract-cli` |
+| Orkestrasi | Airflow 2.x, Docker Compose |
+| ML | scikit-learn (K-Means, regresi logistik) |
+| API | Go + gqlgen (GraphQL) |
+| Web | React 19, Vite, Chakra UI v3, ECharts (id/en, terang/gelap) |
+| Agen | MCP (Go), 23 tool |
+| Alert | Telegram (Slack opsional) |
+
+</div>
+
+<style>
+.tech td, .tech th { padding: 3px 10px !important; }
+</style>
+
+---
+
+# Arsitektur
+
+<DiagramFrame src="/diagrams/architecture.html" :height="400" />
+
+<div class="text-sm opacity-60 mt-2">Diagram interaktif dibuat dengan Archify (sumber: diagrams/architecture).</div>
+
+---
+
+# Alur data
+
+<DiagramFrame src="/diagrams/dataflow.html" :height="400" />
+
+---
+
+# Zona data dan rekonsiliasi
+
+<div class="zona">
+
+<div class="zcards">
+<div class="zc"><div class="zl">raw</div><div class="zv">1.067.371</div><div class="zs">CSV, immutable, SHA-256</div></div>
+<div class="zop">=</div>
+<div class="zc zok"><div class="zl">processed</div><div class="zv">776.579</div><div class="zs">Parquet per bulan · 72,8%</div></div>
+<div class="zop">+</div>
+<div class="zc zbad"><div class="zl">rejected</div><div class="zv">290.792</div><div class="zs">Parquet per bulan · 27,2%</div></div>
+</div>
+
+<div class="zh">Alasan penolakan (satu baris, satu alasan)</div>
+<div class="zr"><code>missing_customer_id</code><div class="zt"><div class="zb" style="width:82.1%"></div></div><span class="zn">238.800</span><span class="zp">82,1%</span></div>
+<div class="zr"><code>duplicate_row</code><div class="zt"><div class="zb" style="width:9.0%"></div></div><span class="zn">26.125</span><span class="zp">9,0%</span></div>
+<div class="zr"><code>cancelled_invoice</code><div class="zt"><div class="zb" style="width:6.7%"></div></div><span class="zn">19.494</span><span class="zp">6,7%</span></div>
+<div class="zr"><code>non_positive_quantity</code><div class="zt"><div class="zb" style="width:1.2%"></div></div><span class="zn">3.457</span><span class="zp">1,2%</span></div>
+<div class="zr"><code>non_product_code</code><div class="zt"><div class="zb" style="width:1.0%"></div></div><span class="zn">2.846</span><span class="zp">1,0%</span></div>
+<div class="zr"><code>non_positive_price</code><div class="zt"><div class="zb" style="width:0.6%"></div></div><span class="zn">70</span><span class="zp">0,0%</span></div>
+
+<div class="zf">Baris, jumlah unit, dan total revenue dicocokkan antar zona. Rincian per alasan di <code>ops.reject_reasons</code>.</div>
+
+</div>
+
+<style>
+.zona { font-size: 14px; }
+.zcards { display: flex; align-items: stretch; gap: 10px; margin: 6px 0 14px; }
+.zc { flex: 1; padding: 8px 14px; border-radius: 10px; background: rgba(255,255,255,.05); border: 1px solid rgba(255,255,255,.12); }
+.zok { border-color: #50fa7b; }
+.zbad { border-color: #ffb86c; }
+.zl { font-size: 12px; opacity: .7; font-family: monospace; }
+.zv { font-size: 26px; font-weight: 700; line-height: 1.15; }
+.zok .zv { color: #50fa7b; }
+.zbad .zv { color: #ffb86c; }
+.zs { font-size: 11px; opacity: .65; }
+.zop { align-self: center; font-size: 26px; opacity: .6; }
+.zh { font-size: 12px; opacity: .65; margin-bottom: 4px; }
+.zr { display: grid; grid-template-columns: 190px 1fr 70px 52px; align-items: center; gap: 10px; margin: 3px 0; }
+.zr code { font-size: 12px; }
+.zt { height: 10px; border-radius: 99px; background: rgba(255,255,255,.07); overflow: hidden; }
+.zb { height: 100%; border-radius: 99px; background: #ffb86c; }
+.zn { text-align: right; font-variant-numeric: tabular-nums; }
+.zp { text-align: right; opacity: .65; font-size: 12px; font-variant-numeric: tabular-nums; }
+.zf { margin-top: 10px; font-size: 12px; opacity: .6; }
+</style>
+
+---
+
+# Cleansing: satu baris, satu alasan
+
+<div class="cleansing">
+
+Python + **polars**: semua kolom teks, dinormalisasi, lalu diberi `reject_reason`.
+
+```python
+norm = df.select(
+    s("Invoice").str.strip_chars().alias("invoice"),
+    s("StockCode").str.strip_chars().str.to_uppercase().alias("stock_code"),
+    ...
+)
+typed = norm.with_columns(
+    s("qty_txt").cast(pl.Int64, strict=False).alias("quantity"),
+    s("price_txt").cast(pl.Decimal(18, 6), strict=False).alias("price_exact"),
+    (pl.int_range(pl.len()).over(text_cols) > 0).alias("is_dup"),
+)
+reason = pl.coalesce(                      # alasan PERTAMA yang cocok saja
+    pl.when(unparseable).then(pl.lit("unparseable_row")),
+    pl.when(s("invoice").str.starts_with("C")).then(pl.lit("cancelled_invoice")),
+    pl.when(s("quantity") <= 0).then(pl.lit("non_positive_quantity")),
+    pl.when(s("customer_id").is_null()).then(pl.lit("missing_customer_id")),
+    pl.when(s("is_dup")).then(pl.lit("duplicate_row")),
+    pl.when(s("price_exact") <= 0).then(pl.lit("non_positive_price")),
+    pl.when(s("stock_code").is_in(NON_PRODUCT_CODES)).then(pl.lit("non_product_code")),
+)
+```
+
+<v-clicks>
+
+- `StockCode` di-`UPPER(TRIM)` **sebelum** dedup dan agregasi
+- Harga dibaca sebagai `Decimal`, bukan float; hasil disimpan `NUMERIC`
+- `coalesce` membuat satu baris hanya punya **satu** alasan, jadi `raw = processed + rejected` tidak pernah hitung ganda
+
+</v-clicks>
+
+</div>
+
+<div class="text-xs opacity-60 mt-2">Ringkasan dari pipeline/src/retail_pipeline/clean.py (clean_frame); beberapa baris dipadatkan.</div>
+
+<style>
+.cleansing .slidev-code { font-size: 10px !important; line-height: 1.25 !important; }
+.cleansing .slidev-code-wrapper { margin: 4px 0 !important; }
+.cleansing p { margin: 4px 0 !important; }
+.cleansing li { margin: 0 !important; font-size: 14px; line-height: 1.5; }
+</style>
+
+---
+
+# DDL: tabel pemuatan raw_lake.sales
+
+```sql
+CREATE TABLE IF NOT EXISTS raw_lake.sales (
+    invoice       text          NOT NULL,
+    stock_code    text          NOT NULL,
+    description   text,
+    quantity      integer       NOT NULL,
+    invoice_ts    timestamp     NOT NULL,
+    price         numeric(10,2) NOT NULL,
+    customer_id   integer,
+    country       text,
+    invoice_month char(7)       NOT NULL,
+    run_id        text          NOT NULL,
+    loaded_at     timestamptz   NOT NULL DEFAULT now()
+);
+
+CREATE INDEX IF NOT EXISTS sales_invoice_month_idx ON raw_lake.sales (invoice_month);
+```
+
+<v-clicks>
+
+- Tipe kuat: bila Parquet tidak cocok dengan tipe kolom, pemuatan gagal
+- `price` `numeric(10,2)`, bukan float; `invoice_ts` tanpa zona waktu
+- `invoice_month` dipakai `DELETE` + `INSERT` per partisi bulan; `run_id` mencatat run yang memuat
+- Skema `staging`, `marts`, `ops` dibuat di `sql/001_schemas.sql` dan `sql/002_ops.sql`
+
+</v-clicks>
+
+---
+
+# Idempotensi
+
+<v-clicks>
+
+- Path deterministik di MinIO
+- Muat ke Postgres per **partisi bulan**: `DELETE` + `INSERT` dalam satu transaksi
+- Menjalankan dua kali menghasilkan data **identik** (dites: `test_idempotency_two_runs_identical`)
+- Tabel fakta memakai surrogate key deterministik (md5 delapan kolom sumber)
+
+</v-clicks>
+
+<div v-click class="mt-6 p-4 rounded bg-yellow-500/10">
+Catatan: tes integrasi memuat bulan fiktif ke tabel hidup lalu membersihkannya. Target <code>make test-integration</code> otomatis menjalankan <code>make dbt-build</code> sesudahnya agar marts pulih.
+</div>
+
+---
+
+# Kontrak data: ODCS, contract-first
+
+<v-clicks>
+
+- Kontrak ditulis **lebih dulu**, lalu kode mengikuti
+- 25 kontrak ODCS (processed + semua mart) divalidasi `datacontract-cli` pada data asli
+- Menghapus kolom atau mengubah tipe = **breaking change**, versi mayor naik
+- Katalog Data di web **dibangkitkan** dari kontrak (`make catalog-gen`)
+
+</v-clicks>
+
+<v-click>
+
+Katalog Data: 25 tabel bersertifikat, 0 mart tanpa kontrak.
+
+</v-click>
+
+---
+
+# Data quality dan rekonsiliasi
+
+<v-clicks>
+
+- **15 cek DQ** lulus pada run terbaru, hasilnya di `ops.dq_results`
+- Rekonsiliasi antar tahap: jumlah baris dan **total revenue** harus cocok
+- Revenue `marts.fact_sales` = **17.068.582,72** = revenue API = revenue di web
+- Hasil DQ tampil di halaman Pipeline & DQ, dengan cincin skor dan filter Lulus/Gagal
+
+</v-clicks>
+
+<div v-click class="mt-6 text-sm opacity-70">
+Semua run nyata berstatus SUCCESS; status FAIL/RUNNING hanya ada di fixture tes.
+</div>
+
+---
+layout: default
+---
+
+# Demo: Pipeline & DQ
+
+<div class="mt-4"><ul class="mb-6"><li>Run terbaru: raw 1.067.371, processed 776.579 (72,8%), rejected 290.792 (27,2%)</li><li>Riwayat run dan 15 cek kualitas data</li><li>Cincin skor, filter Lulus/Gagal, pencarian cek</li></ul><a href="http://127.0.0.1:25173/pipeline" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka Pipeline & DQ ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/pipeline</div></div>
+
+<!--
+Run terbaru, raw vs processed vs rejected (72,8% / 27,2%), riwayat run, 15 cek DQ.
+-->
+
+---
+
+# Pemodelan dbt
+
+<v-clicks>
+
+- Dimensi, fakta, dan mart ditulis di **dbt**, bukan Python
+- Star schema: `fact_sales` (776.579 baris) dengan `dim_date`, `dim_retail_calendar`, `dim_product`, `dim_customer`, `dim_country`
+- Mart analitik: `monthly_sales`, `yearly_sales`, `customer_rfm`, `country_retention`, keranjang belanja, fitur churn, dll.
+- `make dbt-build`: ratusan tes dbt lulus
+
+</v-clicks>
+
+<div v-click class="mt-6 p-4 rounded bg-blue-500/10">
+<b>Dua konsep waktu terpisah</b>: <i>fiscal year</i> berbasis bulan (<code>fiscal_*</code>, default mulai 1 April) dan <i>retail calendar</i> NRF 4-5-4 (<code>retail_*</code>). Pola retail bisa dikonfigurasi; tahun 53 minggu punya unit test.
+</div>
+
+---
+
+# Star schema: ERD
+
+<DiagramFrame src="/diagrams/erd.html" :height="400" :scale="0.46" />
+
+<div class="text-xs opacity-60">Grain fact_sales: satu baris per baris faktur valid. Kunci dimensi = md5 dari kunci alami. Dibuat dengan Archify (diagrams/erd). Klik Layar penuh untuk melihat semua kolom.</div>
+
+---
+
+# Orkestrasi dan alert
+
+<DiagramFrame src="/diagrams/workflow.html" :height="360" />
+
+<div class="text-sm mt-2">
+
+Airflow 2.x menjalankan extract → clean → load → dbt → DQ → rekonsiliasi. Alert Telegram/Slack hanya memuat **angka agregat**, tidak pernah Customer ID.
+
+</div>
+
+<div class="text-sm opacity-70">
+Status: alert Telegram belum terkirim sungguhan (token bot belum diisi); DAG penuh dijalankan lewat <code>airflow dags test</code>: 9 dari 9 task SUCCESS (termasuk <code>ml_models</code> dan 24 kontrak mart), 15 cek DQ PASS, revenue 17.068.582,72. Lewat scheduler belum.
+</div>
+
+---
+
+# API BI: Go + GraphQL, read-only
+
+<v-clicks>
+
+- Role Postgres **`bi_readonly`** hanya membaca schema `marts` dan `ops`
+- Batas kompleksitas query: 150 alias `countrySummary` ditolak dengan galat generik
+- Query utama: `kpis` (dengan YoY), `trend`, `topProducts`, `rfmSegments`, `newCustomers`, `countryRetention`, `churnOverview`, `customerClusters`
+- Angka dicocokkan dengan psql sampai 4 desimal (delta YoY, jembatan, keranjang, transisi)
+- `make api-test`: 348 PASS, 0 FAIL, 0 SKIP
+
+</v-clicks>
+
+---
+layout: default
+---
+
+# Demo: Overview
+
+<div class="mt-4"><ul class="mb-6"><li>Filter tanggal kalender retail (pil tahun dan bulan)</li><li>KPI dengan delta tahun lalu, tren, segmentasi RFM</li><li>Revenue per negara dan peta heksagon</li><li>Ganti tema gelap/terang dan bahasa ID/EN</li></ul><a href="http://127.0.0.1:25173/" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka dashboard Overview ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/</div></div>
+
+
+<!--
+Tunjukkan: filter tanggal retail (pil tahun dan bulan), KPI dengan delta tahun lalu, tren, segmentasi RFM, peta negara. Ganti tema gelap dan bahasa ID/EN.
+-->
+
+---
+layout: default
+---
+
+# Demo: Analytics
+
+<div class="mt-4"><ul class="mb-6"><li>Keranjang belanja (support, confidence, lift)</li><li>Prakiraan sisa tahun (rasio musiman, bukan ML)</li><li>Jembatan pertumbuhan YoY dan transisi segmen RFM</li></ul><a href="http://127.0.0.1:25173/analytics" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka Analytics ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/analytics</div></div>
+
+<div class="text-sm mt-2">
+
+**Prakiraan sisa tahun**: rasio musiman dari **satu tahun basis** (TR 2010), bukan model ML; ditampilkan sebagai perkiraan dengan pita lebar.
+
+</div>
+
+---
+
+# Klaster pelanggan dan model churn
+
+Tahap pipeline `ml_models` (scikit-learn 1.9.1, seed tetap, setelah `dbt_build`).
+
+| | Model | Hasil |
+|---|---|---|
+| Churn | Regresi logistik atas fitur RFM | AUC **0,800**, presisi 0,764, recall 0,849 (ambang 0,5) |
+| Klaster | K-Means, k dipilih silhouette | k = 4, silhouette **0,365** |
+
+<v-clicks>
+
+- Uji = potret 2011-06-30..2011-08-31; latih sampai 2011-03-31 dengan purge 90 hari
+- 5.852 pelanggan diskor; menjalankan ulang tahap (termasuk di Airflow) memberi angka identik
+- Metrik disimpan di `ops.model_runs`; API hanya mengembalikan agregat, **tanpa Customer ID**
+
+</v-clicks>
+
+<div v-click class="text-sm opacity-70 mt-2">
+Catatan data: churn tinggi pada potret sesudah Oktober (musiman Natal); hanya dua tahun data; probabilitas bukan kepastian; label klaster dari aturan atas rata-rata.
+</div>
+
+---
+layout: default
+---
+
+# Demo: Pelanggan
+
+<div class="mt-4"><ul class="mb-6"><li>Pelanggan baru vs returning per periode</li><li>Retensi per negara</li><li>Klaster pelanggan (k=4) dan risiko churn</li></ul><a href="http://127.0.0.1:25173/customers" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka halaman Pelanggan ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/customers</div></div>
+
+---
+
+# Konektor MCP
+
+Server MCP **read-only** di atas API BI, agar agen AI bisa bertanya ke data.
+
+<div class="text-sm">Docs: <a href="http://127.0.0.1:25173/docs/mcp" target="_blank" rel="noopener">http://127.0.0.1:25173/docs/mcp ↗</a> · Sambungkan: <a href="http://127.0.0.1:25173/docs/connect" target="_blank" rel="noopener">http://127.0.0.1:25173/docs/connect ↗</a></div>
+
+<v-clicks>
+
+- **23 tool** (KPI, tren, produk, negara, RFM, retensi, pelanggan baru, bandingkan periode, alasan reject, cakupan data, churn, klaster) + resource glossary + prompt
+- Transport: Streamable HTTP (`http://127.0.0.1:28091/mcp`) dan stdio
+- Keamanan: bearer token dari `.env`, cek Origin, batas laju; `MCP_AUTH=none` hanya di loopback
+- Cek: `get_kpis` revenue = 17.068.582,72 = hasil psql; `get_churn_overview` dan `get_customer_clusters` cocok dengan psql (5.852 pelanggan; LOW 1.551 / MEDIUM 1.880 / HIGH 2.421)
+- Dicoba dari **Claude Code** dan **Codex CLI**; konfigurasi VS Code, Gemini CLI, Claude Desktop belum dicoba dari aplikasinya
+
+</v-clicks>
+
+<div v-click class="mt-2 text-sm opacity-70">
+Belum: klien web (ChatGPT, Claude.ai) butuh HTTPS publik + OAuth.
+</div>
+
+---
+layout: default
+---
+
+# Demo: dokumentasi MCP
+
+<div class="mt-4"><ul class="mb-6"><li>Cara menyambung dari Claude Code, Codex CLI, VS Code, Gemini CLI</li><li>Tabel status: mana yang sudah dicoba</li><li>Katalog 23 tool dan contoh permintaan JSON-RPC</li></ul><a href="http://127.0.0.1:25173/docs/connect" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka dokumentasi MCP ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/docs/connect</div></div>
+
+---
+
+# Rekonsiliasi angka
+
+<v-clicks>
+
+- Revenue **17.068.582,72**: `marts.fact_sales` = API = web = MCP
+- `raw = processed + rejected` dan 15 cek DQ PASS
+- Idempotent: dua run identik; tahap ML memberi angka identik saat diulang
+- Tes: Go `make api-test` 348 PASS; web 891 tes lulus + typecheck bersih; Python unit 87
+- 25 kontrak ODCS lulus `datacontract` pada data asli
+
+</v-clicks>
+
+---
+
+# Keterbatasan data dan sistem
+
+<v-clicks>
+
+- Data hanya 2009-12-01 s/d 2011-12-09; periode parsial **ditandai** di tabel dan UI
+- Prakiraan = rasio musiman satu tahun basis, bukan ML
+- Churn: dua tahun data, musiman Natal, probabilitas bukan kepastian
+- Telegram sungguhan belum diuji; DAG belum dijalankan lewat scheduler (hanya `airflow dags test`)
+- MCP hanya dicoba dari Claude Code dan Codex CLI; belum ada OAuth/URL publik
+
+</v-clicks>
+
+---
+
+# Langkah berikutnya
+
+<v-clicks>
+
+- Menjalankan DAG lewat scheduler Airflow (selama ini lewat `airflow dags test`)
+- Mengisi token bot Telegram agar alert terkirim sungguhan
+- Mencoba konfigurasi MCP di VS Code, Gemini CLI, dan Claude Desktop
+- OAuth + HTTPS publik agar ChatGPT/Claude.ai bisa terhubung
+
+</v-clicks>
+
+---
+layout: center
+class: text-center
+---
+
+# Terima kasih
+
+Pertanyaan dan diskusi
+
+<div class="mt-8 opacity-60 text-sm">
+Group 1 DE Advanced · Capstone Advanced Data Engineering
+</div>

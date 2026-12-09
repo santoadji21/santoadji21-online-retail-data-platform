@@ -74,7 +74,7 @@ Zona `curated/` di MinIO bersifat **opsional (stretch)**: ekspor tabel marts ke 
 | Orkestrasi | Apache Airflow 2.x | `BashOperator` untuk dbt; Cosmos sebagai stretch |
 | Alerting | **Telegram Bot API** (utama), Slack incoming webhook (opsional) | modul `notifier` tipis lewat `httpx`; rahasia di env / Airflow Connection |
 | API BI | **Go 1.22+**, `gqlgen`, `pgx`, `sqlc` | GraphQL schema-first |
-| Frontend | **React + TypeScript + Vite** | Apollo Client / urql, GraphQL Codegen, ECharts atau Recharts |
+| Frontend | **React + TypeScript + Vite** | React Query + graphql-request, GraphQL Codegen, ECharts atau Recharts |
 | Infra | Docker Compose | `make up` |
 | Test | pytest, dbt test, `go test` (+ testcontainers), Vitest | |
 
@@ -178,6 +178,7 @@ Zona `curated/` di MinIO bersifat **opsional (stretch)**: ekspor tabel marts ke 
 | `top_products` | produk × periode retail | `stock_code`, `description`, `units_sold`, `revenue`, `rank` |
 | `country_summary` | per negara | `orders`, `customers`, `revenue`, `avg_order_value` |
 | `customer_summary` | per pelanggan | `first_order`, `last_order`, `orders`, `revenue`, `avg_order_value` (basis RFM) |
+| `customer_rfm` | per pelanggan | `recency_days`, `frequency`, `monetary`, `r_score`, `f_score`, `m_score`, `segment` (BI irisan 2; aturan di `docs/superpowers/specs/2026-11-25-bi-overview-v4-design.md`) |
 
 **Tes dbt:** `not_null`, `unique`, `relationships` (fact → dimensi), `accepted_values`, `dbt_utils.expression_is_true` (revenue ≥ 0), dan **tes singular rekonsiliasi** (bagian 12). Dokumentasi dan lineage dari `dbt docs generate`.
 
@@ -319,7 +320,7 @@ Cek dijalankan lewat tes singular dbt dan skrip Python (`quality.py`). Hasil dbt
 **Sketsa skema GraphQL:**
 
 ```graphql
-enum TimeGrain { DAY WEEK_RETAIL PERIOD_RETAIL MONTH FISCAL_QUARTER YEAR FISCAL_YEAR RETAIL_YEAR }
+enum TimeGrain { DAY WEEK_RETAIL PERIOD_RETAIL MONTH QUARTER FISCAL_QUARTER YEAR FISCAL_YEAR RETAIL_YEAR }
 
 input SalesFilter { from: Date, to: Date, countries: [String!], fiscalYear: Int, retailYear: Int }
 
@@ -341,7 +342,7 @@ type Query {
 
 ### 13.2 Frontend (React + TypeScript)
 
-- Vite, Apollo Client/urql, **GraphQL Code Generator** (tipe dari skema), ECharts/Recharts, router sederhana.
+- Vite, TanStack React Query + `graphql-request` (bukan Apollo/urql), **GraphQL Code Generator** (tipe dari skema), ECharts/Recharts, router sederhana.
 - **Halaman:**
   1. *Overview*: KPI (revenue, order, pelanggan, AOV), tren penjualan dengan toggle grain (hari / minggu retail / periode retail) dan overlay tahun lalu.
   2. *Produk*: 10 produk terlaris, filter periode fiskal.
@@ -416,7 +417,25 @@ pipeline/src/retail_pipeline/notifier.py
 | 12 | Halaman Calendar, Pipeline/DQ, Data Catalog | Seluruh halaman selesai |
 | 13 | Dokumentasi: README, diagram, data dictionary, catatan masalah, `dbt docs` | Orang lain bisa menjalankan dari nol |
 
-**Stretch:** Snowflake sebagai target kedua, segmentasi RFM, dbt via Cosmos, ekspor `curated/` ke Parquet, CI (GitHub Actions: lint, `dbt build`, `go test`, `vitest`), Playwright.
+**Stretch:** Snowflake sebagai target kedua, dbt via Cosmos, ekspor `curated/` ke Parquet, CI (GitHub Actions: lint, `dbt build`, `go test`, `vitest`), Playwright.
+
+**Perubahan setelah fase 12 (2026-11-25):** segmentasi RFM keluar dari stretch menjadi bagian BI irisan 2 (Overview v4, desain pemilik), dengan model dbt `customer_rfm`, kontrak ODCS, dan query `rfmSegments`, `countrySummary`, `topProducts`.
+
+**Perubahan setelah fase 12 (2026-11-27):** BI irisan 3 = halaman Insight (prakiraan sisa tahun, jembatan pertumbuhan YoY, transisi segmen RFM antar kuartal); model dbt `weekly_sales` dan `customer_rfm_quarterly`; desain di `docs/superpowers/specs/2026-11-27-bi-insight-design.md`.
+
+**Perubahan setelah fase 12 (2026-11-28):** halaman *Negara* (`/countries`, item 3 daftar halaman 13.2) dibuat sebagai portofolio per negara: sorotan, revenue per benua, klaster negara (K-Means di web, deskriptif), tabel perbandingan, dan profil satu negara. Dimensi baru: seed dbt `country_continent` dan kolom `dim_country.continent`; API `CountryStat.continent`. Semua nilai uang dalam GBP (£, mata uang sumber UCI), tanpa konversi kurs.
+
+**Perubahan setelah fase 12 (2026-11-29):** konektor MCP read-only (BYOK) yang membungkus API GraphQL BI sebagai 17 tool, resource glossary, dan prompt (`api/cmd/mcp`, `api/internal/mcp`, port 28091, transport HTTP dengan bearer token atau stdio). Tanpa mart baru, tanpa kunci LLM di sisi kita. Desain di `docs/superpowers/specs/2026-11-29-mcp-connector-design.md`, cara pakai dan bukti di `docs/mcp.md`.
+
+**Perubahan setelah fase 12 (2026-11-30):** konektor MCP bertambah dari 17 ke 21 tool (`get_new_customers`, `compare_periods`, `get_country_retention`, `get_rejects_by_reason`) beserta perluasan `get_top_products`/`get_top_countries`/`get_data_coverage`. Mart dbt baru `customer_first_country`, `customer_acquisition_monthly`, `country_retention`, `country_rfm_segments` (dengan kontrak ODCS), tabel `ops.reject_reasons` (`sql/006_reject_reasons.sql`), dan query API `newCustomers`, `countryRetention`, `rejectReasons`, `productComparison`. Desain di `docs/superpowers/specs/2026-11-30-mcp-analytics-tools-design.md`, bukti di `docs/mcp.md` (Bukti 6).
+
+**Perubahan setelah fase 12 (2026-11-30):** navigasi web menjadi bertingkat (kerangka, tanpa halaman baru): navbar memuat kelompok Dashboard (tab Overview, Analytics), Jelajahi (Negara), Data (Pipeline & DQ), dan Docs; tab tetap rute sendiri. Disiapkan untuk halaman Produk, Pelanggan, Kalender, dan Katalog Data (irisan berikutnya, masing-masing dengan rancangan sendiri; Pelanggan, klaster pelanggan, dan model churn belum ada di PLAN asli dan perlu rancangan lebih dulu). Desain di `docs/superpowers/specs/2026-11-30-navigasi-bertingkat-design.md`.
+
+**Perubahan setelah fase 12 (2026-11-30, lanjutan):** halaman Produk (`/products`) dibuat di kelompok Jelajahi (item 2 daftar halaman 13.2 asli): daftar produk teratas dengan urutan dari server, filter tanggal dan negara, penanda pembelian massal, dan detail produk yang sering dibeli bersama. Tanpa mart atau query API baru di sisi Go; hanya dokumen GraphQL `ProductsPage` di web.
+
+**Perubahan setelah fase 12 (2026-11-30, halaman lanjutan):** halaman Kalender (`/calendar`) dan Katalog Data (`/catalog`) di kelompok Data (fase 12 asli), serta halaman Pelanggan v1 (`/customers`, kelompok Jelajahi) di atas API yang sudah ada. Katalog Data dibangkitkan dari kontrak ODCS dan schema.yml dbt. Klaster pelanggan dan model churn BELUM dibuat dan memerlukan perubahan PLAN tersendiri (mart baru, tahap Python, query API, kontrak ODCS). Rancangan: `docs/superpowers/specs/2026-11-30-halaman-lanjutan-design.md`.
+
+**Perubahan setelah fase 12 (2026-11-30, klaster pelanggan dan model churn; dikerjakan sebelum kodenya):** tahap pipeline baru `ml_models` (Python, scikit-learn, seed tetap) berjalan sesudah `dbt_build` dan sebelum `validate_contract_marts`. Mart dbt baru `customer_churn_features` (fitur potret akhir bulan dan label churn 90 hari tanpa kebocoran masa depan; tes `recon_churn_features` wajib lulus). Keluaran: `marts.customer_churn_score` (probabilitas dan pita risiko per pelanggan; hanya agregat yang keluar lewat API), `marts.customer_cluster_summary` (K-Means atas recency/orders/revenue log-terstandar, k 3-6 dipilih silhouette), dan metrik di `ops.model_runs` (`sql/007_model_runs.sql`). Model churn regresi logistik dengan pemisahan menurut waktu (uji = 3 potret berlabel terakhir; potret latih dibuang bila jendela labelnya menyentuh periode uji); metrik (AUC, presisi, recall, base rate) ditampilkan apa adanya. Kontrak ODCS: `mart_customer_churn_features`, `mart_customer_churn_score`, `mart_customer_cluster_summary`. API: query `churnOverview` dan `customerClusters`; web: dua bagian di halaman Pelanggan. Keputusan "dilatih, bukan skor aturan" diambil controller (usulan; belum dijawab pemilik). Rancangan: `docs/superpowers/specs/2026-11-30-halaman-lanjutan-design.md` (Irisan B).
 
 **Urutan prioritas bila waktu mepet (MVP):** fase 0–9 adalah inti pipeline dan wajib. BI buatan sendiri (fase 10–12) adalah bagian paling besar; bila terlambat, kecilkan ke satu halaman Overview + satu halaman Pipeline/DQ dan pertahankan kualitas pipeline.
 
@@ -442,7 +461,7 @@ pipeline/src/retail_pipeline/notifier.py
 3. **StockCode non-produk**: dibuang atau dipertahankan? Rekomendasi: dibuang (`non_product_code`).
 4. **Retail calendar**: NRF 4-5-4 dengan akhir tahun Sabtu terdekat 31 Januari (rekomendasi, standar industri), atau akhir tahun lain karena retailer ini di UK? Rekomendasi: NRF 4-5-4, pola dibuat configurable.
 5. **Chart library**: ECharts (kaya fitur) atau Recharts (lebih sederhana)? Rekomendasi: ECharts.
-6. **Klien GraphQL**: Apollo Client atau urql? Rekomendasi: urql (ringan) bila tidak perlu cache normalisasi.
+6. **Klien GraphQL**: Apollo Client atau urql? Keputusan: React Query + `graphql-request` (tanpa cache normalisasi).
 7. **Kanal alert**: Telegram saja, Slack saja, atau keduanya? Rekomendasi: Telegram sebagai default, Slack ditambahkan hanya bila ada workspace yang memang dipakai.
 8. **Nilai `fiscal_settings`** (`start_month`, `start_day`): default sementara 1 April (gaya UK, retailer dalam data berbasis di UK), tahun diberi nama sesuai tahun berakhir. Dataset tidak mencantumkan kalender fiskal perusahaan, jadi ini asumsi yang dicatat di README. Diubah lewat `fiscal_settings` tanpa mengubah model.
 

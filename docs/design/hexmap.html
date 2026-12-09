@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8">
+<script src="https://unpkg.com/d3@7.9.0/dist/d3.min.js" integrity="sha384-CjloA8y00+1SDAUkjs099PVfnY2KmDC2BZnws9kh8D/lX1s46w6EPhpXdqMfjK6i" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/topojson-client@3.1.0/dist/topojson-client.min.js" integrity="sha384-Ukv1p/xTma6P4/2bY5KzWBw+ydSpXmhCMtyciIQVDJ1RmOxtCYNMF1uXT9T63H67" crossorigin="anonymous"></script>
+<style>
+html,body{margin:0;background:transparent;font-family:'Instrument Sans',system-ui,sans-serif;color:#1a202c}
+#wrap{container-type:inline-size;position:relative;width:100%;aspect-ratio:1000/500;background:#f4f5f9;border-radius:16px}
+svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.card{position:absolute;transform:translate(-50%,-100%);background:#fff;border-radius:1.4em;box-shadow:0 .6em 1.8em rgba(40,40,90,.16);padding:.7em 1.1em .7em .7em;display:flex;gap:.8em;align-items:center;font-size:clamp(8px,1.45cqw,15px);white-space:nowrap;pointer-events:none}
+.card img{width:2.9em;height:2.9em;border-radius:.9em;object-fit:cover;box-shadow:0 0 0 1px rgba(0,0,0,.06)}
+.card small{display:block;font-size:.85em;color:#718096}.card b{font-size:1.25em;font-weight:600}
+#legend{position:absolute;left:14px;bottom:10px;display:flex;align-items:center;gap:.6em;font-size:clamp(9px,1.2cqw,12px);color:#718096}
+#legend i{display:block;width:9em;height:.6em;border-radius:99px;background:linear-gradient(90deg,#dbe7ff,#1d4ed8)}
+#msg{position:absolute;inset:0;display:grid;place-items:center;font-size:13px;color:#718096}
+</style></head><body>
+<div id="wrap"><svg id="svg" viewBox="0 0 1000 500"></svg><div id="cards"></div><div id="legend">Rendah<i></i>Tinggi · revenue per negara</div><div id="msg">Memuat peta…</div></div>
+<script>
+const W=1000,H=500,R=5.6,DATA={'United Kingdom':14.5,'Ireland':.66,'Netherlands':.55,'Germany':.42,'France':.35,'Australia':.17,'Spain':.11,'Switzerland':.1};
+const LBL={'United Kingdom':'United Kingdom','Ireland':'EIRE'};
+const CALL=[['United Kingdom','gb',-190,-38],['Germany','de',120,-30],['France','fr',-215,70],['Australia','au',-10,-150]];
+const fmt=v=>'£'+(v>=1?v.toFixed(1).replace('.',',')+'M':Math.round(v*1000)+'K');
+fetch('https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json').then(r=>r.json()).then(topo=>{
+  const feats=topojson.feature(topo,topo.objects.countries).features.filter(f=>f.id!=='010');
+  const land={type:'FeatureCollection',features:feats};
+  const proj=d3.geoNaturalEarth1().fitExtent([[8,6],[W-8,H-6]],land);
+  const B=feats.map(f=>({f,b:d3.geoBounds(f),n:f.properties.name}));
+  const inB=(b,lo,la)=>la>=b[0][1]&&la<=b[1][1]&&(b[0][0]<=b[1][0]?lo>=b[0][0]&&lo<=b[1][0]:(lo>=b[0][0]||lo<=b[1][0]));
+  const find=(lo,la)=>{for(const c of B){if(inB(c.b,lo,la)&&d3.geoContains(c.f,[lo,la]))return c.n}return null};
+  const h=n=>{let x=0;for(let i=0;i<n.length;i++)x=(x*31+n.charCodeAt(i))>>>0;return x};
+  const col=d3.interpolateRgb('#dbe7ff','#1d4ed8'),dx=Math.sqrt(3)*R,dy=1.5*R;
+  const svg=d3.select('#svg');
+  svg.append('defs').html('<filter id="s" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="1.2" stdDeviation="1.4" flood-color="#5a5a9a" flood-opacity=".18"/></filter>');
+  const g=svg.append('g').attr('filter','url(#s)');
+  const hex=(cx,cy)=>{let p='';for(let k=0;k<6;k++){const a=Math.PI/180*(60*k-30);p+=(k?'L':'M')+(cx+R*Math.cos(a)).toFixed(1)+','+(cy+R*Math.sin(a)).toFixed(1)}return p+'Z'};
+  const hot={};
+  for(let r=0,y=R;y<H;r++,y+=dy)for(let x=(r%2?dx/2:0)+R;x<W;x+=dx){
+    const ll=proj.invert([x,y]);if(!ll||!isFinite(ll[0]))continue;
+    const n=find(ll[0],ll[1]);if(!n)continue;
+    const v=DATA[n];let fill='#fff';
+    if(v!==undefined){const t=Math.max(.15,Math.log10(v*1000)/Math.log10(14500));const j=(h(x+','+y)%100)/100;fill=col(Math.min(1,t*(.75+.5*j)))}
+    else{const j=h(x+','+y)%100;if(j<7)fill=col(.15+j/60)}
+    g.append('path').attr('d',hex(x,y)).attr('fill',fill).append('title').text(v!==undefined?(LBL[n]||n)+' · '+fmt(v):n);
+  }
+  const cards=document.getElementById('cards');
+  CALL.forEach(([n,cc,ox,oy])=>{
+    const f=feats.find(f=>f.properties.name===n),c=proj(d3.geoCentroid(f)),px=c[0]+ox,py=c[1]+oy;
+    svg.append('line').attr('x1',px).attr('y1',py).attr('x2',c[0]).attr('y2',c[1]).attr('stroke','#1d4ed8').attr('stroke-width',1).attr('stroke-dasharray','2 2');
+    svg.append('path').attr('d',hex(c[0],c[1])).attr('fill','#e53e3e');
+    const d=document.createElement('div');d.className='card';d.style.left=px/W*100+'%';d.style.top=py/H*100+'%';
+    d.innerHTML='<img src="https://flagcdn.com/w80/'+cc+'.png" alt=""><div><small>'+(LBL[n]||n)+'</small><b>'+fmt(DATA[n])+'</b></div>';cards.appendChild(d);
+  });
+  document.getElementById('msg').remove();
+}).catch(()=>{document.getElementById('msg').textContent='Peta gagal dimuat'});
+</script></body></html>

@@ -1,0 +1,9 @@
+query DataQuality($runId: ID) {
+  dataQuality(runId: $runId) {
+    runId
+    checkName
+    status
+    expected
+    actual
+  }
+}

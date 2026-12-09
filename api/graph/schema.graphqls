@@ -1,0 +1,430 @@
+scalar Date
+scalar Decimal
+
+enum TimeGrain {
+  DAY
+  WEEK_RETAIL
+  PERIOD_RETAIL
+  MONTH
+  QUARTER
+  FISCAL_QUARTER
+  YEAR
+  FISCAL_YEAR
+  RETAIL_YEAR
+}
+
+input SalesFilter {
+  from: Date
+  to: Date
+  countries: [String!]
+  fiscalYear: Int
+  retailYear: Int
+}
+
+type Kpis {
+  revenue: Decimal!
+  orders: Int!
+  units: Int!
+  customers: Int!
+  avgOrderValue: Decimal
+  dataFrom: Date!
+  dataTo: Date!
+  isPartial: Boolean!
+  "Delta persen terhadap jendela 364 hari sebelumnya; null bila jendela LY di luar data atau nilai LY = 0."
+  yoy: KpiYoy!
+}
+
+type KpiYoy {
+  revenuePct: Float
+  ordersPct: Float
+  customersPct: Float
+  avgOrderValuePct: Float
+}
+
+type TrendPoint {
+  period: String!
+  periodStart: Date!
+  periodEnd: Date!
+  revenue: Decimal!
+  orders: Int!
+  units: Int!
+  customers: Int!
+  lastYearRevenue: Decimal
+  yoyPct: Float
+  isPartial: Boolean!
+}
+
+type CountryStat {
+  country: String!
+  "Benua dari dim_country (seed country_continent); 'Unspecified' bila tidak terpetakan."
+  continent: String!
+  revenue: Decimal!
+  orders: Int!
+  customers: Int!
+  "Revenue negara / total revenue jendela x 100."
+  sharePct: Float!
+  "Delta persen revenue terhadap jendela 364 hari sebelumnya; null bila LY di luar data atau = 0."
+  yoyPct: Float
+}
+
+type RfmSegment {
+  segment: String!
+  customers: Int!
+  revenue: Decimal!
+  "Revenue segmen / total revenue pelanggan teridentifikasi x 100."
+  revenueSharePct: Float!
+  "revenue / customers (2 desimal); 0.00 bila segmen kosong."
+  revenuePerCustomer: Decimal!
+}
+
+type RfmSummary {
+  "max(date_key) fakta: tanggal acuan recency."
+  asOf: Date!
+  "Selalu enam segmen, urut nama A-Z; segmen kosong tetap muncul dengan nol."
+  segments: [RfmSegment!]!
+  totalCustomers: Int!
+  totalRevenue: Decimal!
+}
+
+type ProductStat {
+  stockCode: String!
+  description: String!
+  units: Int!
+  revenue: Decimal!
+  "Revenue produk / total revenue seluruh jendela (semua produk, termasuk kode layanan) x 100."
+  sharePct: Float!
+  "Jumlah invoice berbeda yang memuat produk ini di jendela."
+  orders: Int!
+  "Jumlah pelanggan teridentifikasi berbeda (baris tanpa Customer ID tidak dihitung)."
+  customers: Int!
+  "Unit terbesar dalam satu invoice (jumlah semua baris produk di invoice itu)."
+  maxOrderUnits: Int!
+  "maxOrderUnits / units x 100; 0 bila units <= 0."
+  maxOrderUnitsSharePct: Float!
+  "Pembelian massal: units > 0 dan 2 x maxOrderUnits >= units (satu invoice menyumbang setengah unit atau lebih)."
+  bulkDriven: Boolean!
+}
+
+"Urutan topProducts: nilai turun lalu stockCode naik."
+enum ProductSort {
+  REVENUE
+  UNITS
+  ORDERS
+  CUSTOMERS
+}
+
+"""
+Urutan productComparison (seri dipecah stockCode naik):
+DIFF = |diff| turun; PCT = |pctChange| turun, null di akhir; REVENUE_B = revenueB turun;
+RANK_CHANGE = |rankChange| turun, null di akhir.
+"""
+enum ComparisonSort {
+  DIFF
+  PCT
+  REVENUE_B
+  RANK_CHANGE
+}
+
+"Perubahan satu produk antara jendela A dan B. Produk yang tidak ada di satu jendela bernilai 0 dengan peringkat null."
+type ProductDelta {
+  stockCode: String!
+  description: String!
+  revenueA: Decimal!
+  revenueB: Decimal!
+  "revenueB - revenueA"
+  diff: Decimal!
+  "diff / revenueA x 100; null bila revenueA = 0."
+  pctChange: Float
+  unitsA: Int!
+  unitsB: Int!
+  "Peringkat revenue turun (seri dipecah stockCode) atas SEMUA produk jendela A; null bila tidak ada di A."
+  rankA: Int
+  rankB: Int
+  "rankA - rankB (positif = naik); null bila salah satu peringkat null."
+  rankChange: Int
+}
+
+type PipelineRun {
+  runId: ID!
+  task: String!
+  status: String!
+  startedAt: String!
+  finishedAt: String
+  raw: Int
+  processed: Int
+  rejected: Int
+}
+
+type DqResult {
+  runId: ID!
+  checkName: String!
+  status: String!
+  expected: Decimal
+  actual: Decimal
+}
+
+type Query {
+  kpis(filter: SalesFilter): Kpis!
+  salesTrend(filter: SalesFilter, grain: TimeGrain!, compareLastYear: Boolean = false): [TrendPoint!]!
+  "Semua negara di rentang, urut revenue turun. filter.countries diabaikan."
+  countrySummary(filter: SalesFilter): [CountryStat!]!
+  "Produk teratas menurut sort (bawaan revenue) pada jendela filter penuh (termasuk negara). first 1..50; kode layanan (POST, DOT, ...) dikecualikan secara default."
+  topProducts(filter: SalesFilter, first: Int = 8, excludeServiceCodes: Boolean = true, sort: ProductSort = REVENUE): [ProductStat!]!
+  "Perbandingan produk jendela A vs B atas seluruh produk (bukan dua daftar top-N); a dan b wajib punya from dan to (from <= to). first 1..100, dipotong sesudah diurutkan."
+  productComparison(a: SalesFilter!, b: SalesFilter!, first: Int = 20, sort: ComparisonSort = DIFF, excludeServiceCodes: Boolean = true): [ProductDelta!]!
+  "Segmentasi RFM statis (tanpa filter) atas pelanggan teridentifikasi."
+  rfmSegments: RfmSummary!
+  pipelineRuns(last: Int = 10): [PipelineRun!]!
+  dataQuality(runId: ID): [DqResult!]!
+  "Rincian baris ditolak per alasan untuk satu run (bawaan: run terbaru yang punya rincian di ops.reject_reasons). runId yang tidak ada di ops.pipeline_run_log maupun ops.reject_reasons -> BAD_USER_INPUT (run tidak dikenal)."
+  rejectReasons(runId: ID): RejectSummary!
+  """
+  Pelanggan baru dan returning per periode kalender (bulan/kuartal) dan negara pelanggan (negara transaksi
+  pertama) dari marts.customer_acquisition_monthly. filter.from/to memilih periode yang period_start-nya di
+  antara awal periode yang memuat from dan to; filter.countries menyaring negara pelanggan (maks 50).
+  from > to -> BAD_USER_INPUT; jendela kosong -> []. Urut periodStart naik lalu country A-Z.
+  """
+  newCustomers(filter: SalesFilter, grain: AcquisitionGrain = MONTH): [AcquisitionPoint!]!
+  "Retensi per negara pelanggan (statis, tanpa filter) dengan segmen RFM global per negara; urut customers turun lalu negara."
+  countryRetention: [CountryRetention!]!
+  "Model churn terbaru: metrik uji (pemisahan menurut waktu) dan jumlah pelanggan per pita risiko; null bila model belum pernah dilatih. Tanpa Customer ID."
+  churnOverview: ChurnOverview
+  "Klaster pelanggan terbaru (K-Means atas RFM log, dilatih di pipeline): ringkasan per klaster; null bila belum pernah dihitung. Tanpa Customer ID."
+  customerClusters: CustomerClusters
+  "Prakiraan total tahun retail berjalan dari satu tahun basis penuh; null bila data tidak cukup (kurang dari 8 minggu teramati, tanpa tahun basis penuh)."
+  yearForecast: YearForecast
+  "Jembatan pertumbuhan YoY (LMDI) minggu 1..k tahun berjalan vs basis; null bila tidak cukup data atau R0/R1 <= 0."
+  growthBridge: GrowthBridge
+  "Potret RFM kuartalan yang tersedia, urut tanggal naik."
+  rfmSnapshots: [SnapshotInfo!]!
+  "Matriks transisi segmen RFM antara dua potret yang ada (from <= to); selain itu BAD_USER_INPUT."
+  segmentTransitions(from: Date!, to: Date!): SegmentTransitions!
+  "Pasangan produk yang dibeli bersama (300 produk teratas) pada minggu retail yang beririsan dengan filter.from/to. filter.countries diabaikan. limit 1..100, minPairOrders >= 1."
+  basketPairs(filter: SalesFilter, sort: BasketSort = LIFT, minPairOrders: Int = 30, limit: Int = 20): BasketSummary!
+  "Produk yang paling sering dibeli bersama stockCode; confidence = P(companion | produk). Kode tak dikenal atau di luar 300 teratas -> daftar kosong. limit 1..100."
+  productCompanions(stockCode: String!, filter: SalesFilter, limit: Int = 5): [Companion!]!
+}
+
+type ForecastPoint {
+  retailWeek: Int!
+  weekStart: Date!
+  actual: Decimal
+  projected: Decimal
+  low: Decimal
+  high: Decimal
+}
+
+type YearForecast {
+  year: Int!
+  basisYear: Int!
+  weeksObserved: Int!
+  growthRatio: Float!
+  sigma: Float!
+  actualToDate: Decimal!
+  projectedTotal: Decimal!
+  low: Decimal!
+  high: Decimal!
+  points: [ForecastPoint!]!
+}
+
+type BridgeEffect {
+  "customers | frequency | unitsPerOrder | pricePerUnit"
+  key: String!
+  amount: Decimal!
+  "amount / revenueFrom x 100"
+  pct: Float!
+}
+
+type GrowthBridge {
+  yearFrom: Int!
+  yearTo: Int!
+  throughWeek: Int!
+  revenueFrom: Decimal!
+  revenueTo: Decimal!
+  effects: [BridgeEffect!]!
+}
+
+type SegmentFlow {
+  "Nama segmen asal, atau NEW_ENTRANT bila pelanggan belum ada pada potret awal."
+  from: String!
+  to: String!
+  customers: Int!
+}
+
+type SegmentTransitions {
+  fromLabel: String!
+  toLabel: String!
+  "Enam nama segmen (A-Z) lalu NEW_ENTRANT."
+  segments: [String!]!
+  flows: [SegmentFlow!]!
+}
+
+type SnapshotInfo {
+  snapshotDate: Date!
+  retailYear: Int!
+  retailQuarter: Int!
+}
+
+enum BasketSort {
+  LIFT
+  PAIR_ORDERS
+  CONFIDENCE
+}
+
+type BasketPair {
+  productA: String!
+  nameA: String!
+  productB: String!
+  nameB: String!
+  pairOrders: Int!
+  "pairOrders / totalOrders x 100"
+  supportPct: Float!
+  confidenceAB: Float!
+  confidenceBA: Float!
+  lift: Float!
+}
+
+type BasketSummary {
+  "Batas minggu retail yang dipakai (min week_start, maks week_end); bila tidak ada minggu terpilih, jatuh ke filter.from/to atau batas data."
+  appliedFrom: Date!
+  appliedTo: Date!
+  "Jumlah invoice pada minggu terpilih (N)."
+  totalOrders: Int!
+  pairs: [BasketPair!]!
+}
+
+type Companion {
+  stockCode: String!
+  name: String!
+  pairOrders: Int!
+  confidence: Float!
+  lift: Float!
+}
+
+"Periode kalender untuk newCustomers (bukan kalender retail)."
+enum AcquisitionGrain {
+  MONTH
+  QUARTER
+}
+
+"""
+Satu (periode, negara) dari marts.customer_acquisition_monthly. Hanya pelanggan teridentifikasi. Negara =
+negara transaksi pertama pelanggan (pelanggan lintas negara dihitung sekali); 'Unspecified' adalah nilai negara
+sumber dan dikembalikan apa adanya. (periode, negara) tanpa pelanggan baru maupun returning tidak punya baris:
+ketiadaan baris berarti 0. Periode yang hanya punya pelanggan returning tetap punya baris dengan
+newCustomers = 0. Data mulai 2009-12-01, jadi pelanggan yang pesanan pertamanya di hari itu (89 orang)
+dihitung baru di 2009-12 walau mungkin sudah membeli sebelumnya.
+"""
+type AcquisitionPoint {
+  periodStart: Date!
+  country: String!
+  "Pelanggan yang pesanan pertamanya jatuh di periode ini."
+  newCustomers: Int!
+  """
+  Pelanggan berbeda yang memesan di periode ini dan pesanan pertamanya sebelum periode. Tidak boleh dijumlahkan
+  antar baris atau antar grain: angka kuartal (COUNT DISTINCT) bukan jumlah tiga bulannya.
+  """
+  returningCustomers: Int!
+}
+
+"Segmen RFM global pelanggan satu negara (marts.country_rfm_segments)."
+type CountrySegment {
+  segment: String!
+  customers: Int!
+  revenue: Decimal!
+}
+
+"Retensi satu negara pelanggan (marts.country_retention); seluruh data, tanpa filter."
+type CountryRetention {
+  country: String!
+  customers: Int!
+  "Pelanggan dengan 2 pesanan atau lebih."
+  repeatCustomers: Int!
+  repeatRatePct: Float!
+  ordersPerCustomer: Float!
+  "Urut nama segmen A-Z; hanya segmen yang punya pelanggan. Jumlah customers = customers negara."
+  segments: [CountrySegment!]!
+}
+
+"Baris ditolak satu alasan (satu baris hanya punya satu alasan, jadi rows bisa dijumlahkan)."
+type RejectReason {
+  reason: String!
+  rows: Int!
+  "rows / jumlah rows semua alasan run ini x 100."
+  sharePct: Float!
+  quantity: Decimal
+  "Revenue baris ditolak (2 desimal; bisa negatif untuk invoice batal)."
+  revenue: Decimal
+}
+
+"""
+Ringkasan penolakan satu run. raw/processed/rejected dari baris clean_to_processed di ops.pipeline_run_log
+(null bila tidak ada). detailRecorded false berarti run ini tidak punya rincian di ops.reject_reasons
+(run lama, atau run tanpa penolakan: keduanya tidak bisa dibedakan); reasons kemudian [] dan bukan nol.
+"""
+type RejectSummary {
+  runId: ID!
+  raw: Int
+  processed: Int
+  rejected: Int
+  reasons: [RejectReason!]!
+  detailRecorded: Boolean!
+}
+
+enum RiskBand {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+type ChurnBand {
+  band: RiskBand!
+  customers: Int!
+  "Rata-rata probabilitas churn pelanggan di pita ini (0..1)."
+  avgProbability: Float!
+}
+
+"Metrik dihitung pada data uji yang LEBIH AKHIR dari data latih. Churn = tidak ada pesanan dalam horizonDays hari sesudah tanggal potret."
+type ChurnOverview {
+  runId: String!
+  algorithm: String!
+  "Tanggal potret yang diberi skor (hari data terakhir)."
+  asOf: Date!
+  horizonDays: Int!
+  trainUntil: Date!
+  testFrom: Date!
+  trainRows: Int!
+  testRows: Int!
+  "Porsi churn pada data uji (0..1): pembanding untuk presisi."
+  baseRate: Float!
+  auc: Float!
+  precision: Float!
+  recall: Float!
+  "Ambang probabilitas yang dipakai untuk presisi dan recall."
+  threshold: Float!
+  scoredCustomers: Int!
+  "Urut LOW, MEDIUM, HIGH; pita tanpa pelanggan tetap ada dengan 0."
+  bands: [ChurnBand!]!
+}
+
+type CustomerCluster {
+  cluster: Int!
+  "Kunci label (snake_case Inggris) yang diterjemahkan di UI: high_value, loyal, at_risk, new, occasional, dormant."
+  label: String!
+  customers: Int!
+  sharePct: Float!
+  avgRecencyDays: Float!
+  avgOrders: Float!
+  avgRevenue: Decimal!
+  revenueSharePct: Float!
+}
+
+type CustomerClusters {
+  runId: String!
+  k: Int!
+  "Silhouette (-1..1) pada fitur terstandar; makin tinggi makin terpisah."
+  silhouette: Float!
+  asOf: Date!
+  "Urut revenueSharePct turun."
+  clusters: [CustomerCluster!]!
+}

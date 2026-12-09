@@ -1,0 +1,138 @@
+name: retail-capstone
+
+services:
+  minio:
+    # TODO(pin digest): tag :latest tidak immutable; pin ke digest (`docker image inspect --format '{{index .RepoDigests 0}}'`) setelah Docker aktif.
+    image: cgr.dev/chainguard/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-19000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-19001}:9001"
+    volumes:
+      - minio_data:/data
+
+  # Image minio (distroless) tidak punya shell untuk healthcheck; kesiapan
+  # dicek lewat retry di minio-init.
+  minio-init:
+    # TODO(pin digest): repo bitnamilegacy tidak lagi dirawat; ganti ke image mc resmi + pin digest bila akses registry tersedia.
+    image: bitnamilegacy/minio:2025.7.23-debian-12-r5
+    depends_on:
+      - minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_BUCKET: ${MINIO_BUCKET:-retail-lake}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        for i in $$(seq 1 30); do
+          mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 && break
+          sleep 1
+        done
+        mc mb --ignore-existing local/"$$MINIO_BUCKET"
+    restart: "no"
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-15432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./sql/001_schemas.sql:/docker-entrypoint-initdb.d/001_schemas.sql:ro
+      - ./sql/002_ops.sql:/docker-entrypoint-initdb.d/002_ops.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  # Airflow lokal (fase 9): `airflow standalone` = webserver + scheduler + SequentialExecutor,
+  # metadata di SQLite (volume airflow_db). Cukup untuk satu DAG demo; bukan setup produksi.
+  # Tahap pipeline jalan di /opt/airflow/pipeline-venv (lihat airflow/Dockerfile).
+  airflow:
+    build:
+      context: .
+      dockerfile: airflow/Dockerfile
+    image: retail-capstone-airflow:2.10.5
+    command: standalone
+    profiles: ["airflow"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    env_file: .env
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/db/airflow.db
+      AIRFLOW__WEBSERVER__BASE_URL: http://localhost:${AIRFLOW_PORT:-28088}
+      PROJECT_ROOT: /opt/project
+      PYTHONPATH: /opt/project/pipeline/src
+      PIPELINE_PYTHON: /opt/airflow/pipeline-venv/bin/python
+      # Di dalam jaringan compose: nama service dan port container, bukan port host dari .env.
+      MINIO_ENDPOINT: http://minio:9000
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DSN: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
+    ports:
+      - "127.0.0.1:${AIRFLOW_PORT:-28088}:8080"
+    volumes:
+      - ./airflow/dags:/opt/airflow/dags
+      - ./airflow/tests:/opt/airflow/tests:ro
+      - ./airflow/logs:/opt/airflow/logs
+      - airflow_db:/opt/airflow/db
+      - ./pipeline/src:/opt/project/pipeline/src:ro
+      - ./contracts:/opt/project/contracts:ro
+      - ./dbt:/opt/project/dbt
+      - ./data:/opt/project/data:ro
+
+  # API BI (irisan 1): `make bi-up`. Profile "bi" agar `make up` tetap ringan.
+  # Container mendengarkan 0.0.0.0 (BI_API_HOST) tetapi port host hanya dipublikasikan ke 127.0.0.1.
+  bi-api:
+    build:
+      context: ./api
+    image: retail-capstone-bi-api:slice1
+    profiles: ["bi"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      BI_API_HOST: 0.0.0.0
+      BI_API_PORT: ${BI_API_PORT:-28090}
+      BI_WEB_PORT: ${BI_WEB_PORT:-25173}
+      # Di dalam jaringan compose: nama service dan port container.
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: "5432"
+      POSTGRES_DB: ${POSTGRES_DB}
+      BI_DB_PASSWORD: ${BI_DB_PASSWORD}
+    ports:
+      - "127.0.0.1:${BI_API_PORT:-28090}:${BI_API_PORT:-28090}"
+    volumes:
+      # Irisan 1 belum membaca contracts/; disiapkan untuk irisan 3 (katalog kontrak). Read-only.
+      - ./contracts:/contracts:ro
+    # Hardening: filesystem read-only (server tidak menulis berkas; /tmp disediakan sebagai tmpfs),
+    # tanpa capability Linux, dan tanpa eskalasi hak akses.
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:${BI_API_PORT:-28090}/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: "no"
+
+volumes:
+  minio_data:
+  postgres_data:
+  airflow_db:

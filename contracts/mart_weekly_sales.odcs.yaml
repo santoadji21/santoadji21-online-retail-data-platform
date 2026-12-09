@@ -1,0 +1,112 @@
+# Kontrak data: marts.weekly_sales (Postgres), keluaran dbt. Contract-first: ditulis menyusul model dbt yang sudah ada (celah yang ditutup).
+# ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+# Catatan ekspor dbt dan SLA freshness: lihat contracts/mart_fact_sales.odcs.yaml.
+apiVersion: v3.2.0
+kind: DataContract
+id: mart_weekly_sales
+name: mart_weekly_sales
+version: 1.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: "Revenue dan jumlah pesanan per minggu retail, termasuk minggu tanpa penjualan (revenue 0)."
+  usage: "Basis insight Prakiraan; dibaca API BI lewat role Postgres read-only pada schema marts."
+  limitations: "Data hanya 2009-12-01 s/d 2011-12-09. Minggu yang melewati batas data (awal atau akhir) ditandai is_partial_week. Minggu tanpa penjualan tetap muncul dengan revenue 0 (jeda libur nyata)."
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: marts
+
+slaProperties:
+  - property: freshness
+    value: 7300
+    unit: d
+    element: weekly_sales.week_end
+    description: >-
+      Ambang longgar 7300 hari (20 tahun): dataset historis statis dan CLI mengukur terhadap waktu sekarang.
+      Bukan SLA operasional; lihat mart_fact_sales untuk penjelasan.
+
+schema:
+  - name: weekly_sales
+    physicalName: weekly_sales
+    physicalType: table
+    description: "Satu baris per (tahun retail, minggu retail) yang beririsan dengan rentang data."
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: revenue_orders_non_negative
+        query: >-
+          SELECT COUNT(*) FROM marts.weekly_sales WHERE revenue < 0 OR orders < 0
+        mustBe: 0
+        description: "revenue dan orders >= 0."
+      - type: sql
+        name: week_range_valid
+        query: >-
+          SELECT COUNT(*) FROM marts.weekly_sales WHERE week_end < week_start
+        mustBe: 0
+        description: "week_end tidak lebih awal dari week_start."
+      - type: sql
+        name: retail_week_in_range
+        query: >-
+          SELECT COUNT(*) FROM marts.weekly_sales WHERE retail_week NOT BETWEEN 1 AND 53
+        mustBe: 0
+        description: "retail_week bernilai 1 sampai 53."
+      - type: sql
+        name: unique_year_week
+        query: >-
+          SELECT COUNT(*) - COUNT(DISTINCT (retail_year, retail_week)) FROM marts.weekly_sales
+        mustBe: 0
+        description: "(retail_year, retail_week) unik."
+    properties:
+      - name: retail_year
+        logicalType: integer
+        physicalType: integer
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: "Tahun retail NRF (retail_*, bukan fiscal)."
+      - name: retail_week
+        logicalType: integer
+        physicalType: integer
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+        description: "Nomor minggu dalam tahun retail (1-53)."
+      - name: week_start
+        logicalType: date
+        physicalType: date
+        required: true
+        description: "Tanggal awal minggu retail (Minggu)."
+      - name: week_end
+        logicalType: date
+        physicalType: date
+        required: true
+        description: "Tanggal akhir minggu retail (Sabtu)."
+      - name: revenue
+        logicalType: number
+        physicalType: numeric(14,2)
+        required: true
+        description: "SUM revenue minggu itu, NUMERIC(14,2); 0 bila tanpa penjualan."
+      - name: orders
+        logicalType: integer
+        physicalType: bigint
+        required: true
+        description: "Jumlah faktur distinct pada minggu itu."
+      - name: is_partial_week
+        logicalType: boolean
+        physicalType: boolean
+        required: true
+        description: "True bila minggu melewati batas data (awal atau akhir)."

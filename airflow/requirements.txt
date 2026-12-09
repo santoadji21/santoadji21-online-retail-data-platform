@@ -1,0 +1,6 @@
+# Dipasang ke interpreter Airflow (dengan constraints resmi Airflow).
+# Hanya yang dibutuhkan DAG + callback (retail_pipeline.notifier) dan tes DAG.
+# Dependensi pipeline (polars, pyarrow, datacontract-cli, dbt) ada di venv terpisah /opt/airflow/pipeline-venv.
+httpx
+psycopg[binary]
+pytest

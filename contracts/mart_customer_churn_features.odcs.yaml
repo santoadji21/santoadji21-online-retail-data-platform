@@ -1,0 +1,117 @@
+# Kontrak data: marts.customer_churn_features (Postgres). Contract-first untuk irisan B (klaster pelanggan dan model churn).
+# datacontract-cli 1.2.11, ODCS apiVersion v3.2.0. Hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+apiVersion: v3.2.0
+kind: DataContract
+id: mart_customer_churn_features
+name: mart_customer_churn_features
+version: 1.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: Fitur potret per (tanggal potret, pelanggan) dan label churn 90 hari untuk melatih model churn.
+  usage: Dibaca tahap Python ml_models; tidak dibaca API BI. Fitur hanya dari order <= tanggal potret.
+  limitations: >-
+    Data hanya 2009-12-01 s/d 2011-12-09; potret berlabel hanya yang jendela 90 harinya penuh di dalam data (akhir bulan sampai 2011-08-31), potret skor (2011-12-09) tanpa label. Musiman Natal membuat churn tinggi pada potret sesudah Oktober; pelanggan tanpa Customer ID tidak punya baris.
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: marts
+
+schema:
+  - name: customer_churn_features
+    physicalName: customer_churn_features
+    physicalType: table
+    description: Satu baris per (potret, pelanggan) dengan fitur dan label churn.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: recency_non_negative
+        query: >-
+          SELECT COUNT(*) FROM marts.customer_churn_features WHERE recency_days < 0 OR tenure_days < 0 OR orders < 1
+        mustBe: 0
+        description: Recency dan tenure >= 0, orders >= 1.
+      - type: sql
+        name: label_matches_scoring_flag
+        query: >-
+          SELECT COUNT(*) FROM marts.customer_churn_features WHERE is_scoring IS DISTINCT FROM (churned IS NULL)
+        mustBe: 0
+        description: Label null tepat untuk potret skor.
+      - type: sql
+        name: unique_snapshot_customer
+        query: >-
+          SELECT COUNT(*) FROM (SELECT snapshot_date, customer_id FROM marts.customer_churn_features GROUP BY 1, 2 HAVING COUNT(*) > 1) d
+        mustBe: 0
+        description: Satu baris per (potret, pelanggan).
+    properties:
+      - name: snapshot_date
+        logicalType: date
+        physicalType: date
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: Tanggal potret (fitur memakai order <= tanggal ini).
+      - name: is_scoring
+        logicalType: boolean
+        physicalType: boolean
+        required: true
+        description: true untuk potret terakhir (diberi skor, tanpa label).
+      - name: customer_id
+        logicalType: integer
+        physicalType: integer
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+        description: ID pelanggan sumber. Tidak boleh masuk pesan alert.
+      - name: recency_days
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Hari dari order terakhir sampai potret.
+      - name: tenure_days
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Hari dari order pertama sampai potret.
+      - name: orders
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Jumlah faktur distinct sampai potret.
+      - name: revenue
+        logicalType: number
+        physicalType: numeric(14,2)
+        required: true
+        description: Total revenue sampai potret (GBP).
+      - name: orders_90d
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Faktur dalam 90 hari terakhir sebelum potret.
+      - name: revenue_90d
+        logicalType: number
+        physicalType: numeric(14,2)
+        required: true
+        description: Revenue dalam 90 hari terakhir sebelum potret.
+      - name: avg_gap_days
+        logicalType: number
+        physicalType: numeric(10,2)
+        required: true
+        description: Jeda rata-rata antar order; satu order memakai masa kenal.
+      - name: churned
+        logicalType: boolean
+        physicalType: boolean
+        required: false
+        description: true bila tidak ada order dalam 90 hari sesudah potret; null untuk potret skor.

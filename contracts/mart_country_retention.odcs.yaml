@@ -1,0 +1,73 @@
+# Kontrak data: marts.country_retention (Postgres), keluaran dbt untuk API BI/konektor MCP. Contract-first: ditulis sebelum model dbt-nya.
+# ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+apiVersion: v3.2.0
+kind: DataContract
+id: mart_country_retention
+name: mart_country_retention
+version: 1.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: Retensi (repeat rate) dan pesanan per pelanggan per negara pelanggan.
+  usage: Dibaca API BI dan konektor MCP (role Postgres read-only pada schema marts).
+  limitations: >-
+    Data hanya 2009-12-01 s/d 2011-12-09. Negara pelanggan = negara transaksi pertama (tanggal terkecil, lalu invoice terkecil, lalu nama negara A-Z); pelanggan lintas negara dihitung tepat di satu negara. Hanya pelanggan teridentifikasi (Customer ID terisi). Repeat customer = pelanggan dengan orders >= 2 (seluruh periode data). customers dan repeat_customers adalah COUNT per negara pelanggan; repeat_rate_pct dan orders_per_customer adalah rasio dan tidak boleh dijumlahkan atau dirata-rata antar negara tanpa bobot.
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: marts
+
+schema:
+  - name: country_retention
+    physicalName: country_retention
+    physicalType: table
+    description: Satu baris per negara pelanggan.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: repeat_within_customers
+        query: SELECT COUNT(*) FROM marts.country_retention WHERE repeat_customers > customers OR repeat_customers < 0
+        mustBe: 0
+        description: 0 <= repeat_customers <= customers.
+    properties:
+      - name: country
+        logicalType: string
+        physicalType: text
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        unique: true
+        description: Negara pelanggan (first_country).
+      - name: customers
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Jumlah pelanggan teridentifikasi di negara tersebut.
+      - name: repeat_customers
+        logicalType: integer
+        physicalType: integer
+        required: true
+        description: Pelanggan dengan orders >= 2.
+      - name: repeat_rate_pct
+        logicalType: number
+        physicalType: numeric(6,2)
+        required: true
+        description: 100 * repeat_customers / customers.
+      - name: orders_per_customer
+        logicalType: number
+        physicalType: numeric(8,2)
+        required: true
+        description: SUM(orders) / customers.

@@ -1,0 +1,332 @@
+{
+  "schema_version": 1,
+  "diagram_type": "erd",
+  "meta": {
+    "title": "ERD star schema penjualan ritel (marts)",
+    "output": "erd.html",
+    "quality_profile": "standard"
+  },
+  "layout": {
+    "mode": "grid",
+    "gapY": 38,
+    "gapX": 72
+  },
+  "entities": [
+    {
+      "id": "dim_product",
+      "label": "dim_product",
+      "tag": "dimensi bisnis",
+      "row": 0,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "product_key",
+          "type": "text",
+          "key": "pk"
+        },
+        {
+          "name": "stock_code",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "description",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "id": "dim_customer",
+      "label": "dim_customer",
+      "tag": "dimensi bisnis",
+      "row": 0,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "customer_key",
+          "type": "text",
+          "key": "pk"
+        },
+        {
+          "name": "customer_id",
+          "type": "integer",
+          "key": "uk"
+        }
+      ]
+    },
+    {
+      "id": "dim_country",
+      "label": "dim_country",
+      "tag": "dimensi bisnis",
+      "row": 0,
+      "col": 2,
+      "attributes": [
+        {
+          "name": "country_key",
+          "type": "text",
+          "key": "pk"
+        },
+        {
+          "name": "country",
+          "type": "text",
+          "key": "uk"
+        },
+        {
+          "name": "continent",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "id": "fact_sales",
+      "label": "fact_sales",
+      "tag": "fakta",
+      "row": 1,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "sales_key",
+          "type": "text",
+          "key": "pk"
+        },
+        {
+          "name": "date_key",
+          "type": "date",
+          "key": "fk",
+          "references": "dim_date.date_key"
+        },
+        {
+          "name": "product_key",
+          "type": "text",
+          "key": "fk",
+          "references": "dim_product.product_key"
+        },
+        {
+          "name": "customer_key",
+          "type": "text",
+          "key": "fk",
+          "references": "dim_customer.customer_key"
+        },
+        {
+          "name": "country_key",
+          "type": "text",
+          "key": "fk",
+          "references": "dim_country.country_key"
+        },
+        {
+          "name": "quantity",
+          "type": "integer"
+        },
+        {
+          "name": "revenue",
+          "type": "numeric(14,2)"
+        },
+        {
+          "name": "invoice",
+          "type": "text"
+        },
+        {
+          "name": "invoice_ts",
+          "type": "timestamp"
+        },
+        {
+          "name": "invoice_month",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "id": "dim_date",
+      "label": "dim_date",
+      "tag": "waktu",
+      "row": 2,
+      "col": 0,
+      "attributes": [
+        {
+          "name": "date_key",
+          "type": "date",
+          "key": "pk"
+        },
+        {
+          "name": "calendar_year",
+          "type": "integer"
+        },
+        {
+          "name": "calendar_quarter",
+          "type": "integer"
+        },
+        {
+          "name": "calendar_month",
+          "type": "integer"
+        },
+        {
+          "name": "calendar_month_name",
+          "type": "text"
+        },
+        {
+          "name": "day_of_month",
+          "type": "integer"
+        },
+        {
+          "name": "day_of_week",
+          "type": "integer"
+        },
+        {
+          "name": "day_name",
+          "type": "text"
+        },
+        {
+          "name": "is_weekend",
+          "type": "boolean"
+        },
+        {
+          "name": "fiscal_year",
+          "type": "integer"
+        },
+        {
+          "name": "fiscal_quarter",
+          "type": "integer"
+        },
+        {
+          "name": "fiscal_month",
+          "type": "integer"
+        },
+        {
+          "name": "fiscal_year_start",
+          "type": "date"
+        },
+        {
+          "name": "fiscal_year_end",
+          "type": "date"
+        },
+        {
+          "name": "is_partial_fiscal_year",
+          "type": "boolean"
+        }
+      ]
+    },
+    {
+      "id": "dim_retail_calendar",
+      "label": "dim_retail_calendar",
+      "tag": "waktu",
+      "row": 2,
+      "col": 1,
+      "attributes": [
+        {
+          "name": "date_key",
+          "type": "date",
+          "key": "pk"
+        },
+        {
+          "name": "retail_year",
+          "type": "integer"
+        },
+        {
+          "name": "retail_quarter",
+          "type": "integer"
+        },
+        {
+          "name": "retail_period",
+          "type": "integer"
+        },
+        {
+          "name": "retail_week",
+          "type": "integer"
+        },
+        {
+          "name": "retail_week_of_period",
+          "type": "integer"
+        },
+        {
+          "name": "retail_weeks_in_period",
+          "type": "integer"
+        },
+        {
+          "name": "weeks_in_year",
+          "type": "integer"
+        },
+        {
+          "name": "is_53_week_year",
+          "type": "boolean"
+        },
+        {
+          "name": "retail_year_start",
+          "type": "date"
+        },
+        {
+          "name": "retail_year_end",
+          "type": "date"
+        },
+        {
+          "name": "retail_week_start",
+          "type": "date"
+        },
+        {
+          "name": "retail_week_end",
+          "type": "date"
+        },
+        {
+          "name": "ly_date",
+          "type": "date"
+        },
+        {
+          "name": "is_partial",
+          "type": "boolean"
+        },
+        {
+          "name": "is_partial_retail_year",
+          "type": "boolean"
+        }
+      ]
+    }
+  ],
+  "relationships": [
+    {
+      "id": "sales_product",
+      "from": "fact_sales",
+      "to": "dim_product",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "sales_customer",
+      "from": "fact_sales",
+      "to": "dim_customer",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "sales_country",
+      "from": "fact_sales",
+      "to": "dim_country",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    },
+    {
+      "id": "sales_date",
+      "from": "fact_sales",
+      "to": "dim_date",
+      "fromCardinality": "many",
+      "toCardinality": "one"
+    }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Grain dan kunci",
+      "items": [
+        "fact_sales: satu baris per baris faktur valid.",
+        "Kunci dimensi = md5 dari kunci alami; sales_key = md5 delapan kolom sumber + urutan dalam grup identik.",
+        "Kunci alami (stock_code, customer_id, country) unik di dimensinya."
+      ]
+    },
+    {
+      "dot": "amber",
+      "title": "Waktu",
+      "items": [
+        "dim_date: kalender dan fiscal year (default mulai 1 April).",
+        "dim_retail_calendar: kalender retail NRF 4-5-4, digabung lewat date_key (join, bukan FK terdaftar)."
+      ]
+    }
+  ]
+}
