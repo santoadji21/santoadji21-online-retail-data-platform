@@ -5,12 +5,12 @@ import { checkGroup } from '../lib/pipeline'
 import { mockGraphql, renderWithProviders } from '../test/helpers'
 import { PipelineDq } from './PipelineDq'
 
-const run = (o: Record<string, unknown>) => ({ runId: 'r1', task: 'notify', status: 'SUCCESS', startedAt: '2026-11-23T14:10:28.852751Z', finishedAt: '2026-11-23T14:10:28.979524Z', raw: null, processed: null, rejected: null, ...o })
+const run = (o: Record<string, unknown>) => ({ runId: 'r1', task: 'notify_run', status: 'SUCCESS', startedAt: '2026-11-23T14:10:28.852751Z', finishedAt: '2026-11-23T14:10:28.979524Z', raw: null, processed: null, rejected: null, ...o })
 const RUNS = [
   run({}),
-  run({ task: 'clean_to_processed', startedAt: '2026-11-23T14:09:36Z', finishedAt: '2026-11-23T14:09:39Z', raw: 1000, processed: 750, rejected: 250 }),
-  run({ runId: 'r0', task: 'notify', startedAt: '2026-11-20T10:00:00Z', finishedAt: '2026-11-20T10:01:00Z' }),
-  run({ runId: 'r-bad', task: 'extract_to_raw', status: 'FAILED', startedAt: '2026-11-19T10:00:00Z', finishedAt: '2026-11-19T10:00:05Z' }),
+  run({ task: 'build_silver', startedAt: '2026-11-23T14:09:36Z', finishedAt: '2026-11-23T14:09:39Z', raw: 1000, processed: 750, rejected: 250 }),
+  run({ runId: 'r0', task: 'notify_run', startedAt: '2026-11-20T10:00:00Z', finishedAt: '2026-11-20T10:01:00Z' }),
+  run({ runId: 'r-bad', task: 'ingest_bronze', status: 'FAILED', startedAt: '2026-11-19T10:00:00Z', finishedAt: '2026-11-19T10:00:05Z' }),
 ]
 const DQ = [
   { runId: 'r1', checkName: 'lake_to_db_revenue', status: 'PASS', expected: '100', actual: '100' },

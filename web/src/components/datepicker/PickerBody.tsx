@@ -69,7 +69,7 @@ export function PickerBody({ initial, min, max, onApply, onCancel }: Props) {
   const [weekMode, setWeekMode] = useState(false)
   const [sel, setSel] = useState<Range | null>(initial)
   const [anchor, setAnchor] = useState<Range | null>(null)
-  // Jangkar dari unit (minggu/bulan/kuartal/TF, atau lebih dari satu hari) sudah merupakan pilihan LENGKAP.
+  // Jangkar dari unit (minggu/bulan/kuartal/TF, atau lebih dari satu hari) sudah cukup sebagai pilihan LENGKAP.
   const [anchorUnit, setAnchorUnit] = useState(false)
   const [hover, setHover] = useState<Range | null>(null)
   const [focusIso, setFocusIso] = useState<string | null>(null) // hari bertabindex 0 (roving)

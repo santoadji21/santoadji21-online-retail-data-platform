@@ -30,7 +30,7 @@ online_retail_II.csv
       │ extract (SHA-256, simpan apa adanya)
       ▼
 MinIO  raw/                 CSV sumber, immutable
-      │ clean (Python: pandas/pyarrow)           ◄── kontrak ODCS: processed_sales
+      │ clean (Python: polars/pyarrow)           ◄── kontrak ODCS: processed_sales
       ▼
 MinIO  processed/           Parquet year=YYYY/month=MM
        rejected/            baris ditolak + reject_reason
@@ -360,12 +360,12 @@ type Query {
 ## 14. Orkestrasi (Airflow)
 
 ```
-extract_to_raw >> clean_to_processed >> validate_contract_processed >> load_raw_lake
-  >> dbt_build >> validate_contract_marts >> reconcile >> notify
+ingest_bronze >> build_silver >> validate_silver >> load_silver_to_pg
+  >> build_gold >> validate_gold >> reconcile >> notify_run
 ```
 
 - `@daily`, `retries=2`, `retry_delay=5m`, `on_failure_callback`.
-- `dbt_build` = `dbt build` (run + test). Tiap task menulis ke `ops.pipeline_run_log`.
+- `build_gold` = `dbt build` (run + test). Tiap task menulis ke `ops.pipeline_run_log`.
 - Dataset statis: DAG diparameterisasi per bulan (`ds`) untuk mensimulasikan ingest inkremental, atau full refresh idempotent.
 
 ### 14.1 Alerting (Telegram / Slack)
@@ -435,7 +435,7 @@ pipeline/src/retail_pipeline/notifier.py
 
 **Perubahan setelah fase 12 (2026-11-30, halaman lanjutan):** halaman Kalender (`/calendar`) dan Katalog Data (`/catalog`) di kelompok Data (fase 12 asli), serta halaman Pelanggan v1 (`/customers`, kelompok Jelajahi) di atas API yang sudah ada. Katalog Data dibangkitkan dari kontrak ODCS dan schema.yml dbt. Klaster pelanggan dan model churn BELUM dibuat dan memerlukan perubahan PLAN tersendiri (mart baru, tahap Python, query API, kontrak ODCS). Rancangan: `docs/superpowers/specs/2026-11-30-halaman-lanjutan-design.md`.
 
-**Perubahan setelah fase 12 (2026-11-30, klaster pelanggan dan model churn; dikerjakan sebelum kodenya):** tahap pipeline baru `ml_models` (Python, scikit-learn, seed tetap) berjalan sesudah `dbt_build` dan sebelum `validate_contract_marts`. Mart dbt baru `customer_churn_features` (fitur potret akhir bulan dan label churn 90 hari tanpa kebocoran masa depan; tes `recon_churn_features` wajib lulus). Keluaran: `marts.customer_churn_score` (probabilitas dan pita risiko per pelanggan; hanya agregat yang keluar lewat API), `marts.customer_cluster_summary` (K-Means atas recency/orders/revenue log-terstandar, k 3-6 dipilih silhouette), dan metrik di `ops.model_runs` (`sql/007_model_runs.sql`). Model churn regresi logistik dengan pemisahan menurut waktu (uji = 3 potret berlabel terakhir; potret latih dibuang bila jendela labelnya menyentuh periode uji); metrik (AUC, presisi, recall, base rate) ditampilkan apa adanya. Kontrak ODCS: `mart_customer_churn_features`, `mart_customer_churn_score`, `mart_customer_cluster_summary`. API: query `churnOverview` dan `customerClusters`; web: dua bagian di halaman Pelanggan. Keputusan "dilatih, bukan skor aturan" diambil controller (usulan; belum dijawab pemilik). Rancangan: `docs/superpowers/specs/2026-11-30-halaman-lanjutan-design.md` (Irisan B).
+**Perubahan setelah fase 12 (2026-11-30, klaster pelanggan dan model churn; dikerjakan sebelum kodenya):** tahap pipeline baru `score_customers` (Python, scikit-learn, seed tetap) berjalan sesudah `build_gold` dan sebelum `validate_gold`. Mart dbt baru `customer_churn_features` (fitur potret akhir bulan dan label churn 90 hari tanpa kebocoran masa depan; tes `recon_churn_features` wajib lulus). Keluaran: `marts.customer_churn_score` (probabilitas dan pita risiko per pelanggan; hanya agregat yang keluar lewat API), `marts.customer_cluster_summary` (K-Means atas recency/orders/revenue log-terstandar, k 3-6 dipilih silhouette), dan metrik di `ops.model_runs` (`sql/007_model_runs.sql`). Model churn regresi logistik dengan pemisahan menurut waktu (uji = 3 potret berlabel terakhir; potret latih dibuang bila jendela labelnya menyentuh periode uji); metrik (AUC, presisi, recall, base rate) ditampilkan apa adanya. Kontrak ODCS: `mart_customer_churn_features`, `mart_customer_churn_score`, `mart_customer_cluster_summary`. API: query `churnOverview` dan `customerClusters`; web: dua bagian di halaman Pelanggan. Keputusan "dilatih, bukan skor aturan" diambil controller (usulan; belum dijawab pemilik). Rancangan: `docs/superpowers/specs/2026-11-30-halaman-lanjutan-design.md` (Irisan B).
 
 **Urutan prioritas bila waktu mepet (MVP):** fase 0–9 adalah inti pipeline dan wajib. BI buatan sendiri (fase 10–12) adalah bagian paling besar; bila terlambat, kecilkan ke satu halaman Overview + satu halaman Pipeline/DQ dan pertahankan kualitas pipeline.
 

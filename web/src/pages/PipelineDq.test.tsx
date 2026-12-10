@@ -5,12 +5,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockGraphql, renderWithProviders } from '../test/helpers'
 import { PipelineDq } from './PipelineDq'
 
-const run = (o: Record<string, unknown>) => ({ runId: 'r1', task: 'notify', status: 'SUCCESS', startedAt: '2026-11-23T14:10:28.852751Z', finishedAt: '2026-11-23T14:10:28.979524Z', raw: null, processed: null, rejected: null, ...o })
+const run = (o: Record<string, unknown>) => ({ runId: 'r1', task: 'notify_run', status: 'SUCCESS', startedAt: '2026-11-23T14:10:28.852751Z', finishedAt: '2026-11-23T14:10:28.979524Z', raw: null, processed: null, rejected: null, ...o })
 const RUNS = [
   run({}),
   run({ task: 'reconcile', startedAt: '2026-11-23T14:10:25Z', finishedAt: '2026-11-23T14:10:27Z' }),
-  run({ task: 'clean_to_processed', startedAt: '2026-11-23T14:09:36Z', finishedAt: '2026-11-23T14:09:39Z', raw: 1067371, processed: 1000000, rejected: 67371 }),
-  run({ runId: 'r0', task: 'notify', startedAt: '2026-11-20T10:00:00Z', finishedAt: '2026-11-20T10:01:00Z' }),
+  run({ task: 'build_silver', startedAt: '2026-11-23T14:09:36Z', finishedAt: '2026-11-23T14:09:39Z', raw: 1067371, processed: 1000000, rejected: 67371 }),
+  run({ runId: 'r0', task: 'notify_run', startedAt: '2026-11-20T10:00:00Z', finishedAt: '2026-11-20T10:01:00Z' }),
 ]
 const DQ = [
   { runId: 'r1', checkName: 'lake_to_db_revenue', status: 'PASS', expected: '17068582.720000', actual: '17068582.72' },
@@ -72,7 +72,7 @@ describe('PipelineDq', () => {
   })
 
   it('run FAILED tidak merusak halaman', async () => {
-    mockGraphql(ok([run({ status: 'FAILED', task: 'extract_to_raw' })]))
+    mockGraphql(ok([run({ status: 'FAILED', task: 'ingest_bronze' })]))
     renderWithProviders(<PipelineDq />)
     const latest = await screen.findByTestId('latest-run')
     expect(within(latest).getByText('FAILED')).toBeInTheDocument()
@@ -139,7 +139,7 @@ describe('PipelineDq', () => {
     // Respons sengaja memuat field di luar query; halaman tidak boleh menampilkannya
     // (menjaga aturan: tanpa Customer ID / data baris, bahkan bila API berubah).
     mockGraphql(ok(
-      [run({ task: 'clean_to_processed', raw: 10, processed: 9, rejected: 1, customerId: '17850', invoice: 'INV-536365' })],
+      [run({ task: 'build_silver', raw: 10, processed: 9, rejected: 1, customerId: '17850', invoice: 'INV-536365' })],
       [{ ...DQ[0], customerId: '17850', invoice: 'INV-536365' }],
     ))
     renderWithProviders(<PipelineDq />)
@@ -155,20 +155,20 @@ describe('PipelineDq', () => {
 
   it('task FAILED lalu task lain SUCCESS yang lebih baru: run FAILED dan menyebut task', async () => {
     mockGraphql(ok([
-      run({ task: 'notify', startedAt: '2026-11-23T14:00:00Z', finishedAt: '2026-11-23T14:00:01Z' }),
-      run({ task: 'extract_to_raw', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
+      run({ task: 'notify_run', startedAt: '2026-11-23T14:00:00Z', finishedAt: '2026-11-23T14:00:01Z' }),
+      run({ task: 'ingest_bronze', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
     ]))
     renderWithProviders(<PipelineDq />)
     const latest = await screen.findByTestId('latest-run')
     expect(within(latest).getByText('FAILED')).toBeInTheDocument()
-    expect(latest).toHaveTextContent('gagal: extract_to_raw')
-    expect(latest).toHaveTextContent('Task terakhir: notify')
+    expect(latest).toHaveTextContent('gagal: ingest_bronze')
+    expect(latest).toHaveTextContent('Task terakhir: notify_run')
   })
 
   it('task FAILED lalu dicoba ulang SUCCESS: run SUCCESS, retry dihitung', async () => {
     mockGraphql(ok([
-      run({ task: 'extract_to_raw', startedAt: '2026-11-23T13:10:00Z', finishedAt: '2026-11-23T13:10:05Z' }),
-      run({ task: 'extract_to_raw', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
+      run({ task: 'ingest_bronze', startedAt: '2026-11-23T13:10:00Z', finishedAt: '2026-11-23T13:10:05Z' }),
+      run({ task: 'ingest_bronze', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
     ]))
     renderWithProviders(<PipelineDq />)
     const latest = await screen.findByTestId('latest-run')
@@ -179,8 +179,8 @@ describe('PipelineDq', () => {
 
   it('task RUNNING dengan task lain SUCCESS: run RUNNING', async () => {
     mockGraphql(ok([
-      run({ task: 'dbt_build', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T14:00:00Z' }),
-      run({ task: 'load_raw_lake', startedAt: '2026-11-23T13:00:00Z' }),
+      run({ task: 'build_gold', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T14:00:00Z' }),
+      run({ task: 'load_silver_to_pg', startedAt: '2026-11-23T13:00:00Z' }),
     ]))
     renderWithProviders(<PipelineDq />)
     const latest = await screen.findByTestId('latest-run')
@@ -189,8 +189,8 @@ describe('PipelineDq', () => {
 
   it('status tak dikenal ditampilkan apa adanya', async () => {
     mockGraphql(ok([
-      run({ task: 'dbt_build', status: 'SKIPPED', startedAt: '2026-11-23T14:00:00Z' }),
-      run({ task: 'load_raw_lake', startedAt: '2026-11-23T13:00:00Z' }),
+      run({ task: 'build_gold', status: 'SKIPPED', startedAt: '2026-11-23T14:00:00Z' }),
+      run({ task: 'load_silver_to_pg', startedAt: '2026-11-23T13:00:00Z' }),
     ]))
     renderWithProviders(<PipelineDq />)
     const latest = await screen.findByTestId('latest-run')
@@ -233,8 +233,8 @@ describe('PipelineDq', () => {
 
   it('RUNNING basi lalu SUCCESS task sama: SUCCESS dengan waktu selesai dan rentang', async () => {
     mockGraphql(ok([
-      run({ task: 'dbt_build', startedAt: '2026-11-23T13:10:00Z', finishedAt: '2026-11-23T13:10:30Z' }),
-      run({ task: 'dbt_build', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T13:00:00Z' }),
+      run({ task: 'build_gold', startedAt: '2026-11-23T13:10:00Z', finishedAt: '2026-11-23T13:10:30Z' }),
+      run({ task: 'build_gold', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T13:00:00Z' }),
     ]))
     renderWithProviders(<PipelineDq />)
     const latest = await screen.findByTestId('latest-run')
@@ -248,8 +248,8 @@ describe('PipelineDq', () => {
 
   it('baris terbaru RUNNING: sedang berjalan di kartu dan tabel, tanpa waktu selesai', async () => {
     mockGraphql(ok([
-      run({ task: 'dbt_build', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T13:10:00Z' }),
-      run({ task: 'dbt_build', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:30Z' }),
+      run({ task: 'build_gold', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T13:10:00Z' }),
+      run({ task: 'build_gold', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:30Z' }),
     ]))
     renderWithProviders(<PipelineDq />)
     const latest = await screen.findByTestId('latest-run')
@@ -272,11 +272,11 @@ describe('PipelineDq', () => {
 
   it('beberapa task FAILED ditulis bersama', async () => {
     mockGraphql(ok([
-      run({ task: 'dbt_build', status: 'FAILED', startedAt: '2026-11-23T14:00:00Z' }),
+      run({ task: 'build_gold', status: 'FAILED', startedAt: '2026-11-23T14:00:00Z' }),
       run({ task: 'reconcile', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z' }),
     ]))
     renderWithProviders(<PipelineDq />)
-    expect(await screen.findByTestId('latest-run')).toHaveTextContent('gagal: dbt_build, reconcile')
+    expect(await screen.findByTestId('latest-run')).toHaveTextContent('gagal: build_gold, reconcile')
   })
 
   it('penanda terpotong ada pada run yang memuat baris TERAKHIR jendela, walau baris saling sisip', async () => {
@@ -298,19 +298,19 @@ describe('PipelineDq', () => {
 
   it('FAILED + task lain masih RUNNING: badge FAILED, nama task gagal, sedang berjalan, tanpa waktu selesai', async () => {
     mockGraphql(ok([
-      run({ task: 'dbt_build', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T14:00:00Z' }),
-      run({ task: 'extract_to_raw', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
+      run({ task: 'build_gold', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T14:00:00Z' }),
+      run({ task: 'ingest_bronze', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
     ]))
     renderWithProviders(<PipelineDq />)
     const latest = await screen.findByTestId('latest-run')
     expect(within(latest).getByText('FAILED')).toBeInTheDocument()
-    expect(latest).toHaveTextContent('gagal: extract_to_raw')
+    expect(latest).toHaveTextContent('gagal: ingest_bronze')
     expect(within(latest).getByTestId('finished')).toHaveTextContent('Selesai: sedang berjalan')
     expect(latest).not.toHaveTextContent('13:00:05')
     expect(within(latest).queryByTestId('span')).not.toBeInTheDocument()
     const row = within(screen.getByRole('table', { name: 'Riwayat run' })).getAllByRole('row')[1]
     expect(row).toHaveTextContent('FAILED')
-    expect(row).toHaveTextContent('gagal: extract_to_raw')
+    expect(row).toHaveTextContent('gagal: ingest_bronze')
     expect(row).toHaveTextContent('sedang berjalan')
     expect(row).not.toHaveTextContent('13:00:05')
   })

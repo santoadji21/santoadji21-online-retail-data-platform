@@ -257,7 +257,7 @@ type RejectReason struct {
 	Revenue *string `json:"revenue,omitempty"`
 }
 
-// Ringkasan penolakan satu run. raw/processed/rejected dari baris clean_to_processed di ops.pipeline_run_log
+// Ringkasan penolakan satu run. raw/processed/rejected dari baris build_silver di ops.pipeline_run_log
 // (null bila tidak ada). detailRecorded false berarti run ini tidak punya rincian di ops.reject_reasons
 // (run lama, atau run tanpa penolakan: keduanya tidak bisa dibedakan); reasons kemudian [] dan bukan nol.
 type RejectSummary struct {

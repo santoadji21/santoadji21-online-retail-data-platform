@@ -4,10 +4,10 @@ import { useLangStore } from '../i18n'
 import { mockGraphql, renderWithLang } from '../test/helpers'
 import { PipelineDq } from './PipelineDq'
 
-const run = (o: Record<string, unknown>) => ({ runId: 'r1', task: 'notify', status: 'SUCCESS', startedAt: '2026-11-23T14:10:28Z', finishedAt: '2026-11-23T14:10:29Z', raw: null, processed: null, rejected: null, ...o })
+const run = (o: Record<string, unknown>) => ({ runId: 'r1', task: 'notify_run', status: 'SUCCESS', startedAt: '2026-11-23T14:10:28Z', finishedAt: '2026-11-23T14:10:29Z', raw: null, processed: null, rejected: null, ...o })
 const RUNS = [
   run({}),
-  run({ task: 'clean_to_processed', startedAt: '2026-11-23T14:09:36Z', finishedAt: '2026-11-23T14:09:39Z', raw: 1067371, processed: 1000000, rejected: 67371 }),
+  run({ task: 'build_silver', startedAt: '2026-11-23T14:09:36Z', finishedAt: '2026-11-23T14:09:39Z', raw: 1067371, processed: 1000000, rejected: 67371 }),
   run({ runId: 'r0', status: 'FAILED', startedAt: '2026-11-20T10:00:00Z', finishedAt: '2026-11-20T10:01:00Z' }),
 ]
 const DQ = [
@@ -30,7 +30,7 @@ describe('PipelineDq (en)', () => {
     expect(screen.getByRole('heading', { name: 'Run history' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Data quality' })).toBeInTheDocument()
     expect(latest).toHaveTextContent('Started: 23 Nov 2026, 14:09:36 UTC')
-    expect(latest).toHaveTextContent('Last task: notify')
+    expect(latest).toHaveTextContent('Last task: notify_run')
     expect(within(latest).getByText('SUCCESS')).toBeInTheDocument()
     expect(within(latest).getByTestId('span')).toHaveTextContent('Time span (including retries): 53 s (2 task rows, 0 retries)')
     expect(screen.getByTestId('recon-summary')).toHaveTextContent('Summary: raw 1,067,371 · processed 1,000,000 · rejected 67,371')
@@ -55,8 +55,8 @@ describe('PipelineDq (en)', () => {
 
   it('plurals: 1 task row / 1 retry vs 2 task rows / 0 retries', async () => {
     mockGraphql(ok([
-      run({ task: 'extract_to_raw', startedAt: '2026-11-23T13:10:00Z', finishedAt: '2026-11-23T13:10:05Z' }),
-      run({ task: 'extract_to_raw', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
+      run({ task: 'ingest_bronze', startedAt: '2026-11-23T13:10:00Z', finishedAt: '2026-11-23T13:10:05Z' }),
+      run({ task: 'ingest_bronze', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
     ]))
     renderWithLang(<PipelineDq />, 'en')
     const latest = await screen.findByTestId('latest-run')
@@ -69,8 +69,8 @@ describe('PipelineDq (en)', () => {
 
   it('FAILED run with another task running: suffix is separated by a space', async () => {
     mockGraphql(ok([
-      run({ task: 'dbt_build', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T14:00:00Z' }),
-      run({ task: 'extract_to_raw', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
+      run({ task: 'build_gold', status: 'RUNNING', finishedAt: null, startedAt: '2026-11-23T14:00:00Z' }),
+      run({ task: 'ingest_bronze', status: 'FAILED', startedAt: '2026-11-23T13:00:00Z', finishedAt: '2026-11-23T13:00:05Z' }),
     ]))
     renderWithLang(<PipelineDq />, 'en')
     const latest = await screen.findByTestId('latest-run')

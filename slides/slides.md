@@ -40,9 +40,9 @@ Platform data end-to-end: dari CSV mentah, lapisan data, mart dbt, sampai dashbo
 5. Kontrak ODCS dan data quality
 6. Pemodelan dbt dan ERD
 7. Orkestrasi Airflow dan alert
-8. API GraphQL dan web BI (demo langsung)
-9. Klaster pelanggan dan model churn
-10. Konektor MCP
+8. API GraphQL, klaster pelanggan, dan model churn
+9. Konektor MCP
+10. Sesi demo
 11. Rekonsiliasi angka, keterbatasan data, dan langkah berikutnya
 
 </v-clicks>
@@ -206,7 +206,7 @@ layout: default
 | API | Go + gqlgen (GraphQL) |
 | Web | React 19, Vite, Chakra UI v3, ECharts (id/en, terang/gelap) |
 | Agen | MCP (Go), 23 tool |
-| Alert | Telegram (Slack opsional) |
+| Alert | Discord (webhook), dikerjakan anggota tim lain |
 
 </div>
 
@@ -410,18 +410,6 @@ Semua run nyata berstatus SUCCESS; status FAIL/RUNNING hanya ada di fixture tes.
 </div>
 
 ---
-layout: default
----
-
-# Demo: Pipeline & DQ
-
-<div class="mt-4"><ul class="mb-6"><li>Run terbaru: raw 1.067.371, processed 776.579 (72,8%), rejected 290.792 (27,2%)</li><li>Riwayat run dan 15 cek kualitas data</li><li>Cincin skor, filter Lulus/Gagal, pencarian cek</li></ul><a href="http://127.0.0.1:25173/pipeline" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka Pipeline & DQ ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/pipeline</div></div>
-
-<!--
-Run terbaru, raw vs processed vs rejected (72,8% / 27,2%), riwayat run, 15 cek DQ.
--->
-
----
 
 # Pemodelan dbt
 
@@ -454,12 +442,12 @@ Run terbaru, raw vs processed vs rejected (72,8% / 27,2%), riwayat run, 15 cek D
 
 <div class="text-sm mt-2">
 
-Airflow 2.x menjalankan extract → clean → load → dbt → DQ → rekonsiliasi. Alert Telegram/Slack hanya memuat **angka agregat**, tidak pernah Customer ID.
+Airflow 2.x menjalankan extract → clean → load → dbt → DQ → rekonsiliasi. Alert ke Discord hanya memuat **angka agregat**, tidak pernah Customer ID. Implementasi kanal Discord dikerjakan anggota tim lain; di repo ini baru ada Telegram dan Slack.
 
 </div>
 
 <div class="text-sm opacity-70">
-Status: alert Telegram belum terkirim sungguhan (token bot belum diisi); DAG penuh dijalankan lewat <code>airflow dags test</code>: 9 dari 9 task SUCCESS (termasuk <code>ml_models</code> dan 24 kontrak mart), 15 cek DQ PASS, revenue 17.068.582,72. Lewat scheduler belum.
+Status: DAG penuh dijalankan lewat <code>airflow dags test</code>: 9 dari 9 task SUCCESS (termasuk <code>score_customers</code> dan 24 kontrak mart), 15 cek DQ PASS, revenue 17.068.582,72. Lewat scheduler belum.
 </div>
 
 ---
@@ -477,37 +465,10 @@ Status: alert Telegram belum terkirim sungguhan (token bot belum diisi); DAG pen
 </v-clicks>
 
 ---
-layout: default
----
-
-# Demo: Overview
-
-<div class="mt-4"><ul class="mb-6"><li>Filter tanggal kalender retail (pil tahun dan bulan)</li><li>KPI dengan delta tahun lalu, tren, segmentasi RFM</li><li>Revenue per negara dan peta heksagon</li><li>Ganti tema gelap/terang dan bahasa ID/EN</li></ul><a href="http://127.0.0.1:25173/" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka dashboard Overview ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/</div></div>
-
-
-<!--
-Tunjukkan: filter tanggal retail (pil tahun dan bulan), KPI dengan delta tahun lalu, tren, segmentasi RFM, peta negara. Ganti tema gelap dan bahasa ID/EN.
--->
-
----
-layout: default
----
-
-# Demo: Analytics
-
-<div class="mt-4"><ul class="mb-6"><li>Keranjang belanja (support, confidence, lift)</li><li>Prakiraan sisa tahun (rasio musiman, bukan ML)</li><li>Jembatan pertumbuhan YoY dan transisi segmen RFM</li></ul><a href="http://127.0.0.1:25173/analytics" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka Analytics ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/analytics</div></div>
-
-<div class="text-sm mt-2">
-
-**Prakiraan sisa tahun**: rasio musiman dari **satu tahun basis** (TR 2010), bukan model ML; ditampilkan sebagai perkiraan dengan pita lebar.
-
-</div>
-
----
 
 # Klaster pelanggan dan model churn
 
-Tahap pipeline `ml_models` (scikit-learn 1.9.1, seed tetap, setelah `dbt_build`).
+Tahap pipeline `score_customers` (scikit-learn 1.9.1, seed tetap, setelah `build_gold`).
 
 | | Model | Hasil |
 |---|---|---|
@@ -525,14 +486,6 @@ Tahap pipeline `ml_models` (scikit-learn 1.9.1, seed tetap, setelah `dbt_build`)
 <div v-click class="text-sm opacity-70 mt-2">
 Catatan data: churn tinggi pada potret sesudah Oktober (musiman Natal); hanya dua tahun data; probabilitas bukan kepastian; label klaster dari aturan atas rata-rata.
 </div>
-
----
-layout: default
----
-
-# Demo: Pelanggan
-
-<div class="mt-4"><ul class="mb-6"><li>Pelanggan baru vs returning per periode</li><li>Retensi per negara</li><li>Klaster pelanggan (k=4) dan risiko churn</li></ul><a href="http://127.0.0.1:25173/customers" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka halaman Pelanggan ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/customers</div></div>
 
 ---
 
@@ -555,6 +508,73 @@ Server MCP **read-only** di atas API BI, agar agen AI bisa bertanya ke data.
 <div v-click class="mt-2 text-sm opacity-70">
 Belum: klien web (ChatGPT, Claude.ai) butuh HTTPS publik + OAuth.
 </div>
+
+---
+layout: default
+---
+
+# Sesi demo
+
+Urutan demo langsung (server web dan API sudah menyala):
+
+<v-clicks>
+
+1. **Overview**: filter tanggal retail, KPI, tren, segmentasi RFM, peta negara
+2. **Pipeline & DQ**: run terbaru, raw vs processed vs rejected, 15 cek kualitas data
+3. **Analytics**: keranjang belanja, prakiraan musiman, jembatan pertumbuhan YoY
+4. **Pelanggan**: pelanggan baru dan returning, retensi, klaster dan churn
+5. **Dokumentasi MCP**: cara menyambung klien dan katalog 23 tool
+
+</v-clicks>
+
+<div class="text-sm opacity-70 mt-4">Semua halaman dibuka dari <code>http://127.0.0.1:25173</code>.</div>
+
+---
+layout: default
+---
+
+# Demo: Overview
+
+<div class="mt-4"><ul class="mb-6"><li>Filter tanggal kalender retail (pil tahun dan bulan)</li><li>KPI dengan delta tahun lalu, tren, segmentasi RFM</li><li>Revenue per negara dan peta heksagon</li><li>Ganti tema gelap/terang dan bahasa ID/EN</li></ul><a href="http://127.0.0.1:25173/" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka dashboard Overview ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/</div></div>
+
+
+<!--
+Tunjukkan: filter tanggal retail (pil tahun dan bulan), KPI dengan delta tahun lalu, tren, segmentasi RFM, peta negara. Ganti tema gelap dan bahasa ID/EN.
+-->
+
+---
+layout: default
+---
+
+# Demo: Pipeline & DQ
+
+<div class="mt-4"><ul class="mb-6"><li>Run terbaru: raw 1.067.371, processed 776.579 (72,8%), rejected 290.792 (27,2%)</li><li>Riwayat run dan 15 cek kualitas data</li><li>Cincin skor, filter Lulus/Gagal, pencarian cek</li></ul><a href="http://127.0.0.1:25173/pipeline" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka Pipeline & DQ ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/pipeline</div></div>
+
+<!--
+Run terbaru, raw vs processed vs rejected (72,8% / 27,2%), riwayat run, 15 cek DQ.
+-->
+
+---
+layout: default
+---
+
+# Demo: Analytics
+
+<div class="mt-4"><ul class="mb-6"><li>Keranjang belanja (support, confidence, lift)</li><li>Prakiraan sisa tahun (rasio musiman, bukan ML)</li><li>Jembatan pertumbuhan YoY dan transisi segmen RFM</li></ul><a href="http://127.0.0.1:25173/analytics" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka Analytics ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/analytics</div></div>
+
+<div class="text-sm mt-2">
+
+**Prakiraan sisa tahun**: rasio musiman dari **satu tahun basis** (TR 2010), bukan model ML; ditampilkan sebagai perkiraan dengan pita lebar.
+
+</div>
+
+---
+layout: default
+---
+
+# Demo: Pelanggan
+
+<div class="mt-4"><ul class="mb-6"><li>Pelanggan baru vs returning per periode</li><li>Retensi per negara</li><li>Klaster pelanggan (k=4) dan risiko churn</li></ul><a href="http://127.0.0.1:25173/customers" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka halaman Pelanggan ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/customers</div></div>
 
 ---
 layout: default
@@ -587,7 +607,7 @@ layout: default
 - Data hanya 2009-12-01 s/d 2011-12-09; periode parsial **ditandai** di tabel dan UI
 - Prakiraan = rasio musiman satu tahun basis, bukan ML
 - Churn: dua tahun data, musiman Natal, probabilitas bukan kepastian
-- Telegram sungguhan belum diuji; DAG belum dijalankan lewat scheduler (hanya `airflow dags test`)
+- DAG belum dijalankan lewat scheduler (hanya `airflow dags test`)
 - MCP hanya dicoba dari Claude Code dan Codex CLI; belum ada OAuth/URL publik
 
 </v-clicks>
@@ -599,7 +619,6 @@ layout: default
 <v-clicks>
 
 - Menjalankan DAG lewat scheduler Airflow (selama ini lewat `airflow dags test`)
-- Mengisi token bot Telegram agar alert terkirim sungguhan
 - Mencoba konfigurasi MCP di VS Code, Gemini CLI, dan Claude Desktop
 - OAuth + HTTPS publik agar ChatGPT/Claude.ai bisa terhubung
 
@@ -612,8 +631,10 @@ class: text-center
 
 # Terima kasih
 
-Pertanyaan dan diskusi
+Ada pertanyaan?
 
-<div class="mt-8 opacity-60 text-sm">
+<img src="/img/meme-questions.png" alt="Meme: selesai presentasi, sekarang harus menjawab pertanyaan" class="h-60 mx-auto mt-4 rounded" />
+
+<div class="mt-4 opacity-60 text-sm">
 Group 1 DE Advanced · Capstone Advanced Data Engineering
 </div>

@@ -13,7 +13,7 @@ type Loader = () => Promise<{ default: ComponentType<CanvasProps> }>
 
 const defaultLoader: Loader = () => import('../TrendChartCanvas')
 
-/** Kanvas ECharts malas-muat dengan skeleton dan pembatas galat (Coba lagi memuat ulang chunk). */
+/** Kanvas ECharts yang dimuat saat dibutuhkan (lazy), dengan skeleton dan pembatas galat. Tombol Coba lagi memuat ulang chunk-nya. */
 export function AnalyticsChart({ option, ariaLabel, height = 320, loader = defaultLoader }: CanvasProps & { loader?: Loader }) {
   const t = useT()
   const [attempt, setAttempt] = useState(0)

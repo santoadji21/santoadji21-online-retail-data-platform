@@ -1,8 +1,8 @@
 -- Grain: 1 baris per (tanggal potret, pelanggan teridentifikasi) yang sudah punya order pada tanggal potret.
--- Bahan pelatihan model churn (dilatih di tahap Python `ml_models`). Fitur HANYA dari order <= tanggal potret
+-- Bahan pelatihan model churn (dilatih di tahap Python `score_customers`). Fitur HANYA dari order <= tanggal potret
 -- (tanpa kebocoran masa depan). Label `churned` = tidak ada order dalam 90 hari sesudah potret; hanya potret dengan
 -- jendela label penuh di dalam data (potret + 90 hari <= tanggal data terakhir) yang berlabel. Potret terakhir
--- (tanggal data terakhir, is_scoring = true) tidak berlabel: itulah yang diberi skor.
+-- (tanggal data terakhir, is_scoring = true) tidak berlabel dan menjadi potret yang diberi skor.
 with ref as (
     select min(date_key) as min_date, max(date_key) as max_date from {{ ref('fact_sales') }}
 ),

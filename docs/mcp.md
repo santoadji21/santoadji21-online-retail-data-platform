@@ -171,9 +171,9 @@ Daftar tool diuji di `api/internal/mcp/server_test.go`.
 Klaster/insight negara lewat MCP (klaster pelanggan dan churn kini ada), halaman Connect di web, OAuth, URL publik/tunnel, serta Claude.ai dan ChatGPT
 (belum dicoba). Claude Desktop belum dicoba. Kontrak ODCS untuk `ops.reject_reasons` belum ditulis. Empat kontrak mart baru (`customer_first_country`,
 `customer_acquisition_monthly`, `country_retention`, `country_rfm_segments`) lulus `datacontract` pada `make run`
-`run-20261125T215142-a09ce5` (tahap `validate_contract_marts`, 13 kontrak), tetapi belum masuk parametrisasi tes integrasi
+`run-20261125T215142-a09ce5` (tahap `validate_gold`, 13 kontrak), tetapi belum masuk parametrisasi tes integrasi
 `test_contracts_marts.py` (masih 9 mart). Catatan UX: halaman Pipeline menampilkan raw/processed/rejected kosong untuk task selain clean, oleh rancangan API.
-Empat tool baru dan perluasan `get_top_products`/`get_top_countries`/`get_data_coverage` dibuktikan lewat klien MCP sekali pakai, belum lewat Claude Code (lihat Bukti 6). Pemakaian dari browser/CORS di luar lingkup: `MCP_ALLOWED_ORIGINS` hanya menolak Origin asing, server tidak mengirim header CORS dan preflight tidak membawa bearer, jadi klien browser tidak bisa bekerja. Token hanya diperiksa panjangnya (tidak ada pengukuran entropi). Irisan label tanggal proyek 2026-11-30 menambah empat mart dbt, tabel `ops.reject_reasons` (`sql/006_reject_reasons.sql`), dan kontrak mart; `make db-bi-role` mungkin perlu dijalankan ulang agar `bi_readonly` bisa membaca objek baru (pada mesin ini pembacaan sudah berjalan). Database yang dibuat sebelum irisan ini perlu `make db-init` (atau `make up`) untuk membuat `ops.reject_reasons` sebelum `make run` berikutnya; tanpa itu tahap `clean_to_processed` gagal karena tabelnya tidak ada.
+Empat tool baru dan perluasan `get_top_products`/`get_top_countries`/`get_data_coverage` dibuktikan lewat klien MCP sekali pakai, belum lewat Claude Code (lihat Bukti 6). Pemakaian dari browser/CORS di luar lingkup: `MCP_ALLOWED_ORIGINS` hanya menolak Origin asing, server tidak mengirim header CORS dan preflight tidak membawa bearer, jadi klien browser tidak bisa bekerja. Token hanya diperiksa panjangnya (tidak ada pengukuran entropi). Irisan label tanggal proyek 2026-11-30 menambah empat mart dbt, tabel `ops.reject_reasons` (`sql/006_reject_reasons.sql`), dan kontrak mart; `make db-bi-role` mungkin perlu dijalankan ulang agar `bi_readonly` bisa membaca objek baru (pada mesin ini pembacaan sudah berjalan). Database yang dibuat sebelum irisan ini perlu `make db-init` (atau `make up`) untuk membuat `ops.reject_reasons` sebelum `make run` berikutnya; tanpa itu tahap `build_silver` gagal karena tabelnya tidak ada.
 
 ## Bukti
 
@@ -246,7 +246,7 @@ Jawaban Claude (apa adanya):
 > - **Cek `rows`, `quantity`, `revenue`:** masing-masing 1.067.371 baris, 10.608.492 unit, dan 19.287.250,57 GBP, dan semuanya cocok dengan expected.
 > - **`calendar_coverage`:** 0 dari 0 expected, jadi tidak ada tanggal yang bolong.
 >
-> **Pipeline run yang sama:** `dbt_build`, `validate_contract_marts`, dan `reconcile` semuanya SUCCESS. Total durasinya sekitar 37 detik.
+> **Pipeline run yang sama:** `build_gold`, `validate_gold`, dan `reconcile` semuanya SUCCESS. Total durasinya sekitar 37 detik.
 >
 > **Dua hal yang perlu diperhatikan**
 > - Cek `rows` (1.067.371) dan `lake_to_db_rows` (776.579) angkanya berbeda, begitu juga `revenue` (19,29 juta) dengan revenue di tabel curated (17,07 juta). Masing-masing cek dibandingkan dengan expected-nya sendiri, jadi statusnya tetap PASS. Selisih ini kemungkinan karena baris yang difilter atau ditolak di tahap staging, misalnya retur, pembatalan, atau baris tanpa customer. Saya belum memastikan penyebabnya.
@@ -367,7 +367,7 @@ mcp/apiclient, mcp/tools, store): 348 PASS, 0 FAIL, 0 SKIP (hitungan `--- PASS` 
 `run-20261125T215142-a09ce5`). `make test-integration`: 34 passed, 81 deselected (termasuk `test_idempotency_two_runs_identical`, kini dengan
 teardown `ops.reject_reasons` dan `ops.dq_results`), lalu `make dbt-build` PASS=274; sesudahnya 0 baris bulan fiktif di `raw_lake.sales`,
 kalender berakhir 2012-01-28, dan tidak ada baris `test-idem-%` baru di `ops.dq_results` (300 baris lama dihapus). `make run`:
-`run-20261125T215142-a09ce5` SUCCESS (alert Telegram gagal karena token bot kosong; tidak menghentikan run), semua tahap SUCCESS, `validate_contract_marts` 13 kontrak, dbt 274 node, rekonsiliasi 15 PASS,
+`run-20261125T215142-a09ce5` SUCCESS (alert Telegram gagal karena token bot kosong; tidak menghentikan run), semua tahap SUCCESS, `validate_gold` 13 kontrak, dbt 274 node, rekonsiliasi 15 PASS,
 `ops.reject_reasons` 6 baris berjumlah 290792 (baris backfill `run-20261124T072552-570b5a` tetap ada). Pipeline Python unit: 81 passed.
 Verifikasi controller sebelumnya: 346 PASS. Satu run sebelumnya gagal pada `TestTopProductsMatchesFact` (`statement timeout`, 234 s) saat beban mesin 20-30+; tes itu lulus dalam 4,3 s
 bila dijalankan sendiri dan run penuh berikutnya hijau, jadi kegagalan itu diperlakukan sebagai efek beban mesin, bukan cacat kode (bukan bukti
@@ -395,5 +395,5 @@ kompleksitasnya <= 400. Katalog docs web dibangkitkan ulang (`make docs-gen`, 23
 **Tidak cocok dan tidak diperbaiki di irisan ini:** pada saat pengukuran, `bands` churn = 0 pelanggan dan `clusters` kosong (di tool maupun GraphQL langsung).
 Penyebabnya keadaan data, bukan tool: baris terbaru `ops.model_runs` (`airflow-manual__2011-12-09T00_00_00_00_00`, 2026-11-29) tidak punya baris
 di `marts.customer_churn_score` / `customer_cluster_summary`, yang kini berisi `model_run_id` `test-idem-877f9538` (5852 pelanggan: HIGH 2421, LOW 1551, MEDIUM 1880),
-yaitu sisa tes idempotensi. Angka psql itu sama dengan hasil lama (2421/1551/1880), tetapi belum terbukti lewat tool; menjalankan ulang tahap `ml_models` akan menyelaraskannya.
+yaitu sisa tes idempotensi. Angka psql itu sama dengan hasil lama (2421/1551/1880), tetapi belum terbukti lewat tool; menjalankan ulang tahap `score_customers` akan menyelaraskannya.
 Catatan: algoritma churn yang tercatat `logistic_regression`.

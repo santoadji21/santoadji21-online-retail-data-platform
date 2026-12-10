@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS ops.model_runs (
     PRIMARY KEY (run_id, model)
 );
 
--- Keluaran model (ditulis tahap Python `ml_models`, DELETE+INSERT dalam satu transaksi; kontrak: contracts/mart_customer_*.odcs.yaml).
+-- Keluaran model (ditulis tahap Python `score_customers`, DELETE+INSERT dalam satu transaksi; kontrak: contracts/mart_customer_*.odcs.yaml).
 CREATE TABLE IF NOT EXISTS marts.customer_churn_score (
     customer_id       bigint        NOT NULL PRIMARY KEY,
     snapshot_date     date          NOT NULL,

@@ -88,7 +88,7 @@ export function groupRuns(rows: RunRow[]): RunGroup[] {
     const running = latest.some((r) => r.status === 'RUNNING')
     const ends = times(rs.flatMap((r) => (r.status !== 'RUNNING' && r.finishedAt ? [r.finishedAt] : [])))
     const finishedAt = running || ends.length === 0 ? null : new Date(Math.max(...ends)).toISOString()
-    const c = latest.find((r) => r.task === 'clean_to_processed' && r.raw != null && r.processed != null && r.rejected != null)
+    const c = latest.find((r) => r.task === 'build_silver' && r.raw != null && r.processed != null && r.rejected != null)
     return {
       runId,
       rows: rs,

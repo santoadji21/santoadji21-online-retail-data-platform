@@ -38,7 +38,7 @@ def _zip_path() -> Path:
 
 
 def stage_extract(ingest_date: str, run_id: str) -> dict:
-    """extract_to_raw: simpan CSV mentah ke zona raw/ (MinIO) beserta SHA-256-nya.
+    """ingest_bronze: simpan CSV mentah ke zona raw/ (MinIO) beserta SHA-256-nya.
 
     raw/ tidak boleh diubah. Bila ingest_date yang sama sudah ada dan isinya sama, langkah ini dilewati;
     bila isinya berbeda, tahap gagal.
@@ -48,7 +48,7 @@ def stage_extract(ingest_date: str, run_id: str) -> dict:
 
 
 def stage_clean(ingest_date: str, run_id: str) -> dict:
-    """clean_to_processed: bersihkan data mentah lalu pisahkan jadi processed (lolos) dan rejected (ditolak).
+    """build_silver: bersihkan data mentah lalu pisahkan jadi processed (lolos) dan rejected (ditolak).
 
     Task gagal bila jumlah baris, unit, atau revenue tidak cocok: raw harus sama dengan processed + rejected.
     Yang diperiksa di sini jumlahnya antar zona; isi processed diperiksa task berikutnya.
@@ -63,7 +63,7 @@ def stage_clean(ingest_date: str, run_id: str) -> dict:
 
 
 def stage_validate_processed(ingest_date: str, run_id: str) -> dict:
-    """validate_contract_processed: cek isi processed terhadap kontrak ODCS processed_sales.
+    """validate_silver: cek isi processed terhadap kontrak ODCS processed_sales.
 
     Yang dicek: kolom dan tipe, kolom wajib, tidak kosong, baris unik, dan tanggal dalam cakupan data.
     Hasilnya masuk ke ops.contract_results. Task load berikutnya hanya jalan bila kontrak lulus.
@@ -94,7 +94,7 @@ def load_all_months(run_id: str, processed_prefix: str = load.PROCESSED_PREFIX) 
 
 
 def stage_load(ingest_date: str, run_id: str) -> dict:
-    """load_raw_lake: muat Parquet processed/ ke tabel raw_lake.sales di Postgres, per bulan.
+    """load_silver_to_pg: muat Parquet processed/ ke tabel raw_lake.sales di Postgres, per bulan.
 
     Tiap bulan diganti utuh (DELETE + INSERT satu transaksi), jadi menjalankan ulang tidak menggandakan baris.
     """
@@ -108,7 +108,7 @@ def _dbt(*args: str) -> subprocess.CompletedProcess:
 
 
 def stage_dbt_build(ingest_date: str, run_id: str) -> dict:
-    """dbt_build: bangun staging dan marts (dimensi, fakta, tabel analitik) lalu jalankan tes dbt.
+    """build_gold: bangun staging dan marts (dimensi, fakta, tabel analitik) lalu jalankan tes dbt.
 
     Gagal bila dbt gagal, atau bila salah satu tes rekonsiliasi wajib (REQUIRED_DBT_TESTS) tidak jalan atau tidak lulus.
     """
@@ -148,7 +148,7 @@ def stage_ml_models(ingest_date: str, run_id: str) -> dict:
 
 
 def stage_validate_marts(ingest_date: str, run_id: str) -> dict:
-    """validate_contract_marts: cek setiap mart terhadap kontrak ODCS-nya (contracts/mart_*.odcs.yaml).
+    """validate_gold: cek setiap mart terhadap kontrak ODCS-nya (contracts/mart_*.odcs.yaml).
 
     Hasil tiap kontrak masuk ke ops.contract_results. Gagal bila ada satu kontrak yang tidak lulus.
     """
@@ -174,13 +174,13 @@ def stage_reconcile(ingest_date: str, run_id: str) -> dict:
 
 
 STAGES = (
-    ("extract_to_raw", stage_extract),
-    ("clean_to_processed", stage_clean),
-    ("validate_contract_processed", stage_validate_processed),
-    ("load_raw_lake", stage_load),
-    ("dbt_build", stage_dbt_build),
-    ("ml_models", stage_ml_models),
-    ("validate_contract_marts", stage_validate_marts),
+    ("ingest_bronze", stage_extract),
+    ("build_silver", stage_clean),
+    ("validate_silver", stage_validate_processed),
+    ("load_silver_to_pg", stage_load),
+    ("build_gold", stage_dbt_build),
+    ("score_customers", stage_ml_models),
+    ("validate_gold", stage_validate_marts),
     ("reconcile", stage_reconcile),
 )
 
@@ -236,7 +236,7 @@ def run_summary(run_id: str) -> dict:
     """Angka agregat untuk alert INFO: baris dari tahap clean run ini, revenue fact_sales, durasi run."""
     with psycopg.connect(Settings.from_env().postgres_dsn) as conn:
         clean_details = conn.execute(
-            "SELECT details FROM ops.pipeline_run_log WHERE run_id = %s AND task = 'clean_to_processed' "
+            "SELECT details FROM ops.pipeline_run_log WHERE run_id = %s AND task = 'build_silver' "
             "AND status = 'SUCCESS' ORDER BY finished_at DESC LIMIT 1",
             (run_id,),
         ).fetchone()

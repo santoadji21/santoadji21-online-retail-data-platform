@@ -27,7 +27,7 @@ func errNoRuns() error { return badInput("belum ada run dengan rincian penolakan
 //     BAD_USER_INPUT (padanan not-found; dataQuality sendiri mengembalikan daftar kosong).
 //   - Run dikenal tanpa baris rincian -> detailRecorded=false dan reasons=[] (bukan galat, bukan nol palsu).
 //     Run tanpa penolakan sama sekali juga tidak punya baris, jadi keduanya tidak bisa dibedakan.
-//   - raw/processed/rejected dari baris task clean_to_processed run itu (sama dengan pipelineRuns);
+//   - raw/processed/rejected dari baris task build_silver run itu (sama dengan pipelineRuns);
 //     null bila tidak ada.
 //   - sharePct = rows / jumlah rows semua alasan run itu x 100; revenue dibulatkan 2 desimal
 //     (kolom sumber 6 desimal).
@@ -52,7 +52,7 @@ LEFT JOIN LATERAL (
          CASE WHEN jsonb_typeof(details->'processed') = 'number' THEN details->>'processed' END AS processed,
          CASE WHEN jsonb_typeof(details->'rejected') = 'number' THEN details->>'rejected' END AS rejected
   FROM ops.pipeline_run_log
-  WHERE run_id = $1 AND task = 'clean_to_processed'
+  WHERE run_id = $1 AND task = 'build_silver'
   ORDER BY started_at DESC
   LIMIT 1) c ON true`
 	var inLog, hasDetail bool

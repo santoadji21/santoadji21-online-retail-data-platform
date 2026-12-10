@@ -69,12 +69,12 @@ def telegram_env(monkeypatch):
 
 
 def test_error_alert_sent_once_per_run_and_kind(telegram_env, alert_log, http):
-    assert notifier.send("ERROR", "run-1", "dbt_build", "gagal") is True
-    assert notifier.send("ERROR", "run-1", "dbt_build", "gagal lagi") is False
+    assert notifier.send("ERROR", "run-1", "build_gold", "gagal") is True
+    assert notifier.send("ERROR", "run-1", "build_gold", "gagal lagi") is False
     assert len(http.requests) == 1
     # kind lain atau run lain tetap dikirim; INFO tidak di-dedupe
     assert notifier.send("ERROR", "run-1", "reconcile", "gagal") is True
-    assert notifier.send("ERROR", "run-2", "dbt_build", "gagal") is True
+    assert notifier.send("ERROR", "run-2", "build_gold", "gagal") is True
     assert notifier.send("INFO", "run-1", "run_success", "ok") is True
     assert notifier.send("INFO", "run-1", "run_success", "ok") is True
     assert len(http.requests) == 5
@@ -84,9 +84,9 @@ def test_error_alert_sent_once_per_run_and_kind(telegram_env, alert_log, http):
 
 def test_failed_send_does_not_block_later_error(telegram_env, alert_log, http):
     http.handler = lambda req: httpx.Response(500)
-    assert notifier.send("ERROR", "run-1", "dbt_build", "x") is False
+    assert notifier.send("ERROR", "run-1", "build_gold", "x") is False
     http.handler = lambda req: httpx.Response(200, json={"ok": True})
-    assert notifier.send("ERROR", "run-1", "dbt_build", "x") is True
+    assert notifier.send("ERROR", "run-1", "build_gold", "x") is True
     assert [r["status"] for r in alert_log.rows] == ["FAILED", "SENT"]
 
 
@@ -95,7 +95,7 @@ def test_timeout_does_not_raise(telegram_env, alert_log, http):
         raise httpx.ReadTimeout("timed out", request=request)
 
     http.handler = slow
-    assert notifier.send("ERROR", "run-1", "extract_to_raw", "x") is False
+    assert notifier.send("ERROR", "run-1", "ingest_bronze", "x") is False
     assert alert_log.rows[-1]["status"] == "FAILED"
 
 
@@ -114,7 +114,7 @@ def test_client_uses_five_second_timeout(telegram_env, alert_log, http):
 @pytest.mark.parametrize("missing", ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"])
 def test_missing_token_returns_false_without_raising(telegram_env, alert_log, http, monkeypatch, missing):
     monkeypatch.delenv(missing)
-    assert notifier.send("ERROR", "run-1", "dbt_build", "x") is False
+    assert notifier.send("ERROR", "run-1", "build_gold", "x") is False
     assert http.requests == []
     assert alert_log.rows[-1]["status"] == "FAILED"
 
@@ -122,7 +122,7 @@ def test_missing_token_returns_false_without_raising(telegram_env, alert_log, ht
 def test_missing_slack_webhook_returns_false(monkeypatch, alert_log, http):
     monkeypatch.setenv("ALERT_CHANNEL", "slack")
     monkeypatch.delenv("SLACK_WEBHOOK_URL", raising=False)
-    assert notifier.send("ERROR", "run-1", "dbt_build", "x") is False
+    assert notifier.send("ERROR", "run-1", "build_gold", "x") is False
     assert http.requests == []
 
 
@@ -136,7 +136,7 @@ def test_db_down_still_delivers_error_once_without_raising(telegram_env, http, m
             raise psycopg.OperationalError("connection refused")
 
     monkeypatch.setattr(notifier, "alert_log", BrokenLog())
-    assert notifier.send("ERROR", "run-1", "dbt_build", "x") is True
+    assert notifier.send("ERROR", "run-1", "build_gold", "x") is True
     assert len(http.requests) == 1
     assert "OperationalError" in caplog.text
 
@@ -147,7 +147,7 @@ def test_record_failure_after_delivery_still_returns_true(telegram_env, http, mo
             raise psycopg.OperationalError("connection lost")
 
     monkeypatch.setattr(notifier, "alert_log", RecordBroken())
-    assert notifier.send("ERROR", "run-1", "dbt_build", "x") is True
+    assert notifier.send("ERROR", "run-1", "build_gold", "x") is True
     assert notifier.send("INFO", "run-1", "run_success", "x") is True
     assert len(http.requests) == 2
 
@@ -155,8 +155,8 @@ def test_record_failure_after_delivery_still_returns_true(telegram_env, http, mo
 def test_channel_none_sends_nothing(monkeypatch, alert_log, http):
     monkeypatch.setenv("ALERT_CHANNEL", "none")
     monkeypatch.setenv("TELEGRAM_BOT_TOKEN", TOKEN)
-    assert notifier.send("ERROR", "run-1", "dbt_build", "x") is False
-    assert notifier.send("ERROR", "run-1", "dbt_build", "x") is False
+    assert notifier.send("ERROR", "run-1", "build_gold", "x") is False
+    assert notifier.send("ERROR", "run-1", "build_gold", "x") is False
     assert notifier.send("INFO", "run-1", "run_success", "x") is False
     assert http.requests == []
     assert [(r["channel"], r["status"]) for r in alert_log.rows] == [
@@ -174,7 +174,7 @@ def test_unknown_channel_sends_nothing(monkeypatch, alert_log, http):
 
 
 def test_telegram_request_format(telegram_env, alert_log, http):
-    notifier.send("ERROR", "run-1", "dbt_build", "isi pesan")
+    notifier.send("ERROR", "run-1", "build_gold", "isi pesan")
     (req,) = http.requests
     assert req.method == "POST"
     assert req.url.host == "api.telegram.org"
@@ -245,7 +245,7 @@ def test_message_has_no_customer_id():
 def test_error_message_keeps_stagefailed_summary():
     from retail_pipeline.run import StageFailed
 
-    msg = notifier.format_error("dbt_build", "2011-12-09", StageFailed("tes rekonsiliasi dbt tidak lulus: recon_curated"))
+    msg = notifier.format_error("build_gold", "2011-12-09", StageFailed("tes rekonsiliasi dbt tidak lulus: recon_curated"))
     assert "recon_curated" in msg and "StageFailed" in msg
 
 
@@ -260,8 +260,8 @@ def test_success_message_has_aggregates(telegram_env, alert_log, http):
 
 
 def test_warn_message():
-    msg = notifier.format_warn("dbt_build", "melewati SLA 1 jam")
-    assert "dbt_build" in msg and "SLA" in msg
+    msg = notifier.format_warn("build_gold", "melewati SLA 1 jam")
+    assert "build_gold" in msg and "SLA" in msg
 
 
 # --- integrasi: dedupe nyata lewat ops.alert_log ---
@@ -270,8 +270,8 @@ def test_error_dedupe_against_postgres_alert_log(monkeypatch, http):
     monkeypatch.setenv("ALERT_CHANNEL", "none")
     run_id = f"test-alert-{uuid.uuid4().hex[:8]}"
     try:
-        assert notifier.send("ERROR", run_id, "dbt_build", "x") is False
-        assert notifier.send("ERROR", run_id, "dbt_build", "x") is False
+        assert notifier.send("ERROR", run_id, "build_gold", "x") is False
+        assert notifier.send("ERROR", run_id, "build_gold", "x") is False
         assert notifier.send("ERROR", run_id, "reconcile", "x") is False
         with psycopg.connect(Settings.from_env().postgres_dsn) as conn:
             rows = conn.execute(
@@ -282,8 +282,8 @@ def test_error_dedupe_against_postgres_alert_log(monkeypatch, http):
         with psycopg.connect(Settings.from_env().postgres_dsn) as conn:
             conn.execute("DELETE FROM ops.alert_log WHERE run_id = %s", (run_id,))
     assert rows == [
-        ("dbt_build", "ERROR", "none", "SKIPPED"),
-        ("dbt_build", "ERROR", "none", "DEDUPED"),
+        ("build_gold", "ERROR", "none", "SKIPPED"),
+        ("build_gold", "ERROR", "none", "DEDUPED"),
         ("reconcile", "ERROR", "none", "SKIPPED"),
     ]
     assert http.requests == []
@@ -291,7 +291,7 @@ def test_error_dedupe_against_postgres_alert_log(monkeypatch, http):
 
 def test_error_text_from_run_log_is_used_verbatim():
     # Teks dari ops.pipeline_run_log sudah disaring run_stage (StageFailed agregat atau nama kelas).
-    msg = notifier.format_error("dbt_build", "2011-12-09", "StageFailed: dbt build gagal (exit 1)")
+    msg = notifier.format_error("build_gold", "2011-12-09", "StageFailed: dbt build gagal (exit 1)")
     assert "Error: StageFailed: dbt build gagal (exit 1)" in msg
 
 
@@ -304,11 +304,11 @@ def test_load_stage_error_reads_latest_failed_row():
     with psycopg.connect(dsn) as conn:
         conn.execute(
             "INSERT INTO ops.pipeline_run_log (run_id, task, status, finished_at, details) VALUES "
-            "(%s, 'dbt_build', 'FAILED', now() - interval '1 minute', %s), (%s, 'dbt_build', 'FAILED', now(), %s)",
+            "(%s, 'build_gold', 'FAILED', now() - interval '1 minute', %s), (%s, 'build_gold', 'FAILED', now(), %s)",
             (rid, Jsonb({"error": "ValueError"}), rid, Jsonb({"error": "StageFailed: dbt build gagal (exit 1)"})),
         )
     try:
-        assert notifier.load_stage_error(rid, "dbt_build") == "StageFailed: dbt build gagal (exit 1)"
+        assert notifier.load_stage_error(rid, "build_gold") == "StageFailed: dbt build gagal (exit 1)"
         assert notifier.load_stage_error(rid, "reconcile") is None
     finally:
         with psycopg.connect(dsn) as conn:

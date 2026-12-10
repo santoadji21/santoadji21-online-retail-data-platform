@@ -61,7 +61,16 @@ services:
       context: .
       dockerfile: airflow/Dockerfile
     image: retail-capstone-airflow:2.10.5
-    command: standalone
+    # Buat user admin dari AIRFLOW_ADMIN_USER / AIRFLOW_ADMIN_PASSWORD (bawaan airflow / airflow);
+    # bila user sudah ada, passwordnya disamakan dengan env. Lalu jalankan standalone.
+    command:
+      - bash
+      - -c
+      - |
+        airflow db migrate >/dev/null 2>&1
+        airflow users create -u "$$AIRFLOW_ADMIN_USER" -p "$$AIRFLOW_ADMIN_PASSWORD" -r Admin -e "$$AIRFLOW_ADMIN_USER@example.com" -f Admin -l User >/dev/null 2>&1 \
+          || airflow users reset-password -u "$$AIRFLOW_ADMIN_USER" -p "$$AIRFLOW_ADMIN_PASSWORD" >/dev/null 2>&1
+        exec airflow standalone
     profiles: ["airflow"]
     depends_on:
       postgres:
@@ -71,6 +80,8 @@ services:
     env_file: .env
     environment:
       AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+      AIRFLOW_ADMIN_USER: ${AIRFLOW_ADMIN_USER:-airflow}
+      AIRFLOW_ADMIN_PASSWORD: ${AIRFLOW_ADMIN_PASSWORD:-airflow}
       AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: sqlite:////opt/airflow/db/airflow.db
       AIRFLOW__WEBSERVER__BASE_URL: http://localhost:${AIRFLOW_PORT:-28088}
       PROJECT_ROOT: /opt/project
