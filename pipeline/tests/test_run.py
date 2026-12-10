@@ -151,8 +151,8 @@ def test_run_summary_reads_ops_tables():
     with psycopg.connect(dsn) as conn:
         conn.execute(
             "INSERT INTO ops.pipeline_run_log (run_id, task, status, started_at, finished_at, details) VALUES "
-            "(%s, 'extract_to_raw', 'SUCCESS', now() - interval '90 seconds', now(), '{}'), "
-            "(%s, 'clean_to_processed', 'SUCCESS', now() - interval '60 seconds', now(), %s)",
+            "(%s, 'ingest_bronze', 'SUCCESS', now() - interval '90 seconds', now(), '{}'), "
+            "(%s, 'build_silver', 'SUCCESS', now() - interval '60 seconds', now(), %s)",
             (rid, rid, Jsonb({"raw": 10, "processed": 8, "rejected": 2})),
         )
     try:
@@ -189,11 +189,11 @@ def test_run_all_sends_error_alert_with_failed_stage(monkeypatch, sent):
     def leak(d, r):
         raise ValueError("customer 12345 price 9.99")
 
-    monkeypatch.setattr(run, "STAGES", (("a", lambda d, r: {}), ("load_raw_lake", leak)))
+    monkeypatch.setattr(run, "STAGES", (("a", lambda d, r: {}), ("load_silver_to_pg", leak)))
     assert run.run_all("2011-12-09", "rid") == "FAILED"
     ((level, rid, kind, msg),) = sent
-    assert (level, rid, kind) == ("ERROR", "rid", "load_raw_lake")
-    assert "load_raw_lake" in msg and "ValueError" in msg
+    assert (level, rid, kind) == ("ERROR", "rid", "load_silver_to_pg")
+    assert "load_silver_to_pg" in msg and "ValueError" in msg
     assert "12345" not in msg and "9.99" not in msg
 
 

@@ -28,16 +28,18 @@ SLA = timedelta(minutes=30)  # run normal ~2 menit, dengan 2 retry ~12 menit
 DEFAULT_INGEST_DATE = "2011-12-09"  # dataset statis: snapshot terakhir UCI Online Retail II
 # Urutan task = urutan tahap pipeline; tiap task bergantung pada task sebelumnya.
 # Fungsi masing-masing tahap ada di docstring retail_pipeline.run (stage_*).
+# Dua tahap yang mirip tapi berbeda: build_silver membuat processed/ (membersihkan, memisahkan, mencocokkan jumlah);
+# validate_silver menguji hasilnya terhadap kontrak, dan baru sesudah lulus data boleh dimuat ke Postgres.
 TASKS = (
-    "extract_to_raw",  # simpan CSV mentah ke raw/ dengan SHA-256 (raw tidak boleh berubah)
-    "clean_to_processed",  # bersihkan data: lolos ke processed/, ditolak ke rejected/; cek raw = processed + rejected
-    "validate_contract_processed",  # cek isi processed terhadap kontrak; bila gagal, load tidak jalan
-    "load_raw_lake",  # muat processed/ ke raw_lake.sales di Postgres, per bulan (DELETE + INSERT)
-    "dbt_build",  # bangun staging dan marts, jalankan tes dbt termasuk tes rekonsiliasi wajib
-    "ml_models",  # latih klaster pelanggan dan model churn, tulis skor dan metrik
-    "validate_contract_marts",  # cek setiap mart terhadap kontrak ODCS-nya
+    "ingest_bronze",  # simpan CSV mentah ke raw/ dengan SHA-256 (raw tidak boleh berubah)
+    "build_silver",  # bersihkan data mentah: baris valid ke processed/, baris ditolak ke rejected/. Cek jumlah: raw = processed + rejected
+    "validate_silver",  # uji isi processed/ terhadap kontrak ODCS (kolom, tipe, aturan). Jika gagal, load_silver_to_pg tidak jalan
+    "load_silver_to_pg",  # muat processed/ ke raw_lake.sales di Postgres, per bulan (DELETE + INSERT)
+    "build_gold",  # bangun staging dan marts, jalankan tes dbt termasuk tes rekonsiliasi wajib
+    "score_customers",  # latih klaster pelanggan dan model churn, tulis skor dan metrik
+    "validate_gold",  # cek setiap mart terhadap kontrak ODCS-nya
     "reconcile",  # cocokkan angka antar tahap, tulis hasil cek ke ops.dq_results
-    "notify",  # kirim ringkasan run ke Telegram/Slack (hanya angka agregat)
+    "notify_run",  # kirim ringkasan run lewat kanal alert (hanya angka agregat)
 )
 
 
@@ -50,7 +52,7 @@ def run_pipeline_stage(stage_name: str, ingest_date: str, run_id: str) -> dict:
     # Dijalankan di venv pipeline: impor harus di dalam fungsi (ExternalPythonOperator menyalin source fungsi ini).
     from retail_pipeline import run
 
-    stages = dict(run.STAGES) | {"notify": run.stage_notify}
+    stages = dict(run.STAGES) | {"notify_run": run.stage_notify}
     return run.run_stage(stage_name, stages[stage_name], ingest_date, run_id)
 
 

@@ -115,7 +115,7 @@ func TestPipelineRunSummaryFromCleanTask(t *testing.T) {
 	admin := testdb.AdminPool(t)
 	ctx := context.Background()
 	id := fixtureRun(t, admin, "sum", []logRow{
-		{"clean_to_processed", "SUCCESS", `{"raw": 100, "processed": 93, "rejected": 7}`, true, 0},
+		{"build_silver", "SUCCESS", `{"raw": 100, "processed": 93, "rejected": 7}`, true, 0},
 		{"reconcile", "SUCCESS", `{"raw": 5}`, true, 1}, // bukan task clean: tidak boleh jadi raw
 	}, nil)
 	got, err := s.PipelineRuns(ctx, intp(100))
@@ -129,7 +129,7 @@ func TestPipelineRunSummaryFromCleanTask(t *testing.T) {
 		}
 		seen++
 		switch r.Task {
-		case "clean_to_processed":
+		case "build_silver":
 			if r.Raw == nil || r.Processed == nil || r.Rejected == nil ||
 				*r.Raw != 100 || *r.Processed != 93 || *r.Rejected != 7 {
 				t.Fatalf("ringkasan salah: %+v", r)
@@ -151,7 +151,7 @@ func TestPipelineRunSummaryFromCleanTask(t *testing.T) {
 	}
 	// Data nyata: setiap run clean SUCCESS terekonsiliasi dan sama dengan details.
 	for _, r := range got {
-		if r.Task != "clean_to_processed" || r.Status != "SUCCESS" || r.RunID == id {
+		if r.Task != "build_silver" || r.Status != "SUCCESS" || r.RunID == id {
 			continue
 		}
 		if r.Raw == nil || r.Processed == nil || r.Rejected == nil || *r.Raw != *r.Processed+*r.Rejected {
@@ -199,7 +199,7 @@ func TestDataQualityDefaultsToLatestRunWithRows(t *testing.T) {
 	ctx := context.Background()
 	id := fixtureRun(t, admin, "dq", []logRow{
 		{"reconcile", "SUCCESS", `{"checks": 2}`, true, 0},
-		{"notify", "RUNNING", `{}`, false, 5}, // run lebih baru tanpa baris DQ tidak boleh dipilih
+		{"notify_run", "RUNNING", `{}`, false, 5}, // run lebih baru tanpa baris DQ tidak boleh dipilih
 	}, [][3]string{{"revenue_match", "PASS", "123.45"}, {"row_count", "FAIL", ""}})
 	// run tanpa baris DQ yang lebih baru
 	fixtureRun(t, admin, "nodq", []logRow{{"reconcile", "RUNNING", `{}`, false, 10}}, nil)
@@ -268,9 +268,9 @@ func TestLatestRunRunningOrFailedDoesNotBreak(t *testing.T) {
 	s := newStore(t)
 	admin := testdb.AdminPool(t)
 	ctx := context.Background()
-	running := fixtureRun(t, admin, "run", []logRow{{"extract_to_raw", "RUNNING", `{}`, false, 5}}, nil)
+	running := fixtureRun(t, admin, "run", []logRow{{"ingest_bronze", "RUNNING", `{}`, false, 5}}, nil)
 	failed := fixtureRun(t, admin, "fail", []logRow{
-		{"clean_to_processed", "FAILED", `{"error": "StageFailed: x"}`, true, 6}}, nil)
+		{"build_silver", "FAILED", `{"error": "StageFailed: x"}`, true, 6}}, nil)
 
 	got, err := s.PipelineRuns(ctx, intp(100))
 	if err != nil {

@@ -41,13 +41,13 @@ func fixtureRejects(t *testing.T, admin *pgxpool.Pool, runID string, rows [][4]s
 var twoDecimals = regexp.MustCompile(`^-?\d+\.\d{2}$`)
 
 // Run terbaru yang punya rincian dipilih secara bawaan (bukan run lebih baru tanpa rincian); angka
-// raw/processed/rejected dari baris clean_to_processed; urut rows turun; sharePct ~100; revenue 2 desimal.
+// raw/processed/rejected dari baris build_silver; urut rows turun; sharePct ~100; revenue 2 desimal.
 func TestRejectReasonsLatestRunWithRows(t *testing.T) {
 	s := newStore(t)
 	admin := testdb.AdminPool(t)
 	ctx := context.Background()
 	id := fixtureRun(t, admin, "rej", []logRow{
-		{"clean_to_processed", "SUCCESS", `{"raw": 100, "processed": 90, "rejected": 10}`, true, 0},
+		{"build_silver", "SUCCESS", `{"raw": 100, "processed": 90, "rejected": 10}`, true, 0},
 		{"reconcile", "SUCCESS", `{"checks": 3}`, true, 1},
 	}, nil)
 	fixtureRejects(t, admin, id, [][4]string{
@@ -56,7 +56,7 @@ func TestRejectReasonsLatestRunWithRows(t *testing.T) {
 		{"cancelled_invoice", "1", "", ""},
 	})
 	// Run lebih baru tanpa rincian tidak boleh dipilih sebagai bawaan.
-	fixtureRun(t, admin, "rejnone", []logRow{{"clean_to_processed", "SUCCESS", `{"raw": 5, "processed": 5, "rejected": 0}`, true, 10}}, nil)
+	fixtureRun(t, admin, "rejnone", []logRow{{"build_silver", "SUCCESS", `{"raw": 5, "processed": 5, "rejected": 0}`, true, 10}}, nil)
 
 	got, err := s.RejectReasons(ctx, nil)
 	if err != nil {
@@ -104,7 +104,7 @@ func TestRejectReasonsLatestRunWithRows(t *testing.T) {
 func TestRejectReasonsRunWithoutDetail(t *testing.T) {
 	s := newStore(t)
 	admin := testdb.AdminPool(t)
-	id := fixtureRun(t, admin, "rejold", []logRow{{"clean_to_processed", "SUCCESS", `{"raw": 50, "processed": 40, "rejected": 10}`, true, 0}}, nil)
+	id := fixtureRun(t, admin, "rejold", []logRow{{"build_silver", "SUCCESS", `{"raw": 50, "processed": 40, "rejected": 10}`, true, 0}}, nil)
 	got, err := s.RejectReasons(context.Background(), &id)
 	if err != nil {
 		t.Fatal(err)
@@ -115,11 +115,11 @@ func TestRejectReasonsRunWithoutDetail(t *testing.T) {
 	if got.Rejected == nil || *got.Rejected != 10 {
 		t.Fatalf("rejected dari log: %v", got.Rejected)
 	}
-	// Run tanpa baris clean_to_processed: raw/processed/rejected null.
+	// Run tanpa baris build_silver: raw/processed/rejected null.
 	id2 := fixtureRun(t, admin, "rejrec", []logRow{{"reconcile", "SUCCESS", `{"checks": 1}`, true, 0}}, nil)
 	got, err = s.RejectReasons(context.Background(), &id2)
 	if err != nil || got.Raw != nil || got.Processed != nil || got.Rejected != nil || got.DetailRecorded {
-		t.Fatalf("tanpa clean_to_processed: %v %+v", err, got)
+		t.Fatalf("tanpa build_silver: %v %+v", err, got)
 	}
 }
 

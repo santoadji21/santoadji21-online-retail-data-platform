@@ -10,15 +10,15 @@ from airflow.models import DagBag  # noqa: E402
 
 DAGS = Path(__file__).resolve().parents[1] / "dags"
 ORDER = [
-    "extract_to_raw",
-    "clean_to_processed",
-    "validate_contract_processed",
-    "load_raw_lake",
-    "dbt_build",
-    "ml_models",
-    "validate_contract_marts",
+    "ingest_bronze",
+    "build_silver",
+    "validate_silver",
+    "load_silver_to_pg",
+    "build_gold",
+    "score_customers",
+    "validate_gold",
     "reconcile",
-    "notify",
+    "notify_run",
 ]
 
 
@@ -75,12 +75,12 @@ def test_sla_miss_callback_sends_warn_with_task_names_only(monkeypatch):
     calls = []
     monkeypatch.setattr(mod.notifier, "send", lambda *a: calls.append(a) or True)
     when = datetime(2011, 12, 9, tzinfo=timezone.utc)
-    slas = [SimpleNamespace(task_id="dbt_build", execution_date=when), SimpleNamespace(task_id="load_raw_lake", execution_date=when)]
-    mod.on_sla_miss(dag=None, task_list="dbt_build\nload_raw_lake", blocking_task_list="", slas=slas, blocking_tis=[])
+    slas = [SimpleNamespace(task_id="build_gold", execution_date=when), SimpleNamespace(task_id="load_silver_to_pg", execution_date=when)]
+    mod.on_sla_miss(dag=None, task_list="build_gold\nload_silver_to_pg", blocking_task_list="", slas=slas, blocking_tis=[])
     ((level, run_id, kind, msg),) = calls
     assert (level, kind) == ("WARN", "sla_miss")
     assert run_id == mod.pipeline_run_id("scheduled__2011-12-09T00:00:00+00:00")
-    assert "dbt_build" in msg and "load_raw_lake" in msg and "SLA" in msg
+    assert "build_gold" in msg and "load_silver_to_pg" in msg and "SLA" in msg
 
 
 def test_sla_miss_callback_never_raises(monkeypatch):

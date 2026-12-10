@@ -183,9 +183,9 @@ def test_bad_month_format():
 
 
 def test_run_log_start_finish():
-    run_log.start("test-rl", "load_raw_lake")
+    run_log.start("test-rl", "load_silver_to_pg")
     (status,) = q("SELECT status FROM ops.pipeline_run_log WHERE run_id = 'test-rl'")[0]
     assert status == "RUNNING"
-    run_log.finish("test-rl", "load_raw_lake", "SUCCESS", {"rows": 3})
+    run_log.finish("test-rl", "load_silver_to_pg", "SUCCESS", {"rows": 3})
     rows = q("SELECT status, finished_at IS NOT NULL, details->>'rows' FROM ops.pipeline_run_log WHERE run_id = 'test-rl'")
     assert rows == [("SUCCESS", True, "3")]

@@ -36,7 +36,7 @@ const clusterNotes = " Catatan: klaster K-Means pelanggan teridentifikasi pada f
 	"bukan temuan model, jadi dua klaster berbeda bisa berlabel mirip dan label bisa berubah antar run. avgRevenue dalam GBP (£, string desimal). " +
 	"Urut revenueSharePct turun. Hanya agregat: tidak ada Customer ID atau data baris. Bila model belum pernah dilatih, data kosong (null) dengan catatan."
 
-const mlNotTrained = "Model belum pernah dilatih (belum ada run tahap ml_models); bukan berarti nol pelanggan."
+const mlNotTrained = "Model belum pernah dilatih (belum ada run tahap score_customers); bukan berarti nol pelanggan."
 
 type churnBand struct {
 	Band           string  `json:"band"`

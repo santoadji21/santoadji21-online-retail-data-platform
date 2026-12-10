@@ -27,7 +27,7 @@ func ClampLast(n int) int {
 }
 
 // PipelineRuns mengembalikan baris ops.pipeline_run_log terbaru lebih dulu. raw/processed/rejected
-// hanya terisi untuk task clean_to_processed bila details memuat bilangan bulat.
+// hanya terisi untuk task build_silver bila details memuat bilangan bulat.
 func (s *Store) PipelineRuns(ctx context.Context, last *int) ([]*model.PipelineRun, error) {
 	n := DefaultLast
 	if last != nil {
@@ -35,9 +35,9 @@ func (s *Store) PipelineRuns(ctx context.Context, last *int) ([]*model.PipelineR
 	}
 	const q = `
 SELECT run_id, task, status, started_at, finished_at,
-       CASE WHEN task = 'clean_to_processed' AND jsonb_typeof(details->'raw') = 'number' THEN details->>'raw' END,
-       CASE WHEN task = 'clean_to_processed' AND jsonb_typeof(details->'processed') = 'number' THEN details->>'processed' END,
-       CASE WHEN task = 'clean_to_processed' AND jsonb_typeof(details->'rejected') = 'number' THEN details->>'rejected' END
+       CASE WHEN task = 'build_silver' AND jsonb_typeof(details->'raw') = 'number' THEN details->>'raw' END,
+       CASE WHEN task = 'build_silver' AND jsonb_typeof(details->'processed') = 'number' THEN details->>'processed' END,
+       CASE WHEN task = 'build_silver' AND jsonb_typeof(details->'rejected') = 'number' THEN details->>'rejected' END
 FROM ops.pipeline_run_log
 ORDER BY started_at DESC, run_id DESC, task DESC
 LIMIT $1`
