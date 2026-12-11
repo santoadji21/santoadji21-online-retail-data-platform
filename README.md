@@ -146,7 +146,7 @@ Perhatian: tes integrasi memuat bulan fiktif (2098 dan 2099) ke `silver.sales` y
 
 Tabel yang tampil di dashboard bisa diunduh lewat tombol **Ekspor**:
 
-- **Format**: CSV (UTF-8 dengan BOM, pemisah koma, angka dengan titik desimal), Excel `.xlsx` (sheet `Data` dan `Info`, angka bertipe angka), dan PDF tabel (teks bisa diseleksi). Satu tombol PDF di header mengunduh seluruh halaman sebagai gambar, termasuk grafik.
+- **Format**: CSV (UTF-8 dengan BOM, pemisah koma, angka dengan titik desimal), Excel `.xlsx` (sheet `Data` dan `Info`, angka bertipe angka), dan PDF tabel (teks bisa diseleksi). Satu tombol Unduh PDF di deretan filter (Overview, Analytics, Produk, Negara, Pelanggan) mengunduh seluruh halaman sebagai gambar, termasuk grafik.
 - **Halaman**: Overview (produk teratas dan revenue per negara), Produk, Negara, Pelanggan (pelanggan baru dan retensi, masing-masing satu tombol), Pipeline & DQ, dan Katalog Data (kolom tabel yang dipilih).
 - **Isi**: sama dengan yang tampil, termasuk filter dan urutan aktif. Filter, rentang data, mata uang, dan catatan periode parsial dicatat di sheet `Info` (Excel) dan kepala PDF. CSV hanya berisi tabel.
 - **Customer ID tidak pernah diekspor.** Yang diekspor hanya agregat.

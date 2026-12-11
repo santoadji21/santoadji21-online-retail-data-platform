@@ -2,22 +2,21 @@ import { chakra, Text } from '@chakra-ui/react'
 import { IconFileTypePdf } from '@tabler/icons-react'
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { useKpisQuery } from '../gql/hooks'
 import { useLocale, useT } from '../i18n'
 import { baseMeta } from '../lib/export/adapters/common'
 import { downloadBlob } from '../lib/export/download'
 import { buildFilename } from '../lib/export/filename'
 import { useFiltersStore } from '../state/filters'
 
-interface Props {
-  dataFrom?: string
-  dataTo?: string
-}
-
-/** Tombol header: seluruh halaman (isi <main>, termasuk grafik) diunduh sebagai PDF gambar. Satu tombol untuk satu halaman, bukan per kartu. */
-export function PageSnapshotButton({ dataFrom, dataTo }: Props) {
+/** Tombol di bilah filter: seluruh halaman (isi <main>, termasuk grafik) diunduh sebagai PDF gambar. Satu tombol untuk satu halaman, bukan per kartu. */
+export function PageSnapshotButton() {
   const t = useT()
   const lang = useLocale()
   const { from, to, countries } = useFiltersStore(useShallow((s) => ({ from: s.from, to: s.to, countries: s.countries })))
+  const kpis = useKpisQuery({})
+  const dataFrom = kpis.data?.kpis.dataFrom
+  const dataTo = kpis.data?.kpis.dataTo
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
 
@@ -51,18 +50,21 @@ export function PageSnapshotButton({ dataFrom, dataTo }: Props) {
         title={t('export.pageButton')}
         display="inline-flex"
         alignItems="center"
-        justifyContent="center"
-        w="8"
-        h="8"
-        borderRadius="pill"
+        gap="2"
+        px="3"
+        h="9"
+        bg="bg.panel"
+        color="fg.default"
+        borderRadius="chip"
+        boxShadow="soft"
+        fontSize="13px"
         cursor="pointer"
-        bg="bg.subtle"
-        color="fg.muted"
         _hover={{ bg: 'accent.subtle' }}
         _disabled={{ opacity: 0.5, cursor: 'wait' }}
-        _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid' }}
+        _focusVisible={{ outline: '2px solid', outlineColor: 'accent.solid', outlineOffset: '1px' }}
       >
         <IconFileTypePdf size={16} stroke={1.8} aria-hidden="true" />
+        {busy ? t('export.busy') : t('export.pageButtonShort')}
       </chakra.button>
       {failed && (
         <Text role="alert" fontSize="13px" color="delta.down.fg">

@@ -1,4 +1,4 @@
-import { chakra, Flex, Heading, Text } from '@chakra-ui/react'
+import { Box, chakra, Flex, Heading, Text } from '@chakra-ui/react'
 import { useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { AnalyticsCard } from '../components/analytics/AnalyticsCard'
@@ -12,6 +12,7 @@ import { ExportMenu } from '../components/export/ExportMenu'
 import { Highlights } from '../components/countries/Highlights'
 import { continentKey } from '../components/countries/continent'
 import { RetailDatePicker } from '../components/RetailDatePicker'
+import { PageSnapshotButton } from '../app/PageSnapshotButton'
 import { StickyBar } from '../app/StickyBar'
 import { useCountrySummaryQuery, useKpisQuery } from '../gql/hooks'
 import { useLocale, useT } from '../i18n'
@@ -107,6 +108,7 @@ export function Countries() {
               </chakra.button>
             )}
             <Text color="fg.muted">{t('countries.dateNote')}</Text>
+          <Box ml="auto"><PageSnapshotButton /></Box>
           </Flex>
         </Flex>
       </StickyBar>

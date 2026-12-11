@@ -9,7 +9,6 @@ import { serializeFilters } from '../lib/url'
 import { useFiltersStore } from '../state/filters'
 import { useColorModeStore } from '../state/colorMode'
 import { NAV_GROUPS, activeGroup } from './nav'
-import { PageSnapshotButton } from './PageSnapshotButton'
 
 export interface HeaderProps {
   /** Rentang data; bila kosong tidak ditampilkan (tidak ada angka karangan). */
@@ -89,7 +88,6 @@ export function Header({ dataFrom, dataTo, isPartial }: HeaderProps) {
           <Text fontSize="sm" color="fg.default">{t(status.text)}</Text>
         </Flex>
         <StatusAnnouncer textKey={status.text} />
-        <PageSnapshotButton dataFrom={dataFrom} dataTo={dataTo} />
         <LanguageToggle />
         <ColorModeToggle />
       </Flex>
