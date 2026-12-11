@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Satu (periode, negara) dari marts.customer_acquisition_monthly. Hanya pelanggan teridentifikasi. Negara =
+// Satu (periode, negara) dari gold.customer_acquisition_monthly. Hanya pelanggan teridentifikasi. Negara =
 // negara transaksi pertama pelanggan (pelanggan lintas negara dihitung sekali); 'Unspecified' adalah nilai negara
 // sumber dan dikembalikan apa adanya. (periode, negara) tanpa pelanggan baru maupun returning tidak punya baris:
 // ketiadaan baris berarti 0. Periode yang hanya punya pelanggan returning tetap punya baris dengan
@@ -94,7 +94,7 @@ type Companion struct {
 	Lift       float64 `json:"lift"`
 }
 
-// Retensi satu negara pelanggan (marts.country_retention); seluruh data, tanpa filter.
+// Retensi satu negara pelanggan (gold.country_retention); seluruh data, tanpa filter.
 type CountryRetention struct {
 	Country   string `json:"country"`
 	Customers int    `json:"customers"`
@@ -106,7 +106,7 @@ type CountryRetention struct {
 	Segments []*CountrySegment `json:"segments"`
 }
 
-// Segmen RFM global pelanggan satu negara (marts.country_rfm_segments).
+// Segmen RFM global pelanggan satu negara (gold.country_rfm_segments).
 type CountrySegment struct {
 	Segment   string `json:"segment"`
 	Customers int    `json:"customers"`
@@ -200,9 +200,12 @@ type PipelineRun struct {
 	Status     string  `json:"status"`
 	StartedAt  string  `json:"startedAt"`
 	FinishedAt *string `json:"finishedAt,omitempty"`
-	Raw        *int    `json:"raw,omitempty"`
-	Processed  *int    `json:"processed,omitempty"`
-	Rejected   *int    `json:"rejected,omitempty"`
+	// Baris CSV sumber di zona bronze; hanya terisi untuk task build_silver.
+	Bronze *int `json:"bronze,omitempty"`
+	// Baris lolos pembersihan (Parquet silver); hanya terisi untuk task build_silver.
+	Silver *int `json:"silver,omitempty"`
+	// Baris ditolak (zona quarantine); bronze = silver + quarantine. Hanya terisi untuk task build_silver.
+	Quarantine *int `json:"quarantine,omitempty"`
 }
 
 // Perubahan satu produk antara jendela A dan B. Produk yang tidak ada di satu jendela bernilai 0 dengan peringkat null.
@@ -257,14 +260,14 @@ type RejectReason struct {
 	Revenue *string `json:"revenue,omitempty"`
 }
 
-// Ringkasan penolakan satu run. raw/processed/rejected dari baris build_silver di ops.pipeline_run_log
+// Ringkasan penolakan satu run. bronze/silver/quarantine dari baris build_silver di ops.pipeline_run_log
 // (null bila tidak ada). detailRecorded false berarti run ini tidak punya rincian di ops.reject_reasons
 // (run lama, atau run tanpa penolakan: keduanya tidak bisa dibedakan); reasons kemudian [] dan bukan nol.
 type RejectSummary struct {
 	RunID          string          `json:"runId"`
-	Raw            *int            `json:"raw,omitempty"`
-	Processed      *int            `json:"processed,omitempty"`
-	Rejected       *int            `json:"rejected,omitempty"`
+	Bronze         *int            `json:"bronze,omitempty"`
+	Silver         *int            `json:"silver,omitempty"`
+	Quarantine     *int            `json:"quarantine,omitempty"`
 	Reasons        []*RejectReason `json:"reasons"`
 	DetailRecorded bool            `json:"detailRecorded"`
 }

@@ -9,7 +9,7 @@ import (
 )
 
 // Dokumen GraphQL mencerminkan operasi churnOverview dan customerClusters di API
-// (marts.customer_churn_score, marts.customer_cluster_summary, ops.model_runs). Hanya agregat.
+// (gold.customer_churn_score, gold.customer_cluster_summary, ops.model_runs). Hanya agregat.
 const churnQuery = `query ChurnOverview {
   churnOverview {
     runId algorithm asOf horizonDays trainUntil testFrom trainRows testRows baseRate auc precision recall threshold scoredCustomers

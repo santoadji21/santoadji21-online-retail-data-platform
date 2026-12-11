@@ -41,13 +41,13 @@ func fixtureRejects(t *testing.T, admin *pgxpool.Pool, runID string, rows [][4]s
 var twoDecimals = regexp.MustCompile(`^-?\d+\.\d{2}$`)
 
 // Run terbaru yang punya rincian dipilih secara bawaan (bukan run lebih baru tanpa rincian); angka
-// raw/processed/rejected dari baris build_silver; urut rows turun; sharePct ~100; revenue 2 desimal.
+// bronze/silver/quarantine dari baris build_silver; urut rows turun; sharePct ~100; revenue 2 desimal.
 func TestRejectReasonsLatestRunWithRows(t *testing.T) {
 	s := newStore(t)
 	admin := testdb.AdminPool(t)
 	ctx := context.Background()
 	id := fixtureRun(t, admin, "rej", []logRow{
-		{"build_silver", "SUCCESS", `{"raw": 100, "processed": 90, "rejected": 10}`, true, 0},
+		{"build_silver", "SUCCESS", `{"bronze": 100, "silver": 90, "quarantine": 10}`, true, 0},
 		{"reconcile", "SUCCESS", `{"checks": 3}`, true, 1},
 	}, nil)
 	fixtureRejects(t, admin, id, [][4]string{
@@ -56,7 +56,7 @@ func TestRejectReasonsLatestRunWithRows(t *testing.T) {
 		{"cancelled_invoice", "1", "", ""},
 	})
 	// Run lebih baru tanpa rincian tidak boleh dipilih sebagai bawaan.
-	fixtureRun(t, admin, "rejnone", []logRow{{"build_silver", "SUCCESS", `{"raw": 5, "processed": 5, "rejected": 0}`, true, 10}}, nil)
+	fixtureRun(t, admin, "rejnone", []logRow{{"build_silver", "SUCCESS", `{"bronze": 5, "silver": 5, "quarantine": 0}`, true, 10}}, nil)
 
 	got, err := s.RejectReasons(ctx, nil)
 	if err != nil {
@@ -65,8 +65,8 @@ func TestRejectReasonsLatestRunWithRows(t *testing.T) {
 	if got.RunID != id || !got.DetailRecorded {
 		t.Fatalf("run bawaan = %s (detail %v), want %s", got.RunID, got.DetailRecorded, id)
 	}
-	if got.Raw == nil || *got.Raw != 100 || got.Processed == nil || *got.Processed != 90 || got.Rejected == nil || *got.Rejected != 10 {
-		t.Fatalf("raw/processed/rejected: %v %v %v", got.Raw, got.Processed, got.Rejected)
+	if got.Bronze == nil || *got.Bronze != 100 || got.Silver == nil || *got.Silver != 90 || got.Quarantine == nil || *got.Quarantine != 10 {
+		t.Fatalf("bronze/silver/quarantine: %v %v %v", got.Bronze, got.Silver, got.Quarantine)
 	}
 	wantOrder := []string{"missing_customer_id", "duplicate_row", "cancelled_invoice"}
 	wantShare := []float64{60, 30, 10}
@@ -104,7 +104,7 @@ func TestRejectReasonsLatestRunWithRows(t *testing.T) {
 func TestRejectReasonsRunWithoutDetail(t *testing.T) {
 	s := newStore(t)
 	admin := testdb.AdminPool(t)
-	id := fixtureRun(t, admin, "rejold", []logRow{{"build_silver", "SUCCESS", `{"raw": 50, "processed": 40, "rejected": 10}`, true, 0}}, nil)
+	id := fixtureRun(t, admin, "rejold", []logRow{{"build_silver", "SUCCESS", `{"bronze": 50, "silver": 40, "quarantine": 10}`, true, 0}}, nil)
 	got, err := s.RejectReasons(context.Background(), &id)
 	if err != nil {
 		t.Fatal(err)
@@ -112,13 +112,13 @@ func TestRejectReasonsRunWithoutDetail(t *testing.T) {
 	if got.DetailRecorded || got.Reasons == nil || len(got.Reasons) != 0 || got.RunID != id {
 		t.Fatalf("want detailRecorded=false, reasons=[]: %+v", got)
 	}
-	if got.Rejected == nil || *got.Rejected != 10 {
-		t.Fatalf("rejected dari log: %v", got.Rejected)
+	if got.Quarantine == nil || *got.Quarantine != 10 {
+		t.Fatalf("rejected dari log: %v", got.Quarantine)
 	}
-	// Run tanpa baris build_silver: raw/processed/rejected null.
+	// Run tanpa baris build_silver: bronze/silver/quarantine null.
 	id2 := fixtureRun(t, admin, "rejrec", []logRow{{"reconcile", "SUCCESS", `{"checks": 1}`, true, 0}}, nil)
 	got, err = s.RejectReasons(context.Background(), &id2)
-	if err != nil || got.Raw != nil || got.Processed != nil || got.Rejected != nil || got.DetailRecorded {
+	if err != nil || got.Bronze != nil || got.Silver != nil || got.Quarantine != nil || got.DetailRecorded {
 		t.Fatalf("tanpa build_silver: %v %+v", err, got)
 	}
 }
@@ -168,13 +168,13 @@ LIMIT 1`).Scan(&id)
 	if !got.DetailRecorded || len(got.Reasons) == 0 || math.Abs(share-100) > 1e-9 {
 		t.Fatalf("detail %v, %d alasan, share %v", got.DetailRecorded, len(got.Reasons), share)
 	}
-	if got.Rejected != nil && rows != *got.Rejected {
-		t.Fatalf("sum rows %d != rejected log %d", rows, *got.Rejected)
+	if got.Quarantine != nil && rows != *got.Quarantine {
+		t.Fatalf("sum rows %d != rejected log %d", rows, *got.Quarantine)
 	}
-	if got.Raw != nil && got.Processed != nil && got.Rejected != nil && *got.Raw-*got.Processed != *got.Rejected {
-		t.Fatalf("raw %d - processed %d != rejected %d", *got.Raw, *got.Processed, *got.Rejected)
+	if got.Bronze != nil && got.Silver != nil && got.Quarantine != nil && *got.Bronze-*got.Silver != *got.Quarantine {
+		t.Fatalf("raw %d - processed %d != rejected %d", *got.Bronze, *got.Silver, *got.Quarantine)
 	}
-	t.Logf("raw=%v processed=%v rejected=%v sum(rows)=%d alasan=%d", derefInt(got.Raw), derefInt(got.Processed), derefInt(got.Rejected), rows, len(got.Reasons))
+	t.Logf("raw=%v processed=%v rejected=%v sum(rows)=%d alasan=%d", derefInt(got.Bronze), derefInt(got.Silver), derefInt(got.Quarantine), rows, len(got.Reasons))
 }
 
 func derefInt(p *int) any {

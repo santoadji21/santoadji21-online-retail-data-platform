@@ -1,0 +1,70 @@
+# Kontrak data: bronze.sales_raw (Postgres), salinan CSV bronze baris per baris. Contract-first: ditulis sebelum tabel dan loader.
+# ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+# Semua kolom sumber sengaja bertipe teks: bronze menyimpan data apa adanya, pengetikan baru terjadi di silver.
+apiVersion: v3.2.0
+kind: DataContract
+id: bronze_sales_raw
+name: bronze_sales_raw
+version: 1.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: "Tier bronze di Postgres: setiap baris CSV sumber UCI Online Retail II apa adanya, untuk penelusuran SQL dan rekonsiliasi bronze = silver + quarantine."
+  usage: "Dimuat sekali per ingest_date oleh tahap ingest_bronze dari berkas bronze di MinIO (sumber kebenaran). Tidak dibaca API BI; memuat Customer ID."
+  limitations: "Nilai mentah: bisa kosong, berspasi, atau tidak terparse. Tidak boleh diubah sesudah dimuat; ingest_date yang sama dengan hash berbeda ditolak."
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: bronze
+
+schema:
+  - name: sales_raw
+    physicalName: sales_raw
+    physicalType: table
+    description: "Satu baris = satu baris data CSV bronze, unik pada (ingest_date, source_row_number)."
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: source_row_unique
+        query: >-
+          SELECT COUNT(*) - COUNT(DISTINCT (ingest_date, source_row_number)) FROM bronze.sales_raw
+        mustBe: 0
+        description: "Tidak ada baris sumber ganda per ingest_date."
+      - type: sql
+        name: one_hash_per_ingest_date
+        query: >-
+          SELECT COUNT(*) FROM (SELECT ingest_date FROM bronze.sales_raw GROUP BY ingest_date
+          HAVING COUNT(DISTINCT source_sha256) > 1) x
+        mustBe: 0
+        description: "Satu ingest_date hanya berasal dari satu berkas (satu SHA-256)."
+      - type: sql
+        name: sha256_format
+        query: >-
+          SELECT COUNT(*) FROM bronze.sales_raw WHERE source_sha256 !~ '^[0-9a-f]{64}$'
+        mustBe: 0
+        description: "source_sha256 berupa 64 karakter hex."
+    properties:
+      - {name: invoice, logicalType: string, physicalType: text, description: "Invoice sumber apa adanya."}
+      - {name: stock_code, logicalType: string, physicalType: text, description: "StockCode sumber apa adanya (belum dinormalisasi)."}
+      - {name: description, logicalType: string, physicalType: text, description: "Description sumber apa adanya."}
+      - {name: quantity, logicalType: string, physicalType: text, description: "Quantity sumber sebagai teks."}
+      - {name: invoice_date, logicalType: string, physicalType: text, description: "InvoiceDate sumber sebagai teks."}
+      - {name: price, logicalType: string, physicalType: text, description: "Price sumber sebagai teks."}
+      - {name: customer_id, logicalType: string, physicalType: text, description: "Customer ID sumber sebagai teks; boleh kosong. Tidak boleh masuk pesan alert."}
+      - {name: country, logicalType: string, physicalType: text, description: "Country sumber apa adanya."}
+      - {name: ingest_date, logicalType: date, physicalType: date, required: true, primaryKey: true, primaryKeyPosition: 1, description: "Tanggal ingest (partisi bronze/ingest_date=...)."}
+      - {name: source_row_number, logicalType: integer, physicalType: integer, required: true, primaryKey: true, primaryKeyPosition: 2, description: "Nomor baris data di CSV (mulai 1, tanpa header)."}
+      - {name: source_sha256, logicalType: string, physicalType: text, required: true, description: "SHA-256 berkas CSV bronze asal baris ini."}

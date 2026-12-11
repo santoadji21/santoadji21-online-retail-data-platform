@@ -1,8 +1,12 @@
-"""Fase 9: alert Telegram / Slack (PLAN bagian 14.1).
+"""Fase 9: alert Discord lewat incoming webhook (PLAN bagian 14.1).
 
 `send` tidak pernah melempar: kegagalan kirim, timeout, atau konfigurasi kosong hanya dicatat di
 log dan mengembalikan False. Setiap percobaan ditulis ke ops.alert_log (best-effort). Alert ERROR
-dikirim sekali per (run_id, kind); bila ops.alert_log tak terbaca, alert tetap dikirim (fail-open). Pesan hanya memuat angka agregat dan nama task/cek/kontrak.
+dikirim sekali per (run_id, kind); bila ops.alert_log tak terbaca, alert tetap dikirim (fail-open).
+Pesan hanya memuat angka agregat dan nama task/cek/kontrak.
+
+Pesan dikirim sebagai satu embed Discord: warna per level (INFO hijau, WARN kuning, ERROR merah),
+judul, deskripsi, dan field `run_id` + angka agregat.
 
 Modul ini sengaja hanya bergantung pada httpx + psycopg (tanpa polars/datacontract) supaya bisa
 diimpor langsung oleh callback Airflow di interpreter Airflow.
@@ -10,7 +14,10 @@ diimpor langsung oleh callback Airflow di interpreter Airflow.
 
 import logging
 import os
+import time
 from collections.abc import Iterable
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Literal, NamedTuple, Protocol
 
@@ -18,72 +25,131 @@ import httpx
 import psycopg
 
 log = logging.getLogger(__name__)
-# httpx mencatat URL request di level INFO; URL Telegram memuat token bot.
+# httpx mencatat URL request di level INFO; URL webhook Discord memuat token.
 for _name in ("httpx", "httpcore"):
     logging.getLogger(_name).setLevel(logging.WARNING)
 
 Level = Literal["INFO", "WARN", "ERROR"]
 TIMEOUT_S = 5.0
-CHANNELS = ("telegram", "slack", "none")
+CHANNELS = ("discord", "none")
 # Status yang menandai alert ERROR sudah "terkirim" untuk run+kind ini. FAILED tidak termasuk,
 # supaya kegagalan kirim sementara tidak membungkam alert berikutnya.
 DEDUPE_STATUSES = ("SENT", "SKIPPED")
+COLORS = {"INFO": 0x2ECC71, "WARN": 0xF1C40F, "ERROR": 0xE74C3C}
+USERNAME = "Retail Pipeline"
+# Batas embed Discord (https://discord.com/developers/docs/resources/message#embed-object-embed-limits).
+MAX_TITLE, MAX_DESCRIPTION, MAX_FIELD_NAME, MAX_FIELD_VALUE, MAX_FIELDS, MAX_EMBED_TOTAL = 256, 4096, 256, 1024, 25, 6000
+MAX_RETRY_AFTER_S = 2.0  # 429 hanya dicoba ulang sekali, dan hanya bila jedanya pendek
 _transport: httpx.BaseTransport | None = None  # diganti MockTransport di tes
+_sleep = time.sleep  # diganti di tes agar 429 tidak benar-benar menunggu
+# id pesan Discord terakhir yang terkirim (respons ?wait=true); dipakai tes black-box untuk membaca balik pesannya.
+last_message_id: str | None = None
 
 
 class NotifierError(Exception):
     """Pengiriman gagal. Pesan tidak boleh memuat token atau URL webhook."""
 
 
-class TelegramNotifier:
-    def __init__(self, token: str, chat_id: str):
-        self.token, self.chat_id = token, chat_id
+@dataclass
+class Alert:
+    """Isi alert terstruktur; dirender menjadi embed Discord, `str()` memberi versi teks polos."""
 
-    @classmethod
-    def from_env(cls) -> "TelegramNotifier":
-        token, chat_id = os.environ.get("TELEGRAM_BOT_TOKEN", ""), os.environ.get("TELEGRAM_CHAT_ID", "")
-        if not token or not chat_id:
-            raise NotifierError("TELEGRAM_BOT_TOKEN atau TELEGRAM_CHAT_ID kosong")
-        return cls(token, chat_id)
+    title: str
+    fields: list[tuple[str, str]] = field(default_factory=list)
+    description: str = ""
 
-    def deliver(self, text: str) -> None:
-        url = f"https://api.telegram.org/bot{self.token}/sendMessage"
-        resp = _post(url, {"chat_id": self.chat_id, "text": text})
-        if resp.status_code >= 300 or not _json_ok(resp):
-            raise NotifierError(f"Telegram HTTP {resp.status_code}")
+    def __str__(self) -> str:
+        lines = [self.title, *(f"{name}: {value}" for name, value in self.fields)]
+        if self.description:
+            lines.append(self.description)
+        return "\n".join(lines)
 
 
-class SlackNotifier:
+def _clip(text: str, limit: int) -> str:
+    if limit <= 0:
+        return ""
+    return text if len(text) <= limit else text[: limit - 1] + "…"
+
+
+def build_payload(level: Level, run_id: str, alert: "Alert | str") -> dict:
+    """Payload webhook Discord: satu embed, semua teks dipotong sesuai batas Discord."""
+    if isinstance(alert, str):
+        title, _, rest = alert.partition("\n")
+        alert = Alert(title=title, description=rest)
+    prefix = os.environ.get("ALERT_TITLE_PREFIX", "")
+    title = _clip(f"{prefix}[{level}] {alert.title}", MAX_TITLE)
+    fields = [{"name": "run_id", "value": _clip(run_id or "-", MAX_FIELD_VALUE), "inline": False}]
+    for name, value in alert.fields[: MAX_FIELDS - 1]:
+        fields.append({"name": _clip(name, MAX_FIELD_NAME), "value": _clip(str(value) or "-", MAX_FIELD_VALUE), "inline": True})
+    footer = "online_retail"
+    # Total seluruh teks embed dibatasi Discord: field terakhir dibuang dulu (run_id selalu dipertahankan).
+    def used() -> int:
+        return len(title) + len(footer) + sum(len(f["name"]) + len(f["value"]) for f in fields)
+
+    while used() > MAX_EMBED_TOTAL and len(fields) > 1:
+        fields.pop()
+    description = _clip(alert.description, min(MAX_DESCRIPTION, MAX_EMBED_TOTAL - used()))
+    embed = {
+        "title": title,
+        "color": COLORS[level],
+        "fields": fields,
+        "footer": {"text": footer},
+        "timestamp": datetime.now(UTC).isoformat(),
+    }
+    if description:
+        embed["description"] = description
+    return {"username": USERNAME, "embeds": [embed], "allowed_mentions": {"parse": []}}
+
+
+class DiscordNotifier:
     def __init__(self, webhook_url: str):
         self.webhook_url = webhook_url
 
     @classmethod
-    def from_env(cls) -> "SlackNotifier":
-        url = os.environ.get("SLACK_WEBHOOK_URL", "")
+    def from_env(cls) -> "DiscordNotifier":
+        url = os.environ.get("DISCORD_WEBHOOK_URL", "").strip()
         if not url:
-            raise NotifierError("SLACK_WEBHOOK_URL kosong")
+            raise NotifierError("DISCORD_WEBHOOK_URL kosong")
         return cls(url)
 
-    def deliver(self, text: str) -> None:
-        resp = _post(self.webhook_url, {"text": text})
-        if resp.status_code >= 300:
-            raise NotifierError(f"Slack HTTP {resp.status_code}")
+    def deliver(self, payload: dict) -> str | None:
+        """Kirim payload; mengembalikan id pesan. 429 dicoba ulang sekali bila retry_after pendek."""
+        resp = _post(self.webhook_url, payload)
+        if resp.status_code == 429:
+            wait = _retry_after(resp)
+            if wait is None or wait > MAX_RETRY_AFTER_S:
+                raise NotifierError("Discord HTTP 429 (rate limit)")
+            _sleep(wait)
+            resp = _post(self.webhook_url, payload)
+        if resp.status_code not in (200, 204):
+            raise NotifierError(f"Discord HTTP {resp.status_code}")
+        if resp.status_code == 200:
+            try:
+                return str(resp.json().get("id")) or None
+            except ValueError:
+                return None
+        return None
+
+
+def _retry_after(resp: httpx.Response) -> float | None:
+    try:
+        return float(resp.json().get("retry_after"))
+    except (ValueError, TypeError, AttributeError):
+        pass
+    try:
+        return float(resp.headers.get("retry-after", ""))
+    except ValueError:
+        return None
 
 
 def _post(url: str, payload: dict) -> httpx.Response:
     try:
         with httpx.Client(timeout=TIMEOUT_S, transport=_transport) as client:
-            return client.post(url, json=payload)
+            # wait=true: Discord membalas 200 + objek pesan (berisi id), bukan 204 kosong.
+            return client.post(url, params={"wait": "true"}, json=payload)
     except httpx.HTTPError as exc:
         # Pesan exception httpx bisa memuat URL (dan token); hanya nama kelas yang diteruskan.
         raise NotifierError(type(exc).__name__) from None
-
-
-def _json_ok(resp: httpx.Response) -> bool:
-    try:
-        return resp.json().get("ok") is True
-    except ValueError:
-        return False
 
 
 class AlertLog(Protocol):
@@ -134,23 +200,24 @@ def _record(level: str, run_id: str, kind: str, channel: str, status: str) -> No
         log.warning("alert %s %s (%s) tidak tercatat di ops.alert_log: %s", level, kind, status, type(exc).__name__)
 
 
-def send(level: Level, run_id: str, kind: str, message: str) -> bool:
-    """Kirim alert ke kanal ALERT_CHANNEL. True hanya bila pesan benar-benar terkirim."""
+def send(level: Level, run_id: str, kind: str, message: "Alert | str") -> bool:
+    """Kirim alert ke kanal ALERT_CHANNEL (discord | none). True hanya bila pesan benar-benar terkirim."""
+    global last_message_id
     try:
-        channel = os.environ.get("ALERT_CHANNEL", "telegram").strip().lower()
+        channel = os.environ.get("ALERT_CHANNEL", "discord").strip().lower()
         if level == "ERROR" and _seen(run_id, kind):
             _record(level, run_id, kind, channel, "DEDUPED")
             log.info("alert ERROR %s untuk run %s sudah pernah dikirim, dilewati", kind, run_id)
             return False
-        if channel not in ("telegram", "slack"):
+        if channel != "discord":
             if channel != "none":
                 log.warning("ALERT_CHANNEL tidak dikenal (%s), alert tidak dikirim", channel)
             _record(level, run_id, kind, channel, "SKIPPED")
             return False
         status = "SENT"
         try:
-            notifier = TelegramNotifier.from_env() if channel == "telegram" else SlackNotifier.from_env()
-            notifier.deliver(f"[{level}] online_retail run_id={run_id}\n{message}")
+            message_id = DiscordNotifier.from_env().deliver(build_payload(level, run_id, message))
+            last_message_id = message_id
         except NotifierError as exc:
             log.warning("alert %s %s via %s gagal: %s", level, kind, channel, exc)
             status = "FAILED"
@@ -162,7 +229,7 @@ def send(level: Level, run_id: str, kind: str, message: str) -> bool:
 
 
 # --- format pesan: hanya angka agregat dan nama task / cek / kontrak ---
-# run_id tidak ada di sini karena `send` selalu menaruhnya di baris pertama pesan.
+# run_id tidak ada di sini karena `send` selalu menaruhnya sebagai field pertama embed.
 class FailedCheck(NamedTuple):
     check_name: str
     expected: Decimal
@@ -211,29 +278,32 @@ def format_error(
     error: BaseException | str | None,
     log_url: str | None = None,
     checks: Iterable = (),
-) -> str:
-    lines = [f"Task gagal: {task}", f"ds: {ds}", f"Error: {safe_error(error)}"]
+) -> Alert:
+    fields = [("Task", task), ("ds", ds), ("Error", safe_error(error))]
+    lines = []
     checks = list(checks)
     if checks:
         lines.append("Cek gagal (expected / actual / selisih):")
         for c in checks:
             lines.append(f"- {c.check_name}: {c.expected} / {c.actual} / {Decimal(c.actual) - Decimal(c.expected)}")
     if log_url:
-        lines.append(f"Log: {log_url}")
-    return "\n".join(lines)
+        fields.append(("Log", log_url))
+    return Alert(title=f"Task gagal: {task}", fields=fields, description="\n".join(lines))
 
 
-def format_success(raw: int, processed: int, rejected: int, revenue: Decimal, duration_s: float) -> str:
+def format_success(bronze: int, silver: int, quarantine: int, revenue: Decimal, duration_s: float) -> Alert:
     minutes, seconds = divmod(int(duration_s), 60)
-    return "\n".join(
-        [
-            "Run sukses",
-            f"Baris raw / processed / rejected: {raw:,} / {processed:,} / {rejected:,}",
-            f"Total revenue: {Decimal(revenue):,.2f}",
-            f"Durasi: {minutes}m {seconds:02d}s",
-        ]
+    return Alert(
+        title="Run sukses",
+        fields=[
+            ("Baris bronze", f"{bronze:,}"),
+            ("Baris silver", f"{silver:,}"),
+            ("Baris quarantine", f"{quarantine:,}"),
+            ("Total revenue (gold)", f"{Decimal(revenue):,.2f}"),
+            ("Durasi", f"{minutes}m {seconds:02d}s"),
+        ],
     )
 
 
-def format_warn(task: str, detail: str) -> str:
-    return f"Task lambat: {task}\n{detail}"
+def format_warn(task: str, detail: str) -> Alert:
+    return Alert(title=f"Task lambat: {task}", fields=[("Task", task)], description=detail)

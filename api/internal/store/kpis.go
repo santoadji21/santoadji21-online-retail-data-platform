@@ -10,8 +10,8 @@ import (
 	"capstone/bi-api/internal/graph/model"
 )
 
-// Kpis dihitung dari marts.fact_sales untuk SEMUA kombinasi filter (termasuk tanpa filter).
-// Jalur curated sengaja tidak dipakai: customers harus COUNT(DISTINCT customer_key) atas seluruh
+// Kpis dihitung dari gold.fact_sales untuk SEMUA kombinasi filter (termasuk tanpa filter).
+// Jalur agregat gold (daily_sales dst.) sengaja tidak dipakai: customers harus COUNT(DISTINCT customer_key) atas seluruh
 // rentang dan tidak bisa dijumlahkan dari baris harian/bulanan, jadi satu jalur fakta menjaga angka tepat.
 func (s *Store) Kpis(ctx context.Context, f *model.SalesFilter) (*model.Kpis, error) {
 	r, err := s.ResolveFilter(ctx, f)
@@ -28,8 +28,8 @@ WITH a AS (
          COUNT(DISTINCT f.invoice) AS orders,
          COALESCE(SUM(f.quantity), 0) AS units,
          COUNT(DISTINCT f.customer_key) AS customers
-  FROM marts.fact_sales f
-  LEFT JOIN marts.dim_country c ON c.country_key = f.country_key
+  FROM gold.fact_sales f
+  LEFT JOIN gold.dim_country c ON c.country_key = f.country_key
   WHERE f.date_key BETWEEN $1::date AND $2::date
     AND ($3::text[] IS NULL OR c.country = ANY($3::text[]))
 )
@@ -53,15 +53,15 @@ FROM a`
 func (s *Store) kpisYoy(ctx context.Context, r ResolvedFilter, out *model.Kpis) error {
 	const q = `
 WITH w AS (
-  SELECT (SELECT ly_date FROM marts.dim_retail_calendar WHERE date_key = GREATEST($1::date, $4::date)) AS lys,
-         (SELECT ly_date FROM marts.dim_retail_calendar WHERE date_key = LEAST($2::date, $5::date)) AS lye
+  SELECT (SELECT ly_date FROM gold.dim_retail_calendar WHERE date_key = GREATEST($1::date, $4::date)) AS lys,
+         (SELECT ly_date FROM gold.dim_retail_calendar WHERE date_key = LEAST($2::date, $5::date)) AS lye
 )
 SELECT ly.revenue, ly.orders, ly.customers
 FROM w, LATERAL (
   SELECT COALESCE(SUM(f.revenue), 0) AS revenue, COUNT(DISTINCT f.invoice) AS orders,
          COUNT(DISTINCT f.customer_key) AS customers
-  FROM marts.fact_sales f
-  LEFT JOIN marts.dim_country c ON c.country_key = f.country_key
+  FROM gold.fact_sales f
+  LEFT JOIN gold.dim_country c ON c.country_key = f.country_key
   WHERE f.date_key BETWEEN w.lys AND w.lye
     AND ($3::text[] IS NULL OR c.country = ANY($3::text[]))
 ) ly

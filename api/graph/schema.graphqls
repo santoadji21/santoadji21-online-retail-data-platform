@@ -150,9 +150,12 @@ type PipelineRun {
   status: String!
   startedAt: String!
   finishedAt: String
-  raw: Int
-  processed: Int
-  rejected: Int
+  "Baris CSV sumber di zona bronze; hanya terisi untuk task build_silver."
+  bronze: Int
+  "Baris lolos pembersihan (Parquet silver); hanya terisi untuk task build_silver."
+  silver: Int
+  "Baris ditolak (zona quarantine); bronze = silver + quarantine. Hanya terisi untuk task build_silver."
+  quarantine: Int
 }
 
 type DqResult {
@@ -180,7 +183,7 @@ type Query {
   rejectReasons(runId: ID): RejectSummary!
   """
   Pelanggan baru dan returning per periode kalender (bulan/kuartal) dan negara pelanggan (negara transaksi
-  pertama) dari marts.customer_acquisition_monthly. filter.from/to memilih periode yang period_start-nya di
+  pertama) dari gold.customer_acquisition_monthly. filter.from/to memilih periode yang period_start-nya di
   antara awal periode yang memuat from dan to; filter.countries menyaring negara pelanggan (maks 50).
   from > to -> BAD_USER_INPUT; jendela kosong -> []. Urut periodStart naik lalu country A-Z.
   """
@@ -308,7 +311,7 @@ enum AcquisitionGrain {
 }
 
 """
-Satu (periode, negara) dari marts.customer_acquisition_monthly. Hanya pelanggan teridentifikasi. Negara =
+Satu (periode, negara) dari gold.customer_acquisition_monthly. Hanya pelanggan teridentifikasi. Negara =
 negara transaksi pertama pelanggan (pelanggan lintas negara dihitung sekali); 'Unspecified' adalah nilai negara
 sumber dan dikembalikan apa adanya. (periode, negara) tanpa pelanggan baru maupun returning tidak punya baris:
 ketiadaan baris berarti 0. Periode yang hanya punya pelanggan returning tetap punya baris dengan
@@ -327,14 +330,14 @@ type AcquisitionPoint {
   returningCustomers: Int!
 }
 
-"Segmen RFM global pelanggan satu negara (marts.country_rfm_segments)."
+"Segmen RFM global pelanggan satu negara (gold.country_rfm_segments)."
 type CountrySegment {
   segment: String!
   customers: Int!
   revenue: Decimal!
 }
 
-"Retensi satu negara pelanggan (marts.country_retention); seluruh data, tanpa filter."
+"Retensi satu negara pelanggan (gold.country_retention); seluruh data, tanpa filter."
 type CountryRetention {
   country: String!
   customers: Int!
@@ -358,15 +361,15 @@ type RejectReason {
 }
 
 """
-Ringkasan penolakan satu run. raw/processed/rejected dari baris build_silver di ops.pipeline_run_log
+Ringkasan penolakan satu run. bronze/silver/quarantine dari baris build_silver di ops.pipeline_run_log
 (null bila tidak ada). detailRecorded false berarti run ini tidak punya rincian di ops.reject_reasons
 (run lama, atau run tanpa penolakan: keduanya tidak bisa dibedakan); reasons kemudian [] dan bukan nol.
 """
 type RejectSummary {
   runId: ID!
-  raw: Int
-  processed: Int
-  rejected: Int
+  bronze: Int
+  silver: Int
+  quarantine: Int
   reasons: [RejectReason!]!
   detailRecorded: Boolean!
 }

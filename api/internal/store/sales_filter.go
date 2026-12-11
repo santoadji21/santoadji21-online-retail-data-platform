@@ -50,9 +50,9 @@ func ValidateFilter(f *model.SalesFilter) error {
 	return nil
 }
 
-// DataRange mengembalikan MIN/MAX(date_key) dari marts.fact_sales.
+// DataRange mengembalikan MIN/MAX(date_key) dari gold.fact_sales.
 func (s *Store) DataRange(ctx context.Context) (from, to time.Time, err error) {
-	err = s.Pool.QueryRow(ctx, `SELECT MIN(date_key), MAX(date_key) FROM marts.fact_sales`).Scan(&from, &to)
+	err = s.Pool.QueryRow(ctx, `SELECT MIN(date_key), MAX(date_key) FROM gold.fact_sales`).Scan(&from, &to)
 	return
 }
 
@@ -111,14 +111,14 @@ func (s *Store) ResolveFilter(ctx context.Context, f *model.SalesFilter) (Resolv
 		}
 	}
 	if f.FiscalYear != nil {
-		yf, yt, err := s.yearBounds(ctx, `SELECT MIN(fiscal_year_start), MAX(fiscal_year_end) FROM marts.dim_date WHERE fiscal_year = $1`, *f.FiscalYear)
+		yf, yt, err := s.yearBounds(ctx, `SELECT MIN(fiscal_year_start), MAX(fiscal_year_end) FROM gold.dim_date WHERE fiscal_year = $1`, *f.FiscalYear)
 		if err != nil {
 			return r, err
 		}
 		intersect(yf, yt)
 	}
 	if f.RetailYear != nil && !r.Empty {
-		yf, yt, err := s.yearBounds(ctx, `SELECT MIN(retail_year_start), MAX(retail_year_end) FROM marts.dim_retail_calendar WHERE retail_year = $1`, *f.RetailYear)
+		yf, yt, err := s.yearBounds(ctx, `SELECT MIN(retail_year_start), MAX(retail_year_end) FROM gold.dim_retail_calendar WHERE retail_year = $1`, *f.RetailYear)
 		if err != nil {
 			return r, err
 		}

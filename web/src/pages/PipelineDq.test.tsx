@@ -5,15 +5,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mockGraphql, renderWithProviders } from '../test/helpers'
 import { PipelineDq } from './PipelineDq'
 
-const run = (o: Record<string, unknown>) => ({ runId: 'r1', task: 'notify_run', status: 'SUCCESS', startedAt: '2026-11-23T14:10:28.852751Z', finishedAt: '2026-11-23T14:10:28.979524Z', raw: null, processed: null, rejected: null, ...o })
+const run = (o: Record<string, unknown>) => ({ runId: 'r1', task: 'notify_run', status: 'SUCCESS', startedAt: '2026-11-23T14:10:28.852751Z', finishedAt: '2026-11-23T14:10:28.979524Z', bronze: null, silver: null, quarantine: null, ...o })
 const RUNS = [
   run({}),
   run({ task: 'reconcile', startedAt: '2026-11-23T14:10:25Z', finishedAt: '2026-11-23T14:10:27Z' }),
-  run({ task: 'build_silver', startedAt: '2026-11-23T14:09:36Z', finishedAt: '2026-11-23T14:09:39Z', raw: 1067371, processed: 1000000, rejected: 67371 }),
+  run({ task: 'build_silver', startedAt: '2026-11-23T14:09:36Z', finishedAt: '2026-11-23T14:09:39Z', bronze: 1067371, silver: 1000000, quarantine: 67371 }),
   run({ runId: 'r0', task: 'notify_run', startedAt: '2026-11-20T10:00:00Z', finishedAt: '2026-11-20T10:01:00Z' }),
 ]
 const DQ = [
-  { runId: 'r1', checkName: 'lake_to_db_revenue', status: 'PASS', expected: '17068582.720000', actual: '17068582.72' },
+  { runId: 'r1', checkName: 'silver_lake_to_db_revenue', status: 'PASS', expected: '17068582.720000', actual: '17068582.72' },
   { runId: 'r1', checkName: 'quantity', status: 'FAIL', expected: '10608492', actual: '10608490' },
   { runId: 'r1', checkName: 'odd', status: 'WEIRD', expected: null, actual: null },
 ]
@@ -45,7 +45,7 @@ describe('PipelineDq', () => {
     expect(within(latest).getByText(/23 Nov 2026, 14:09:36 UTC/)).toBeInTheDocument()
     expect(within(latest).getByTestId('span')).toHaveTextContent('Rentang waktu (termasuk percobaan ulang): 53 detik')
     expect(within(latest).getByTestId('span')).toHaveTextContent('3 baris task, 0 percobaan ulang')
-    expect(screen.getByTestId('recon-summary')).toHaveTextContent('raw 1.067.371 · processed 1.000.000 · rejected 67.371')
+    expect(screen.getByTestId('recon-summary')).toHaveTextContent('bronze 1.067.371 · silver 1.000.000 · quarantine 67.371')
   })
 
   it('tabel run terbaru satu baris per run_id', async () => {
@@ -139,7 +139,7 @@ describe('PipelineDq', () => {
     // Respons sengaja memuat field di luar query; halaman tidak boleh menampilkannya
     // (menjaga aturan: tanpa Customer ID / data baris, bahkan bila API berubah).
     mockGraphql(ok(
-      [run({ task: 'build_silver', raw: 10, processed: 9, rejected: 1, customerId: '17850', invoice: 'INV-536365' })],
+      [run({ task: 'build_silver', bronze: 10, silver: 9, quarantine: 1, customerId: '17850', invoice: 'INV-536365' })],
       [{ ...DQ[0], customerId: '17850', invoice: 'INV-536365' }],
     ))
     renderWithProviders(<PipelineDq />)
@@ -162,7 +162,7 @@ describe('PipelineDq', () => {
     const latest = await screen.findByTestId('latest-run')
     expect(within(latest).getByText('FAILED')).toBeInTheDocument()
     expect(latest).toHaveTextContent('gagal: ingest_bronze')
-    expect(latest).toHaveTextContent('Task terakhir: notify_run')
+    expect(latest).toHaveTextContent('Task terakhir: notify')
   })
 
   it('task FAILED lalu dicoba ulang SUCCESS: run SUCCESS, retry dihitung', async () => {

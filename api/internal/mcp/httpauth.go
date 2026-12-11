@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"math"
 	"net"
 	"net/http"
@@ -20,8 +21,8 @@ import (
 )
 
 const (
-	// MCPPath adalah satu-satunya path yang dilayani; path lain 404.
-	MCPPath = "/mcp"
+	// MCPPath adalah path bawaan (Config.Path kosong); path lain 404. Lihat juga MCP_PATH.
+	MCPPath = DefaultPath
 	// httpauthMaxBody membatasi body permintaan (64 KiB); lebih dari itu 413.
 	httpauthMaxBody = 64 << 10
 	// httpauthMinTokenLen adalah panjang minimum MCP_TOKEN (karakter, sesudah trim).
@@ -32,8 +33,6 @@ const (
 	// httpauthBodyReadTimeout membatasi lama membaca body (pengganti ReadTimeout server,
 	// yang tidak dipasang karena akan memutus stream SSE; lihat cmd/mcp/main.go).
 	httpauthBodyReadTimeout = 10 * time.Second
-	// httpauthSessionTimeout menutup sesi MCP yang menganggur supaya memori tidak tumbuh tanpa batas.
-	httpauthSessionTimeout = 30 * time.Minute
 )
 
 // NewHTTPHandler membungkus server MCP dengan transport Streamable HTTP dan lapisan keamanan.
@@ -46,7 +45,12 @@ func NewHTTPHandler(cfg Config, srv *mcp.Server) (http.Handler, error) {
 	inner := mcp.NewStreamableHTTPHandler(func(*http.Request) *mcp.Server { return srv }, &mcp.StreamableHTTPOptions{
 		// Pertahanan berlapis: middleware sudah membatasi body, SDK juga membatasi.
 		MaxRequestBodyBytes: httpauthMaxBody,
-		SessionTimeout:      httpauthSessionTimeout,
+		// Stateless: tiap permintaan berdiri sendiri, tanpa Mcp-Session-Id. Wajib untuk protokol MCP 2026-07-28
+		// (SEP-2575/2567) yang dipakai ChatGPT: go-sdk hanya melayani versi itu di mode stateless, dan server
+		// stateful menolaknya (ChatGPT lalu gagal "couldn't complete MCP setup"). Aman bagi 25 tool kita: semuanya
+		// read-only, tanpa state antar panggilan dan tanpa permintaan server->klien. Klien lama (2024-11-05 s/d
+		// 2025-11-25, mis. Claude Code) tetap bisa: initialize lalu panggilan tool tanpa sesi.
+		Stateless: true,
 		// Logger nil: SDK tidak menulis log (tidak ada risiko body/header tercetak).
 	})
 	return httpauthWrap(cfg, inner, time.Now)
@@ -102,12 +106,69 @@ func httpauthWrap(cfg Config, next http.Handler, now func() time.Time) (http.Han
 	}
 	h = httpauthOrigin(allowed, h)
 	h = httpauthBodyLimit(h)
-	return httpauthPath(h), nil
+	path := cfg.Path
+	if path == "" {
+		path = MCPPath
+	}
+	h = httpauthPath(path, h)
+	if cfg.AccessLog {
+		h = httpauthAccessLog(path, h)
+	}
+	return h, nil
 }
 
-func httpauthPath(next http.Handler) http.Handler {
+// httpauthAccessLog mencatat satu baris per permintaan sesudah selesai. Path hanya dicatat sebagai "mcp" (cocok
+// dengan path yang dilayani) atau "lain", supaya path rahasia tidak pernah masuk log; header Authorization dan body
+// tidak dicatat. Nilai header dipotong dan dikutip agar log tidak bisa disisipi baris palsu.
+func httpauthAccessLog(path string, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != MCPPath {
+		rec := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		start := time.Now()
+		next.ServeHTTP(rec, r)
+		target := "lain"
+		if r.URL.Path == path {
+			target = "mcp"
+		}
+		q := func(v string) string {
+			if len(v) > 120 {
+				v = v[:120]
+			}
+			return strconv.Quote(v)
+		}
+		log.Printf("mcp-akses %s %s -> %d (%s) origin=%s accept=%s protokol=%s sesi=%t ua=%s",
+			r.Method, target, rec.status, time.Since(start).Round(time.Millisecond), q(r.Header.Get("Origin")),
+			q(r.Header.Get("Accept")), q(r.Header.Get("Mcp-Protocol-Version")), r.Header.Get("Mcp-Session-Id") != "",
+			q(r.UserAgent()))
+	})
+}
+
+// statusRecorder menyimpan kode status; Flush dan Unwrap diteruskan agar stream SSE tetap berjalan.
+type statusRecorder struct {
+	http.ResponseWriter
+	status      int
+	wroteHeader bool
+}
+
+func (s *statusRecorder) WriteHeader(code int) {
+	if !s.wroteHeader {
+		s.status, s.wroteHeader = code, true
+	}
+	s.ResponseWriter.WriteHeader(code)
+}
+
+func (s *statusRecorder) Flush() {
+	if f, ok := s.ResponseWriter.(http.Flusher); ok {
+		f.Flush()
+	}
+}
+
+func (s *statusRecorder) Unwrap() http.ResponseWriter { return s.ResponseWriter }
+
+// httpauthPath hanya meneruskan path yang persis sama; selain itu 404 yang sama, sehingga path
+// rahasia (MCP_PATH) tidak bisa ditebak dari perbedaan respons.
+func httpauthPath(path string, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != path {
 			http.NotFound(w, r)
 			return
 		}

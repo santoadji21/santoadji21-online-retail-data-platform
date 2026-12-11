@@ -186,7 +186,7 @@ func TestCountryRetentionEmptyIsNoData(t *testing.T) {
 	}
 }
 
-const rejOK = `{"rejectReasons":{"runId":"r1","raw":100,"processed":70,"rejected":30,"detailRecorded":true,"reasons":[
+const rejOK = `{"rejectReasons":{"runId":"r1","bronze":100,"silver":70,"quarantine":30,"detailRecorded":true,"reasons":[
 {"reason":"duplicate","rows":20,"sharePct":66.67,"quantity":"20.00","revenue":"-5.50"},
 {"reason":"missing_price","rows":10,"sharePct":33.33,"quantity":null,"revenue":null}]}}`
 
@@ -201,7 +201,7 @@ func TestRejectsPassThroughAndVars(t *testing.T) {
 	}
 	env := countryDecode(t, txt)
 	d := env["data"].(map[string]any)
-	if d["rejected"] != float64(30) || d["detailRecorded"] != true || len(d["reasons"].([]any)) != 2 {
+	if d["quarantine"] != float64(30) || d["detailRecorded"] != true || len(d["reasons"].([]any)) != 2 {
 		t.Fatalf("data = %v", d)
 	}
 	if _, has := env["provenance"].(map[string]any)["note"]; has {
@@ -221,7 +221,7 @@ func TestRejectsEmptyRunIDMeansLatest(t *testing.T) {
 }
 
 func TestRejectsDetailNotRecorded(t *testing.T) {
-	ans := `{"rejectReasons":{"runId":"old","raw":null,"processed":null,"rejected":null,"detailRecorded":false,"reasons":[]}}`
+	ans := `{"rejectReasons":{"runId":"old","bronze":null,"silver":null,"quarantine":null,"detailRecorded":false,"reasons":[]}}`
 	cs, _ := p6bSession(t, map[string]string{"RejectReasons": ans})
 	res, txt := countryCall(t, cs, "get_rejects_by_reason", nil)
 	if res.IsError {
@@ -232,13 +232,13 @@ func TestRejectsDetailNotRecorded(t *testing.T) {
 		t.Fatalf("note: %s", txt)
 	}
 	d := env["data"].(map[string]any)
-	if d["detailRecorded"] != false || len(d["reasons"].([]any)) != 0 || d["rejected"] != nil {
+	if d["detailRecorded"] != false || len(d["reasons"].([]any)) != 0 || d["quarantine"] != nil {
 		t.Fatalf("data = %v", d)
 	}
 }
 
 func TestRejectsSumMismatchWarns(t *testing.T) {
-	ans := `{"rejectReasons":{"runId":"r","raw":100,"processed":70,"rejected":30,"detailRecorded":true,"reasons":[{"reason":"duplicate","rows":25,"sharePct":100,"quantity":"1.00","revenue":"1.00"}]}}`
+	ans := `{"rejectReasons":{"runId":"r","bronze":100,"silver":70,"quarantine":30,"detailRecorded":true,"reasons":[{"reason":"duplicate","rows":25,"sharePct":100,"quantity":"1.00","revenue":"1.00"}]}}`
 	cs, _ := p6bSession(t, map[string]string{"RejectReasons": ans})
 	res, txt := countryCall(t, cs, "get_rejects_by_reason", nil)
 	if res.IsError {
@@ -250,11 +250,11 @@ func TestRejectsSumMismatchWarns(t *testing.T) {
 	}
 }
 
-func TestRejectsRawEquationWarns(t *testing.T) {
-	ans := `{"rejectReasons":{"runId":"r","raw":100,"processed":60,"rejected":30,"detailRecorded":true,"reasons":[{"reason":"duplicate","rows":30,"sharePct":100,"quantity":"1.00","revenue":"1.00"}]}}`
+func TestRejectsMedallionEquationWarns(t *testing.T) {
+	ans := `{"rejectReasons":{"runId":"r","bronze":100,"silver":60,"quarantine":30,"detailRecorded":true,"reasons":[{"reason":"duplicate","rows":30,"sharePct":100,"quantity":"1.00","revenue":"1.00"}]}}`
 	cs, _ := p6bSession(t, map[string]string{"RejectReasons": ans})
 	_, txt := countryCall(t, cs, "get_rejects_by_reason", nil)
-	if !strings.Contains(txt, "raw (100) tidak sama dengan processed + rejected (90)") {
+	if !strings.Contains(txt, "bronze (100) tidak sama dengan silver + quarantine (90)") {
 		t.Fatal(txt)
 	}
 }

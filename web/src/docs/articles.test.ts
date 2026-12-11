@@ -24,7 +24,7 @@ describe('artikel Docs', () => {
       for (const b of ARTICLES.id[id].sections.flatMap((s) => s.blocks)) if (b.kind === 'table' && b.valueCol !== undefined) expect(b.valueCol).toBeLessThan(b.head.length)
     }
   })
-  it('alasan penolakan berjumlah 290792 dan sama di kedua bahasa; raw = processed + rejected', () => {
+  it('alasan penolakan berjumlah 290792 dan sama di kedua bahasa; bronze = silver + quarantine', () => {
     for (const lang of ['id', 'en'] as const) {
       const t = ARTICLES[lang].data.sections[1].blocks.find((b) => b.kind === 'table')
       if (t?.kind !== 'table') throw new Error('tabel alasan tidak ada')

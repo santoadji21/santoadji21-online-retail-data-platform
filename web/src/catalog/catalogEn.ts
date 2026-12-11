@@ -286,8 +286,8 @@ export const CATALOG_EN: Record<string, string> = {
     "One row = one valid invoice line.",
   "Fakta penjualan, satu baris per baris faktur, bagian tengah star schema.":
     "Sales fact, one row per invoice line, the centre of the star schema.",
-  "Data hanya 2009-12-01 s/d 2011-12-09 (Desember 2011 parsial). Hanya baris valid; baris batal, tanpa pelanggan, duplikat dan kode non-produk ada di zona rejected.":
-    "Data only 2009-12-01 to 2011-12-09 (December 2011 is partial). Valid rows only; cancelled rows, rows without a customer, duplicates and non-product codes are in the rejected zone.",
+  "Data hanya 2009-12-01 s/d 2011-12-09 (Desember 2011 parsial). Hanya baris valid; baris batal, tanpa pelanggan, duplikat dan kode non-produk ada di zona quarantine.":
+    "Data only 2009-12-01 to 2011-12-09 (December 2011 is partial). Valid rows only; cancelled rows, rows without a customer, duplicates and non-product codes are in the quarantine zone.",
   "Surrogate key deterministik (md5 delapan kolom sumber + urutan dalam grup identik).":
     "Deterministic surrogate key (md5 of eight source columns + position within an identical group).",
   "Tanggal faktur; FK ke dim_date dan dim_retail_calendar.":
@@ -376,8 +376,8 @@ export const CATALOG_EN: Record<string, string> = {
     "One row = one valid invoice line. Unique over the combination of all source columns.",
   "Baris penjualan ritel online yang sudah bersih, siap dimuat ke Postgres dan dimodelkan dbt.":
     "Cleaned online retail sales rows, ready to load into Postgres and model with dbt.",
-  "Data hanya 2009-12-01 s/d 2011-12-09 (Desember 2011 parsial). Baris batal, qty/harga tidak positif, tanpa Customer ID, duplikat, dan kode non-produk sudah dipindahkan ke zona rejected.":
-    "Data only 2009-12-01 to 2011-12-09 (December 2011 is partial). Cancelled rows, non-positive qty/price, rows without a Customer ID, duplicates and non-product codes have been moved to the rejected zone.",
+  "Data hanya 2009-12-01 s/d 2011-12-09 (Desember 2011 parsial). Baris batal, qty/harga tidak positif, tanpa Customer ID, duplikat, dan kode non-produk sudah dipindahkan ke zona quarantine.":
+    "Data only 2009-12-01 to 2011-12-09 (December 2011 is partial). Cancelled rows, non-positive qty/price, rows without a Customer ID, duplicates and non-product codes have been moved to the quarantine zone.",
   "Nomor faktur (tanpa awalan C karena faktur batal ditolak).":
     "Invoice number (no C prefix because cancelled invoices are rejected).",
   "Kode produk, sudah UPPER(TRIM).":
@@ -386,14 +386,14 @@ export const CATALOG_EN: Record<string, string> = {
     "Product description, may be empty in the source.",
   "Harga satuan, NUMERIC(10,2), selalu positif.":
     "Unit price, NUMERIC(10,2), always positive.",
-  "ID pelanggan, tidak pernah null di zona processed.":
-    "Customer ID, never null in the processed zone.",
+  "ID pelanggan, tidak pernah null di zona silver.":
+    "Customer ID, never null in the silver zone.",
   "Negara pelanggan.":
     "Customer country.",
   "Bulan faktur 'YYYY-MM', kunci partisi dan kunci DELETE+INSERT.":
     "Invoice month 'YYYY-MM', the partition key and the DELETE+INSERT key.",
-  "Zona processed tidak boleh kosong.":
-    "The processed zone must not be empty.",
+  "Zona silver tidak boleh kosong.":
+    "The silver zone must not be empty.",
   "Unik per baris. Kunci yang dipakai adalah seluruh 8 kolom sumber, sama dengan definisi dedup di clean; (invoice, stock_code) saja tidak unik di data nyata karena satu faktur bisa memuat produk yang sama di beberapa baris dengan harga/jumlah berbeda.":
     "Unique per row. The key used is all 8 source columns, the same as the dedup definition in clean; (invoice, stock_code) alone is not unique in the real data because one invoice can hold the same product on several rows with different price/quantity.",
   "invoice_ts harus dalam cakupan data 2009-12-01 00:00:00 s/d 2011-12-09 23:59:59.":
@@ -574,6 +574,56 @@ export const CATALOG_EN: Record<string, string> = {
     "week_end is not earlier than week_start.",
   "(retail_year, retail_week) unik.":
     "(retail_year, retail_week) is unique.",
+  "Satu baris = satu baris data CSV bronze, unik pada (ingest_date, source_row_number).":
+    "One row = one data row of the bronze CSV, unique on (ingest_date, source_row_number).",
+  "Tier bronze di Postgres: setiap baris CSV sumber UCI Online Retail II apa adanya, untuk penelusuran SQL dan rekonsiliasi bronze = silver + quarantine.":
+    "The bronze tier in Postgres: every row of the UCI Online Retail II source CSV as-is, for SQL tracing and the bronze = silver + quarantine reconciliation.",
+  "Nilai mentah: bisa kosong, berspasi, atau tidak terparse. Tidak boleh diubah sesudah dimuat; ingest_date yang sama dengan hash berbeda ditolak.":
+    "Raw values: they can be empty, padded with spaces, or unparseable. Never modified after loading; the same ingest_date with a different hash is refused.",
+  "Invoice sumber apa adanya.":
+    "Source Invoice as-is.",
+  "StockCode sumber apa adanya (belum dinormalisasi).":
+    "Source StockCode as-is (not normalised yet).",
+  "Description sumber apa adanya.":
+    "Source Description as-is.",
+  "Quantity sumber sebagai teks.":
+    "Source Quantity as text.",
+  "InvoiceDate sumber sebagai teks.":
+    "Source InvoiceDate as text.",
+  "Price sumber sebagai teks.":
+    "Source Price as text.",
+  "Customer ID sumber sebagai teks; boleh kosong. Tidak boleh masuk pesan alert.":
+    "Source Customer ID as text; may be empty. Must never appear in alert messages.",
+  "Country sumber apa adanya.":
+    "Source Country as-is.",
+  "Tanggal ingest (partisi bronze/ingest_date=...).":
+    "Ingest date (the bronze/ingest_date=... partition).",
+  "Nomor baris data di CSV (mulai 1, tanpa header).":
+    "Data row number in the CSV (starting at 1, header excluded).",
+  "SHA-256 berkas CSV bronze asal baris ini.":
+    "SHA-256 of the bronze CSV file this row came from.",
+  "Tidak ada baris sumber ganda per ingest_date.":
+    "No duplicate source rows per ingest_date.",
+  "Satu ingest_date hanya berasal dari satu berkas (satu SHA-256).":
+    "Each ingest_date comes from exactly one file (one SHA-256).",
+  "source_sha256 berupa 64 karakter hex.":
+    "source_sha256 is 64 hex characters.",
+  "Satu baris = satu baris sumber yang ditolak; tepat satu reject_reason (alasan pertama yang cocok).":
+    "One row = one rejected source row; exactly one reject_reason (the first rule that matched).",
+  "Baris sumber yang ditolak tahap clean beserta satu alasan penolakan, agar bisa diperiksa dengan SQL.":
+    "Source rows rejected by the clean stage, each with one rejection reason, so they can be inspected with SQL.",
+  "Nilai disimpan apa adanya seperti di bronze (teks), karena sebagian baris justru ditolak sebab tidak terparse. partition_month 0000-00 untuk tanggal yang tidak terbaca.":
+    "Values are stored as-is, as in bronze (text), because some rows are rejected precisely because they cannot be parsed. partition_month is 0000-00 for dates that cannot be read.",
+  "StockCode sumber apa adanya.":
+    "Source StockCode as-is.",
+  "Alasan penolakan pertama yang cocok.":
+    "The first rejection rule that matched.",
+  "Bulan partisi YYYY-MM dari InvoiceDate.":
+    "Partition month YYYY-MM from InvoiceDate.",
+  "Setiap baris punya satu alasan dari daftar aturan clean.":
+    "Every row has one reason from the list of clean rules.",
+  "partition_month berbentuk YYYY-MM (0000-00 bila tanggal tidak terbaca).":
+    "partition_month has the form YYYY-MM (0000-00 when the date cannot be read).",
 }
 
 /** Teks katalog menurut bahasa; id memakai teks kontrak apa adanya, en memakai terjemahan (jatuh ke teks asli bila belum ada). */

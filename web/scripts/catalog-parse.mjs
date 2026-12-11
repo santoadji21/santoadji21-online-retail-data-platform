@@ -24,6 +24,7 @@ export function parseContract(text, file = '(kontrak)') {
   if (!doc || typeof doc !== 'object') fail(file, 'isi kontrak kosong atau bukan objek')
   if (!Array.isArray(doc.schema) || doc.schema.length === 0) fail(file, 'tidak ada elemen schema')
   const serverType = str(doc.servers?.[0]?.type)
+  const serverSchema = str(doc.servers?.[0]?.schema)
   return doc.schema.map((t, ti) => {
     const name = str(t?.name)
     if (!name) fail(file, `schema[${ti}] tanpa nama tabel`)
@@ -43,7 +44,8 @@ export function parseContract(text, file = '(kontrak)') {
     })
     return {
       name,
-      layer: serverType === 's3' ? 'processed' : 'marts',
+      // Lapisan medallion: berkas S3 (MinIO) = silver; tabel Postgres mengikuti schema-nya (bronze/silver/gold).
+      layer: serverType === 's3' ? 'silver' : ['bronze', 'silver', 'gold'].includes(serverSchema) ? serverSchema : 'gold',
       version: str(doc.version),
       status: str(doc.status),
       description: str(t.description),

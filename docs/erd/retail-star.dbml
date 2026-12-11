@@ -1,8 +1,8 @@
 // ERD star schema Online Retail II. Tempel ke https://dbdiagram.io/d untuk digambar.
-// Sumber: sql/003_raw_lake.sql, dbt/models/marts/*.sql, contracts/mart_fact_sales.odcs.yaml.
-// dim_date dan dim_retail_calendar hanya memuat kolom terpilih (kolom lengkap ada di dbt/models/marts/schema.yml).
+// Sumber: sql/003_silver_sales.sql, dbt/models/gold/*.sql, contracts/gold_fact_sales.odcs.yaml.
+// dim_date dan dim_retail_calendar hanya memuat kolom terpilih (kolom lengkap ada di dbt/models/gold/schema.yml).
 
-Table raw_lake.sales {
+Table silver.sales {
   invoice       text [not null]
   stock_code    text [not null]
   description   text
@@ -16,7 +16,7 @@ Table raw_lake.sales {
   loaded_at     timestamptz [not null, default: `now()`]
 }
 
-Table marts.fact_sales {
+Table gold.fact_sales {
   sales_key     text [pk, note: 'md5 delapan kolom sumber + urutan dalam grup identik']
   date_key      date [not null]
   product_key   text [not null]
@@ -29,7 +29,7 @@ Table marts.fact_sales {
   invoice_month text
 }
 
-Table marts.dim_date {
+Table gold.dim_date {
   date_key         date [pk]
   calendar_year    integer
   calendar_quarter integer
@@ -39,7 +39,7 @@ Table marts.dim_date {
   fiscal_quarter   integer
 }
 
-Table marts.dim_retail_calendar {
+Table gold.dim_retail_calendar {
   date_key           date [pk]
   retail_year        integer
   retail_quarter     integer
@@ -51,25 +51,25 @@ Table marts.dim_retail_calendar {
   ly_date            date
 }
 
-Table marts.dim_product {
+Table gold.dim_product {
   product_key text [pk]
   stock_code  text
   description text
 }
 
-Table marts.dim_customer {
+Table gold.dim_customer {
   customer_key text [pk]
   customer_id  integer
 }
 
-Table marts.dim_country {
+Table gold.dim_country {
   country_key text [pk]
   country     text
   continent   text
 }
 
-Ref: marts.fact_sales.date_key > marts.dim_date.date_key
-Ref: marts.dim_date.date_key - marts.dim_retail_calendar.date_key
-Ref: marts.fact_sales.product_key > marts.dim_product.product_key
-Ref: marts.fact_sales.customer_key > marts.dim_customer.customer_key
-Ref: marts.fact_sales.country_key > marts.dim_country.country_key
+Ref: gold.fact_sales.date_key > gold.dim_date.date_key
+Ref: gold.dim_date.date_key - gold.dim_retail_calendar.date_key
+Ref: gold.fact_sales.product_key > gold.dim_product.product_key
+Ref: gold.fact_sales.customer_key > gold.dim_customer.customer_key
+Ref: gold.fact_sales.country_key > gold.dim_country.country_key

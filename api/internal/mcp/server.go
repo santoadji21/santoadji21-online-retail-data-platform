@@ -17,9 +17,12 @@ var serverGlossary string
 
 const serverGlossaryURI = "glossary://caveats"
 
-// NewServer merakit server MCP: 23 tool read-only, resource glosarium, dan dua prompt.
+// NewServer merakit server MCP: 25 tool read-only (termasuk search dan fetch untuk konektor ChatGPT),
+// resource glosarium, dan dua prompt.
 func NewServer(c *apiclient.Client) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "retail-bi", Version: "0.1.0"}, nil)
+	// Daftar tool disederhanakan untuk klien seperti ChatGPT (lihat toolscompat.go).
+	s.AddReceivingMiddleware(toolsListCompat)
 	tools.Register(s, c)
 
 	s.AddResource(&mcp.Resource{

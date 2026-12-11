@@ -1,0 +1,69 @@
+# Kontrak data: gold.customer_first_country (Postgres), keluaran dbt untuk API BI/konektor MCP. Contract-first: ditulis sebelum model dbt-nya.
+# ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+apiVersion: v3.2.0
+kind: DataContract
+id: gold_customer_first_country
+name: gold_customer_first_country
+version: 2.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: Negara pelanggan (negara transaksi pertama) per pelanggan teridentifikasi.
+  usage: Dibaca API BI dan konektor MCP (role Postgres read-only pada schema gold).
+  limitations: >-
+    Data hanya 2009-12-01 s/d 2011-12-09. Negara pelanggan = negara transaksi pertama (tanggal terkecil, lalu invoice terkecil, lalu nama negara A-Z); pelanggan lintas negara dihitung tepat di satu negara. Hanya pelanggan teridentifikasi (Customer ID terisi). "Unspecified" adalah negara semu dari sumber, bukan negara nyata.
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: gold
+
+schema:
+  - name: customer_first_country
+    physicalName: customer_first_country
+    physicalType: table
+    description: Satu baris per pelanggan teridentifikasi.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: one_row_per_customer
+        query: SELECT COUNT(*) - COUNT(DISTINCT customer_key) FROM gold.customer_first_country
+        mustBe: 0
+        description: customer_key unik.
+    properties:
+      - name: customer_key
+        logicalType: string
+        physicalType: text
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        unique: true
+        description: Kunci surrogate pelanggan (dim_customer).
+      - name: customer_id
+        logicalType: integer
+        physicalType: integer
+        required: true
+        unique: true
+        description: ID pelanggan sumber. Tidak boleh masuk pesan alert atau keluaran tool.
+      - name: first_order
+        logicalType: date
+        physicalType: date
+        required: true
+        description: Tanggal faktur pertama pelanggan.
+      - name: first_country
+        logicalType: string
+        physicalType: text
+        required: true
+        description: Negara transaksi pertama (negara pelanggan).

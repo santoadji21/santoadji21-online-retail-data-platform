@@ -28,7 +28,7 @@ func ValidateAcquisition(f *model.SalesFilter, grain model.AcquisitionGrain) err
 	return nil
 }
 
-// NewCustomers membaca marts.customer_acquisition_monthly untuk grain yang diminta.
+// NewCustomers membaca gold.customer_acquisition_monthly untuk grain yang diminta.
 //
 // Semantik (lihat juga deskripsi skema):
 //   - filter.from/to (diiriskan dengan fiscalYear/retailYear lewat ResolveFilter) memilih periode yang
@@ -57,7 +57,7 @@ func (s *Store) NewCustomers(ctx context.Context, f *model.SalesFilter, grain mo
 	}
 	const q = `
 SELECT period_start, country, new_customers, returning_customers
-FROM marts.customer_acquisition_monthly
+FROM gold.customer_acquisition_monthly
 WHERE grain = $1
   AND period_start >= date_trunc($1, $2::date)::date
   AND period_start <= $3::date

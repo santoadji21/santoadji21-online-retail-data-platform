@@ -81,11 +81,11 @@ export function LatestRunCard({ run }: { run: RunGroup }) {
   )
 }
 
-/** Kartu "ringkasan baris": raw besar, batang processed vs rejected, dan legenda dengan persen. null bila run tidak punya angka rekonsiliasi. */
+/** Kartu "ringkasan baris": bronze besar, batang silver vs quarantine, dan legenda dengan persen. null bila run tidak punya angka rekonsiliasi. */
 export function RowSummaryCard({ run }: { run: RunGroup }) {
   const t = useT()
   const s = run.summary
-  const pct = (v: number) => (s && s.raw > 0 ? pct1((v / s.raw) * 100) : '–')
+  const pct = (v: number) => (s && s.bronze > 0 ? pct1((v / s.bronze) * 100) : '–')
   return (
     <Flex
       as="section"
@@ -108,24 +108,24 @@ export function RowSummaryCard({ run }: { run: RunGroup }) {
       {s ? (
         <>
           <VisuallyHidden>
-            {t('pipeline.summary', { value: t('pipeline.reconValue', { raw: count(s.raw), processed: count(s.processed), rejected: count(s.rejected) }) })}
+            {t('pipeline.summary', { value: t('pipeline.reconValue', { bronze: count(s.bronze), silver: count(s.silver), quarantine: count(s.quarantine) }) })}
           </VisuallyHidden>
           <Box aria-hidden="true">
-            <Text fontSize="12px" color="fg.muted">{t('pipeline.rawLabel')}</Text>
-            <Text fontSize="3xl" fontWeight="semibold" letterSpacing="-0.02em" color="fg.default" style={NUM}>{count(s.raw)}</Text>
+            <Text fontSize="12px" color="fg.muted">{t('pipeline.bronzeLabel')}</Text>
+            <Text fontSize="3xl" fontWeight="semibold" letterSpacing="-0.02em" color="fg.default" style={NUM}>{count(s.bronze)}</Text>
           </Box>
           <Flex aria-hidden="true" gap="1" h="14px">
-            <Box borderRadius="8px" bg="accent.solid" style={{ flex: s.processed }} />
-            <Box borderRadius="8px" bg="rfm.attention" style={{ flex: s.rejected }} />
+            <Box borderRadius="8px" bg="accent.solid" style={{ flex: s.silver }} />
+            <Box borderRadius="8px" bg="rfm.attention" style={{ flex: s.quarantine }} />
           </Flex>
           <Flex aria-hidden="true" justify="space-between" gap="3" style={NUM}>
             <Box>
-              <Flex align="center" gap="1.5" fontSize="12px" color="fg.muted"><Box as="i" w="2" h="2" borderRadius="full" bg="accent.solid" />{t('pipeline.processedLabel')} · {pct(s.processed)}</Flex>
-              <Text fontSize="lg" fontWeight="semibold" color="fg.default">{count(s.processed)}</Text>
+              <Flex align="center" gap="1.5" fontSize="12px" color="fg.muted"><Box as="i" w="2" h="2" borderRadius="full" bg="accent.solid" />{t('pipeline.silverLabel')} · {pct(s.silver)}</Flex>
+              <Text fontSize="lg" fontWeight="semibold" color="fg.default">{count(s.silver)}</Text>
             </Box>
             <Box textAlign="right">
-              <Flex align="center" justify="flex-end" gap="1.5" fontSize="12px" color="fg.muted"><Box as="i" w="2" h="2" borderRadius="full" bg="rfm.attention" />{t('pipeline.rejectedLabel')} · {pct(s.rejected)}</Flex>
-              <Text fontSize="lg" fontWeight="semibold" color="fg.default">{count(s.rejected)}</Text>
+              <Flex align="center" justify="flex-end" gap="1.5" fontSize="12px" color="fg.muted"><Box as="i" w="2" h="2" borderRadius="full" bg="rfm.attention" />{t('pipeline.quarantineLabel')} · {pct(s.quarantine)}</Flex>
+              <Text fontSize="lg" fontWeight="semibold" color="fg.default">{count(s.quarantine)}</Text>
             </Box>
           </Flex>
         </>

@@ -211,7 +211,7 @@ func TestProductComparisonMatchesFact(t *testing.T) {
 	rows, err := pool.Query(ctx, `
 WITH w AS (
   SELECT p.stock_code, p.description, f.date_key, f.quantity, f.revenue
-  FROM marts.fact_sales f JOIN marts.dim_product p USING (product_key) JOIN marts.dim_country c USING (country_key)
+  FROM gold.fact_sales f JOIN gold.dim_product p USING (product_key) JOIN gold.dim_country c USING (country_key)
   WHERE c.country = 'United Kingdom'),
 a AS (SELECT stock_code, description, SUM(revenue) r, SUM(quantity) u,
         ROW_NUMBER() OVER (ORDER BY SUM(revenue) DESC, stock_code) rk

@@ -1,12 +1,17 @@
 # Konektor MCP (BYOK)
 
-Server MCP read-only yang membungkus API GraphQL BI (`http://127.0.0.1:28090/query`) sebagai 23 tool, 1 resource
+Server MCP read-only yang membungkus API GraphQL BI (`http://127.0.0.1:28090/query`) sebagai 25 tool (termasuk `search` dan `fetch` untuk konektor ChatGPT), 1 resource
 (glossary), dan prompt. Pengguna menyambungkannya ke klien MCP (Claude Code, dst.) **memakai akun/token LLM milik
 sendiri**: sisi kita tidak menerima, menyimpan, atau menagih kunci LLM. Rancangan: `docs/superpowers/specs/2026-11-29-mcp-connector-design.md`.
 Kode: `api/cmd/mcp`, `api/internal/mcp`. Semua uang dalam GBP; setiap hasil sukses memuat `provenance` (mata uang, sumber,
 penanda periode parsial, data tipis bila ada). Rentang `from`/`to` diisi pada tool penjualan, negara, dan keranjang (filter
 bila diberikan, selain itu batas data dari API) serta pada transisi segmen (tanggal potret); tool potret statis (RFM),
 jembatan, prakiraan, run pipeline, dan DQ tidak membawa rentang.
+
+> **Catatan nama (medallion, 2026-12-10).** Lapisan data kini bernama bronze/silver/gold: MinIO `raw/`, `processed/`, `rejected/`
+> menjadi `bronze/`, `silver/sales/`, `quarantine/sales/`; schema Postgres `raw_lake`/`staging`/`marts` menjadi `silver`/`gold`;
+> field GraphQL/MCP `raw`/`processed`/`rejected` menjadi `bronze`/`silver`/`quarantine`; task `clean_to_processed` menjadi
+> `build_silver`. Bagian **Bukti** di bawah adalah catatan historis dan sengaja memakai nama lama yang berlaku saat itu.
 
 ## Variabel `.env` (nama saja; nilai jangan di-commit)
 
@@ -17,7 +22,9 @@ jembatan, prakiraan, run pipeline, dan DQ tidak membawa rentang.
 | `MCP_PORT` | Port HTTP, bawaan 28091. |
 | `MCP_HOST` | Alamat dengar, bawaan `127.0.0.1`. |
 | `MCP_API_URL` | URL GraphQL API BI; kosong berarti `http://127.0.0.1:28090/query`. |
-| `MCP_ALLOWED_ORIGINS` | Daftar Origin yang diizinkan (dipisah koma); kosong berarti permintaan ber-Origin ditolak. `*` ditolak. |
+| `MCP_ALLOWED_ORIGINS` | Daftar Origin yang diizinkan (dipisah koma); kosong berarti permintaan ber-Origin ditolak. `*` ditolak. `make mcp-tunnel` selalu menambahkan `https://chatgpt.com`. |
+| `MCP_PATH` | Path HTTP yang dilayani, bawaan `/mcp`. Path lain dianggap **rahasia**: wajib >= 32 karakter `[A-Za-z0-9_-/]` sesudah `/`, tidak pernah dicetak ke log, dan path lain (termasuk `/mcp`) dijawab 404. |
+| `MCP_TUNNEL_PATH` | Opsional untuk `make mcp-tunnel`: path rahasia tetap; kosong berarti path acak baru (`/mcp/<48 hex>`) tiap sesi. |
 
 ## Menjalankan
 
@@ -60,8 +67,48 @@ Tanpa token (`MCP_AUTH=none`, hanya loopback), alamat `http://127.0.0.1:28091/mc
   (setara `[mcp_servers.retail-bi]` dengan `url` di `~/.codex/config.toml`).
 - **Gemini CLI**, `~/.gemini/settings.json`: `{"mcpServers":{"retail-bi":{"httpUrl":"http://127.0.0.1:28091/mcp"}}}`
 
-Windsurf dan Cursor tidak dimasukkan. ChatGPT dan Claude.ai (web) butuh URL HTTPS publik dan OAuth, yang belum ada,
-jadi konektor hanya untuk klien di mesin yang sama.
+Windsurf dan Cursor tidak dimasukkan. Claude.ai (web) butuh URL HTTPS publik dan OAuth, yang belum ada. ChatGPT bisa
+memakai mode tunnel tanpa auth di bawah (khusus demo).
+
+### ChatGPT (developer mode, tunnel publik, TANPA auth, khusus demo)
+
+ChatGPT hanya bisa menjangkau URL HTTPS publik. `make mcp-tunnel` (`scripts/mcp_tunnel.sh`) menyiapkannya:
+
+1. Memastikan API BI hidup (`make bi-up`) dan `cloudflared` terpasang.
+2. Menjalankan server MCP dengan `MCP_AUTH=none`, `MCP_HOST=127.0.0.1`, dan `MCP_PATH=/mcp/<48 hex acak>` (atau `MCP_TUNNEL_PATH`).
+   Server tetap bind loopback; `MCP_AUTH=none` di host non-loopback tetap ditolak.
+3. Membuka cloudflared quick tunnel `--http-host-header localhost`, sehingga proteksi DNS-rebinding go-sdk (Host
+   non-localhost ditolak 403) tetap aktif tanpa dimatikan.
+4. Mencetak URL `https://<acak>.trycloudflare.com/mcp/<rahasia>` sekali di terminal. Ctrl-C menghentikan tunnel dan server.
+
+Di ChatGPT: **Settings → Apps & Connectors → Advanced settings → Developer mode** (aktif), lalu **Create** konektor:
+isi URL di atas, **Authentication: No authentication**. Konektor memakai semua 25 tool; `search` dan `fetch` mengikuti bentuk
+yang diharapkan konektor ChatGPT/deep research (`{"results":[{id,title,url}]}` dan `{id,title,text,url,metadata}`; tanpa envelope).
+
+**Mode stateless (wajib untuk ChatGPT).** ChatGPT (`openai-mcp/1.0.0`) memakai protokol MCP **2026-07-28** (SEP-2575):
+tanpa `initialize` dan tanpa sesi, diawali `server/discover`, tiap panggilan membawa header `MCP-Protocol-Version`,
+`Mcp-Method` (dan `Mcp-Name` untuk `tools/call`). go-sdk v1.8.0 hanya melayani versi itu bila handler HTTP **stateless**;
+server stateful menjawab `server/discover` tanpa 2026-07-28 dan ChatGPT berhenti dengan "The server couldn't complete MCP
+setup" (teramati 2026-12-11 lewat log akses: satu `POST mcp -> 200` lalu tidak ada permintaan lagi). Karena itu handler kini
+`Stateless: true`: tanpa `Mcp-Session-Id`, GET/DELETE 405. Aman untuk 25 tool (read-only, tanpa state, tanpa permintaan
+server->klien); klien lama (2024-11-05 s/d 2025-11-25, mis. Claude Code) tetap jalan lewat `initialize` per permintaan.
+Dijaga `internal/mcp/protocol_test.go` (klien gaya ChatGPT tanpa fallback; tes itu gagal bila stateless dimatikan).
+
+**Daftar tool disederhanakan (`internal/mcp/toolscompat.go`).** Sesudah mode stateless, ChatGPT berhasil membuat konektor
+tetapi chat gagal ("something seems to have gone wrong") tanpa satu pun `tools/call` sampai ke server; log akses hanya
+menunjukkan `server/discover` dan `tools/list`. Dugaan kuat (tidak bisa dibuktikan dari sisi kita): skema bawaan go-sdk
+memuat subskema boolean (`"data": true`) dan tipe ["null", X] yang tidak didukung pengubah skema klien. Middleware
+`tools/list` kini menghapus `outputSchema` (opsional di MCP; hasil tetap membawa teks JSON dan `structuredContent`),
+mengganti subskema boolean dengan `{}`, dan menjadikan ["null", X] menjadi X. Validasi argumen di server tetap memakai
+skema asli; urutan argumen tetap (PropertyOrder). Dijaga `TestToolsListIsSimplifiedForChatGPT`.
+
+**Diagnosis klien:** `MCP_ACCESS_LOG=1 make mcp-tunnel` mencatat satu baris per permintaan (metode, status, Origin, Accept,
+versi protokol, ada/tidaknya sesi, User-Agent) ke berkas yang lokasinya dicetak skrip. Path rahasia, header Authorization,
+dan body tidak pernah dicatat.
+
+Risiko yang diterima untuk demo: tanpa auth, **path rahasia adalah satu-satunya penghalang**. Siapa pun yang tahu URL lengkap
+dapat membaca data agregat (tanpa Customer ID) selama tunnel hidup. Jangan tempel URL ke chat, issue, atau commit; matikan
+tunnel setelah demo; jalankan ulang (path baru) bila URL bocor. Batas laju tetap per proses (bukan per klien). OAuth belum ada.
 
 ### Claude Desktop (stdio; BELUM dicoba)
 
@@ -88,7 +135,7 @@ Contoh `claude_desktop_config.json` (ganti `/ABSOLUT/PATH` dengan path absolut r
 
 Konfigurasi ini hanya diuji lewat pipa stdio manual (initialize + tools/list, 17 tool; belum diulang dengan 23 tool), bukan lewat aplikasi Claude Desktop.
 
-## 23 tool
+## 25 tool
 
 | Tool | Isi |
 |---|---|
@@ -114,6 +161,8 @@ Konfigurasi ini hanya diuji lewat pipa stdio manual (initialize + tools/list, 17
 | `get_country_retention` | retensi statis per negara: pelanggan, repeat, repeat rate, order per pelanggan, segmen RFM (`country` opsional) |
 | `get_rejects_by_reason` | baris yang ditolak per alasan untuk satu run (`run_id` kosong = run terbaru yang punya rincian) |
 | `get_churn_overview` | model churn run terbaru: metrik uji (AUC, presisi, recall, baseRate), jumlah pelanggan diskor, sebaran pita risiko LOW/MEDIUM/HIGH; tanpa argumen, tanpa Customer ID |
+| `search` | cari dokumen: negara, 50 produk teratas, ringkasan KPI, RFM, status pipeline; keluaran `{results:[{id,title,url}]}` (konektor ChatGPT) |
+| `fetch` | isi lengkap satu dokumen dari `search` (mis. `country:Germany`, `product:85123A`, `overview:kpis`); keluaran `{id,title,text,url,metadata}` |
 | `get_customer_clusters` | klaster pelanggan K-Means run terbaru: k, silhouette, per klaster label/pelanggan/porsi/rata-rata recency, pesanan, revenue; tanpa argumen, tanpa Customer ID |
 
 Definisi dan batas yang dibawa konektor (juga ada di `glossary://caveats`):
@@ -134,13 +183,13 @@ Definisi dan batas yang dibawa konektor (juga ada di `glossary://caveats`):
 
 ## Model keamanan
 
-- Hanya loopback (`127.0.0.1`) secara bawaan; tanpa TLS, tanpa URL publik.
+- Hanya loopback (`127.0.0.1`) secara bawaan; tanpa TLS. URL publik hanya lewat `make mcp-tunnel` (TLS di Cloudflare, tanpa auth, path rahasia; lihat bagian ChatGPT).
 - Bearer token wajib (kecuali `MCP_AUTH=none`, hanya untuk host loopback; lihat di atas), dibandingkan waktu-konstan (hash SHA-256); 401 selalu berbody `Unauthorized`.
 - Header Origin diperiksa terhadap `MCP_ALLOWED_ORIGINS` (Origin asing 403, tanpa Origin lolos dan tetap butuh bearer).
 - Batas laju token bucket 20/s, burst 40, **per proses (bukan per klien)**. Percobaan token yang gagal (401) **tidak** dibatasi laju
   (ditolak sebelum limiter, supaya banjir tanpa token tidak membuat klien sah kena 429). Token minimal 16 karakter.
-- Body maksimal 64 KiB (413), hanya path `/mcp` (lainnya 404), API BI dipanggil read-only.
-- Token tidak dicatat di log.
+- Body maksimal 64 KiB (413), hanya satu path (`MCP_PATH`, bawaan `/mcp`; lainnya 404 yang sama), API BI dipanggil read-only.
+- Token dan path rahasia tidak dicatat di log (log start menulis `/<MCP_PATH rahasia>`); galat konfigurasi `MCP_PATH` tidak memuat nilainya.
 - Shutdown anggun: SIGTERM/SIGINT menunggu panggilan tool yang berjalan sampai 5 detik, mengakhiri aliran SSE GET mandiri
   seketika, dan keluar dengan kode 1 bila masih ada panggilan berjalan setelah 5 detik. Peringatan dicetak saat start bila `MCP_HOST` bukan loopback.
 - Batas yang diketahui: satu klien terautentikasi yang berisik dapat menghabiskan seluruh anggaran bersama 20 req/s; unggahan body
@@ -158,7 +207,7 @@ Definisi dan batas yang dibawa konektor (juga ada di `glossary://caveats`):
 api/internal/mcp/                  paket mcp (perakitan + transport)
   config.go  server.go  prompts.go  glossary.md  httpauth.go  (+ tes)
   apiclient/                       klien GraphQL (Client, Do) dan ToolError
-  tools/                           23 tool: envelope, result, args, summary, country, analytics, countrystats, periods + periodscalc, acquisition, retention, rejects, ml (churn + klaster)
+  tools/                           25 tool: envelope, result, args, summary, country, analytics, countrystats, periods + periodscalc, acquisition, retention, rejects, ml (churn + klaster), search (search + fetch untuk ChatGPT)
   mcptest/                         API GraphQL palsu untuk tes (fakeapi.go)
 api/cmd/mcp/main.go                titik masuk (flag --transport http|stdio)
 ```
@@ -168,8 +217,8 @@ Daftar tool diuji di `api/internal/mcp/server_test.go`.
 
 ## Belum ada di irisan ini
 
-Klaster/insight negara lewat MCP (klaster pelanggan dan churn kini ada), halaman Connect di web, OAuth, URL publik/tunnel, serta Claude.ai dan ChatGPT
-(belum dicoba). Claude Desktop belum dicoba. Kontrak ODCS untuk `ops.reject_reasons` belum ditulis. Empat kontrak mart baru (`customer_first_country`,
+Klaster/insight negara lewat MCP (klaster pelanggan dan churn kini ada), halaman Connect di web, OAuth, serta Claude.ai
+(belum dicoba). ChatGPT: terbukti dari aplikasi ChatGPT lewat tunnel tanpa auth (Bukti 8 dan 9). Claude Desktop belum dicoba. Kontrak ODCS untuk `ops.reject_reasons` belum ditulis. Empat kontrak mart baru (`customer_first_country`,
 `customer_acquisition_monthly`, `country_retention`, `country_rfm_segments`) lulus `datacontract` pada `make run`
 `run-20261125T215142-a09ce5` (tahap `validate_gold`, 13 kontrak), tetapi belum masuk parametrisasi tes integrasi
 `test_contracts_marts.py` (masih 9 mart). Catatan UX: halaman Pipeline menampilkan raw/processed/rejected kosong untuk task selain clean, oleh rancangan API.
@@ -397,3 +446,36 @@ Penyebabnya keadaan data, bukan tool: baris terbaru `ops.model_runs` (`airflow-m
 di `marts.customer_churn_score` / `customer_cluster_summary`, yang kini berisi `model_run_id` `test-idem-877f9538` (5852 pelanggan: HIGH 2421, LOW 1551, MEDIUM 1880),
 yaitu sisa tes idempotensi. Angka psql itu sama dengan hasil lama (2421/1551/1880), tetapi belum terbukti lewat tool; menjalankan ulang tahap `score_customers` akan menyelaraskannya.
 Catatan: algoritma churn yang tercatat `logistic_regression`.
+
+### 8. Tunnel publik untuk ChatGPT (`make mcp-tunnel`, 2026-12-10)
+
+Medallion sudah diterapkan (run `run-20261210T014329-efd4d2`: `build_silver` bronze 1067371 / silver 776579 / quarantine 290792,
+`gold.fact_sales` 776579 baris / 17068582.72). API BI dari image baru (`make bi-up`), lalu `make mcp-tunnel`; klien `curl` JSON-RPC
+(Streamable HTTP) memanggil URL `https://<acak>.trycloudflare.com/mcp/<rahasia>` lewat internet, dengan header `Origin: https://chatgpt.com`:
+
+| Pemeriksaan | Hasil |
+|---|---|
+| `POST /mcp` (tanpa path rahasia) dan `POST /` | 404 |
+| `initialize` di path rahasia | sesi dibuat, `serverInfo` `retail-bi` 0.1.0 |
+| `tools/list` | 25 tool, termasuk `search` dan `fetch` |
+| `get_kpis` tanpa filter | `revenue` `17068582.72`, `isError` false |
+| `search {"query":"germany"}` | `[{"id":"country:Germany","title":"Profil negara Germany (Europe)","url":"retail-bi://country/Germany"}]` |
+| `fetch {"id":"country:Germany"}` | `kpis.revenue` `383289.00`, metadata GBP / 2009-12-01..2011-12-09 |
+| `get_pipeline_runs {"last":20}` | `build_silver` untuk run baru dan run lama yang dimigrasi: 1067371 / 776579 / 290792 |
+| Origin `https://evil.example` | 403 |
+
+Tunnel dan server dihentikan sesudahnya; URL tidak disimpan.
+
+### 9. Dari aplikasi ChatGPT (2026-12-11)
+
+ChatGPT (Plus, developer mode, konektor kustom "Online Retail II", No authentication) lewat `make mcp-tunnel`. Dua perbaikan
+diperlukan, keduanya ditemukan lewat log akses (`MCP_ACCESS_LOG=1`):
+
+1. Pembuatan konektor gagal ("The server couldn't complete MCP setup"): ChatGPT (`openai-mcp/1.0.0`) memakai protokol
+   **2026-07-28**; server stateful menjawab `server/discover` tanpa versi itu. Diperbaiki dengan `Stateless: true`.
+2. Chat gagal ("something seems to have gone wrong") tanpa `tools/call` sampai ke server. Diperbaiki dengan
+   penyederhanaan daftar tool (`toolscompat.go`: tanpa `outputSchema`, tanpa subskema boolean, tanpa tipe ["null", X]).
+
+Sesudah keduanya, pemilik mengonfirmasi ChatGPT menjawab pertanyaan lewat konektor; log akses mencatat 13 `POST mcp -> 200`
+dengan protokol `2026-07-28` (discover, daftar tool, dan pemanggilan tool) dan tidak ada galat. GET dari browser ke URL itu
+dijawab 405 (stateless) dan path lain 404. Belum: OAuth, Claude.ai, Claude Desktop.

@@ -16,9 +16,9 @@ export interface RunRow {
   status: string
   startedAt: string
   finishedAt?: string | null
-  raw?: number | null
-  processed?: number | null
-  rejected?: number | null
+  bronze?: number | null
+  silver?: number | null
+  quarantine?: number | null
 }
 
 export interface RunGroup {
@@ -38,7 +38,7 @@ export interface RunGroup {
   taskRows: number
   /** Baris tambahan untuk task yang sama. */
   retries: number
-  summary: { raw: number; processed: number; rejected: number } | null
+  summary: { bronze: number; silver: number; quarantine: number } | null
   /** Diisi halaman: jendela API mungkin memotong run ini. */
   incomplete?: boolean
 }
@@ -88,7 +88,7 @@ export function groupRuns(rows: RunRow[]): RunGroup[] {
     const running = latest.some((r) => r.status === 'RUNNING')
     const ends = times(rs.flatMap((r) => (r.status !== 'RUNNING' && r.finishedAt ? [r.finishedAt] : [])))
     const finishedAt = running || ends.length === 0 ? null : new Date(Math.max(...ends)).toISOString()
-    const c = latest.find((r) => r.task === 'build_silver' && r.raw != null && r.processed != null && r.rejected != null)
+    const c = latest.find((r) => r.task === 'build_silver' && r.bronze != null && r.silver != null && r.quarantine != null)
     return {
       runId,
       rows: rs,
@@ -100,7 +100,7 @@ export function groupRuns(rows: RunRow[]): RunGroup[] {
       finishedAt,
       taskRows: rs.length,
       retries: rs.length - latest.length,
-      summary: c ? { raw: c.raw!, processed: c.processed!, rejected: c.rejected! } : null,
+      summary: c ? { bronze: c.bronze!, silver: c.silver!, quarantine: c.quarantine! } : null,
     }
   })
 }
@@ -141,12 +141,16 @@ const STATUS: Record<string, { palette: string; label: string }> = {
 }
 export const statusStyle = (s: string) => STATUS[s] ?? { palette: 'gray', label: s }
 
-/** Kode grup pendek untuk nama cek DQ, menurut awalan nama (lake_*, staging_*, curated_*, yearly_*, calendar_*); selebihnya CORE. */
+/**
+ * Kode grup pendek untuk nama cek DQ, menurut nama: *_lake_to_db_* (berkas lake vs tabel: bronze, quarantine, silver)
+ * LAKE, silver_to_fact_* SLV, gold_* GOLD, yearly_* YR, calendar_* CAL; selebihnya CORE (rekonsiliasi
+ * bronze = silver + quarantine: rows, quantity, revenue, bronze_to_silver_db_rows).
+ */
 export function checkGroup(name: string): string {
-  if (name.startsWith('curated')) return 'CUR'
+  if (name.startsWith('gold_')) return 'GOLD'
   if (name.startsWith('yearly')) return 'YR'
-  if (name.startsWith('lake')) return 'LAKE'
-  if (name.startsWith('staging')) return 'STG'
+  if (name.includes('_lake_to_db_')) return 'LAKE'
+  if (name.startsWith('silver_to_fact')) return 'SLV'
   if (name.startsWith('calendar')) return 'CAL'
   return 'CORE'
 }

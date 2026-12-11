@@ -25,9 +25,9 @@ func directCountries(t *testing.T, from, to string) []countryWant {
 	_, pool := setup(t)
 	rows, err := pool.Query(context.Background(), `
 SELECT COALESCE(c.country, 'Unknown'), SUM(f.revenue)::numeric(14,2)::text, COUNT(DISTINCT f.invoice), COUNT(DISTINCT f.customer_key), SUM(f.revenue)::float8,
-       (SELECT COALESCE(SUM(g.revenue),0)::float8 FROM marts.fact_sales g WHERE g.country_key = f.country_key
+       (SELECT COALESCE(SUM(g.revenue),0)::float8 FROM gold.fact_sales g WHERE g.country_key = f.country_key
           AND g.date_key BETWEEN $1::date - 364 AND $2::date - 364)
-FROM marts.fact_sales f LEFT JOIN marts.dim_country c USING (country_key)
+FROM gold.fact_sales f LEFT JOIN gold.dim_country c USING (country_key)
 WHERE f.date_key BETWEEN $1::date AND $2::date
 GROUP BY COALESCE(c.country, 'Unknown'), f.country_key ORDER BY 5 DESC, 1`, from, to)
 	if err != nil {
@@ -48,7 +48,7 @@ GROUP BY COALESCE(c.country, 'Unknown'), f.country_key ORDER BY 5 DESC, 1`, from
 func TestCountrySummarySumsToFact(t *testing.T) {
 	s, pool := setup(t)
 	var total string
-	if err := pool.QueryRow(context.Background(), `SELECT SUM(revenue)::numeric(14,2)::text FROM marts.fact_sales`).Scan(&total); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT SUM(revenue)::numeric(14,2)::text FROM gold.fact_sales`).Scan(&total); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.CountrySummary(context.Background(), nil)
@@ -196,7 +196,7 @@ func TestCountrySummaryTieBreakAndUnknownFallback(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
-	if _, err := tx.Exec(ctx, `INSERT INTO marts.dim_product VALUES ('bi-test-pk-cs','bi-test-cs','x')`); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO gold.dim_product VALUES ('bi-test-pk-cs','bi-test-cs','x')`); err != nil {
 		t.Fatal(err)
 	}
 	// country_key 'bi-test-orphan' sengaja tidak punya baris di dim_country.
@@ -208,11 +208,11 @@ func TestCountrySummaryTieBreakAndUnknownFallback(t *testing.T) {
 	}
 	for i, r := range rows {
 		if r.country != "" {
-			if _, err := tx.Exec(ctx, `INSERT INTO marts.dim_country VALUES ($1,$1)`, r.country); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO gold.dim_country VALUES ($1,$1)`, r.country); err != nil {
 				t.Fatal(err)
 			}
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO marts.fact_sales (sales_key,date_key,product_key,customer_key,country_key,quantity,revenue,invoice)
+		if _, err := tx.Exec(ctx, `INSERT INTO gold.fact_sales (sales_key,date_key,product_key,customer_key,country_key,quantity,revenue,invoice)
 VALUES ($1,$2::date,'bi-test-pk-cs','bi-test-cust',$3,1,$4::numeric,$5)`, "bi-test-cs-sk-"+r.key, fxFrom, r.key, r.rev, "bi-test-cs-inv-"+string(rune('a'+i))); err != nil {
 			t.Fatal(err)
 		}

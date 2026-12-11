@@ -34,4 +34,7 @@ filterwarnings = [
     "ignore::DeprecationWarning:ibis.*",
     "ignore::Warning:ibis.*",
 ]
-markers = ["integration: butuh layanan docker (MinIO/Postgres) yang hidup"]
+markers = [
+    "integration: butuh layanan docker (MinIO/Postgres) yang hidup",
+    "discord: tes black-box yang mengirim pesan SUNGGUHAN ke DISCORD_WEBHOOK_URL (hanya lewat make test-discord)",
+]

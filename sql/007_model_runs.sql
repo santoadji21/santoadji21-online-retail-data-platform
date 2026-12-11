@@ -9,8 +9,8 @@ CREATE TABLE IF NOT EXISTS ops.model_runs (
     PRIMARY KEY (run_id, model)
 );
 
--- Keluaran model (ditulis tahap Python `score_customers`, DELETE+INSERT dalam satu transaksi; kontrak: contracts/mart_customer_*.odcs.yaml).
-CREATE TABLE IF NOT EXISTS marts.customer_churn_score (
+-- Keluaran model (ditulis tahap Python `score_customers`, DELETE+INSERT dalam satu transaksi; kontrak: contracts/gold_customer_*.odcs.yaml).
+CREATE TABLE IF NOT EXISTS gold.customer_churn_score (
     customer_id       bigint        NOT NULL PRIMARY KEY,
     snapshot_date     date          NOT NULL,
     churn_probability numeric(7, 6) NOT NULL CHECK (churn_probability BETWEEN 0 AND 1),
@@ -18,7 +18,7 @@ CREATE TABLE IF NOT EXISTS marts.customer_churn_score (
     model_run_id      text          NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS marts.customer_cluster_summary (
+CREATE TABLE IF NOT EXISTS gold.customer_cluster_summary (
     model_run_id       text          NOT NULL,
     cluster            integer       NOT NULL,
     label              text          NOT NULL,

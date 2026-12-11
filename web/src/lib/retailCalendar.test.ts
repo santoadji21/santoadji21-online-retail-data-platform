@@ -56,7 +56,7 @@ describe('retailCalendar (port desain)', () => {
   it.each(designTests)('%s', (_name, fn) => fn());
 });
 
-// [retail_year, retail_period, start, end, weeks] dari marts.dim_retail_calendar
+// [retail_year, retail_period, start, end, weeks] dari gold.dim_retail_calendar
 // (min/max date_key, max retail_weeks_in_period). Dim berakhir 2012-01-28, jadi FY2012 tidak ada di dim.
 type Row = [number, number, string, string, number];
 const DIM: Row[] = [
@@ -80,7 +80,7 @@ const DIM: Row[] = [
   [2011, 11, '2011-11-27', '2011-12-31', 5], [2011, 12, '2012-01-01', '2012-01-28', 4],
 ];
 
-describe('lintas-cek dengan marts.dim_retail_calendar (4-5-4, awal fiskal Februari)', () => {
+describe('lintas-cek dengan gold.dim_retail_calendar (4-5-4, awal fiskal Februari)', () => {
   for (const fy of [2009, 2010, 2011]) {
     it(`FY${fy}: 12 periode sama dengan dim`, () => {
       const got = R.getFiscalYear(fy).months.map((m): Row => [fy, m.index + 1, m.start, m.end, m.weeks]);

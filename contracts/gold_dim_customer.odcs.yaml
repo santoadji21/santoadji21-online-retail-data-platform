@@ -1,0 +1,66 @@
+# Kontrak data: gold.dim_customer (Postgres), keluaran dbt. Contract-first: ditulis menyusul model dbt yang sudah ada (celah yang ditutup).
+# ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+# Catatan ekspor dbt dan SLA freshness: lihat contracts/gold_fact_sales.odcs.yaml.
+apiVersion: v3.2.0
+kind: DataContract
+id: gold_dim_customer
+name: gold_dim_customer
+version: 2.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: "Dimensi pelanggan teridentifikasi, satu baris per customer_id."
+  usage: "Dibaca fact_sales, tabel RFM gold, dan API BI."
+  limitations: "Pelanggan tanpa Customer ID tidak punya baris. customer_id tidak boleh masuk pesan alert."
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: gold
+
+schema:
+  - name: dim_customer
+    physicalName: dim_customer
+    physicalType: table
+    description: "Satu baris per customer_id."
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: customer_key_unique
+        query: >-
+          SELECT COUNT(*) - COUNT(DISTINCT customer_key) FROM gold.dim_customer
+        mustBe: 0
+        description: "customer_key unik."
+      - type: sql
+        name: customer_id_unique
+        query: >-
+          SELECT COUNT(*) - COUNT(DISTINCT customer_id) FROM gold.dim_customer
+        mustBe: 0
+        description: "customer_id unik."
+    properties:
+      - name: customer_key
+        logicalType: string
+        physicalType: text
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        unique: true
+        description: "Kunci surrogate pelanggan (hash dari customer_id)."
+      - name: customer_id
+        logicalType: integer
+        physicalType: integer
+        required: true
+        unique: true
+        description: "ID pelanggan sumber. Tidak boleh masuk pesan alert."

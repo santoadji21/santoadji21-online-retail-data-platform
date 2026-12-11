@@ -27,7 +27,7 @@ func errNoRuns() error { return badInput("belum ada run dengan rincian penolakan
 //     BAD_USER_INPUT (padanan not-found; dataQuality sendiri mengembalikan daftar kosong).
 //   - Run dikenal tanpa baris rincian -> detailRecorded=false dan reasons=[] (bukan galat, bukan nol palsu).
 //     Run tanpa penolakan sama sekali juga tidak punya baris, jadi keduanya tidak bisa dibedakan.
-//   - raw/processed/rejected dari baris task build_silver run itu (sama dengan pipelineRuns);
+//   - bronze/silver/quarantine dari baris task build_silver run itu (sama dengan pipelineRuns);
 //     null bila tidak ada.
 //   - sharePct = rows / jumlah rows semua alasan run itu x 100; revenue dibulatkan 2 desimal
 //     (kolom sumber 6 desimal).
@@ -45,26 +45,26 @@ func (s *Store) RejectReasons(ctx context.Context, runID *string) (*model.Reject
 	const head = `
 SELECT EXISTS (SELECT 1 FROM ops.pipeline_run_log WHERE run_id = $1),
        EXISTS (SELECT 1 FROM ops.reject_reasons WHERE run_id = $1),
-       c.raw, c.processed, c.rejected
+       c.bronze, c.silver, c.quarantine
 FROM (SELECT 1) one
 LEFT JOIN LATERAL (
-  SELECT CASE WHEN jsonb_typeof(details->'raw') = 'number' THEN details->>'raw' END AS raw,
-         CASE WHEN jsonb_typeof(details->'processed') = 'number' THEN details->>'processed' END AS processed,
-         CASE WHEN jsonb_typeof(details->'rejected') = 'number' THEN details->>'rejected' END AS rejected
+  SELECT CASE WHEN jsonb_typeof(details->'bronze') = 'number' THEN details->>'bronze' END AS bronze,
+         CASE WHEN jsonb_typeof(details->'silver') = 'number' THEN details->>'silver' END AS silver,
+         CASE WHEN jsonb_typeof(details->'quarantine') = 'number' THEN details->>'quarantine' END AS quarantine
   FROM ops.pipeline_run_log
   WHERE run_id = $1 AND task = 'build_silver'
   ORDER BY started_at DESC
   LIMIT 1) c ON true`
 	var inLog, hasDetail bool
-	var raw, processed, rejected *string
-	if err := s.Pool.QueryRow(ctx, head, id).Scan(&inLog, &hasDetail, &raw, &processed, &rejected); err != nil {
+	var bronze, silver, quarantine *string
+	if err := s.Pool.QueryRow(ctx, head, id).Scan(&inLog, &hasDetail, &bronze, &silver, &quarantine); err != nil {
 		return nil, err
 	}
 	if !inLog && !hasDetail {
 		return nil, badInput("runId tidak dikenal")
 	}
 	out := &model.RejectSummary{
-		RunID: id, Raw: atoi(raw), Processed: atoi(processed), Rejected: atoi(rejected),
+		RunID: id, Bronze: atoi(bronze), Silver: atoi(silver), Quarantine: atoi(quarantine),
 		Reasons: []*model.RejectReason{}, DetailRecorded: hasDetail,
 	}
 	if !hasDetail {

@@ -57,7 +57,7 @@
       "col": 0,
       "type": "backend",
       "label": "Extract",
-      "sublabel": "CSV ke raw/",
+      "sublabel": "CSV ke bronze/",
       "tag": "SHA-256"
     },
     {
@@ -66,7 +66,7 @@
       "col": 1,
       "type": "backend",
       "label": "Clean",
-      "sublabel": "Parquet per bulan"
+      "sublabel": "silver + quarantine"
     },
     {
       "id": "validate_p",
@@ -74,7 +74,7 @@
       "col": 2,
       "type": "security",
       "label": "Validasi",
-      "sublabel": "ODCS processed",
+      "sublabel": "ODCS silver",
       "tag": "gerbang"
     },
     {
@@ -83,7 +83,7 @@
       "col": 3,
       "type": "backend",
       "label": "Load",
-      "sublabel": "raw_lake per bulan"
+      "sublabel": "silver.sales per bulan"
     },
     {
       "id": "dbt",
@@ -91,7 +91,7 @@
       "col": 4,
       "type": "database",
       "label": "dbt build",
-      "sublabel": "models + tes"
+      "sublabel": "gold + tes"
     },
     {
       "id": "validate_m",
@@ -99,7 +99,7 @@
       "col": 5,
       "type": "security",
       "label": "Rekonsiliasi",
-      "sublabel": "ODCS marts",
+      "sublabel": "ODCS gold",
       "tag": "gerbang"
     },
     {
@@ -108,7 +108,7 @@
       "col": 5,
       "type": "frontend",
       "label": "Publish",
-      "sublabel": "API + notif sukses"
+      "sublabel": "API + Discord sukses"
     },
     {
       "id": "stop_p",
@@ -116,7 +116,7 @@
       "col": 2,
       "type": "security",
       "label": "Stop + Alert",
-      "sublabel": "FAILED + Telegram"
+      "sublabel": "FAILED + Discord"
     },
     {
       "id": "stop_m",
@@ -124,7 +124,7 @@
       "col": 5,
       "type": "security",
       "label": "Stop + Alert",
-      "sublabel": "FAILED + Telegram"
+      "sublabel": "FAILED + Discord"
     }
   ],
   "edges": [

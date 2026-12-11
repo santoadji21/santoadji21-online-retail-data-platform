@@ -28,13 +28,13 @@ func directProducts(t *testing.T, pool *pgxpool.Pool, from, to, country string, 
 	t.Helper()
 	rows, err := pool.Query(context.Background(), `
 WITH w AS (
-  SELECT f.product_key, f.quantity, f.revenue FROM marts.fact_sales f
-  JOIN marts.dim_country c USING (country_key)
+  SELECT f.product_key, f.quantity, f.revenue FROM gold.fact_sales f
+  JOIN gold.dim_country c USING (country_key)
   WHERE f.date_key BETWEEN $1::date AND $2::date AND ($3 = '' OR c.country = $3)
 )
 SELECT p.stock_code, p.description, SUM(w.revenue)::numeric(14,2)::text, SUM(w.quantity), SUM(w.revenue)::float8,
        (SELECT SUM(revenue)::float8 FROM w)
-FROM w JOIN marts.dim_product p USING (product_key)
+FROM w JOIN gold.dim_product p USING (product_key)
 GROUP BY p.stock_code, p.description ORDER BY SUM(w.revenue) DESC, p.stock_code LIMIT $4`, from, to, country, limit)
 	if err != nil {
 		t.Fatal(err)
@@ -127,7 +127,7 @@ func TestTopProductsEmptyWindow(t *testing.T) {
 
 func TestTopProductsInjectionLikeCountryIsSafe(t *testing.T) {
 	s, pool := setup(t)
-	evil := "x'; DROP TABLE marts.fact_sales; --"
+	evil := "x'; DROP TABLE gold.fact_sales; --"
 	got, err := s.TopProducts(context.Background(), &model.SalesFilter{Countries: []string{evil, "' OR 1=1 --"}}, 8, true, model.ProductSortRevenue, true)
 	if err != nil {
 		t.Fatal(err)
@@ -136,7 +136,7 @@ func TestTopProductsInjectionLikeCountryIsSafe(t *testing.T) {
 		t.Fatalf("want kosong, got %v", got)
 	}
 	var n int
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM marts.fact_sales`).Scan(&n); err != nil || n == 0 {
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM gold.fact_sales`).Scan(&n); err != nil || n == 0 {
 		t.Fatalf("fact_sales rusak: %d %v", n, err)
 	}
 }
@@ -164,15 +164,15 @@ func fixtureTx(t *testing.T, rows []fxRow) pgx.Tx {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
-	if _, err := tx.Exec(ctx, `INSERT INTO marts.dim_country VALUES ($1,$1)`, fxCountry); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO gold.dim_country VALUES ($1,$1)`, fxCountry); err != nil {
 		t.Fatal(err)
 	}
 	for i, r := range rows {
 		pk := "bi-test-pk-" + r.code
-		if _, err := tx.Exec(ctx, `INSERT INTO marts.dim_product VALUES ($1,$2,$3)`, pk, r.code, r.desc); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO gold.dim_product VALUES ($1,$2,$3)`, pk, r.code, r.desc); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO marts.fact_sales (sales_key,date_key,product_key,customer_key,country_key,quantity,revenue,invoice)
+		if _, err := tx.Exec(ctx, `INSERT INTO gold.fact_sales (sales_key,date_key,product_key,customer_key,country_key,quantity,revenue,invoice)
 VALUES ($1,$2::date,$3,'bi-test-cust',$4,$5,$6::numeric,$7)`, "bi-test-sk-"+r.code, fxFrom, pk, fxCountry, r.qty, r.rev, "bi-test-inv-"+string(rune('a'+i))); err != nil {
 			t.Fatal(err)
 		}
@@ -237,7 +237,7 @@ func TestTopProductsSharePctUsesWholeWindowTotal(t *testing.T) {
 	tx := fixtureTx(t, fxService)
 	ctx := context.Background()
 	var total float64
-	if err := tx.QueryRow(ctx, `SELECT SUM(revenue)::float8 FROM marts.fact_sales WHERE country_key = $1`, fxCountry).Scan(&total); err != nil {
+	if err := tx.QueryRow(ctx, `SELECT SUM(revenue)::float8 FROM gold.fact_sales WHERE country_key = $1`, fxCountry).Scan(&total); err != nil {
 		t.Fatal(err)
 	}
 	for _, excl := range []bool{true, false} {
@@ -310,10 +310,10 @@ func TestTopProductsExcludesLowercasePaddedServiceCode(t *testing.T) {
 func TestTopProductsNullStockCodeNotDropped(t *testing.T) {
 	tx := fixtureTx(t, []fxRow{{"MUG3", "A MUG", 1, "10.00"}})
 	ctx := context.Background()
-	if _, err := tx.Exec(ctx, `INSERT INTO marts.dim_product VALUES ('bi-test-pk-null', NULL, 'no code')`); err != nil {
+	if _, err := tx.Exec(ctx, `INSERT INTO gold.dim_product VALUES ('bi-test-pk-null', NULL, 'no code')`); err != nil {
 		t.Fatalf("fixture NULL stock_code: %v", err)
 	}
-	if _, err := tx.Exec(ctx, `INSERT INTO marts.fact_sales (sales_key,date_key,product_key,customer_key,country_key,quantity,revenue,invoice)
+	if _, err := tx.Exec(ctx, `INSERT INTO gold.fact_sales (sales_key,date_key,product_key,customer_key,country_key,quantity,revenue,invoice)
 VALUES ('bi-test-sk-null',$1::date,'bi-test-pk-null','bi-test-cust',$2,1,50::numeric,'bi-test-inv-null')`, fxFrom, fxCountry); err != nil {
 		t.Fatal(err)
 	}
@@ -328,13 +328,13 @@ VALUES ('bi-test-sk-null',$1::date,'bi-test-pk-null','bi-test-cust',$2,1,50::num
 	}
 }
 
-// Jaga data nyata (read-only, terikat snapshot 2011-12-09): tidak ada produk di marts.dim_product yang
+// Jaga data nyata (read-only, terikat snapshot 2011-12-09): tidak ada produk di gold.dim_product yang
 // cocok dengan daftar kode layanan Go. Tidak pernah skip diam-diam: pool tes sudah melewati testdb.
 func TestServiceCodesAbsentFromRealMarts(t *testing.T) {
 	_, pool := setup(t)
 	exact, prefixes := store.ServiceCodePatterns.Exact, store.ServiceCodePatterns.Prefixes
 	var n int
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM marts.dim_product p
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM gold.dim_product p
 WHERE COALESCE(UPPER(TRIM(p.stock_code)), '') = ANY($1::text[])
    OR EXISTS (SELECT 1 FROM unnest($2::text[]) x WHERE starts_with(COALESCE(UPPER(TRIM(p.stock_code)), ''), x))`,
 		exact, prefixes).Scan(&n); err != nil {
@@ -350,7 +350,7 @@ WHERE COALESCE(UPPER(TRIM(p.stock_code)), '') = ANY($1::text[])
 func TestTopProductsNullInvoiceIsNotAnOrder(t *testing.T) {
 	tx := fixtureTx(t, []fxRow{{"NINV1", "NULL INV", 2, "5.00"}})
 	ctx := context.Background()
-	if _, err := tx.Exec(ctx, `INSERT INTO marts.fact_sales (sales_key,date_key,product_key,customer_key,country_key,quantity,revenue,invoice)
+	if _, err := tx.Exec(ctx, `INSERT INTO gold.fact_sales (sales_key,date_key,product_key,customer_key,country_key,quantity,revenue,invoice)
 VALUES ('bi-test-sk-ninv-null',$1::date,'bi-test-pk-NINV1','bi-test-cust',$2,10,20::numeric,NULL)`, fxFrom, fxCountry); err != nil {
 		t.Fatalf("fixture invoice NULL: %v", err)
 	}

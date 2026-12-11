@@ -82,7 +82,7 @@ def test_customer_id_float_string():
     assert proc.schema["customer_id"] == pl.Int64
 
 
-def test_processed_schema_and_types():
+def test_silver_schema_and_types():
     proc, _ = clean.clean_frame(frame(row()))
     assert proc.columns == ["invoice", "stock_code", "description", "quantity", "invoice_ts", "price",
                             "customer_id", "country", "invoice_month"]
@@ -99,7 +99,7 @@ def test_month_boundary():
     assert proc["invoice_month"].to_list() == ["2010-12", "2011-01"]
 
 
-def test_rejected_keeps_original_columns_plus_reason():
+def test_quarantine_keeps_original_columns_plus_reason():
     _, rej = clean.clean_frame(frame(row(qty="0")))
     assert rej.columns == COLS + ["reject_reason"]
     assert rej["Quantity"].to_list() == ["0"]
@@ -153,18 +153,18 @@ def test_run_clean_writes_deterministic_partitions_and_is_idempotent(monkeypatch
         row(invoice="C500003", qty="-1", ts="2011-01-02 10:00:00"),
         row(invoice="500004", ts="bad"),
     )
-    f.objects["raw/online_retail_ii/ingest_date=2011-12-09/online_retail_ii.csv"] = raw.write_csv().encode()
+    f.objects["bronze/online_retail_ii/ingest_date=2011-12-09/online_retail_ii.csv"] = raw.write_csv().encode()
 
     res = clean.run_clean("2011-12-09")
-    assert (res["raw"], res["processed"], res["rejected"]) == (4, 2, 2)
+    assert (res["bronze"], res["silver"], res["quarantine"]) == (4, 2, 2)
     assert res["by_reason"] == {"cancelled_invoice": 1, "unparseable_row": 1}
     assert res["reconciled"] is True
-    keys = {k for k in f.objects if not k.startswith("raw/")}
+    keys = {k for k in f.objects if not k.startswith("bronze/")}
     assert keys == {
-        "processed/year=2010/month=12/part.parquet",
-        "processed/year=2011/month=01/part.parquet",
-        "rejected/year=2011/month=01/part.parquet",
-        "rejected/year=0000/month=00/part.parquet",
+        "silver/sales/year=2010/month=12/part.parquet",
+        "silver/sales/year=2011/month=01/part.parquet",
+        "quarantine/sales/year=2011/month=01/part.parquet",
+        "quarantine/sales/year=0000/month=00/part.parquet",
     }
     before = {k: f.objects[k] for k in keys}
     assert clean.run_clean("2011-12-09") == res
@@ -186,7 +186,7 @@ def test_run_clean_reject_detail_per_reason(monkeypatch):
     monkeypatch.setattr(storage, "put_bytes", f.put_bytes)
     monkeypatch.setattr(storage, "get_bytes", f.get_bytes)
     monkeypatch.setattr(storage, "exists", f.exists)
-    f.objects["raw/online_retail_ii/ingest_date=2011-12-09/online_retail_ii.csv"] = _raw_for_detail().write_csv().encode()
+    f.objects["bronze/online_retail_ii/ingest_date=2011-12-09/online_retail_ii.csv"] = _raw_for_detail().write_csv().encode()
     res = clean.run_clean("2011-12-09")
     d = res["reject_detail"]
     assert sorted(d) == ["cancelled_invoice", "duplicate_row", "non_positive_price", "unparseable_row"]
@@ -195,12 +195,12 @@ def test_run_clean_reject_detail_per_reason(monkeypatch):
     assert d["non_positive_price"] == {"rows": 1, "quantity": 3, "revenue": Decimal("0")}
     assert d["unparseable_row"]["rows"] == 1
     assert all(isinstance(v["revenue"], Decimal) for v in d.values())
-    # jumlah per alasan = rejected, kunci by_reason tidak berubah, rekonsiliasi lama utuh
-    assert sum(v["rows"] for v in d.values()) == res["rejected"] == 5
+    # jumlah per alasan = quarantine, kunci by_reason tidak berubah, rekonsiliasi lama utuh
+    assert sum(v["rows"] for v in d.values()) == res["quarantine"] == 5
     assert {k: v["rows"] for k, v in d.items()} == res["by_reason"]
-    assert res["raw"] == res["processed"] + res["rejected"]
-    assert sum(v["quantity"] for v in d.values()) == res["quantity"]["rejected"]
-    assert sum(v["revenue"] for v in d.values()) == res["revenue"]["rejected"]
+    assert res["bronze"] == res["silver"] + res["quarantine"]
+    assert sum(v["quantity"] for v in d.values()) == res["quantity"]["quarantine"]
+    assert sum(v["revenue"] for v in d.values()) == res["revenue"]["quarantine"]
     assert res["reconciled"] is True
 
 

@@ -29,13 +29,13 @@ func serverSession(t *testing.T, answers map[string]string) (*mcp.ClientSession,
 	return cs, f
 }
 
-func TestToolsListHas23ReadOnly(t *testing.T) {
+func TestToolsListHas25ReadOnly(t *testing.T) {
 	cs, _ := serverSession(t, nil)
 	res, err := cs.ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := strings.Split("get_data_coverage,get_kpis,get_sales_trend,get_top_products,list_countries,get_top_countries,get_country_profile,compare_countries,get_continent_breakdown,get_rfm_segments,get_segment_transitions,get_basket_pairs,get_product_companions,get_growth_bridge,get_year_forecast,get_pipeline_runs,get_data_quality,get_new_customers,compare_periods,get_country_retention,get_rejects_by_reason,get_churn_overview,get_customer_clusters", ",")
+	want := strings.Split("get_data_coverage,get_kpis,get_sales_trend,get_top_products,list_countries,get_top_countries,get_country_profile,compare_countries,get_continent_breakdown,get_rfm_segments,get_segment_transitions,get_basket_pairs,get_product_companions,get_growth_bridge,get_year_forecast,get_pipeline_runs,get_data_quality,get_new_customers,compare_periods,get_country_retention,get_rejects_by_reason,get_churn_overview,get_customer_clusters,search,fetch", ",")
 	var got []string
 	for _, tl := range res.Tools {
 		got = append(got, tl.Name)

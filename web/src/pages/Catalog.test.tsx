@@ -4,7 +4,7 @@ import { readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it } from 'vitest'
-import { CATALOG_TABLES, UNCONTRACTED_MARTS } from '../catalog/catalog'
+import { CATALOG_TABLES, UNCONTRACTED_GOLD } from '../catalog/catalog'
 import { renderWithProviders } from '../test/helpers'
 import { Catalog } from './Catalog'
 import type { Lang } from '../i18n'
@@ -21,12 +21,21 @@ describe('data katalog bangkitan', () => {
     expect(CATALOG_TABLES).toHaveLength(files.length)
     for (const tb of CATALOG_TABLES) expect(tb.columns.length, tb.name).toBeGreaterThanOrEqual(1)
   })
-  it('processed_sales di lapisan processed, tabel lain marts', () => {
-    expect(CATALOG_TABLES.filter((x) => x.layer === 'processed').map((x) => x.name)).toEqual(['processed_sales'])
+  it('sales_raw di bronze, quarantine dan silver_sales di silver, tabel lain gold', () => {
+    const byLayer = (l: string) => CATALOG_TABLES.filter((x) => x.layer === l).map((x) => x.name).sort()
+    expect(byLayer('bronze')).toEqual(['sales_raw'])
+    expect(byLayer('silver')).toEqual(['quarantine', 'silver_sales'])
+    expect(byLayer('gold')).toHaveLength(CATALOG_TABLES.length - 3)
+  })
+  it('bronze dan silver tampil sebagai grup sendiri, silver_sales tetap terbuka bawaan', () => {
+    show()
+    expect(screen.getByRole('region', { name: 'Lapisan bronze' })).toHaveTextContent('sales_raw')
+    expect(screen.getByRole('region', { name: 'Lapisan silver' })).toHaveTextContent('quarantine')
+    expect(screen.getByTestId('table-detail')).toHaveTextContent('silver_sales')
   })
   it('mart tanpa kontrak tidak tumpang tindih dengan yang bersertifikat', () => {
     const names = new Set(CATALOG_TABLES.map((x) => x.name))
-    for (const m of UNCONTRACTED_MARTS) expect(names.has(m.name), m.name).toBe(false)
+    for (const m of UNCONTRACTED_GOLD) expect(names.has(m.name), m.name).toBe(false)
   })
 })
 
@@ -35,11 +44,11 @@ describe('halaman Katalog Data', () => {
     show()
     expect(screen.getByRole('heading', { level: 1, name: 'Katalog Data' })).toBeInTheDocument()
     expect(screen.getByTestId('catalog-summary')).toHaveTextContent(`${CATALOG_TABLES.length} tabel bersertifikat kontrak ODCS`)
-    expect(within(screen.getByTestId('layer-flow')).getAllByRole('listitem').length).toBeGreaterThanOrEqual(6)
-    expect(screen.getByRole('region', { name: 'Lapisan processed' })).toHaveTextContent('processed_sales')
-    expect(screen.queryByRole('region', { name: 'Mart tanpa kontrak ODCS' })).toBeNull() // tidak ada lagi mart tanpa kontrak
-    // Tanpa ?table=, tabel teratas (processed_sales) terbuka; nama tak dikenal tetap menampilkan ajakan memilih.
-    expect(screen.getByTestId('table-detail')).toHaveTextContent('processed_sales')
+    expect(within(screen.getByTestId('layer-flow')).getAllByRole('listitem').length).toBeGreaterThanOrEqual(5)
+    expect(screen.getByRole('region', { name: 'Lapisan silver' })).toHaveTextContent('silver_sales')
+    expect(screen.queryByRole('region', { name: 'Tabel gold tanpa kontrak ODCS' })).toBeNull() // tidak ada lagi tabel gold tanpa kontrak
+    // Tanpa ?table=, tabel teratas (silver_sales) terbuka; nama tak dikenal tetap menampilkan ajakan memilih.
+    expect(screen.getByTestId('table-detail')).toHaveTextContent('silver_sales')
     expect(screen.queryByText(/Pilih tabel di daftar/)).toBeNull()
   })
 
@@ -48,7 +57,7 @@ describe('halaman Katalog Data', () => {
     const d = screen.getByTestId('table-detail')
     expect(within(d).getByRole('heading', { level: 2, name: 'country_retention' })).toBeInTheDocument()
     expect(within(d).getByRole('table', { name: 'Kolom country_retention' })).toHaveTextContent('repeat_rate_pct')
-    expect(d).toHaveTextContent('1.0.0')
+    expect(d).toHaveTextContent('2.0.0') // versi mayor naik: rename medallion adalah breaking change
     expect(within(d).getByRole('table', { name: 'Aturan kualitas country_retention' })).toBeInTheDocument()
   })
 
@@ -83,7 +92,7 @@ describe('halaman Katalog Data', () => {
     show('/catalog?table=country_retention', 'en')
     expect(screen.getByRole('heading', { level: 1, name: 'Data Catalog' })).toBeInTheDocument()
     expect(screen.getByRole('searchbox', { name: 'Search tables or columns' })).toBeInTheDocument()
-    expect(screen.getByRole('region', { name: 'Marts layer' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Gold layer' })).toBeInTheDocument()
     expect(screen.getByTestId('table-detail')).toHaveTextContent('Contract version')
     expect(screen.getByTestId('table-detail')).toHaveTextContent(/\d+ columns/)
   })

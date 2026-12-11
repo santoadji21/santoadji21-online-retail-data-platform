@@ -43,7 +43,7 @@ func ValidateBasketFilter(f *model.SalesFilter) error {
 const basketWeeks = `
 wk AS (
   SELECT retail_year, retail_week, week_start, week_end, orders
-  FROM marts.weekly_sales
+  FROM gold.weekly_sales
   WHERE ($1::date IS NULL OR week_end >= $1::date) AND ($2::date IS NULL OR week_start <= $2::date))`
 
 func basketDates(f *model.SalesFilter) (from, to *time.Time) {
@@ -78,7 +78,7 @@ SELECT MIN(week_start), MAX(week_end), SUM(orders)::bigint, COUNT(*) FROM wk`, f
 	}
 	if weeks == 0 || ws == nil || we == nil {
 		var df, dt time.Time
-		if _, err := scanOne(ctx, db, []any{&df, &dt}, `SELECT MIN(date_key), MAX(date_key) FROM marts.fact_sales`); err != nil {
+		if _, err := scanOne(ctx, db, []any{&df, &dt}, `SELECT MIN(date_key), MAX(date_key) FROM gold.fact_sales`); err != nil {
 			return nil, err
 		}
 		out.AppliedFrom, out.AppliedTo = df, dt
@@ -112,17 +112,17 @@ SELECT MIN(week_start), MAX(week_end), SUM(orders)::bigint, COUNT(*) FROM wk`, f
 WITH `+basketWeeks[1:]+`,
 p AS (
   SELECT x.product_a, x.product_b, SUM(x.pair_orders)::bigint AS pair
-  FROM marts.basket_pair_weekly x JOIN wk USING (retail_year, retail_week)
+  FROM gold.basket_pair_weekly x JOIN wk USING (retail_year, retail_week)
   GROUP BY 1, 2 HAVING SUM(x.pair_orders) >= $3),
 pr AS (
   SELECT x.product_key, SUM(x.orders)::bigint AS o
-  FROM marts.basket_product_weekly x JOIN wk USING (retail_year, retail_week) GROUP BY 1)
+  FROM gold.basket_product_weekly x JOIN wk USING (retail_year, retail_week) GROUP BY 1)
 SELECT p.product_a, COALESCE(da.description, ''), p.product_b, COALESCE(db.description, ''), p.pair, a.o, b.o
 FROM p
 JOIN pr a ON a.product_key = p.product_a
 JOIN pr b ON b.product_key = p.product_b
-LEFT JOIN marts.dim_product da ON da.product_key = p.product_a
-LEFT JOIN marts.dim_product db ON db.product_key = p.product_b
+LEFT JOIN gold.dim_product da ON da.product_key = p.product_a
+LEFT JOIN gold.dim_product db ON db.product_key = p.product_b
 WHERE a.o > 0 AND b.o > 0
 ORDER BY `+order+`, p.pair DESC, p.product_a COLLATE "C", p.product_b COLLATE "C"
 LIMIT $4`, from, to, minPairOrders, limit)
@@ -172,20 +172,20 @@ SELECT SUM(orders)::bigint FROM wk`, from, to); err != nil {
 	n := *total
 	rows, err := db.Query(ctx, `
 WITH `+basketWeeks[1:]+`,
-me AS (SELECT product_key FROM marts.dim_product WHERE UPPER(TRIM(stock_code)) = UPPER(TRIM($3::text))),
+me AS (SELECT product_key FROM gold.dim_product WHERE UPPER(TRIM(stock_code)) = UPPER(TRIM($3::text))),
 pr AS (
   SELECT x.product_key, SUM(x.orders)::bigint AS o
-  FROM marts.basket_product_weekly x JOIN wk USING (retail_year, retail_week) GROUP BY 1),
+  FROM gold.basket_product_weekly x JOIN wk USING (retail_year, retail_week) GROUP BY 1),
 p AS (
   SELECT CASE WHEN x.product_a = me.product_key THEN x.product_b ELSE x.product_a END AS other, SUM(x.pair_orders)::bigint AS pair
-  FROM marts.basket_pair_weekly x JOIN wk USING (retail_year, retail_week)
+  FROM gold.basket_pair_weekly x JOIN wk USING (retail_year, retail_week)
   JOIN me ON me.product_key IN (x.product_a, x.product_b)
   GROUP BY 1)
 SELECT d.stock_code, COALESCE(d.description, ''), p.pair, self.o, o.o
 FROM p
 JOIN pr o ON o.product_key = p.other
 JOIN me ON true JOIN pr self ON self.product_key = me.product_key
-JOIN marts.dim_product d ON d.product_key = p.other
+JOIN gold.dim_product d ON d.product_key = p.other
 WHERE self.o > 0 AND o.o > 0
 ORDER BY p.pair DESC, d.stock_code COLLATE "C"
 LIMIT $4`, from, to, stockCode, limit)

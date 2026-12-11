@@ -80,7 +80,7 @@ def test_sla_miss_callback_sends_warn_with_task_names_only(monkeypatch):
     ((level, run_id, kind, msg),) = calls
     assert (level, kind) == ("WARN", "sla_miss")
     assert run_id == mod.pipeline_run_id("scheduled__2011-12-09T00:00:00+00:00")
-    assert "build_gold" in msg and "load_silver_to_pg" in msg and "SLA" in msg
+    assert "build_gold" in str(msg) and "load_silver_to_pg" in str(msg) and "SLA" in str(msg)
 
 
 def test_sla_miss_callback_never_raises(monkeypatch):

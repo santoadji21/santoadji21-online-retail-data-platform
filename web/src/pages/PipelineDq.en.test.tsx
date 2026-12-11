@@ -4,14 +4,14 @@ import { useLangStore } from '../i18n'
 import { mockGraphql, renderWithLang } from '../test/helpers'
 import { PipelineDq } from './PipelineDq'
 
-const run = (o: Record<string, unknown>) => ({ runId: 'r1', task: 'notify_run', status: 'SUCCESS', startedAt: '2026-11-23T14:10:28Z', finishedAt: '2026-11-23T14:10:29Z', raw: null, processed: null, rejected: null, ...o })
+const run = (o: Record<string, unknown>) => ({ runId: 'r1', task: 'notify_run', status: 'SUCCESS', startedAt: '2026-11-23T14:10:28Z', finishedAt: '2026-11-23T14:10:29Z', bronze: null, silver: null, quarantine: null, ...o })
 const RUNS = [
   run({}),
-  run({ task: 'build_silver', startedAt: '2026-11-23T14:09:36Z', finishedAt: '2026-11-23T14:09:39Z', raw: 1067371, processed: 1000000, rejected: 67371 }),
+  run({ task: 'build_silver', startedAt: '2026-11-23T14:09:36Z', finishedAt: '2026-11-23T14:09:39Z', bronze: 1067371, silver: 1000000, quarantine: 67371 }),
   run({ runId: 'r0', status: 'FAILED', startedAt: '2026-11-20T10:00:00Z', finishedAt: '2026-11-20T10:01:00Z' }),
 ]
 const DQ = [
-  { runId: 'r1', checkName: 'lake_to_db_revenue', status: 'PASS', expected: '1707.5', actual: '1707.5' },
+  { runId: 'r1', checkName: 'silver_lake_to_db_revenue', status: 'PASS', expected: '1707.5', actual: '1707.5' },
   { runId: 'r1', checkName: 'quantity', status: 'FAIL', expected: null, actual: '3' },
 ]
 const ok = (runs: unknown[] = RUNS) => (b: { query: string }) => (b.query.includes('pipelineRuns') ? { pipelineRuns: runs } : { dataQuality: DQ })
@@ -33,13 +33,13 @@ describe('PipelineDq (en)', () => {
     expect(latest).toHaveTextContent('Last task: notify_run')
     expect(within(latest).getByText('SUCCESS')).toBeInTheDocument()
     expect(within(latest).getByTestId('span')).toHaveTextContent('Time span (including retries): 53 s (2 task rows, 0 retries)')
-    expect(screen.getByTestId('recon-summary')).toHaveTextContent('Summary: raw 1,067,371 · processed 1,000,000 · rejected 67,371')
+    expect(screen.getByTestId('recon-summary')).toHaveTextContent('Summary: bronze 1,067,371 · silver 1,000,000 · quarantine 67,371')
     const runs = screen.getByRole('table', { name: 'Run history' })
     for (const h of ['Run ID', 'Last task', 'Status', 'Started', 'Finished']) expect(within(runs).getByRole('columnheader', { name: h })).toBeInTheDocument()
     expect(within(runs).getByText('FAILED')).toBeInTheDocument()
     const dq = await screen.findByRole('table', { name: 'Data quality results' })
     for (const h of ['Check', 'Status', 'Expected', 'Actual']) expect(within(dq).getByRole('columnheader', { name: h })).toBeInTheDocument()
-    expect(within(dq).getByText('lake_to_db_revenue')).toBeInTheDocument()
+    expect(within(dq).getByText('silver_lake_to_db_revenue')).toBeInTheDocument()
     expect(within(dq).getByText('not available')).toBeInTheDocument()
     expect(screen.getByTestId('dq-summary')).toHaveTextContent('Run r1: 1 passed, 1 failed')
     expect(screen.getByText('Only the latest runs are shown (maximum 10).')).toBeInTheDocument()

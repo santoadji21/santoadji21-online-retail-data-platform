@@ -1,0 +1,60 @@
+# Kontrak data: silver.quarantine (Postgres), baris yang ditolak tahap clean. Contract-first: ditulis sebelum tabel dan loader.
+# ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+apiVersion: v3.2.0
+kind: DataContract
+id: silver_quarantine
+name: silver_quarantine
+version: 1.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: "Baris sumber yang ditolak tahap clean beserta satu alasan penolakan, agar bisa diperiksa dengan SQL."
+  usage: "Dimuat per bulan oleh tahap load_silver_to_pg dari Parquet quarantine/ di MinIO. Tidak dibaca API BI (memuat Customer ID); API hanya memakai jumlah per alasan di ops.reject_reasons."
+  limitations: "Nilai disimpan apa adanya seperti di bronze (teks), karena sebagian baris justru ditolak sebab tidak terparse. partition_month 0000-00 untuk tanggal yang tidak terbaca."
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: silver
+
+schema:
+  - name: quarantine
+    physicalName: quarantine
+    physicalType: table
+    description: "Satu baris = satu baris sumber yang ditolak; tepat satu reject_reason (alasan pertama yang cocok)."
+    quality:
+      - type: sql
+        name: reject_reason_known
+        query: >-
+          SELECT COUNT(*) FROM silver.quarantine WHERE reject_reason IS NULL OR reject_reason NOT IN
+          ('unparseable_row', 'cancelled_invoice', 'non_positive_quantity', 'missing_customer_id',
+           'duplicate_row', 'non_positive_price', 'non_product_code')
+        mustBe: 0
+        description: "Setiap baris punya satu alasan dari daftar aturan clean."
+      - type: sql
+        name: partition_month_format
+        query: >-
+          SELECT COUNT(*) FROM silver.quarantine WHERE partition_month !~ '^[0-9]{4}-[0-9]{2}$'
+        mustBe: 0
+        description: "partition_month berbentuk YYYY-MM (0000-00 bila tanggal tidak terbaca)."
+    properties:
+      - {name: invoice, logicalType: string, physicalType: text, description: "Invoice sumber apa adanya."}
+      - {name: stock_code, logicalType: string, physicalType: text, description: "StockCode sumber apa adanya."}
+      - {name: description, logicalType: string, physicalType: text, description: "Description sumber apa adanya."}
+      - {name: quantity, logicalType: string, physicalType: text, description: "Quantity sumber sebagai teks."}
+      - {name: invoice_date, logicalType: string, physicalType: text, description: "InvoiceDate sumber sebagai teks."}
+      - {name: price, logicalType: string, physicalType: text, description: "Price sumber sebagai teks."}
+      - {name: customer_id, logicalType: string, physicalType: text, description: "Customer ID sumber sebagai teks; boleh kosong. Tidak boleh masuk pesan alert."}
+      - {name: country, logicalType: string, physicalType: text, description: "Country sumber apa adanya."}
+      - {name: reject_reason, logicalType: string, physicalType: text, required: true, description: "Alasan penolakan pertama yang cocok."}
+      - {name: partition_month, logicalType: string, physicalType: text, required: true, description: "Bulan partisi YYYY-MM dari InvoiceDate."}

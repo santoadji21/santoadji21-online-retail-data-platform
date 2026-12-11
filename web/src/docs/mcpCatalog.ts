@@ -89,6 +89,42 @@ export const MCP_CATALOG: DocGroup[] = [
             "Germany"
           ]
         }
+      },
+      {
+        "name": "search",
+        "description": "Cari dokumen data ritel: negara, produk teratas (50 menurut revenue), ringkasan KPI, segmentasi RFM, dan status pipeline. Mengembalikan daftar id untuk dibaca dengan fetch. Contoh: \"Germany\", \"lantern\", \"85123A\", \"rfm\", \"pipeline\". Hanya angka agregat, tanpa Customer ID. Uang dalam GBP; data 2009-12-01 s/d 2011-12-09 (awal dan akhir parsial).",
+        "descriptionEn": "Search retail data documents: countries, top products (50 by revenue), the KPI summary, RFM segmentation, and pipeline status. Returns a list of ids to read with fetch. Examples: \"Germany\", \"lantern\", \"85123A\", \"rfm\", \"pipeline\". Aggregate numbers only, no Customer ID. Money in GBP; data 2009-12-01 to 2011-12-09 (the start and end are partial).",
+        "readOnly": true,
+        "args": [
+          {
+            "name": "query",
+            "type": "string",
+            "required": true,
+            "description": "kata kunci: nama negara, kode atau nama produk, atau topik (kpi, rfm, pipeline)",
+            "descriptionEn": "keywords: a country name, a product code or name, or a topic (kpi, rfm, pipeline)"
+          }
+        ],
+        "example": {
+          "query": "Germany"
+        }
+      },
+      {
+        "name": "fetch",
+        "description": "Ambil isi lengkap satu dokumen dari hasil search berdasarkan id (mis. country:Germany, product:85123A, overview:kpis, rfm:segments, pipeline:latest). text berisi JSON agregat; metadata menjelaskan mata uang dan rentang data.",
+        "descriptionEn": "Fetch the full content of one document from the search results by id (e.g. country:Germany, product:85123A, overview:kpis, rfm:segments, pipeline:latest). text holds aggregate JSON; metadata describes the currency and data range.",
+        "readOnly": true,
+        "args": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "description": "id dari hasil search, mis. country:Germany, product:85123A, overview:kpis",
+            "descriptionEn": "an id from the search results, e.g. country:Germany, product:85123A, overview:kpis"
+          }
+        ],
+        "example": {
+          "id": "country:Germany"
+        }
       }
     ]
   },
@@ -617,8 +653,8 @@ export const MCP_CATALOG: DocGroup[] = [
     "tools": [
       {
         "name": "get_pipeline_runs",
-        "description": "Riwayat run pipeline data (task, status, waktu mulai/selesai, jumlah baris raw, processed, rejected). last 1 sampai 50 (bawaan 10). Hanya angka agregat, tanpa data baris atau ID pelanggan. Contoh: \"Apakah pipeline terakhir berhasil?\", \"Berapa baris ditolak di run terakhir?\".",
-        "descriptionEn": "History of data pipeline runs (task, status, start/finish time, raw, processed, and rejected row counts). last 1 to 50 (default 10). Aggregate numbers only, no row data or customer IDs. Examples: \"Did the last pipeline run succeed?\", \"How many rows were rejected in the last run?\".",
+        "description": "Riwayat run pipeline data (task, status, waktu mulai/selesai, jumlah baris bronze, silver, quarantine; bronze = silver + quarantine). last 1 sampai 50 (bawaan 10). Hanya angka agregat, tanpa data baris atau ID pelanggan. Contoh: \"Apakah pipeline terakhir berhasil?\", \"Berapa baris ditolak di run terakhir?\".",
+        "descriptionEn": "History of data pipeline runs (task, status, start/finish time, bronze, silver, and quarantine row counts; bronze = silver + quarantine). last 1 to 50 (default 10). Aggregate numbers only, no row data or customer IDs. Examples: \"Did the last pipeline run succeed?\", \"How many rows were rejected in the last run?\".",
         "readOnly": true,
         "args": [
           {
@@ -651,8 +687,8 @@ export const MCP_CATALOG: DocGroup[] = [
       },
       {
         "name": "get_rejects_by_reason",
-        "description": "Rincian baris yang ditolak tahap clean per alasan untuk satu run pipeline: raw, processed, rejected, dan per alasan jumlah baris, porsi, kuantitas, serta revenue. Argumen run_id opsional (kosong = run terbaru yang punya rincian). Contoh: \"Kenapa 290 ribu baris ditolak?\", \"Alasan penolakan terbesar run terakhir.\" Catatan: tiap baris ditolak hanya punya satu alasan, jadi rows antar alasan bisa dijumlahkan. rejected sudah mencakup duplikat yang dibuang, dan raw = processed + rejected (contoh pada data saat ini: 1.067.371 = 776.579 + 290.792; bukan jaminan). quantity berupa string angka utuh tanpa skala (mis. \"951648\"); revenue berupa string desimal 2 angka (GBP; bisa negatif untuk invoice batal). Rincian hanya ada bila run merekamnya: detailRecorded=false berarti run lama atau run tanpa penolakan, keduanya tidak dapat dibedakan, dan reasons kosong bukan berarti nol penolakan. Hanya agregat, tanpa data baris.",
-        "descriptionEn": "Breakdown of the rows rejected by the clean stage per reason for one pipeline run: raw, processed, rejected, and per reason the row count, share, quantity, and revenue. The run_id argument is optional (empty = the latest run that has a breakdown). Examples: \"Why were 290 thousand rows rejected?\", \"Biggest rejection reason of the last run.\" Notes: each rejected row has exactly one reason, so rows can be summed across reasons. rejected already includes removed duplicates, and raw = processed + rejected (an example on the current data: 1,067,371 = 776,579 + 290,792; not a guarantee). quantity is a whole-number string without scale (e.g. \"951648\"); revenue is a 2-digit decimal string (GBP; can be negative for cancelled invoices). The breakdown only exists when the run recorded it: detailRecorded=false means an older run or a run with no rejections, which cannot be told apart, and empty reasons does not mean zero rejections. Aggregates only, no row data.",
+        "description": "Rincian baris yang ditolak tahap clean per alasan untuk satu run pipeline: bronze, silver, quarantine, dan per alasan jumlah baris, porsi, kuantitas, serta revenue. Argumen run_id opsional (kosong = run terbaru yang punya rincian). Contoh: \"Kenapa 290 ribu baris ditolak?\", \"Alasan penolakan terbesar run terakhir.\" Catatan: tiap baris ditolak hanya punya satu alasan, jadi rows antar alasan bisa dijumlahkan. quarantine (zona baris ditolak) sudah mencakup duplikat yang dibuang, dan bronze = silver + quarantine (contoh pada data saat ini: 1.067.371 = 776.579 + 290.792; bukan jaminan). quantity berupa string angka utuh tanpa skala (mis. \"951648\"); revenue berupa string desimal 2 angka (GBP; bisa negatif untuk invoice batal). Rincian hanya ada bila run merekamnya: detailRecorded=false berarti run lama atau run tanpa penolakan, keduanya tidak dapat dibedakan, dan reasons kosong bukan berarti nol penolakan. Hanya agregat, tanpa data baris.",
+        "descriptionEn": "Breakdown of the rows rejected by the clean stage per reason for one pipeline run: bronze, silver, quarantine, and per reason the row count, share, quantity, and revenue. The run_id argument is optional (empty = the latest run that has a breakdown). Examples: \"Why were 290 thousand rows rejected?\", \"Biggest rejection reason of the last run.\" Notes: each rejected row has exactly one reason, so rows can be summed across reasons. quarantine (the rejected-rows zone) already includes removed duplicates, and bronze = silver + quarantine (an example on the current data: 1,067,371 = 776,579 + 290,792; not a guarantee). quantity is a whole-number string without scale (e.g. \"951648\"); revenue is a 2-digit decimal string (GBP; can be negative for cancelled invoices). The breakdown only exists when the run recorded it: detailRecorded=false means an older run or a run with no rejections, which cannot be told apart, and empty reasons does not mean zero rejections. Aggregates only, no row data.",
         "readOnly": true,
         "args": [
           {

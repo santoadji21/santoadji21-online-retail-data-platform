@@ -11,7 +11,7 @@ import pytest
 from retail_pipeline import contracts, storage
 from retail_pipeline.config import Settings
 
-CONTRACT = Path(__file__).resolve().parents[2] / "contracts" / "processed_sales.odcs.yaml"
+CONTRACT = Path(__file__).resolve().parents[2] / "contracts" / "silver_sales.odcs.yaml"
 
 
 def _results(run_id: str) -> list[tuple]:
@@ -49,7 +49,7 @@ def test_validate_passes_on_clean_output():
     try:
         assert contracts.validate(CONTRACT, run_id) is True
         [(contract, version, status, details)] = _results(run_id)
-        assert (contract, version, status) == ("processed_sales", "1.0.0", "PASSED")
+        assert (contract, version, status) == ("silver_sales", "2.0.0", "PASSED")
         assert details["failed"] == []
     finally:
         _cleanup(run_id)
@@ -57,15 +57,15 @@ def test_validate_passes_on_clean_output():
 
 @pytest.mark.integration
 def test_validate_fails_on_negative_quantity(tmp_path):
-    """Fixture di prefix terpisah di bucket yang sama; zona processed/ asli tidak disentuh."""
+    """Fixture di prefix terpisah di bucket yang sama; zona silver/ asli tidak disentuh."""
     run_id = f"test-fail-{uuid.uuid4().hex[:8]}"
     prefix = f"_contract_test/{run_id}"
     buf = io.BytesIO()
     _fixture_frame(-1).write_parquet(buf)
     key = f"{prefix}/year=2010/month=12/part.parquet"
     storage.put_bytes(key, buf.getvalue())
-    contract = tmp_path / "processed_sales.odcs.yaml"
-    contract.write_text(CONTRACT.read_text().replace("/processed/*/*/*.parquet", f"/{prefix}/*/*/*.parquet"))
+    contract = tmp_path / "silver_sales.odcs.yaml"
+    contract.write_text(CONTRACT.read_text().replace("/silver/sales/*/*/*.parquet", f"/{prefix}/*/*/*.parquet"))
     try:
         assert contracts.validate(contract, run_id) is False
         [(_, _, status, details)] = _results(run_id)
@@ -85,8 +85,8 @@ def test_validate_fails_on_invoice_ts_out_of_range(tmp_path):
     _fixture_frame(ts=datetime(2008, 1, 1, 10, 0)).write_parquet(buf)
     key = f"{prefix}/year=2008/month=01/part.parquet"
     storage.put_bytes(key, buf.getvalue())
-    contract = tmp_path / "processed_sales.odcs.yaml"
-    contract.write_text(CONTRACT.read_text().replace("/processed/*/*/*.parquet", f"/{prefix}/*/*/*.parquet"))
+    contract = tmp_path / "silver_sales.odcs.yaml"
+    contract.write_text(CONTRACT.read_text().replace("/silver/sales/*/*/*.parquet", f"/{prefix}/*/*/*.parquet"))
     try:
         assert contracts.validate(contract, run_id) is False
         [(_, _, status, details)] = _results(run_id)

@@ -55,6 +55,10 @@ func allDocuments() map[string]documentCase {
 		"PipelineRuns": {analyticsRunsQuery, map[string]any{"last": 50}, 18},
 		// dataQuality 10 + 5.
 		"DataQuality": {analyticsDQQuery, map[string]any{"runId": "run-x"}, 15},
+		// search: countrySummary 50 + 5; topProducts 50 + 4.
+		"SearchIndex": {searchIndexQuery, map[string]any{"first": 50}, 109},
+		// fetch produk: topProducts 50 + 7; productCompanions 50 + 5.
+		"ProductDoc": {searchProductQuery, map[string]any{"first": 50, "stockCode": "85123A"}, 112},
 	}
 }
 
@@ -72,8 +76,8 @@ func TestDocumentsValidAgainstSchema(t *testing.T) {
 	es := graph.NewSchema(&graph.Resolver{})
 	const maxComplexity = 400
 	docs := allDocuments()
-	if len(docs) != 14 {
-		t.Fatalf("harus 14 dokumen, dapat %d", len(docs))
+	if len(docs) != 16 {
+		t.Fatalf("harus 16 dokumen, dapat %d", len(docs))
 	}
 	for op, dc := range docs {
 		qd, errs := gqlparser.LoadQuery(schema, dc.doc)

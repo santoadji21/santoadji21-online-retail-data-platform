@@ -1,9 +1,9 @@
-// DIBANGKITKAN oleh web/scripts/gen-catalog.mjs dari contracts/*.odcs.yaml dan dbt/models/marts/schema.yml (make catalog-gen). Jangan diedit tangan.
+// DIBANGKITKAN oleh web/scripts/gen-catalog.mjs dari contracts/*.odcs.yaml dan dbt/models/gold/schema.yml (make catalog-gen). Jangan diedit tangan.
 export interface CatalogColumn { name: string; logicalType: string; physicalType: string; description: string; required: boolean; unique: boolean; primaryKey: boolean }
 export interface CatalogRule { name: string; type: string; description: string; check: string }
 export interface CatalogTable {
   name: string
-  layer: 'processed' | 'marts'
+  layer: 'bronze' | 'silver' | 'gold'
   version: string
   status: string
   description: string
@@ -13,13 +13,150 @@ export interface CatalogTable {
   columns: CatalogColumn[]
   quality: CatalogRule[]
 }
-export interface UncontractedMart { name: string; description: string }
+export interface UncontractedGold { name: string; description: string }
 
 export const CATALOG_TABLES: CatalogTable[] = [
   {
-    "name": "basket_pair_weekly",
-    "layer": "marts",
+    "name": "sales_raw",
+    "layer": "bronze",
     "version": "1.0.0",
+    "status": "active",
+    "description": "Satu baris = satu baris data CSV bronze, unik pada (ingest_date, source_row_number).",
+    "purpose": "Tier bronze di Postgres: setiap baris CSV sumber UCI Online Retail II apa adanya, untuk penelusuran SQL dan rekonsiliasi bronze = silver + quarantine.",
+    "limitations": "Nilai mentah: bisa kosong, berspasi, atau tidak terparse. Tidak boleh diubah sesudah dimuat; ingest_date yang sama dengan hash berbeda ditolak.",
+    "columns": [
+      {
+        "name": "invoice",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Invoice sumber apa adanya.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "stock_code",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "StockCode sumber apa adanya (belum dinormalisasi).",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "description",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Description sumber apa adanya.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "quantity",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Quantity sumber sebagai teks.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "invoice_date",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "InvoiceDate sumber sebagai teks.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "price",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Price sumber sebagai teks.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "customer_id",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Customer ID sumber sebagai teks; boleh kosong. Tidak boleh masuk pesan alert.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "country",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Country sumber apa adanya.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "ingest_date",
+        "logicalType": "date",
+        "physicalType": "date",
+        "description": "Tanggal ingest (partisi bronze/ingest_date=...).",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "source_row_number",
+        "logicalType": "integer",
+        "physicalType": "integer",
+        "description": "Nomor baris data di CSV (mulai 1, tanpa header).",
+        "required": true,
+        "unique": false,
+        "primaryKey": true
+      },
+      {
+        "name": "source_sha256",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "SHA-256 berkas CSV bronze asal baris ini.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      }
+    ],
+    "quality": [
+      {
+        "name": "rowCount",
+        "type": "library",
+        "description": "",
+        "check": "mustBeGreaterThan 0"
+      },
+      {
+        "name": "source_row_unique",
+        "type": "sql",
+        "description": "Tidak ada baris sumber ganda per ingest_date.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "one_hash_per_ingest_date",
+        "type": "sql",
+        "description": "Satu ingest_date hanya berasal dari satu berkas (satu SHA-256).",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "sha256_format",
+        "type": "sql",
+        "description": "source_sha256 berupa 64 karakter hex.",
+        "check": "mustBe 0"
+      }
+    ],
+    "contract": "bronze_sales_raw.odcs.yaml"
+  },
+  {
+    "name": "basket_pair_weekly",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per (tahun retail, minggu retail, product_a, product_b) dengan product_a < product_b.",
     "purpose": "Jumlah faktur distinct yang memuat dua produk sekaligus per minggu retail; basis pasangan produk (support, confidence, lift).",
@@ -103,12 +240,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_basket_pair_weekly.odcs.yaml"
+    "contract": "gold_basket_pair_weekly.odcs.yaml"
   },
   {
     "name": "basket_product_weekly",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per (tahun retail, minggu retail, produk) untuk N produk teratas.",
     "purpose": "Jumlah faktur distinct per (minggu retail, produk) untuk produk teratas; basis analisis keranjang belanja.",
@@ -183,12 +320,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_basket_product_weekly.odcs.yaml"
+    "contract": "gold_basket_product_weekly.odcs.yaml"
   },
   {
     "name": "country_retention",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per negara pelanggan.",
     "purpose": "Retensi (repeat rate) dan pesanan per pelanggan per negara pelanggan.",
@@ -254,12 +391,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_country_retention.odcs.yaml"
+    "contract": "gold_country_retention.odcs.yaml"
   },
   {
     "name": "country_rfm_segments",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per (country, segment).",
     "purpose": "Sebaran segmen RFM per negara pelanggan.",
@@ -316,12 +453,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_country_rfm_segments.odcs.yaml"
+    "contract": "gold_country_rfm_segments.odcs.yaml"
   },
   {
     "name": "country_summary",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per negara.",
     "purpose": "Ringkasan penjualan per negara.",
@@ -423,12 +560,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_country_summary.odcs.yaml"
+    "contract": "gold_country_summary.odcs.yaml"
   },
   {
     "name": "customer_acquisition_monthly",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per (grain, period_start, country).",
     "purpose": "Pelanggan baru dan returning per periode (bulan/kuartal kalender) dan negara pelanggan.",
@@ -500,12 +637,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_customer_acquisition_monthly.odcs.yaml"
+    "contract": "gold_customer_acquisition_monthly.odcs.yaml"
   },
   {
     "name": "customer_churn_features",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per (potret, pelanggan) dengan fitur dan label churn.",
     "purpose": "Fitur potret per (tanggal potret, pelanggan) dan label churn 90 hari untuk melatih model churn.",
@@ -637,12 +774,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_customer_churn_features.odcs.yaml"
+    "contract": "gold_customer_churn_features.odcs.yaml"
   },
   {
     "name": "customer_churn_score",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per pelanggan teridentifikasi dengan probabilitas churn.",
     "purpose": "Probabilitas churn 90 hari per pelanggan pada potret terakhir dan pita risikonya.",
@@ -726,12 +863,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_customer_churn_score.odcs.yaml"
+    "contract": "gold_customer_churn_score.odcs.yaml"
   },
   {
     "name": "customer_cluster_summary",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per klaster dengan ringkasan agregat.",
     "purpose": "Ringkasan klaster pelanggan (K-Means atas recency, orders, revenue log-terstandar).",
@@ -845,12 +982,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_customer_cluster_summary.odcs.yaml"
+    "contract": "gold_customer_cluster_summary.odcs.yaml"
   },
   {
     "name": "customer_first_country",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per pelanggan teridentifikasi.",
     "purpose": "Negara pelanggan (negara transaksi pertama) per pelanggan teridentifikasi.",
@@ -907,12 +1044,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_customer_first_country.odcs.yaml"
+    "contract": "gold_customer_first_country.odcs.yaml"
   },
   {
     "name": "customer_rfm",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per pelanggan teridentifikasi dengan skor R/F/M dan segmen.",
     "purpose": "Segmentasi RFM per pelanggan teridentifikasi (skor ntile 1-5 dan segmen).",
@@ -1035,12 +1172,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_customer_rfm.odcs.yaml"
+    "contract": "gold_customer_rfm.odcs.yaml"
   },
   {
     "name": "customer_rfm_quarterly",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per (snapshot_date, customer_key) untuk pelanggan yang sudah punya order pada tanggal potret.",
     "purpose": "Potret segmentasi RFM per akhir kuartal retail, satu baris per (potret, pelanggan).",
@@ -1190,12 +1327,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_customer_rfm_quarterly.odcs.yaml"
+    "contract": "gold_customer_rfm_quarterly.odcs.yaml"
   },
   {
     "name": "customer_summary",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per pelanggan.",
     "purpose": "Ringkasan per pelanggan, basis analisis RFM.",
@@ -1291,12 +1428,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_customer_summary.odcs.yaml"
+    "contract": "gold_customer_summary.odcs.yaml"
   },
   {
     "name": "daily_sales",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per tanggal yang punya transaksi.",
     "purpose": "Penjualan harian dengan atribut fiscal year dan retail calendar.",
@@ -1425,12 +1562,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_daily_sales.odcs.yaml"
+    "contract": "gold_daily_sales.odcs.yaml"
   },
   {
     "name": "dim_country",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per negara.",
     "purpose": "Dimensi negara, satu baris per negara, dengan benua.",
@@ -1484,12 +1621,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_dim_country.odcs.yaml"
+    "contract": "gold_dim_country.odcs.yaml"
   },
   {
     "name": "dim_customer",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per customer_id.",
     "purpose": "Dimensi pelanggan teridentifikasi, satu baris per customer_id.",
@@ -1534,12 +1671,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_dim_customer.odcs.yaml"
+    "contract": "gold_dim_customer.odcs.yaml"
   },
   {
     "name": "dim_date",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per tanggal kalender.",
     "purpose": "Dimensi tanggal kalender dan fiscal year (fiscal_*), satu baris per tanggal.",
@@ -1725,12 +1862,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_dim_date.odcs.yaml"
+    "contract": "gold_dim_date.odcs.yaml"
   },
   {
     "name": "dim_product",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per stock_code (kunci alami); deskripsi terbaru dipilih deterministik.",
     "purpose": "Dimensi produk, satu baris per stock_code.",
@@ -1784,12 +1921,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_dim_product.odcs.yaml"
+    "contract": "gold_dim_product.odcs.yaml"
   },
   {
     "name": "dim_retail_calendar",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per tanggal kalender.",
     "purpose": "Dimensi retail calendar NRF (minggu mulai Minggu, pola 4-5-4 configurable), satu baris per tanggal.",
@@ -1972,16 +2109,16 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_dim_retail_calendar.odcs.yaml"
+    "contract": "gold_dim_retail_calendar.odcs.yaml"
   },
   {
     "name": "fact_sales",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris = satu baris faktur valid.",
     "purpose": "Fakta penjualan, satu baris per baris faktur, bagian tengah star schema.",
-    "limitations": "Data hanya 2009-12-01 s/d 2011-12-09 (Desember 2011 parsial). Hanya baris valid; baris batal, tanpa pelanggan, duplikat dan kode non-produk ada di zona rejected.",
+    "limitations": "Data hanya 2009-12-01 s/d 2011-12-09 (Desember 2011 parsial). Hanya baris valid; baris batal, tanpa pelanggan, duplikat dan kode non-produk ada di zona quarantine.",
     "columns": [
       {
         "name": "sales_key",
@@ -2112,12 +2249,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_fact_sales.odcs.yaml"
+    "contract": "gold_fact_sales.odcs.yaml"
   },
   {
     "name": "monthly_sales",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per bulan kalender yang punya transaksi.",
     "purpose": "Penjualan bulanan; bulan yang tidak tercakup penuh oleh data ditandai.",
@@ -2252,12 +2389,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_monthly_sales.odcs.yaml"
+    "contract": "gold_monthly_sales.odcs.yaml"
   },
   {
     "name": "top_products",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per (retail_year, retail_period, stock_code). Peringkat 1 = revenue tertinggi dalam periode.",
     "purpose": "Produk terlaris per periode retail, diberi peringkat berdasarkan revenue.",
@@ -2362,12 +2499,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_top_products.odcs.yaml"
+    "contract": "gold_top_products.odcs.yaml"
   },
   {
     "name": "weekly_sales",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per (tahun retail, minggu retail) yang beririsan dengan rentang data.",
     "purpose": "Revenue dan jumlah pesanan per minggu retail, termasuk minggu tanpa penjualan (revenue 0).",
@@ -2469,12 +2606,12 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_weekly_sales.odcs.yaml"
+    "contract": "gold_weekly_sales.odcs.yaml"
   },
   {
     "name": "yearly_sales",
-    "layer": "marts",
-    "version": "1.0.0",
+    "layer": "gold",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris per (year_type, year).",
     "purpose": "Penjualan tahunan untuk tiga jenis tahun (calendar, fiscal, retail); periode parsial ditandai.",
@@ -2600,16 +2737,132 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "mart_yearly_sales.odcs.yaml"
+    "contract": "gold_yearly_sales.odcs.yaml"
   },
   {
-    "name": "processed_sales",
-    "layer": "processed",
+    "name": "quarantine",
+    "layer": "silver",
     "version": "1.0.0",
+    "status": "active",
+    "description": "Satu baris = satu baris sumber yang ditolak; tepat satu reject_reason (alasan pertama yang cocok).",
+    "purpose": "Baris sumber yang ditolak tahap clean beserta satu alasan penolakan, agar bisa diperiksa dengan SQL.",
+    "limitations": "Nilai disimpan apa adanya seperti di bronze (teks), karena sebagian baris justru ditolak sebab tidak terparse. partition_month 0000-00 untuk tanggal yang tidak terbaca.",
+    "columns": [
+      {
+        "name": "invoice",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Invoice sumber apa adanya.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "stock_code",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "StockCode sumber apa adanya.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "description",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Description sumber apa adanya.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "quantity",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Quantity sumber sebagai teks.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "invoice_date",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "InvoiceDate sumber sebagai teks.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "price",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Price sumber sebagai teks.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "customer_id",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Customer ID sumber sebagai teks; boleh kosong. Tidak boleh masuk pesan alert.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "country",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Country sumber apa adanya.",
+        "required": false,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "reject_reason",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Alasan penolakan pertama yang cocok.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      },
+      {
+        "name": "partition_month",
+        "logicalType": "string",
+        "physicalType": "text",
+        "description": "Bulan partisi YYYY-MM dari InvoiceDate.",
+        "required": true,
+        "unique": false,
+        "primaryKey": false
+      }
+    ],
+    "quality": [
+      {
+        "name": "reject_reason_known",
+        "type": "sql",
+        "description": "Setiap baris punya satu alasan dari daftar aturan clean.",
+        "check": "mustBe 0"
+      },
+      {
+        "name": "partition_month_format",
+        "type": "sql",
+        "description": "partition_month berbentuk YYYY-MM (0000-00 bila tanggal tidak terbaca).",
+        "check": "mustBe 0"
+      }
+    ],
+    "contract": "silver_quarantine.odcs.yaml"
+  },
+  {
+    "name": "silver_sales",
+    "layer": "silver",
+    "version": "2.0.0",
     "status": "active",
     "description": "Satu baris = satu baris faktur valid. Unik pada gabungan seluruh kolom sumber.",
     "purpose": "Baris penjualan ritel online yang sudah bersih, siap dimuat ke Postgres dan dimodelkan dbt.",
-    "limitations": "Data hanya 2009-12-01 s/d 2011-12-09 (Desember 2011 parsial). Baris batal, qty/harga tidak positif, tanpa Customer ID, duplikat, dan kode non-produk sudah dipindahkan ke zona rejected.",
+    "limitations": "Data hanya 2009-12-01 s/d 2011-12-09 (Desember 2011 parsial). Baris batal, qty/harga tidak positif, tanpa Customer ID, duplikat, dan kode non-produk sudah dipindahkan ke zona quarantine.",
     "columns": [
       {
         "name": "invoice",
@@ -2669,7 +2922,7 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "name": "customer_id",
         "logicalType": "integer",
         "physicalType": "BIGINT",
-        "description": "ID pelanggan, tidak pernah null di zona processed.",
+        "description": "ID pelanggan, tidak pernah null di zona silver.",
         "required": true,
         "unique": false,
         "primaryKey": false
@@ -2697,7 +2950,7 @@ export const CATALOG_TABLES: CatalogTable[] = [
       {
         "name": "rowCount",
         "type": "library",
-        "description": "Zona processed tidak boleh kosong.",
+        "description": "Zona silver tidak boleh kosong.",
         "check": "mustBeGreaterThan 0"
       },
       {
@@ -2713,8 +2966,8 @@ export const CATALOG_TABLES: CatalogTable[] = [
         "check": "mustBe 0"
       }
     ],
-    "contract": "processed_sales.odcs.yaml"
+    "contract": "silver_sales.odcs.yaml"
   }
 ]
 
-export const UNCONTRACTED_MARTS: UncontractedMart[] = []
+export const UNCONTRACTED_GOLD: UncontractedGold[] = []

@@ -24,9 +24,9 @@ const (
 // PERHATIAN: daftar ini BUKAN salinan NON_PRODUCT_CODES di pipeline Python
 // (pipeline/src/retail_pipeline/clean.py). Daftar Python adalah aturan REJECT pada tahap clean dan
 // juga membuang PADS/TEST001/TEST002; daftar Go ini adalah filter TAMPILAN dan menambah awalan
-// GIFT_*, DCGS*, dan ADJUST*. Pada snapshot data 2011-12-09 tidak ada produk di marts.dim_product yang cocok dengan daftar
+// GIFT_*, DCGS*, dan ADJUST*. Pada snapshot data 2011-12-09 tidak ada produk di gold.dim_product yang cocok dengan daftar
 // ini (diperiksa dengan query; lihat TestServiceCodesAbsentFromRealMarts). GIFT_*/DCGS* tidak ada di
-// clean.py, tetapi barisnya tidak sampai ke marts. Filter Go ini adalah jaring pengaman defensif yang
+// clean.py, tetapi barisnya tidak sampai ke gold. Filter Go ini adalah jaring pengaman defensif yang
 // bisa mulai berpengaruh bila data berubah. Kedua daftar bertujuan berbeda dan
 // TIDAK boleh "direkonsiliasi" secara mekanis (menyamakan keduanya mengubah salah satu perilaku).
 var serviceCodePatterns = struct {
@@ -97,8 +97,8 @@ func topProductsWindowSQL(cols string) string {
 	return `
 WITH w AS (
   SELECT ` + cols + `
-  FROM marts.fact_sales f
-  LEFT JOIN marts.dim_country c ON c.country_key = f.country_key
+  FROM gold.fact_sales f
+  LEFT JOIN gold.dim_country c ON c.country_key = f.country_key
   WHERE f.date_key BETWEEN $1::date AND $2::date
     AND ($3::text[] IS NULL OR c.country = ANY($3::text[]))
 ), tot AS (SELECT SUM(revenue) AS revenue FROM w)`
@@ -108,7 +108,7 @@ WITH w AS (
 //
 // Metrik per produk:
 //   - orders = jumlah invoice berbeda (invoice NULL tidak dihitung);
-//   - customers = jumlah pelanggan teridentifikasi berbeda (customer_key yang ada di marts.dim_customer).
+//   - customers = jumlah pelanggan teridentifikasi berbeda (customer_key yang ada di gold.dim_customer).
 //     fact_sales tidak punya baris tanpa Customer ID (pipeline menolaknya sebagai missing_customer_id),
 //     jadi join ke dim_customer hanya defensif dan hitungan ini sama dengan kpis/countrySummary (5852);
 //   - maxOrderUnits = unit terbesar dalam satu invoice (SUM quantity per invoice, bukan baris terbesar);
@@ -137,13 +137,13 @@ inv AS (
 ), cust AS (
   SELECT product_key, COUNT(*) AS customers
   FROM (SELECT DISTINCT w.product_key, w.customer_key FROM w
-        JOIN marts.dim_customer dc ON dc.customer_key = w.customer_key) x
+        JOIN gold.dim_customer dc ON dc.customer_key = w.customer_key) x
   GROUP BY product_key
 ), a AS (
   SELECT COALESCE(p.stock_code, '') AS stock_code, COALESCE(p.description, '') AS description,
          agg.units, agg.revenue, agg.orders, COALESCE(cust.customers, 0) AS customers, agg.max_units
   FROM agg
-  JOIN marts.dim_product p ON p.product_key = agg.product_key
+  JOIN gold.dim_product p ON p.product_key = agg.product_key
   LEFT JOIN cust ON cust.product_key = agg.product_key
   WHERE ` + productExcludeSQL(4, 5, 6) + `
 )
@@ -196,7 +196,7 @@ SELECT COALESCE(p.stock_code, ''), COALESCE(p.description, ''), COALESCE(SUM(w.q
        COALESCE(SUM(w.revenue), 0)::numeric(14,2)::text,
        CASE WHEN tot.revenue IS NOT NULL AND tot.revenue <> 0 THEN (SUM(w.revenue) / tot.revenue * 100)::float8 ELSE 0 END
 FROM w CROSS JOIN tot
-JOIN marts.dim_product p ON p.product_key = w.product_key
+JOIN gold.dim_product p ON p.product_key = w.product_key
 WHERE ` + productExcludeSQL(4, 5, 6) + `
 GROUP BY p.stock_code, p.description, tot.revenue
 ORDER BY ` + orderBy + ` DESC, COALESCE(p.stock_code, '')
