@@ -61,6 +61,11 @@ describe('halaman Katalog Data', () => {
     expect(within(d).getByRole('table', { name: 'Aturan kualitas country_retention' })).toBeInTheDocument()
   })
 
+  it('tombol Ekspor ada di panel kolom tabel terpilih dan aktif', () => {
+    show('/catalog?table=country_retention')
+    expect(within(screen.getByTestId('table-detail')).getByRole('button', { name: 'Ekspor tabel ini' })).toBeEnabled()
+  })
+
   it('mengklik tabel mengubah pilihan', async () => {
     show()
     await userEvent.click(screen.getByRole('button', { name: 'fact_sales' }))

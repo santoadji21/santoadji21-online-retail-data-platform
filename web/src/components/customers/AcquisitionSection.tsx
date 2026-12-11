@@ -4,6 +4,9 @@ import { useMemo, useState } from 'react'
 import type { AcquisitionGrain } from '../../gql/customers'
 import { useLocale, useT } from '../../i18n'
 import { formatDecimal } from '../../lib/format'
+import { acquisitionTable } from '../../lib/export/adapters/customers'
+import { ExportMenu } from '../export/ExportMenu'
+import { useFiltersStore } from '../../state/filters'
 import { peakPeriod, periodLabel, totalNew, type PeriodRow } from '../../lib/customers'
 
 const NUM = { fontVariantNumeric: 'tabular-nums' } as const
@@ -63,6 +66,9 @@ export function AcquisitionSection({ rows, grain, onGrain, dataFrom, dataTo }: {
   const lang = useLocale()
   const [filter, setFilter] = useState<Filter>('ALL')
   const [query, setQuery] = useState('')
+  const from = useFiltersStore((s) => s.from)
+  const to = useFiltersStore((s) => s.to)
+  const countries = useFiltersStore((s) => s.countries)
   const n = (v: number) => formatDecimal(String(v), { decimals: 0, lang })
   const label = (p: string) => periodLabel(p, grain, (year, q) => t('customers.acq.quarterLabel', { year, q }))
   const peak = peakPeriod(rows)
@@ -82,6 +88,11 @@ export function AcquisitionSection({ rows, grain, onGrain, dataFrom, dataTo }: {
           <Text as="h2" id="cust-acq-h" fontSize="xl" fontWeight="semibold" color="fg.default">{t('customers.acq.title')}</Text>
           <Text color="fg.muted" fontSize="sm" mt="1">{t('customers.acq.sub')}</Text>
         </Box>
+        <Flex align="center" gap="3" wrap="wrap">
+        <ExportMenu
+          disabled={shown.length === 0}
+          getTable={() => acquisitionTable(shown, { lang, from, to, countries, dataFrom, dataTo, grain, label })}
+        />
         <Flex data-testid="acq-grain" role="group" aria-label={t('customers.acq.grain')} gap="1" p="1" borderRadius="pill" bg="bg.subtle">
           {GRAINS.map((g) => {
             const on = g === grain
@@ -106,6 +117,7 @@ export function AcquisitionSection({ rows, grain, onGrain, dataFrom, dataTo }: {
               </Btn>
             )
           })}
+        </Flex>
         </Flex>
       </Flex>
 

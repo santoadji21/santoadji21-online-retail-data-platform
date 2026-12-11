@@ -1,7 +1,9 @@
 import { Box, chakra, Flex, Heading, Text } from '@chakra-ui/react'
 import { IconSearch } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
-import { useT } from '../../i18n'
+import { useLocale, useT } from '../../i18n'
+import { dqTable } from '../../lib/export/adapters/pipeline'
+import { ExportMenu } from '../export/ExportMenu'
 import { DqTable, type DqRow } from '../DqTable'
 
 type Filter = 'ALL' | 'PASS' | 'FAIL'
@@ -26,6 +28,7 @@ function ScoreRing({ pct, bad }: { pct: number; bad: boolean }) {
 /** Bagian kualitas data: cincin skor, ringkasan, tab saring (Semua/Lulus/Gagal), kolom cari, dan tabel hasil. */
 export function DqSection({ rows, pass, fail, other, otherRunNote }: { rows: DqRow[]; pass: number; fail: number; other: number; otherRunNote?: string }) {
   const t = useT()
+  const lang = useLocale()
   const [filter, setFilter] = useState<Filter>('ALL')
   const [query, setQuery] = useState('')
   const pct = rows.length === 0 ? 0 : Math.round((pass / rows.length) * 100)
@@ -48,6 +51,7 @@ export function DqSection({ rows, pass, fail, other, otherRunNote }: { rows: DqR
           </Box>
         </Flex>
         <Flex gap="2.5" wrap="wrap" align="center">
+          <ExportMenu disabled={shown.length === 0} getTable={() => dqTable(shown, { lang })} />
           <Flex role="group" aria-label={t('pipeline.filterLabel')} data-testid="dq-filter" gap="1" p="1" borderRadius="pill" bg="bg.subtle">
             {FILTERS.map((f) => {
               const on = f === filter

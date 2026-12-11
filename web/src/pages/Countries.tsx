@@ -8,12 +8,14 @@ import { ClusterCard } from '../components/countries/ClusterCard'
 import { ContinentCard } from '../components/countries/ContinentCard'
 import { CountryProfile } from '../components/countries/CountryProfile'
 import { CountryTable, type SortState } from '../components/countries/CountryTable'
+import { ExportMenu } from '../components/export/ExportMenu'
 import { Highlights } from '../components/countries/Highlights'
 import { continentKey } from '../components/countries/continent'
 import { RetailDatePicker } from '../components/RetailDatePicker'
 import { StickyBar } from '../app/StickyBar'
 import { useCountrySummaryQuery, useKpisQuery } from '../gql/hooks'
-import { useT } from '../i18n'
+import { useLocale, useT } from '../i18n'
+import { countriesTable } from '../lib/export/adapters/countries'
 import { clusterCountries } from '../lib/countryCluster'
 import { derive, insights, sortRows, type CountryRow, type SortKey } from '../lib/countryInsights'
 import { useFiltersStore } from '../state/filters'
@@ -34,6 +36,7 @@ const reduce = () => typeof window !== 'undefined' && window.matchMedia?.('(pref
 
 export function Countries() {
   const t = useT()
+  const lang = useLocale()
   const { from, to, countries, set } = useFiltersStore(useShallow((s) => ({ from: s.from, to: s.to, countries: s.countries, set: s.set })))
   const range = useMemo(() => ({ ...(from ? { from } : {}), ...(to ? { to } : {}) }), [from, to])
   const q = useCountrySummaryQuery({ filter: range })
@@ -123,6 +126,11 @@ export function Countries() {
           sub={t('countries.tb.sub')}
           glyph="table"
           toolbar={
+            <Flex align="center" gap="3" wrap="wrap">
+            <ExportMenu
+              disabled={view.length === 0}
+              getTable={() => countriesTable(view, { lang, from, to, countries, dataFrom: kpis.data?.kpis.dataFrom, dataTo: kpis.data?.kpis.dataTo, continentLabel: continent === 'ALL' ? undefined : t(continentKey(continent)) })}
+            />
             <Segmented
               testId="continent-filter"
               label={t('countries.cn.group')}
@@ -130,6 +138,7 @@ export function Countries() {
               onChange={setContinent}
               options={[{ value: 'ALL', label: t('countries.cn.all') }, ...continents.map((c) => ({ value: c, label: t(continentKey(c)) }))]}
             />
+            </Flex>
           }
           isLoading={false}
           error={null}

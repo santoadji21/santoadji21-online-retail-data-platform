@@ -142,6 +142,16 @@ Perhatian: tes integrasi memuat bulan fiktif (2098 dan 2099) ke `silver.sales` y
 - **Konektor MCP**: 25 tool read-only atas API BI (termasuk `search`/`fetch` untuk ChatGPT), lewat Streamable HTTP atau stdio.
 - **Katalog Data**: dibangkitkan dari kontrak ODCS (`make catalog-gen`). Katalog tool MCP dibangkitkan dari server MCP (`make docs-gen`).
 
+## Ekspor
+
+Tabel yang tampil di dashboard bisa diunduh lewat tombol **Ekspor**:
+
+- **Format**: CSV (UTF-8 dengan BOM, pemisah koma, angka dengan titik desimal), Excel `.xlsx` (sheet `Data` dan `Info`, angka bertipe angka), PDF tabel (teks bisa diseleksi), dan PDF tampilan halaman (gambar seluruh halaman, termasuk grafik).
+- **Halaman**: Overview (produk teratas dan revenue per negara), Produk, Negara, Pelanggan (pelanggan baru dan retensi, masing-masing satu tombol), Pipeline & DQ, dan Katalog Data (kolom tabel yang dipilih).
+- **Isi**: sama dengan yang tampil, termasuk filter dan urutan aktif. Filter, rentang data, mata uang, dan catatan periode parsial dicatat di sheet `Info` (Excel) dan kepala PDF. CSV hanya berisi tabel.
+- **Customer ID tidak pernah diekspor.** Yang diekspor hanya agregat.
+- Berkas dibuat di browser dari data yang sudah dimuat halaman. Pustaka Excel dan PDF dimuat saat format itu dipilih, tidak ikut chunk utama.
+
 ## Keterbatasan
 
 - Datanya hanya mencakup dua tahun. Periode parsial ditandai, tidak disembunyikan.
