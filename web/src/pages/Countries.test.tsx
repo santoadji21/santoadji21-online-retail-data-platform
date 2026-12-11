@@ -33,11 +33,11 @@ function api(summary: unknown = SUMMARY) {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useFiltersStore.getState().reset() })
 
 describe('halaman Negara', () => {
-  it('tombol Ekspor ada di kartu tabel perbandingan dan aktif bila ada negara', async () => {
+  it('tombol Export ada di kartu tabel perbandingan dan aktif bila ada negara', async () => {
     api()
     renderWithProviders(<Countries />)
     const card = await screen.findByTestId('countries-table')
-    await waitFor(() => expect(within(card).getByRole('button', { name: 'Ekspor tabel ini' })).toBeEnabled())
+    await waitFor(() => expect(within(card).getByRole('button', { name: 'Export tabel ini' })).toBeEnabled())
   })
   it('judul, catatan GBP, dan sorotan: konsentrasi UK dan data tipis', async () => {
     api()

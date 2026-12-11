@@ -27,9 +27,9 @@ afterEach(() => {
 describe('PageSnapshotButton', () => {
   it('menangkap <main>, memakai judul h1, dan mengunduh PDF bernama retail-halaman-<judul>', async () => {
     renderWithProviders(<PageSnapshotButton />)
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Unduh halaman ini sebagai PDF' })).toBeEnabled())
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Download halaman ini sebagai PDF' })).toBeEnabled())
     await new Promise((r) => setTimeout(r, 50))
-    await userEvent.click(screen.getByRole('button', { name: 'Unduh halaman ini sebagai PDF' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Download halaman ini sebagai PDF' }))
     await waitFor(() => expect(downloadBlob).toHaveBeenCalledOnce())
     expect(downloadBlob.mock.calls[0][1]).toBe('retail-halaman-produk-2009-12-01_2011-12-09.pdf')
     const [el, opts] = snapshotPdfBlob.mock.calls[0] as [HTMLElement, { title: string; lang: string; meta: { label: string }[] }]
@@ -47,8 +47,8 @@ describe('PageSnapshotButton', () => {
   it('galat saat menangkap: tampilkan pesan dan tidak mengunduh', async () => {
     snapshotPdfBlob.mockRejectedValueOnce(new Error('boom'))
     renderWithProviders(<PageSnapshotButton />)
-    await userEvent.click(screen.getByRole('button', { name: 'Unduh halaman ini sebagai PDF' }))
-    expect(await screen.findByRole('alert')).toHaveTextContent('Ekspor gagal')
+    await userEvent.click(screen.getByRole('button', { name: 'Download halaman ini sebagai PDF' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Export gagal')
     expect(downloadBlob).not.toHaveBeenCalled()
   })
 })

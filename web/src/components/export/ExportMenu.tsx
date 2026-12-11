@@ -17,7 +17,7 @@ interface Props {
   disabled?: boolean
 }
 
-/** Menu Ekspor untuk satu tabel: CSV, Excel, dan PDF tabel. PDF seluruh halaman ada di tombol header (PageSnapshotButton). Pustaka Excel dan PDF baru dimuat saat dipilih. */
+/** Menu Export untuk satu tabel: CSV, Excel, dan PDF tabel. PDF seluruh halaman ada di tombol header (PageSnapshotButton). Pustaka Excel dan PDF baru dimuat saat dipilih. */
 export function ExportMenu({ getTable, disabled }: Props) {
   const t = useT()
   const lang = useLocale()

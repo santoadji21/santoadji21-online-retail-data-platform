@@ -2,16 +2,16 @@ import { defineMessages } from '../core'
 
 export const messages = defineMessages({
   id: {
-    button: 'Ekspor',
-    buttonLabel: 'Ekspor tabel ini',
+    button: 'Export',
+    buttonLabel: 'Export tabel ini',
     csv: 'CSV',
     xlsx: 'Excel (.xlsx)',
     pdf: 'PDF (tabel)',
-    pageButton: 'Unduh halaman ini sebagai PDF',
-    pageButtonShort: 'Unduh PDF',
+    pageButton: 'Download halaman ini sebagai PDF',
+    pageButtonShort: 'Download PDF',
     pageTitleFallback: 'Halaman',
     busy: 'Menyiapkan berkas…',
-    failed: 'Ekspor gagal. Coba lagi.',
+    failed: 'Export gagal. Coba lagi.',
     pageOf: 'Halaman {n} dari {total}',
     metaRange: 'Rentang data',
     metaCurrency: 'Mata uang',

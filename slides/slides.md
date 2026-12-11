@@ -42,7 +42,7 @@ Platform data end-to-end: dari CSV mentah, lapisan data, mart dbt, sampai dashbo
 7. Orkestrasi Airflow dan alert
 8. API GraphQL, klaster pelanggan, dan model churn
 9. Konektor MCP
-10. Ekspor data (CSV, Excel, PDF)
+10. Export data (CSV, Excel, PDF)
 11. Sesi demo
 12. Rekonsiliasi angka, keterbatasan data, dan langkah berikutnya
 
@@ -135,7 +135,7 @@ Data mentah diubah jadi data **siap analitik**, dan tiap tim membaca dari satu s
 <div class="st-arrow">→</div>
 <div class="st-step"><b>Modelkan</b><span>dbt membangun <code>gold</code>: star schema dan mart analitik, diuji terhadap kontrak</span></div>
 <div class="st-arrow">→</div>
-<div class="st-step"><b>Sajikan</b><span>Dashboard web, ekspor, dan konektor MCP</span></div>
+<div class="st-step"><b>Sajikan</b><span>Dashboard web, export, dan konektor MCP</span></div>
 </div>
 
 <div class="st-out">
@@ -293,7 +293,7 @@ layout: default
 | API | Go + gqlgen (GraphQL) |
 | Web | React 19, Vite, Chakra UI v3, ECharts (id/en, terang/gelap) |
 | Agen | MCP (Go), 25 tool |
-| Ekspor | `write-excel-file`, `jspdf` + `jspdf-autotable`, `@zumer/snapdom` (di browser) |
+| Export | `write-excel-file`, `jspdf` + `jspdf-autotable`, `@zumer/snapdom` (di browser) |
 | Alert | Discord (incoming webhook) |
 | Runtime | Docker Compose (bawaan) atau `RUNTIME=local` tanpa Docker |
 
@@ -599,9 +599,9 @@ Server MCP **read-only** di atas API BI, agar agen AI bisa bertanya ke data.
 layout: default
 ---
 
-# Ekspor data: CSV, Excel, PDF
+# Export data: CSV, Excel, PDF
 
-Tombol **Ekspor** dan **Unduh PDF** di halaman Produk, Negara, Pelanggan, Pipeline & DQ, Overview, dan Katalog Data.
+Tombol **Export** dan **Download PDF** di halaman Produk, Negara, Pelanggan, Pipeline & DQ, Overview, dan Katalog Data.
 
 <div class="tech text-[15px]">
 
@@ -617,7 +617,7 @@ Tombol **Ekspor** dan **Unduh PDF** di halaman Produk, Negara, Pelanggan, Pipeli
 <v-clicks>
 
 - Berkas dibuat **di browser**; pustaka dimuat dinamis saat dipakai, tidak ada di chunk utama
-- **Customer ID tidak pernah diekspor**
+- **Customer ID tidak pernah di-export**
 - Cocok dengan database: CSV Produk 50 baris (revenue 3.357.164,09), CSV Negara 41 baris (revenue 17.068.582,72 = `fact_sales`)
 
 </v-clicks>
@@ -631,7 +631,7 @@ Tombol **Ekspor** dan **Unduh PDF** di halaman Produk, Negara, Pelanggan, Pipeli
 layout: default
 ---
 
-# Kenapa ada tombol ekspor?
+# Kenapa ada tombol export?
 
 <img src="/img/meme-excel.jpg" alt="Meme: Data Engineer dengan modern data stack senilai 200 ribu dolar, sedangkan C-Level bertanya: bisa kirim dalam Excel?" class="h-[400px] mx-auto mt-2 rounded" />
 ---
@@ -648,7 +648,7 @@ Urutan demo langsung (server web dan API sudah menyala):
 2. **Pipeline & DQ**: run terbaru, bronze vs silver vs quarantine, 18 cek kualitas data
 3. **Analytics**: keranjang belanja, prakiraan musiman, jembatan pertumbuhan YoY
 4. **Pelanggan**: pelanggan baru dan returning, retensi, klaster dan churn
-5. **Produk**: tombol Ekspor (CSV, Excel, PDF tabel) dan Unduh PDF di deretan filter, <code>http://127.0.0.1:25173/products</code>
+5. **Produk**: tombol Export (CSV, Excel, PDF tabel) dan Download PDF di deretan filter, <code>http://127.0.0.1:25173/products</code>
 6. **Dokumentasi MCP**: cara menyambung klien dan katalog 25 tool
 
 </v-clicks>
@@ -721,7 +721,7 @@ layout: default
 - Idempotent: dua run identik; tahap ML memberi angka identik saat diulang
 - Tes: Go `make api-test` 348 PASS; web 980 tes lulus; Python unit 112 lulus (1 dilewati: tes Discord sungguhan, opt-in)
 - 27 kontrak ODCS lulus `datacontract` pada data asli
-- Ekspor: jumlah revenue CSV Negara = 17.068.582,72
+- Export: jumlah revenue CSV Negara = 17.068.582,72
 
 </v-clicks>
 
@@ -736,7 +736,7 @@ layout: default
 - Churn: dua tahun data, musiman Natal, probabilitas bukan kepastian
 - DAG belum dijalankan lewat scheduler (hanya `airflow dags test`)
 - MCP: tunnel ChatGPT hanya untuk demo (tanpa auth); OAuth dan URL publik permanen belum ada
-- Berkas ekspor belum dibuka di Excel dan penampil PDF sungguhan; PDF halaman berupa gambar dan baru diuji di Chromium
+- Berkas export belum dibuka di Excel dan penampil PDF sungguhan; PDF halaman berupa gambar dan baru diuji di Chromium
 
 </v-clicks>
 
@@ -749,7 +749,7 @@ layout: default
 - Menjalankan DAG lewat scheduler Airflow (selama ini lewat `airflow dags test`)
 - Mencoba konfigurasi MCP di VS Code, Gemini CLI, dan Claude Desktop
 - OAuth dan URL publik permanen untuk MCP (ChatGPT kini lewat `make mcp-tunnel`, tanpa auth, khusus demo); klien `Claude.ai`
-- Membuka berkas ekspor di Excel dan penampil PDF sungguhan
+- Membuka berkas export di Excel dan penampil PDF sungguhan
 
 </v-clicks>
 
