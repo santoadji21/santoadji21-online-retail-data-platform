@@ -33,7 +33,7 @@ Platform data end-to-end: dari CSV mentah, lapisan data, mart dbt, sampai dashbo
 
 <v-clicks>
 
-1. Masalah, profil dataset, alur bisnis, dan kamus data
+1. Latar belakang, masalah, profil dataset, alur bisnis, dan kamus data
 2. Tech stack
 3. Arsitektur dan alur data
 4. Zona data, cleansing, DDL, dan idempotensi
@@ -50,23 +50,109 @@ Platform data end-to-end: dari CSV mentah, lapisan data, mart dbt, sampai dashbo
 
 ---
 
-# Masalah
+# Latar belakang: tiga tim, satu sumber data
 
-Data transaksi mentah memuat baris yang belum bisa langsung dianalisis.
+<div class="st-note">Skenario ilustrasi. Kebutuhannya diturunkan dari halaman dashboard yang dibangun.</div>
 
-<v-clicks>
-
-- Satu faktur bisa memuat banyak baris; ada faktur batal, harga nol, dan kode non-produk
-- Sebagian transaksi **tanpa Customer ID**, sebagian baris duplikat
-- Total revenue di setiap lapisan harus bisa **direkonsiliasi** ke sumber
-- Analis perlu bertanya ke data tanpa menulis SQL
-
-</v-clicks>
-
-<div v-click class="mt-6 p-4 rounded bg-blue-500/10">
-Kebutuhan teknis: tahap <b>idempotent</b>, setiap tahap <b>direkonsiliasi</b>, hasil dapat dibaca manusia (web) dan agen (MCP).
+<div class="st-cards">
+<div class="st-card">
+<div class="st-who">Tim Finance</div>
+<div class="st-q">"Berapa revenue kita, dan naik atau turun dari tahun lalu?"</div>
+<ul><li>Revenue, order, pelanggan</li><li>Perbandingan tahun lalu (YoY)</li><li>Revenue per negara</li></ul>
+<div class="st-where">Overview, Negara</div>
+</div>
+<div class="st-card">
+<div class="st-who">Tim Produk</div>
+<div class="st-q">"Produk apa yang laku, dan apa yang cocok dipaketkan?"</div>
+<ul><li>Produk teratas</li><li>Produk yang dibeli bersama</li><li>Pembelian massal</li></ul>
+<div class="st-where">Produk, Analytics</div>
+</div>
+<div class="st-card">
+<div class="st-who">Tim CRM</div>
+<div class="st-q">"Pelanggan mana yang setia, dan mana yang akan pergi?"</div>
+<ul><li>Segmen RFM</li><li>Pelanggan baru vs returning</li><li>Risiko churn</li></ul>
+<div class="st-where">Pelanggan</div>
+</div>
 </div>
 
+<div class="st-src">Sumber yang sama untuk ketiganya: transaksi UCI Online Retail II, <b>1.067.371 baris</b> mentah.</div>
+
+<style>
+.st-note { font-size: 13px; opacity: .6; margin: 2px 0 14px; }
+.st-cards { display: flex; gap: 14px; }
+.st-card { flex: 1; padding: 14px 16px; border-radius: 14px; background: rgba(189,147,249,.10); border: 1px solid rgba(189,147,249,.45); }
+.st-who { font-size: 19px; font-weight: 800; color: #bd93f9; margin-bottom: 6px; }
+.st-q { font-size: 14px; font-style: italic; line-height: 1.4; margin-bottom: 8px; min-height: 58px; }
+.st-card ul { margin: 0 0 8px; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.st-where { font-size: 12px; opacity: .7; }
+.st-src { margin-top: 16px; font-size: 15px; }
+</style>
+
+---
+
+# Masalahnya: data mentah belum siap dianalisis
+
+Dari 1.067.371 baris, **290.792 (27,2%)** tidak bisa dipakai apa adanya:
+
+<div class="st-prob">
+<div class="st-bars">
+<div class="st-r"><code>missing_customer_id</code><div class="st-t"><div class="st-b" style="width:82.1%"></div></div><span>238.800</span></div>
+<div class="st-r"><code>duplicate_row</code><div class="st-t"><div class="st-b" style="width:9%"></div></div><span>26.125</span></div>
+<div class="st-r"><code>cancelled_invoice</code><div class="st-t"><div class="st-b" style="width:6.7%"></div></div><span>19.494</span></div>
+<div class="st-r"><code>non_positive_quantity</code><div class="st-t"><div class="st-b" style="width:1.2%"></div></div><span>3.457</span></div>
+<div class="st-r"><code>non_product_code</code><div class="st-t"><div class="st-b" style="width:1%"></div></div><span>2.846</span></div>
+<div class="st-r"><code>non_positive_price</code><div class="st-t"><div class="st-b" style="width:0.6%"></div></div><span>70</span></div>
+</div>
+<div class="st-eff">
+<div><b>Finance</b>: faktur batal dan biaya ikut terhitung di revenue jika tidak dipisahkan</div>
+<div><b>Produk</b>: kode ongkir dan diskon tampil sebagai "produk"</div>
+<div><b>CRM</b>: transaksi tanpa Customer ID tidak bisa disegmentasi</div>
+</div>
+</div>
+
+<style>
+.st-prob { display: flex; gap: 28px; align-items: flex-start; margin-top: 10px; }
+.st-bars { flex: 1.2; }
+.st-r { display: grid; grid-template-columns: 175px 1fr 64px; align-items: center; gap: 10px; margin: 6px 0; font-size: 14px; }
+.st-r code { font-size: 12px; }
+.st-t { height: 10px; border-radius: 99px; background: rgba(255,255,255,.07); overflow: hidden; }
+.st-b { height: 100%; border-radius: 99px; background: #ffb86c; min-width: 4px; }
+.st-r span { text-align: right; font-weight: 700; color: #ffb86c; font-variant-numeric: tabular-nums; }
+.st-eff { flex: 1; display: flex; flex-direction: column; gap: 10px; font-size: 14px; line-height: 1.45; }
+.st-eff div { padding: 10px 14px; border-radius: 10px; background: rgba(255,255,255,.05); border-left: 3px solid #ffb86c; }
+</style>
+
+---
+
+# Jawabannya: pipeline end to end
+
+Data mentah diubah jadi data **siap analitik**, dan tiap tim membaca dari satu sumber yang sama.
+
+<div class="st-flow">
+<div class="st-step"><b>Kumpulkan</b><span>CSV mentah disimpan apa adanya di <code>bronze</code> (1.067.371)</span></div>
+<div class="st-arrow">→</div>
+<div class="st-step"><b>Bersihkan</b><span>Baris valid ke <code>silver</code> (776.579), sisanya ke <code>quarantine</code> (290.792) dengan satu alasan</span></div>
+<div class="st-arrow">→</div>
+<div class="st-step"><b>Modelkan</b><span>dbt membangun <code>gold</code>: star schema dan mart analitik, diuji terhadap kontrak</span></div>
+<div class="st-arrow">→</div>
+<div class="st-step"><b>Sajikan</b><span>Dashboard web, ekspor, dan konektor MCP</span></div>
+</div>
+
+<div class="st-out">
+<div><b>Finance</b> membaca revenue yang sama di database, API, web, dan MCP: 17.068.582,72</div>
+<div><b>Produk</b> membaca produk teratas tanpa kode ongkir dan diskon</div>
+<div><b>CRM</b> membaca segmen dan risiko churn per pelanggan teridentifikasi (5.852)</div>
+</div>
+
+<style>
+.st-flow { display: flex; align-items: stretch; gap: 8px; margin: 18px 0 16px; }
+.st-step { flex: 1; padding: 12px 14px; border-radius: 12px; background: rgba(189,147,249,.10); border: 1px solid rgba(189,147,249,.45); display: flex; flex-direction: column; gap: 6px; }
+.st-step b { font-size: 17px; color: #bd93f9; }
+.st-step span { font-size: 13px; line-height: 1.45; opacity: .9; }
+.st-arrow { align-self: center; font-size: 24px; color: #bd93f9; }
+.st-out { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
+.st-out div { padding: 8px 14px; border-radius: 10px; background: rgba(80,250,123,.08); border-left: 3px solid #50fa7b; }
+</style>
 ---
 
 # Profil dataset: tugas analitik yang didukung
