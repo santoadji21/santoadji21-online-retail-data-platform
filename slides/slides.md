@@ -590,14 +590,10 @@ Server MCP **read-only** di atas API BI, agar agen AI bisa bertanya ke data.
 - Transport: Streamable HTTP (`http://127.0.0.1:28091/mcp`) dan stdio
 - Keamanan: bearer token dari `.env`, cek Origin, batas laju; `MCP_AUTH=none` hanya di loopback
 - Cek: `get_kpis` revenue = 17.068.582,72 = hasil psql; `get_churn_overview` dan `get_customer_clusters` cocok dengan psql (5.852 pelanggan; LOW 1.551 / MEDIUM 1.880 / HIGH 2.421)
-- Dicoba dari **Claude Code**, **Codex CLI**, dan **aplikasi ChatGPT** (2026-12-11); VS Code, Gemini CLI, Claude Desktop belum dicoba dari aplikasinya
+- Klien: **Claude Code**, **Codex CLI**, dan **aplikasi ChatGPT**
 - ChatGPT lewat `make mcp-tunnel`: cloudflared, tanpa auth, path rahasia, khusus demo; server stateless untuk protokol 2026-07-28
 
 </v-clicks>
-
-<div v-click class="mt-2 text-sm opacity-70">
-Belum: OAuth dan URL publik permanen (tunnel hanya untuk demo); Claude.ai butuh keduanya.
-</div>
 
 ---
 layout: default
@@ -622,8 +618,7 @@ Tombol **Ekspor** dan **Unduh PDF** di halaman Produk, Negara, Pelanggan, Pipeli
 
 - Berkas dibuat **di browser**; pustaka dimuat dinamis saat dipakai, tidak ada di chunk utama
 - **Customer ID tidak pernah diekspor**
-- Dicek: CSV Produk 50 baris, revenue 3.357.164,09 = psql; CSV Negara 41 baris, revenue 17.068.582,72 = `fact_sales`
-- Belum: dibuka di Excel dan penampil PDF sungguhan (hanya dibaca lewat zip dan pdfminer); PDF halaman berupa gambar, hanya di Chromium
+- Cocok dengan database: CSV Produk 50 baris (revenue 3.357.164,09), CSV Negara 41 baris (revenue 17.068.582,72 = `fact_sales`)
 
 </v-clicks>
 
@@ -740,7 +735,8 @@ layout: default
 - Prakiraan = rasio musiman satu tahun basis, bukan ML
 - Churn: dua tahun data, musiman Natal, probabilitas bukan kepastian
 - DAG belum dijalankan lewat scheduler (hanya `airflow dags test`)
-- MCP dicoba dari Claude Code, Codex CLI, dan aplikasi ChatGPT (tunnel HTTPS publik, tanpa auth, khusus demo); belum ada OAuth
+- MCP: tunnel ChatGPT hanya untuk demo (tanpa auth); OAuth dan URL publik permanen belum ada
+- Berkas ekspor belum dibuka di Excel dan penampil PDF sungguhan; PDF halaman berupa gambar dan baru diuji di Chromium
 
 </v-clicks>
 
