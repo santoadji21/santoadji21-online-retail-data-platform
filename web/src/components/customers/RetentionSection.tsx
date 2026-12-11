@@ -4,6 +4,8 @@ import type { CountryRetention } from '../../gql/customers'
 import { useLocale, useT } from '../../i18n'
 import { formatDecimal } from '../../lib/format'
 import { isThin, sortRetention, THIN_CUSTOMERS, type RetentionSort, type RetentionSortKey } from '../../lib/customers'
+import { retentionTable } from '../../lib/export/adapters/customers'
+import { ExportMenu } from '../export/ExportMenu'
 import { Flag } from '../Flag'
 
 const NUM = { fontVariantNumeric: 'tabular-nums' } as const
@@ -28,10 +30,13 @@ export function RetentionSection({ rows, dataTo }: { rows: readonly CountryReten
 
   return (
     <Flex as="section" aria-labelledby="cust-ret-h" data-testid="ret-section" direction="column" gap="3" minW="0">
-      <div>
-        <Text as="h2" id="cust-ret-h" fontSize="xl" fontWeight="semibold" color="fg.default">{t('customers.ret.title')}</Text>
-        <Text color="fg.muted" fontSize="sm" mt="1">{t('customers.ret.sub')}</Text>
-      </div>
+      <Flex justify="space-between" align="flex-start" gap="4" wrap="wrap">
+        <div>
+          <Text as="h2" id="cust-ret-h" fontSize="xl" fontWeight="semibold" color="fg.default">{t('customers.ret.title')}</Text>
+          <Text color="fg.muted" fontSize="sm" mt="1">{t('customers.ret.sub')}</Text>
+        </div>
+        <ExportMenu disabled={rows.length === 0} getTable={() => retentionTable(sorted, { lang, dataTo })} />
+      </Flex>
       {rows.length === 0 ? (
         <Text data-testid="ret-empty" color="fg.muted">{t('customers.ret.empty')}</Text>
       ) : (

@@ -6,7 +6,10 @@ import { formatDecimal, formatPercent } from '../lib/format'
 import { useLocale, useT } from '../i18n'
 import type { Grain } from '../lib/url'
 import { useChartColors } from '../lib/useChartColors'
+import { trendTable } from '../lib/export/adapters/trend'
+import type { ExportContext } from '../lib/export/adapters/common'
 import { ErrorBoundary } from './ErrorBoundary'
+import { ExportMenu } from './export/ExportMenu'
 
 interface CanvasProps {
   option: EChartsCoreOption
@@ -22,13 +25,15 @@ interface Props {
   compareLastYear: boolean
   /** Total jendela (sudah terformat, mis. "£17,07M"); tidak ditampilkan bila kosong. */
   total?: string
+  /** Konteks ekspor (filter dan rentang data). Bila diberikan, tombol Ekspor tampil di header. */
+  exportCtx?: Omit<ExportContext, 'lang'>
   /** Hanya untuk tes: pemuat modul grafik. */
   loader?: Loader
 }
 
 const TOKENS = Object.values(TREND_COLOR_TOKENS)
 
-export function TrendChart({ points, grain, compareLastYear, total, loader = defaultLoader }: Props) {
+export function TrendChart({ points, grain, compareLastYear, total, exportCtx, loader = defaultLoader }: Props) {
   const t = useT()
   const lang = useLocale()
   const colors = useChartColors(TOKENS)
@@ -63,6 +68,10 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
             <LegendItem label={t('trend.lastYear')} off={hidden.has('lastYear')} onToggle={() => toggle('lastYear')} swatch={{ bgGradient: 'to-b', gradientFrom: 'ly.from', gradientTo: 'ly.to' }} />
           )}
         </Flex>
+        <Flex align="center" gap="3" wrap="wrap">
+        {exportCtx && (
+          <ExportMenu disabled={points.length === 0} getTable={() => trendTable(points, { ...exportCtx, lang, grain, compareLastYear })} />
+        )}
         <Flex role="group" aria-label={t('trend.viewGroup')} gap="0.5" p="1" bg="bg.subtle" borderRadius="pill">
           {(['chart', 'table'] as const).map((v) => (
             <Button
@@ -85,6 +94,7 @@ export function TrendChart({ points, grain, compareLastYear, total, loader = def
               <ViewIcon kind={v} />
             </Button>
           ))}
+        </Flex>
         </Flex>
       </Flex>
       {view === 'chart' ? (

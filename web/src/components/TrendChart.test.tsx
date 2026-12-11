@@ -16,6 +16,16 @@ const okLoader = async () => ({
 afterEach(cleanup)
 
 describe('TrendChart', () => {
+  it('tombol Ekspor tampil hanya bila exportCtx diberikan, dan nonaktif tanpa titik', async () => {
+    renderWithProviders(<TrendChart points={[full]} grain="MONTH" compareLastYear={false} loader={okLoader} />)
+    expect(screen.queryByRole('button', { name: 'Ekspor tabel ini' })).not.toBeInTheDocument()
+    cleanup()
+    renderWithProviders(<TrendChart points={[full]} grain="MONTH" compareLastYear={false} loader={okLoader} exportCtx={{}} />)
+    expect(screen.getByRole('button', { name: 'Ekspor tabel ini' })).toBeEnabled()
+    cleanup()
+    renderWithProviders(<TrendChart points={[]} grain="MONTH" compareLastYear={false} loader={okLoader} exportCtx={{}} />)
+    expect(screen.getByRole('button', { name: 'Ekspor tabel ini' })).toBeDisabled()
+  })
   it('ganti bahasa saat berjalan: opsi grafik (nama seri, tooltip, sumbu) dan deskripsi mengikuti', async () => {
     const seen: any[] = []
     const loader = async () => ({

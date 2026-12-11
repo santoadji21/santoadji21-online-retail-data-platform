@@ -4,7 +4,8 @@ import { useShallow } from 'zustand/react/shallow'
 import { StickyBar } from '../app/StickyBar'
 import { QueryState } from '../components/QueryState'
 import { TrendChart } from '../components/TrendChart'
-import { CountryList } from '../components/overview/CountryList'
+import { ExportMenu } from '../components/export/ExportMenu'
+import { CountryList, visibleCountryRows } from '../components/overview/CountryList'
 import { FilterBarV4 } from '../components/overview/FilterBarV4'
 import { HexMap } from '../components/overview/HexMap'
 import { RfmMenu } from '../components/overview/RfmMenu'
@@ -12,9 +13,11 @@ import { PartialNote } from '../components/PartialNote'
 import { KpiCardsV4 } from '../components/overview/KpiCardsV4'
 import { RfmDonut } from '../components/overview/RfmDonut'
 import { RfmSummaryPanel, RfmSummaryTotals } from '../components/overview/RfmSummaryPanel'
-import { summarizeProducts, TopProducts } from '../components/overview/TopProducts'
+import { summarizeProducts, topProductRows, TopProducts } from '../components/overview/TopProducts'
 import { useCountrySummaryQuery, useKpisQuery, useRfmSegmentsQuery, useSalesTrendQuery, useTopProductsQuery } from '../gql/hooks'
-import { useT } from '../i18n'
+import { useLocale, useT } from '../i18n'
+import { overviewCountriesTable } from '../lib/export/adapters/overviewCountries'
+import { overviewProductsTable } from '../lib/export/adapters/overviewProducts'
 import { formatCompactDecimal } from '../lib/format'
 import { centsToDecimal, toCents } from '../lib/money'
 import { RFM_SEGMENTS } from '../lib/rfm'
@@ -43,6 +46,7 @@ function CardTitle({ children, sub }: { children: ReactNode; sub?: string }) {
 
 export function Overview() {
   const t = useT()
+  const lang = useLocale()
   const { from, to, grain, countries, compareLastYear } = useFiltersStore(
     useShallow((s) => ({ from: s.from, to: s.to, grain: s.grain, countries: s.countries, compareLastYear: s.compareLastYear })),
   )
@@ -79,6 +83,8 @@ export function Overview() {
 
   const dataFrom = kpis.data?.kpis.dataFrom ?? DATA_FROM
   const dataTo = kpis.data?.kpis.dataTo ?? DATA_TO
+
+  const exportCtx = { lang, from, to, countries, dataFrom: kpis.data?.kpis.dataFrom, dataTo: kpis.data?.kpis.dataTo }
 
   const retry = (q: { refetch: () => Promise<unknown> }) => () => void q.refetch()
 
@@ -130,6 +136,7 @@ export function Overview() {
                   grain={trend.data.request.grain}
                   compareLastYear={trend.data.request.compareLastYear}
                   total={kpis.data ? formatCompactDecimal(kpis.data.kpis.revenue, { prefix: '£' }) : undefined}
+                  exportCtx={exportCtx}
                 />
               )}
             </QueryState>
@@ -154,7 +161,13 @@ export function Overview() {
 
         <Flex gap="4" wrap="wrap" align="stretch">
           <Card flex="1 1 320px">
-            <CardTitle sub={t('overview.countrySub')}>{t('overview.countryTitle')}</CardTitle>
+            <Flex justify="space-between" align="flex-start" gap="3" wrap="wrap">
+              <CardTitle sub={t('overview.countrySub')}>{t('overview.countryTitle')}</CardTitle>
+              <ExportMenu
+                disabled={countryRows.length === 0}
+                getTable={() => overviewCountriesTable(visibleCountryRows(countryRows, countries), exportCtx)}
+              />
+            </Flex>
             <QueryState isLoading={countryQ.isPending} error={countryQ.error} isEmpty={countryRows.length === 0 && !!countryQ.data} onRetry={retry(countryQ)}>
               {countryQ.data && <CountryList rows={countryRows} selected={countries} />}
             </QueryState>
@@ -162,12 +175,18 @@ export function Overview() {
           <Card flex="1 1 320px">
             <Flex data-testid="products-header" justify="space-between" align="flex-end" gap="2" wrap="wrap">
               <CardTitle sub={t('overview.productsSub')}>{t('overview.productsTitle')}</CardTitle>
-              {productsSummary && (
-                <Box textAlign="right">
-                  <Text fontSize="xl" fontWeight="semibold">{productsSummary.totalText}</Text>
-                  <Text fontSize="xs" color="fg.muted">{t.n('overview.productsTotal', productsSummary.count)}</Text>
-                </Box>
-              )}
+              <Flex align="flex-end" gap="3" wrap="wrap">
+                <ExportMenu
+                  disabled={!products.data || products.data.topProducts.length === 0}
+                  getTable={() => (products.data ? overviewProductsTable(topProductRows(products.data.topProducts), exportCtx) : null)}
+                />
+                {productsSummary && (
+                  <Box textAlign="right">
+                    <Text fontSize="xl" fontWeight="semibold">{productsSummary.totalText}</Text>
+                    <Text fontSize="xs" color="fg.muted">{t.n('overview.productsTotal', productsSummary.count)}</Text>
+                  </Box>
+                )}
+              </Flex>
             </Flex>
             <QueryState isLoading={products.isPending} error={products.error} isEmpty={products.data?.topProducts.length === 0} onRetry={retry(products)}>
               {products.data && <TopProducts rows={products.data.topProducts} filter={range} />}

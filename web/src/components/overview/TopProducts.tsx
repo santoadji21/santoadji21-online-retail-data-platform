@@ -30,6 +30,9 @@ export function summarizeProducts(rows: readonly ProductRow[]): { totalText: str
   return { totalText: formatCompactDecimal(centsToDecimal(total), { prefix: '£' }), count: shown.length }
 }
 
+/** Produk yang tampil di kartu (delapan teratas); dipakai juga oleh ekspor. */
+export const topProductRows = <T,>(rows: readonly T[]): T[] => rows.slice(0, MAX_ROWS)
+
 const COMPANION_LIMIT = 5
 
 /** "Sering dibeli bersama": 5 pendamping teratas produk, memakai filter tanggal Overview (negara diabaikan API). */

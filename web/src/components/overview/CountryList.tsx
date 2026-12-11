@@ -8,6 +8,12 @@ import { pct1 } from '../../lib/money'
 
 const MAX_ROWS = 8
 
+/** Baris yang tampil: delapan teratas ditambah baris terpilih di luar delapan itu (urutan API). Dipakai juga oleh ekspor. */
+export function visibleCountryRows<T extends { country: string }>(rows: readonly T[], selected: readonly string[]): T[] {
+  const selKeys = new Set(selected.map((c) => c.toLowerCase()))
+  return [...rows.slice(0, MAX_ROWS), ...rows.slice(MAX_ROWS).filter((r) => selKeys.has(r.country.toLowerCase()))]
+}
+
 export function CountryList({ rows, selected }: { rows: readonly CountryRow[]; selected: readonly string[] }) {
   const t = useT()
   if (rows.length === 0) {
@@ -19,8 +25,7 @@ export function CountryList({ rows, selected }: { rows: readonly CountryRow[]; s
   }
   const hasSel = selected.length > 0
   const selKeys = new Set(selected.map((c) => c.toLowerCase()))
-  // Delapan teratas ditambah baris terpilih di luar delapan itu (urutan API), supaya pilihan selalu terlihat.
-  const shown = [...rows.slice(0, MAX_ROWS), ...rows.slice(MAX_ROWS).filter((r) => selKeys.has(r.country.toLowerCase()))]
+  const shown = visibleCountryRows(rows, selected)
   return (
     <Flex data-testid="country-list" direction="column" gap="2" flex="1">
       {shown.map((r) => {

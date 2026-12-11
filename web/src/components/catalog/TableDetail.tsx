@@ -1,6 +1,8 @@
 import { Box, Flex, Grid, Heading, Table, Text } from '@chakra-ui/react'
 import { useLocale, useT } from '../../i18n'
 import { trCatalog } from '../../catalog/catalogEn'
+import { ExportMenu } from '../export/ExportMenu'
+import { catalogTable } from '../../lib/export/adapters/catalog'
 import { zebraCell, zebraHead, zebraTable } from '../pipeline/rowStyle'
 import type { CatalogColumn, CatalogTable, UncontractedMart } from '../../catalog/catalog'
 
@@ -106,7 +108,10 @@ export function TableDetail({ table }: { table: CatalogTable }) {
       <Flex direction="column" gap="3" p={{ base: '5', md: '6' }} {...CARD}>
         <Flex justify="space-between" align="baseline">
           <Heading as="h3" fontSize="17px" fontWeight="semibold" color="fg.default">{t('catalog.columnsHeading')}</Heading>
-          <Text fontSize="12px" color="fg.muted">{t.n('catalog.columnCount', table.columns.length)}</Text>
+          <Flex align="center" gap="3">
+            <Text fontSize="12px" color="fg.muted">{t.n('catalog.columnCount', table.columns.length)}</Text>
+            <ExportMenu disabled={table.columns.length === 0} getTable={() => catalogTable(table, { lang })} />
+          </Flex>
         </Flex>
         <Box overflowX="auto">
           <Table.Root size="sm" aria-label={t('catalog.columnsTable', { table: table.name })} minW="600px" css={zebraTable} bg="transparent">

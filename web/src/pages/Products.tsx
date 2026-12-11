@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { StickyBar } from '../app/StickyBar'
 import { Segmented } from '../components/analytics/Segmented'
+import { ExportMenu } from '../components/export/ExportMenu'
 import { CountryMenu } from '../components/overview/CountryMenu'
 import { CountryPills } from '../components/overview/CountryPills'
 import { ProductTable, type ProductsPageRow } from '../components/products/ProductTable'
@@ -10,6 +11,7 @@ import { QueryState } from '../components/QueryState'
 import { RetailDatePicker } from '../components/RetailDatePicker'
 import { useCountrySummaryQuery, useKpisQuery, useProductsPageQuery } from '../gql/hooks'
 import { useLocale, useT } from '../i18n'
+import { productsTable } from '../lib/export/adapters/products'
 import { formatDecimal } from '../lib/format'
 import { pct1 } from '../lib/money'
 import { useFiltersStore } from '../state/filters'
@@ -83,6 +85,12 @@ export function Products() {
           onChange={(s) => { setSort(s); setOpenCode(null) }}
           testId="products-sort"
         />
+        <Flex ml="auto">
+          <ExportMenu
+            disabled={rows.length === 0}
+            getTable={() => productsTable(rows, { lang, from, to, countries, dataFrom: kpis.data?.kpis.dataFrom, dataTo: kpis.data?.kpis.dataTo, sortLabel: t(`productsPage.sort${sort}` as const) })}
+          />
+        </Flex>
       </Flex>
 
       <QueryState isLoading={q.isPending} error={q.error} isEmpty={false} onRetry={() => void q.refetch()}>
