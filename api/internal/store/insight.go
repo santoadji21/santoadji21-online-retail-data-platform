@@ -41,8 +41,8 @@ func insightYears(ctx context.Context, db Querier) (info insightYearsInfo, ok bo
 	var year *int
 	var ys *time.Time
 	if _, err = scanOne(ctx, db, []any{&year, &ys}, `
-SELECT retail_year, retail_year_start FROM marts.dim_retail_calendar
-WHERE date_key = (SELECT MAX(date_key) FROM marts.fact_sales) LIMIT 1`); err != nil {
+SELECT retail_year, retail_year_start FROM gold.dim_retail_calendar
+WHERE date_key = (SELECT MAX(date_key) FROM gold.fact_sales) LIMIT 1`); err != nil {
 		return
 	}
 	if year == nil || ys == nil {
@@ -51,13 +51,13 @@ WHERE date_key = (SELECT MAX(date_key) FROM marts.fact_sales) LIMIT 1`); err != 
 	info.Year, info.YearStart = *year, *ys
 	var basis, k *int
 	if _, err = scanOne(ctx, db, []any{&basis, &k}, `
-SELECT (SELECT w.retail_year FROM marts.weekly_sales w
+SELECT (SELECT w.retail_year FROM gold.weekly_sales w
          WHERE w.retail_year < $1
          GROUP BY w.retail_year
-        HAVING count(*) = (SELECT MAX(c.weeks_in_year) FROM marts.dim_retail_calendar c WHERE c.retail_year = w.retail_year)
+        HAVING count(*) = (SELECT MAX(c.weeks_in_year) FROM gold.dim_retail_calendar c WHERE c.retail_year = w.retail_year)
            AND bool_and(NOT w.is_partial_week)
          ORDER BY w.retail_year DESC LIMIT 1),
-       (SELECT MAX(retail_week) FROM marts.weekly_sales WHERE retail_year = $1 AND NOT is_partial_week)`, info.Year); err != nil {
+       (SELECT MAX(retail_week) FROM gold.weekly_sales WHERE retail_year = $1 AND NOT is_partial_week)`, info.Year); err != nil {
 		return
 	}
 	if basis == nil || k == nil {
@@ -70,7 +70,7 @@ SELECT (SELECT w.retail_year FROM marts.weekly_sales w
 func weekInputs(ctx context.Context, db Querier, year int) ([]WeekInput, error) {
 	rows, err := db.Query(ctx, `
 SELECT retail_week, week_start, (revenue * 100)::bigint, is_partial_week
-FROM marts.weekly_sales WHERE retail_year = $1 ORDER BY retail_week`, year)
+FROM gold.weekly_sales WHERE retail_year = $1 ORDER BY retail_week`, year)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +140,7 @@ func GrowthBridgeOn(ctx context.Context, db Querier) (*model.GrowthBridge, error
 	}
 	rows, err := db.Query(ctx, `
 SELECT c.retail_year, (SUM(f.revenue) * 100)::bigint, COUNT(DISTINCT f.customer_key), COUNT(DISTINCT f.invoice), SUM(f.quantity)::bigint
-FROM marts.fact_sales f JOIN marts.dim_retail_calendar c ON c.date_key = f.date_key
+FROM gold.fact_sales f JOIN gold.dim_retail_calendar c ON c.date_key = f.date_key
 WHERE f.customer_key IS NOT NULL AND c.retail_year IN ($1, $2) AND c.retail_week <= $3
 GROUP BY c.retail_year`, info.BasisYear, info.Year, info.K)
 	if err != nil {
@@ -181,7 +181,7 @@ func (s *Store) RfmSnapshots(ctx context.Context) ([]*model.SnapshotInfo, error)
 
 func RfmSnapshotsOn(ctx context.Context, db Querier) ([]*model.SnapshotInfo, error) {
 	rows, err := db.Query(ctx, `
-SELECT DISTINCT snapshot_date, retail_year, retail_quarter FROM marts.customer_rfm_quarterly ORDER BY snapshot_date`)
+SELECT DISTINCT snapshot_date, retail_year, retail_quarter FROM gold.customer_rfm_quarterly ORDER BY snapshot_date`)
 	if err != nil {
 		return nil, err
 	}
@@ -227,8 +227,8 @@ func SegmentTransitionsOn(ctx context.Context, db Querier, from, to time.Time) (
 	rows, err := db.Query(ctx, `
 SELECT from_seg, to_seg, count(*)::bigint FROM (
   SELECT COALESCE(f.segment, $3::text) AS from_seg, t.segment AS to_seg
-  FROM marts.customer_rfm_quarterly t
-  LEFT JOIN marts.customer_rfm_quarterly f ON f.customer_key = t.customer_key AND f.snapshot_date = $1
+  FROM gold.customer_rfm_quarterly t
+  LEFT JOIN gold.customer_rfm_quarterly f ON f.customer_key = t.customer_key AND f.snapshot_date = $1
   WHERE t.snapshot_date = $2) x
 GROUP BY from_seg, to_seg ORDER BY from_seg COLLATE "C", to_seg COLLATE "C"`, from, to, NewEntrantSegment)
 	if err != nil {
@@ -261,7 +261,7 @@ GROUP BY from_seg, to_seg ORDER BY from_seg COLLATE "C", to_seg COLLATE "C"`, fr
 	rows.Close()
 	// Invarian kumulatif: setiap pelanggan potret awal harus ada di potret akhir.
 	var inFrom int64
-	if _, err := scanOne(ctx, db, []any{&inFrom}, `SELECT count(*)::bigint FROM marts.customer_rfm_quarterly WHERE snapshot_date = $1`, from); err != nil {
+	if _, err := scanOne(ctx, db, []any{&inFrom}, `SELECT count(*)::bigint FROM gold.customer_rfm_quarterly WHERE snapshot_date = $1`, from); err != nil {
 		return nil, err
 	}
 	if int64(inTo) != inFrom {

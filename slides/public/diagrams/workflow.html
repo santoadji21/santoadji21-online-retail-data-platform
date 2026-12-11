@@ -5057,42 +5057,42 @@
         <path data-edge-from="validate_p" data-edge-to="stop_p" data-edge-label="gagal" data-edge-key="7" data-composition-points="334,280;334,296;20,296;20,372;288,372" d="M 334 280 L 334 296 L 20 296 L 20 372 L 288 372" class="a-security" stroke-width="1.4" marker-end="url(#arrowhead-security)"/>
 
         <!-- Nodes -->
-        <g id="node-extract" data-node-id="extract" data-node-label="Extract" tabindex="0" role="button" aria-label="Focus Extract, CSV ke raw/, Pipeline (Python, dbt, BI)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="CSV ke raw/" data-node-tag="SHA-256" data-node-context="Pipeline (Python, dbt, BI)">
-          <title>Extract · CSV ke raw/ · Pipeline (Python, dbt, BI) · SHA-256</title>
+        <g id="node-extract" data-node-id="extract" data-node-label="Extract" tabindex="0" role="button" aria-label="Focus Extract, CSV ke bronze/, Pipeline (Python, dbt, BI)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="CSV ke bronze/" data-node-tag="SHA-256" data-node-context="Pipeline (Python, dbt, BI)">
+          <title>Extract · CSV ke bronze/ · Pipeline (Python, dbt, BI) · SHA-256</title>
           <rect x="48" y="86" width="92" height="68" rx="6" class="c-mask"/>
           <rect x="48" y="86" width="92" height="68" rx="6" class="c-backend" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(54 92) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="94" y="107" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Extract</text>
-          <text data-detail="context" x="94" y="124" class="t-muted" font-size="8" text-anchor="middle">CSV ke raw/</text>
+          <text data-detail="context" x="94" y="124" class="t-muted" font-size="8" text-anchor="middle">CSV ke bronze/</text>
         <text data-detail="fine" x="94" y="142" class="t-backend" font-size="7" text-anchor="middle">SHA-256</text>
         </g>
 
-        <g id="node-clean" data-node-id="clean" data-node-label="Clean" tabindex="0" role="button" aria-label="Focus Clean, Parquet per bulan, Pipeline (Python, dbt, BI)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="Parquet per bulan" data-node-context="Pipeline (Python, dbt, BI)">
-          <title>Clean · Parquet per bulan · Pipeline (Python, dbt, BI)</title>
+        <g id="node-clean" data-node-id="clean" data-node-label="Clean" tabindex="0" role="button" aria-label="Focus Clean, silver + quarantine, Pipeline (Python, dbt, BI)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="silver + quarantine" data-node-context="Pipeline (Python, dbt, BI)">
+          <title>Clean · silver + quarantine · Pipeline (Python, dbt, BI)</title>
           <rect x="168" y="94" width="92" height="52" rx="6" class="c-mask"/>
           <rect x="168" y="94" width="92" height="52" rx="6" class="c-backend" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(174 100) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="214" y="115" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Clean</text>
-          <text data-detail="context" x="214" y="132" class="t-muted" font-size="8" text-anchor="middle">Parquet per bulan</text>
+          <text data-detail="context" x="214" y="132" class="t-muted" font-size="8" text-anchor="middle">silver + quarantine</text>
         </g>
 
-        <g id="node-load" data-node-id="load" data-node-label="Load" tabindex="0" role="button" aria-label="Focus Load, raw_lake per bulan, Pipeline (Python, dbt, BI)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="raw_lake per bulan" data-node-context="Pipeline (Python, dbt, BI)">
-          <title>Load · raw_lake per bulan · Pipeline (Python, dbt, BI)</title>
+        <g id="node-load" data-node-id="load" data-node-label="Load" tabindex="0" role="button" aria-label="Focus Load, silver.sales per bulan, Pipeline (Python, dbt, BI)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="silver.sales per bulan" data-node-context="Pipeline (Python, dbt, BI)">
+          <title>Load · silver.sales per bulan · Pipeline (Python, dbt, BI)</title>
           <rect x="408" y="94" width="92" height="52" rx="6" class="c-mask"/>
           <rect x="408" y="94" width="92" height="52" rx="6" class="c-backend" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(414 100) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="454" y="115" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Load</text>
-          <text data-detail="context" x="454" y="132" class="t-muted" font-size="7.7" text-anchor="middle">raw_lake per bulan</text>
+          <text data-detail="context" x="454" y="132" class="t-muted" font-size="7.7" text-anchor="middle">silver.sales per bulan</text>
         </g>
 
-        <g id="node-dbt" data-node-id="dbt" data-node-label="dbt build" tabindex="0" role="button" aria-label="Focus dbt build, models + tes, Pipeline (Python, dbt, BI)" aria-pressed="false" data-node-kind="database" data-node-sublabel="models + tes" data-node-context="Pipeline (Python, dbt, BI)">
-          <title>dbt build · models + tes · Pipeline (Python, dbt, BI)</title>
+        <g id="node-dbt" data-node-id="dbt" data-node-label="dbt build" tabindex="0" role="button" aria-label="Focus dbt build, gold + tes, Pipeline (Python, dbt, BI)" aria-pressed="false" data-node-kind="database" data-node-sublabel="gold + tes" data-node-context="Pipeline (Python, dbt, BI)">
+          <title>dbt build · gold + tes · Pipeline (Python, dbt, BI)</title>
           <rect x="528" y="94" width="92" height="52" rx="6" class="c-mask"/>
           <rect x="528" y="94" width="92" height="52" rx="6" class="c-database" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(534 100) scale(0.6875)">
@@ -5100,11 +5100,11 @@
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="574" y="115" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">dbt build</text>
-          <text data-detail="context" x="574" y="132" class="t-muted" font-size="8" text-anchor="middle">models + tes</text>
+          <text data-detail="context" x="574" y="132" class="t-muted" font-size="8" text-anchor="middle">gold + tes</text>
         </g>
 
-        <g id="node-publish" data-node-id="publish" data-node-label="Publish" tabindex="0" role="button" aria-label="Focus Publish, API + notif sukses, Pipeline (Python, dbt, BI)" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="API + notif sukses" data-node-context="Pipeline (Python, dbt, BI)">
-          <title>Publish · API + notif sukses · Pipeline (Python, dbt, BI)</title>
+        <g id="node-publish" data-node-id="publish" data-node-label="Publish" tabindex="0" role="button" aria-label="Focus Publish, API + Discord sukses, Pipeline (Python, dbt, BI)" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="API + Discord sukses" data-node-context="Pipeline (Python, dbt, BI)">
+          <title>Publish · API + Discord sukses · Pipeline (Python, dbt, BI)</title>
           <rect x="648" y="94" width="92" height="52" rx="6" class="c-mask"/>
           <rect x="648" y="94" width="92" height="52" rx="6" class="c-frontend" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="frontend" class="semantic-sigil s-frontend" transform="translate(654 100) scale(0.6875)">
@@ -5114,11 +5114,11 @@
             <circle cx="6.3" cy="4.8" r=".7" class="sigil-fill"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="694" y="115" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Publish</text>
-          <text data-detail="context" x="694" y="132" class="t-muted" font-size="7.7" text-anchor="middle">API + notif sukses</text>
+          <text data-detail="context" x="694" y="132" class="t-muted" font-size="7.7" text-anchor="middle">API + Discord sukses</text>
         </g>
 
-        <g id="node-validate_p" data-node-id="validate_p" data-node-label="Validasi" tabindex="0" role="button" aria-label="Focus Validasi, ODCS processed, Kontrak dan Kualitas" aria-pressed="false" data-node-kind="security" data-node-sublabel="ODCS processed" data-node-tag="gerbang" data-node-context="Kontrak dan Kualitas">
-          <title>Validasi · ODCS processed · Kontrak dan Kualitas · gerbang</title>
+        <g id="node-validate_p" data-node-id="validate_p" data-node-label="Validasi" tabindex="0" role="button" aria-label="Focus Validasi, ODCS silver, Kontrak dan Kualitas" aria-pressed="false" data-node-kind="security" data-node-sublabel="ODCS silver" data-node-tag="gerbang" data-node-context="Kontrak dan Kualitas">
+          <title>Validasi · ODCS silver · Kontrak dan Kualitas · gerbang</title>
           <rect x="288" y="212" width="92" height="68" rx="6" class="c-mask"/>
           <rect x="288" y="212" width="92" height="68" rx="6" class="c-security" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(294 218) scale(0.6875)">
@@ -5126,12 +5126,12 @@
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="334" y="233" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Validasi</text>
-          <text data-detail="context" x="334" y="250" class="t-muted" font-size="8" text-anchor="middle">ODCS processed</text>
+          <text data-detail="context" x="334" y="250" class="t-muted" font-size="8" text-anchor="middle">ODCS silver</text>
         <text data-detail="fine" x="334" y="268" class="t-security" font-size="7" text-anchor="middle">gerbang</text>
         </g>
 
-        <g id="node-validate_m" data-node-id="validate_m" data-node-label="Rekonsiliasi" tabindex="0" role="button" aria-label="Focus Rekonsiliasi, ODCS marts, Kontrak dan Kualitas" aria-pressed="false" data-node-kind="security" data-node-sublabel="ODCS marts" data-node-tag="gerbang" data-node-context="Kontrak dan Kualitas">
-          <title>Rekonsiliasi · ODCS marts · Kontrak dan Kualitas · gerbang</title>
+        <g id="node-validate_m" data-node-id="validate_m" data-node-label="Rekonsiliasi" tabindex="0" role="button" aria-label="Focus Rekonsiliasi, ODCS gold, Kontrak dan Kualitas" aria-pressed="false" data-node-kind="security" data-node-sublabel="ODCS gold" data-node-tag="gerbang" data-node-context="Kontrak dan Kualitas">
+          <title>Rekonsiliasi · ODCS gold · Kontrak dan Kualitas · gerbang</title>
           <rect x="648" y="212" width="92" height="68" rx="6" class="c-mask"/>
           <rect x="648" y="212" width="92" height="68" rx="6" class="c-security" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(654 218) scale(0.6875)">
@@ -5139,12 +5139,12 @@
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="694" y="233" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Rekonsiliasi</text>
-          <text data-detail="context" x="694" y="250" class="t-muted" font-size="8" text-anchor="middle">ODCS marts</text>
+          <text data-detail="context" x="694" y="250" class="t-muted" font-size="8" text-anchor="middle">ODCS gold</text>
         <text data-detail="fine" x="694" y="268" class="t-security" font-size="7" text-anchor="middle">gerbang</text>
         </g>
 
-        <g id="node-stop_p" data-node-id="stop_p" data-node-label="Stop + Alert" tabindex="0" role="button" aria-label="Focus Stop + Alert, FAILED + Telegram, Gagal" aria-pressed="false" data-node-kind="security" data-node-sublabel="FAILED + Telegram" data-node-context="Gagal">
-          <title>Stop + Alert · FAILED + Telegram · Gagal</title>
+        <g id="node-stop_p" data-node-id="stop_p" data-node-label="Stop + Alert" tabindex="0" role="button" aria-label="Focus Stop + Alert, FAILED + Discord, Gagal" aria-pressed="false" data-node-kind="security" data-node-sublabel="FAILED + Discord" data-node-context="Gagal">
+          <title>Stop + Alert · FAILED + Discord · Gagal</title>
           <rect x="288" y="346" width="92" height="52" rx="6" class="c-mask"/>
           <rect x="288" y="346" width="92" height="52" rx="6" class="c-security" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(294 352) scale(0.6875)">
@@ -5152,11 +5152,11 @@
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="334" y="367" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Stop + Alert</text>
-          <text data-detail="context" x="334" y="384" class="t-muted" font-size="8" text-anchor="middle">FAILED + Telegram</text>
+          <text data-detail="context" x="334" y="384" class="t-muted" font-size="8" text-anchor="middle">FAILED + Discord</text>
         </g>
 
-        <g id="node-stop_m" data-node-id="stop_m" data-node-label="Stop + Alert" tabindex="0" role="button" aria-label="Focus Stop + Alert, FAILED + Telegram, Gagal" aria-pressed="false" data-node-kind="security" data-node-sublabel="FAILED + Telegram" data-node-context="Gagal">
-          <title>Stop + Alert · FAILED + Telegram · Gagal</title>
+        <g id="node-stop_m" data-node-id="stop_m" data-node-label="Stop + Alert" tabindex="0" role="button" aria-label="Focus Stop + Alert, FAILED + Discord, Gagal" aria-pressed="false" data-node-kind="security" data-node-sublabel="FAILED + Discord" data-node-context="Gagal">
+          <title>Stop + Alert · FAILED + Discord · Gagal</title>
           <rect x="648" y="346" width="92" height="52" rx="6" class="c-mask"/>
           <rect x="648" y="346" width="92" height="52" rx="6" class="c-security" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="security" class="semantic-sigil s-security" transform="translate(654 352) scale(0.6875)">
@@ -5164,7 +5164,7 @@
             <path d="m5.8 8 1.5 1.5 3-3"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="694" y="367" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Stop + Alert</text>
-          <text data-detail="context" x="694" y="384" class="t-muted" font-size="8" text-anchor="middle">FAILED + Telegram</text>
+          <text data-detail="context" x="694" y="384" class="t-muted" font-size="8" text-anchor="middle">FAILED + Discord</text>
         </g>
 
         <!-- Edge labels -->

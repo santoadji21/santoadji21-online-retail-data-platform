@@ -1,5 +1,5 @@
-"""Tes load ke raw_lake. Memakai bulan fiktif (2098-xx/2099-xx) dan prefix `test_processed/<id>`
-di MinIO supaya data processed/ dan raw_lake nyata tidak tersentuh; fixture membersihkan keduanya."""
+"""Tes load ke silver.sales. Memakai bulan fiktif (2098-xx/2099-xx) dan prefix `test_silver/<id>`
+di MinIO supaya data silver/ dan silver.sales nyata tidak tersentuh; fixture membersihkan keduanya."""
 
 import io
 import uuid
@@ -49,7 +49,7 @@ def _frame(month: str, n: int, price: str = "2.50", ts: datetime | None = None) 
 
 @pytest.fixture
 def prefix():
-    p = f"test_processed/{uuid.uuid4().hex}"
+    p = f"test_silver/{uuid.uuid4().hex}"
     yield p
     s3 = storage.get_s3()
     bucket = Settings.from_env().minio_bucket
@@ -61,7 +61,7 @@ def prefix():
 def clean_tables():
     def wipe():
         with psycopg.connect(Settings.from_env().postgres_dsn) as c:
-            c.execute("DELETE FROM raw_lake.sales WHERE invoice_month = ANY(%s)", (list(TEST_MONTHS),))
+            c.execute("DELETE FROM silver.sales WHERE invoice_month = ANY(%s)", (list(TEST_MONTHS),))
             c.execute("DELETE FROM ops.pipeline_run_log WHERE run_id LIKE 'test-%'")
 
     wipe()
@@ -84,7 +84,7 @@ def q(sql: str, *args):
 def state(month: str):
     return q(
         "SELECT invoice, stock_code, description, quantity, invoice_ts, price, customer_id, country, invoice_month "
-        "FROM raw_lake.sales WHERE invoice_month = %s ORDER BY invoice",
+        "FROM silver.sales WHERE invoice_month = %s ORDER BY invoice",
         month,
     )
 
@@ -171,7 +171,7 @@ def test_month_boundary_naive_timestamp(prefix):
     load.load_month("2098-12", "test-1", prefix)
     load.load_month("2099-01", "test-1", prefix)
     got = q(
-        "SELECT invoice_month, invoice_ts::text FROM raw_lake.sales WHERE invoice_month = ANY(%s) ORDER BY invoice_ts",
+        "SELECT invoice_month, invoice_ts::text FROM silver.sales WHERE invoice_month = ANY(%s) ORDER BY invoice_ts",
         ["2098-12", "2099-01"],
     )
     assert got == [("2098-12", "2098-12-31 23:59:00"), ("2099-01", "2099-01-01 00:00:00")]

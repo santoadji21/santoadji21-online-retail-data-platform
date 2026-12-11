@@ -5032,13 +5032,13 @@
         <text x="100" y="68" class="t-dim" font-size="9" font-weight="600" text-anchor="middle">01 / Sumber</text>
 
         <rect data-graph-role="structural-frame" data-composition-frame-kind="stage" data-composition-frame-id="1" x="231" y="46" width="168" height="520" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="315" y="68" class="t-dim" font-size="9" font-weight="600" text-anchor="middle">02 / Data Lake</text>
+        <text x="315" y="68" class="t-dim" font-size="9" font-weight="600" text-anchor="middle">02 / Bronze dan Silver</text>
 
         <rect data-graph-role="structural-frame" data-composition-frame-kind="stage" data-composition-frame-id="2" x="446" y="46" width="168" height="520" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="530" y="68" class="t-dim" font-size="9" font-weight="600" text-anchor="middle">03 / Warehouse</text>
+        <text x="530" y="68" class="t-dim" font-size="9" font-weight="600" text-anchor="middle">03 / Silver (Postgres)</text>
 
         <rect data-graph-role="structural-frame" data-composition-frame-kind="stage" data-composition-frame-id="3" x="661" y="46" width="168" height="520" rx="10" class="c-lane" stroke-width="1"/>
-        <text x="745" y="68" class="t-dim" font-size="9" font-weight="600" text-anchor="middle">04 / Model dbt</text>
+        <text x="745" y="68" class="t-dim" font-size="9" font-weight="600" text-anchor="middle">04 / Gold (dbt)</text>
 
         <rect data-graph-role="structural-frame" data-composition-frame-kind="stage" data-composition-frame-id="4" x="876" y="46" width="168" height="520" rx="10" class="c-lane" stroke-width="1"/>
         <text x="960" y="68" class="t-dim" font-size="9" font-weight="600" text-anchor="middle">05 / Konsumsi</text>
@@ -5067,70 +5067,70 @@
         <text data-detail="fine" x="100" y="289" class="t-external" font-size="7" text-anchor="middle">sumber</text>
         </g>
 
-        <g id="node-raw" data-node-id="raw" data-node-label="raw/" tabindex="0" role="button" aria-label="Focus raw/, CSV + SHA-256, 02 / Data Lake" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="CSV + SHA-256" data-node-tag="immutable" data-node-context="02 / Data Lake">
-          <title>raw/ · CSV + SHA-256 · 02 / Data Lake · immutable</title>
+        <g id="node-raw" data-node-id="raw" data-node-label="bronze/" tabindex="0" role="button" aria-label="Focus bronze/, CSV + SHA-256, 02 / Bronze dan Silver" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="CSV + SHA-256" data-node-tag="immutable" data-node-context="02 / Bronze dan Silver">
+          <title>bronze/ · CSV + SHA-256 · 02 / Bronze dan Silver · immutable</title>
           <rect x="259" y="242" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="259" y="242" width="112" height="58" rx="6" class="c-cloud" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(265 248) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="315" y="263" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">raw/</text>
+          <text data-node-label="" data-detail-anchor="" x="315" y="263" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">bronze/</text>
           <text data-detail="context" x="315" y="279" class="t-muted" font-size="7" text-anchor="middle">CSV + SHA-256</text>
         <text data-detail="fine" x="315" y="289" class="t-cloud" font-size="7" text-anchor="middle">immutable</text>
         </g>
 
-        <g id="node-processed" data-node-id="processed" data-node-label="processed/" tabindex="0" role="button" aria-label="Focus processed/, Parquet per bulan, 02 / Data Lake" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="Parquet per bulan" data-node-tag="bersih" data-node-context="02 / Data Lake">
-          <title>processed/ · Parquet per bulan · 02 / Data Lake · bersih</title>
+        <g id="node-processed" data-node-id="processed" data-node-label="silver/" tabindex="0" role="button" aria-label="Focus silver/, Parquet per bulan, 02 / Bronze dan Silver" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="Parquet per bulan" data-node-tag="bersih" data-node-context="02 / Bronze dan Silver">
+          <title>silver/ · Parquet per bulan · 02 / Bronze dan Silver · bersih</title>
           <rect x="259" y="128" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="259" y="128" width="112" height="58" rx="6" class="c-cloud" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(265 134) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="315" y="149" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">processed/</text>
+          <text data-node-label="" data-detail-anchor="" x="315" y="149" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">silver/</text>
           <text data-detail="context" x="315" y="165" class="t-muted" font-size="7" text-anchor="middle">Parquet per bulan</text>
         <text data-detail="fine" x="315" y="175" class="t-cloud" font-size="7" text-anchor="middle">bersih</text>
         </g>
 
-        <g id="node-rejected" data-node-id="rejected" data-node-label="rejected/" tabindex="0" role="button" aria-label="Focus rejected/, baris ditolak, 02 / Data Lake" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="baris ditolak" data-node-tag="alasan" data-node-context="02 / Data Lake">
-          <title>rejected/ · baris ditolak · 02 / Data Lake · alasan</title>
+        <g id="node-rejected" data-node-id="rejected" data-node-label="quarantine/" tabindex="0" role="button" aria-label="Focus quarantine/, baris ditolak, 02 / Bronze dan Silver" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="baris ditolak" data-node-tag="alasan" data-node-context="02 / Bronze dan Silver">
+          <title>quarantine/ · baris ditolak · 02 / Bronze dan Silver · alasan</title>
           <rect x="259" y="356" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="259" y="356" width="112" height="58" rx="6" class="c-cloud" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(265 362) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="315" y="377" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">rejected/</text>
+          <text data-node-label="" data-detail-anchor="" x="315" y="377" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">quarantine/</text>
           <text data-detail="context" x="315" y="393" class="t-muted" font-size="7" text-anchor="middle">baris ditolak</text>
         <text data-detail="fine" x="315" y="403" class="t-cloud" font-size="7" text-anchor="middle">alasan</text>
         </g>
 
-        <g id="node-rawlake" data-node-id="rawlake" data-node-label="raw_lake" tabindex="0" role="button" aria-label="Focus raw_lake, PostgreSQL, 03 / Warehouse" aria-pressed="false" data-node-kind="database" data-node-sublabel="PostgreSQL" data-node-tag="apa adanya" data-node-context="03 / Warehouse">
-          <title>raw_lake · PostgreSQL · 03 / Warehouse · apa adanya</title>
+        <g id="node-rawlake" data-node-id="rawlake" data-node-label="silver" tabindex="0" role="button" aria-label="Focus silver, PostgreSQL, 03 / Silver (Postgres)" aria-pressed="false" data-node-kind="database" data-node-sublabel="PostgreSQL" data-node-tag="apa adanya" data-node-context="03 / Silver (Postgres)">
+          <title>silver · PostgreSQL · 03 / Silver (Postgres) · apa adanya</title>
           <rect x="474" y="242" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="474" y="242" width="112" height="58" rx="6" class="c-database" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(480 248) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="530" y="263" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">raw_lake</text>
+          <text data-node-label="" data-detail-anchor="" x="530" y="263" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">silver</text>
           <text data-detail="context" x="530" y="279" class="t-muted" font-size="7" text-anchor="middle">PostgreSQL</text>
         <text data-detail="fine" x="530" y="289" class="t-database" font-size="7" text-anchor="middle">apa adanya</text>
         </g>
 
-        <g id="node-marts" data-node-id="marts" data-node-label="marts" tabindex="0" role="button" aria-label="Focus marts, star schema + curated, 04 / Model dbt" aria-pressed="false" data-node-kind="database" data-node-sublabel="star schema + curated" data-node-tag="dbt" data-node-context="04 / Model dbt">
-          <title>marts · star schema + curated · 04 / Model dbt · dbt</title>
+        <g id="node-marts" data-node-id="marts" data-node-label="gold" tabindex="0" role="button" aria-label="Focus gold, star schema + analitik, 04 / Gold (dbt)" aria-pressed="false" data-node-kind="database" data-node-sublabel="star schema + analitik" data-node-tag="dbt" data-node-context="04 / Gold (dbt)">
+          <title>gold · star schema + analitik · 04 / Gold (dbt) · dbt</title>
           <rect x="689" y="242" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="689" y="242" width="112" height="58" rx="6" class="c-database" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(695 248) scale(0.6875)">
             <ellipse cx="8" cy="4" rx="5" ry="2"/>
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="745" y="263" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">marts</text>
-          <text data-detail="context" x="745" y="279" class="t-muted" font-size="7" text-anchor="middle">star schema + curated</text>
+          <text data-node-label="" data-detail-anchor="" x="745" y="263" class="t-primary" font-size="10" font-weight="600" text-anchor="middle">gold</text>
+          <text data-detail="context" x="745" y="279" class="t-muted" font-size="7" text-anchor="middle">star schema + analitik</text>
         <text data-detail="fine" x="745" y="289" class="t-database" font-size="7" text-anchor="middle">dbt</text>
         </g>
 
-        <g id="node-ops" data-node-id="ops" data-node-label="ops" tabindex="0" role="button" aria-label="Focus ops, DQ + hasil kontrak, 04 / Model dbt" aria-pressed="false" data-node-kind="database" data-node-sublabel="DQ + hasil kontrak" data-node-tag="log" data-node-context="04 / Model dbt">
-          <title>ops · DQ + hasil kontrak · 04 / Model dbt · log</title>
+        <g id="node-ops" data-node-id="ops" data-node-label="ops" tabindex="0" role="button" aria-label="Focus ops, DQ + hasil kontrak, 04 / Gold (dbt)" aria-pressed="false" data-node-kind="database" data-node-sublabel="DQ + hasil kontrak" data-node-tag="log" data-node-context="04 / Gold (dbt)">
+          <title>ops · DQ + hasil kontrak · 04 / Gold (dbt) · log</title>
           <rect x="689" y="470" width="112" height="58" rx="6" class="c-mask"/>
           <rect x="689" y="470" width="112" height="58" rx="6" class="c-database" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(695 476) scale(0.6875)">
@@ -5181,7 +5181,7 @@
         <g data-detail="context" data-edge-from="rawlake" data-edge-to="marts" data-edge-label="dbt build" data-edge-key="4" data-edge-id="build">
           <rect x="592.3" y="250" width="90.4" height="27" rx="4" class="c-mask"/>
           <text x="637.5" y="261" class="t-backend" font-size="8" text-anchor="middle">dbt build</text>
-        <text data-detail="fine" x="637.5" y="272" class="t-dim" font-size="7" text-anchor="middle">staging ke marts</text>
+        <text data-detail="fine" x="637.5" y="272" class="t-dim" font-size="7" text-anchor="middle">silver ke gold</text>
         </g>
         <g data-detail="context" data-edge-from="marts" data-edge-to="bi" data-edge-label="GraphQL" data-edge-key="5" data-edge-id="serve">
           <rect x="824.45" y="226" width="56.1" height="27" rx="4" class="c-mask"/>
@@ -5415,8 +5415,8 @@
           <h3>Jalur Utama</h3>
         </div>
         <ul>
-          <li>&bull; CSV sumber, bersih, lalu model analitik</li>
-          <li>&bull; Setiap tahap dapat dicocokkan dengan tahap sebelumnya</li>
+          <li>&bull; Bronze (sumber), silver (bersih), gold (analitik)</li>
+          <li>&bull; bronze = silver + quarantine, revenue cocok antar tahap</li>
         </ul>
       </div>
 
@@ -5426,8 +5426,8 @@
           <h3>Kualitas</h3>
         </div>
         <ul>
-          <li>&bull; Baris ditolak disimpan, tidak dibuang diam-diam</li>
-          <li>&bull; Hasil tes dan kontrak tercatat di ops</li>
+          <li>&bull; Baris ditolak disimpan di quarantine dengan alasan</li>
+          <li>&bull; Hasil tes, kontrak, dan alert Discord tercatat di ops</li>
         </ul>
       </div>
 
@@ -5437,8 +5437,8 @@
           <h3>Konsumsi</h3>
         </div>
         <ul>
-          <li>&bull; BI hanya membaca schema marts dan ops</li>
-          <li>&bull; Tabel curated: harian, produk, negara, pelanggan</li>
+          <li>&bull; BI dan MCP hanya membaca schema gold dan ops</li>
+          <li>&bull; Tabel gold: harian, produk, negara, pelanggan</li>
         </ul>
       </div>
     </div>

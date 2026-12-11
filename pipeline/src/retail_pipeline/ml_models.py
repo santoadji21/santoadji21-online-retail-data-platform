@@ -1,8 +1,8 @@
-"""Model ML di atas marts (spec halaman lanjutan, irisan B): klaster pelanggan (K-Means) dan model churn (regresi logistik).
+"""Model ML di atas gold (spec halaman lanjutan, irisan B): klaster pelanggan (K-Means) dan model churn (regresi logistik).
 
 Semua deterministik: seed tetap, urutan baris tetap (customer_id), jadi dua kali jalan atas data yang sama menghasilkan
 keluaran identik (aturan idempotent PLAN). Hanya angka agregat yang dicatat ke `ops.model_runs`; skor per pelanggan
-hanya ada di `marts.customer_churn_score` (tidak pernah keluar lewat API/UI).
+hanya ada di `gold.customer_churn_score` (tidak pernah keluar lewat API/UI).
 
 Churn: label = tidak ada order dalam HORIZON_DAYS hari sesudah tanggal potret (dbt `customer_churn_features`). Pemisahan MENURUT
 WAKTU: potret uji = TEST_SNAPSHOTS potret berlabel terakhir; potret latih dihentikan sehingga jendela label-nya (potret + HORIZON_DAYS)
@@ -39,7 +39,7 @@ FEATURES = ("recency_days", "tenure_days", "orders", "revenue", "orders_90d", "r
 FEATURE_SQL = (
     "SELECT snapshot_date, is_scoring, customer_id, recency_days, tenure_days, orders, revenue::float8, "
     "orders_90d, revenue_90d::float8, avg_gap_days::float8, churned "
-    "FROM marts.customer_churn_features ORDER BY snapshot_date, customer_id"
+    "FROM gold.customer_churn_features ORDER BY snapshot_date, customer_id"
 )
 
 
@@ -55,7 +55,7 @@ class Features:
 def load_features(conn: psycopg.Connection) -> Features:
     rows = conn.execute(FEATURE_SQL).fetchall()
     if not rows:
-        raise ValueError("marts.customer_churn_features kosong; jalankan dbt build dulu")
+        raise ValueError("gold.customer_churn_features kosong; jalankan dbt build dulu")
     return Features(
         snapshot=[r[0] for r in rows],
         scoring=np.array([r[1] for r in rows], dtype=bool),
@@ -185,23 +185,23 @@ def cluster_customers(f: Features) -> dict:
 
 
 def run_models(run_id: str, dsn: str | None = None) -> dict:
-    """Latih kedua model dari marts.customer_churn_features, tulis keluaran (DELETE+INSERT satu transaksi) dan metrik; kembalikan ringkasan agregat."""
+    """Latih kedua model dari gold.customer_churn_features, tulis keluaran (DELETE+INSERT satu transaksi) dan metrik; kembalikan ringkasan agregat."""
     with psycopg.connect(dsn or Settings.from_env().postgres_dsn) as conn:
         f = load_features(conn)
         churn = train_churn(f)
         clus = cluster_customers(f)
         with conn.transaction():
-            conn.execute("DELETE FROM marts.customer_churn_score")
+            conn.execute("DELETE FROM gold.customer_churn_score")
             with conn.cursor() as cur:
                 cur.executemany(
-                    "INSERT INTO marts.customer_churn_score (customer_id, snapshot_date, churn_probability, risk_band, model_run_id) "
+                    "INSERT INTO gold.customer_churn_score (customer_id, snapshot_date, churn_probability, risk_band, model_run_id) "
                     "VALUES (%s, %s, %s, %s, %s)",
                     [(c, churn["as_of"], round(p, 6), band_of(p), run_id) for c, p in churn["scores"]],
                 )
-            conn.execute("DELETE FROM marts.customer_cluster_summary")
+            conn.execute("DELETE FROM gold.customer_cluster_summary")
             with conn.cursor() as cur:
                 cur.executemany(
-                    "INSERT INTO marts.customer_cluster_summary (model_run_id, cluster, label, customers, share_pct, avg_recency_days, "
+                    "INSERT INTO gold.customer_cluster_summary (model_run_id, cluster, label, customers, share_pct, avg_recency_days, "
                     "avg_orders, avg_revenue, revenue_share_pct) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
                     [
                         (run_id, s["cluster"], s["label"], s["customers"], s["share_pct"], s["avg_recency_days"], s["avg_orders"], s["avg_revenue"], s["revenue_share_pct"])

@@ -61,3 +61,35 @@ func TestConfigAuthInvalid(t *testing.T) {
 		}
 	}
 }
+
+const testSecretPath = "/mcp/0123456789abcdef0123456789abcdef"
+
+func TestConfigPathDefaultAndSecret(t *testing.T) {
+	c, err := ConfigFromLookup(lookup(nil))
+	if err != nil || c.Path != DefaultPath || c.SecretPath() {
+		t.Fatalf("bawaan: %+v %v", c, err)
+	}
+	c, err = ConfigFromLookup(lookup(map[string]string{"MCP_PATH": " " + testSecretPath + " "}))
+	if err != nil || c.Path != testSecretPath || !c.SecretPath() {
+		t.Fatalf("rahasia: %+v %v", c, err)
+	}
+}
+
+func TestConfigPathInvalidNeverEchoesValue(t *testing.T) {
+	for _, p := range []string{
+		"mcp/0123456789abcdef0123456789abcdef",     // tanpa "/" di awal
+		"/mcp/short",                               // rahasia terlalu pendek
+		"/mcp/0123456789abcdef0123456789abcdef/",   // "/" di akhir
+		"/mcp//0123456789abcdef0123456789abcdef",   // "//"
+		"/mcp/0123456789abcdef0123456789abcde?x=1", // karakter terlarang
+		"/mcp/0123456789abcdef0123456789abcd%2e",   // karakter terlarang
+	} {
+		_, err := ConfigFromLookup(lookup(map[string]string{"MCP_PATH": p}))
+		if err == nil || !strings.Contains(err.Error(), "MCP_PATH") {
+			t.Fatalf("%q: galat = %v", p, err)
+		}
+		if strings.Contains(err.Error(), "0123456789abcdef") || strings.Contains(err.Error(), "short") {
+			t.Fatalf("%q: pesan galat membocorkan path: %v", p, err)
+		}
+	}
+}

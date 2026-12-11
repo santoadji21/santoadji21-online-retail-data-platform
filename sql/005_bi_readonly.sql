@@ -7,6 +7,7 @@ SELECT format('ALTER ROLE bi_readonly WITH LOGIN PASSWORD %L', :'bi_password') \
 
 ALTER ROLE bi_readonly SET default_transaction_read_only = on;
 
-GRANT USAGE ON SCHEMA marts, ops TO bi_readonly;
-GRANT SELECT ON ALL TABLES IN SCHEMA marts, ops TO bi_readonly;
-ALTER DEFAULT PRIVILEGES IN SCHEMA marts, ops GRANT SELECT ON TABLES TO bi_readonly;
+-- Hanya gold (model analitik) dan ops (log pipeline); silver (data baris bersih) tidak terbaca oleh API BI.
+GRANT USAGE ON SCHEMA gold, ops TO bi_readonly;
+GRANT SELECT ON ALL TABLES IN SCHEMA gold, ops TO bi_readonly;
+ALTER DEFAULT PRIVILEGES IN SCHEMA gold, ops GRANT SELECT ON TABLES TO bi_readonly;

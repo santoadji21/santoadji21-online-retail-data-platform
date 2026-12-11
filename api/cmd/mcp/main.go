@@ -1,6 +1,7 @@
 // Command mcp menjalankan konektor MCP read-only untuk API BI.
 //
-//	--transport http  (bawaan) Streamable HTTP di $MCP_HOST:$MCP_PORT, path /mcp, wajib MCP_TOKEN.
+//	--transport http  (bawaan) Streamable HTTP di $MCP_HOST:$MCP_PORT, path $MCP_PATH (bawaan /mcp),
+//	                  wajib MCP_TOKEN kecuali MCP_AUTH=none (loopback; untuk ChatGPT lewat tunnel + MCP_PATH rahasia).
 //	--transport stdio untuk klien lokal; tidak butuh token. Stdout hanya berisi protokol, log ke stderr.
 package main
 
@@ -85,14 +86,23 @@ func runHTTP(ctx context.Context, cfg bimcp.Config, srv *mcp.Server) error {
 			"(bukan per klien). Gunakan hanya di jaringan tepercaya.", cfg.Host)
 	}
 	if cfg.AuthMode == bimcp.AuthNone {
-		log.Printf("MCP_AUTH=none: konektor TANPA token, hanya untuk host loopback (%s). Program lain di mesin ini "+
-			"dapat memanggilnya; jangan membukanya lewat tunnel atau MCP_HOST non-loopback.", cfg.Host)
+		if cfg.SecretPath() {
+			log.Printf("MCP_AUTH=none dengan MCP_PATH rahasia: mode demo tunnel (ChatGPT). Siapa pun yang tahu URL lengkapnya " +
+				"bisa membaca data agregat; matikan tunnel setelah demo dan ganti MCP_PATH bila URL bocor.")
+		} else {
+			log.Printf("MCP_AUTH=none: konektor TANPA token, hanya untuk host loopback (%s). Program lain di mesin ini "+
+				"dapat memanggilnya; jangan membukanya lewat tunnel tanpa MCP_PATH rahasia.", cfg.Host)
+		}
 	}
 	ln, err := net.Listen("tcp", hs.Addr)
 	if err != nil {
 		return err
 	}
-	log.Printf("konektor MCP mendengarkan di http://%s%s", ln.Addr(), bimcp.MCPPath)
+	shown := bimcp.MCPPath
+	if cfg.SecretPath() {
+		shown = "/<MCP_PATH rahasia>" // path rahasia tidak pernah dicetak
+	}
+	log.Printf("konektor MCP mendengarkan di http://%s%s", ln.Addr(), shown)
 	return serveHTTP(ctx, hs, ln, shutdownGrace)
 }
 

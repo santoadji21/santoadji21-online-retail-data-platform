@@ -2,7 +2,7 @@ import { Box, Flex, Grid, Heading, Table, Text } from '@chakra-ui/react'
 import { useLocale, useT } from '../../i18n'
 import { trCatalog } from '../../catalog/catalogEn'
 import { zebraCell, zebraHead, zebraTable } from '../pipeline/rowStyle'
-import type { CatalogColumn, CatalogTable, UncontractedMart } from '../../catalog/catalog'
+import type { CatalogColumn, CatalogTable, UncontractedGold } from '../../catalog/catalog'
 
 function TypeChip({ children }: { children: React.ReactNode }) {
   return <Text as="span" fontFamily="mono" fontSize="12px" px="2" py="0.5" borderRadius="8px" bg="gray.subtle" color="fg.default" whiteSpace="nowrap">{children}</Text>
@@ -51,12 +51,12 @@ function Head({ eyebrow, name, pill }: { eyebrow: string; name: string; pill: Re
   )
 }
 
-export function UncontractedDetail({ mart }: { mart: UncontractedMart }) {
+export function UncontractedDetail({ mart }: { mart: UncontractedGold }) {
   const t = useT()
   const lang = useLocale()
   return (
     <Flex direction="column" gap="4" minW="0" p={{ base: '5', md: '6' }} {...CARD} data-testid="table-detail">
-      <Head eyebrow={t('catalog.layerOf', { layer: 'marts' })} name={mart.name} pill={<Pill tone="literal">{t('catalog.noContract')}</Pill>} />
+      <Head eyebrow={t('catalog.layerOf', { layer: 'gold' })} name={mart.name} pill={<Pill tone="literal">{t('catalog.noContract')}</Pill>} />
       <Text color="fg.default" lineHeight="1.55">{mart.description ? trCatalog(mart.description, lang) : t('catalog.noDescription')}</Text>
       <Callout tone="literal">{t('catalog.detailUncontracted')}</Callout>
     </Flex>

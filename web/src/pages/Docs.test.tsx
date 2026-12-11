@@ -24,12 +24,13 @@ describe('Docs', () => {
   it('ringkasan konektor: judul, jumlah tool, dan grup; sidebar menandai halaman aktif', () => {
     mount('/docs/mcp')
     expect(screen.getByRole('heading', { level: 1, name: 'Konektor MCP' })).toBeInTheDocument()
-    expect(screen.getByText(/^23 tool, satu resource glossary/)).toBeInTheDocument()
+    expect(screen.getByText(/^25 tool, satu resource glossary/)).toBeInTheDocument()
     const nav = screen.getByRole('navigation', { name: 'Navigasi dokumentasi' })
     expect(within(nav).getByRole('link', { name: 'Ringkasan' })).toHaveAttribute('aria-current', 'page')
     expect(within(nav).getByRole('link', { name: 'Tentang produk' })).not.toHaveAttribute('aria-current')
-    // grup: Ringkasan data 3, Produk 4, Negara 6, Pelanggan 5, Analitik 2, Pipeline 3
-    expect(screen.getAllByText('3 tool')).toHaveLength(2)
+    // grup: Ringkasan data 5 (termasuk search dan fetch untuk ChatGPT), Produk 4, Negara 6, Pelanggan 5, Analitik 2, Pipeline 3
+    expect(screen.getAllByText('5 tool')).toHaveLength(2)
+    expect(screen.getAllByText('3 tool')).toHaveLength(1)
     expect(screen.getByText('6 tool')).toBeInTheDocument()
   })
 
@@ -133,8 +134,9 @@ describe('Docs', () => {
   it('bahasa Inggris: judul, label, dan jamak', () => {
     mount('/docs/mcp', 'en')
     expect(screen.getByRole('navigation', { name: 'Documentation navigation' })).toBeInTheDocument()
-    expect(screen.getByText(/^23 tools, one glossary resource/)).toBeInTheDocument()
-    expect(screen.getAllByText('3 tools')).toHaveLength(2)
+    expect(screen.getByText(/^25 tools, one glossary resource/)).toBeInTheDocument()
+    expect(screen.getAllByText('5 tools')).toHaveLength(2)
+    expect(screen.getAllByText('3 tools')).toHaveLength(1)
     cleanup()
     mount('/docs/tools/get_top_countries', 'en')
     expect(screen.getByRole('table', { name: 'Arguments' })).toBeInTheDocument()

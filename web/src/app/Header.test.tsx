@@ -7,7 +7,7 @@ import { useFiltersStore } from '../state/filters'
 import { mockGraphql, renderWithProviders } from '../test/helpers'
 import { Header } from './Header'
 
-const row = (status: string, task = 'notify_run') => ({ runId: 'r1', task, status, startedAt: '2026-11-23T14:10:28Z', finishedAt: null, raw: null, processed: null, rejected: null })
+const row = (status: string, task = 'notify_run') => ({ runId: 'r1', task, status, startedAt: '2026-11-23T14:10:28Z', finishedAt: null, bronze: null, silver: null, quarantine: null })
 
 const mount = (props: Parameters<typeof Header>[0] = {}) =>
   renderWithProviders(
@@ -76,7 +76,7 @@ describe('Header', () => {
     expect(JSON.parse((f.mock.calls[0] as unknown as [unknown, { body: string }])[1].body).variables).toEqual({ last: 100 })
   })
 
-  it('run FAILED di task hulu tetap bermasalah walau task notify_run terakhir SUCCESS', async () => {
+  it('run FAILED di task hulu tetap bermasalah walau task notify terakhir SUCCESS', async () => {
     mockGraphql(() => ({ pipelineRuns: [row('SUCCESS', 'notify_run'), row('FAILED', 'build_silver')] }))
     mount()
     expect(await screen.findByText('Pipeline bermasalah')).toBeInTheDocument()

@@ -2,7 +2,7 @@ import { Box, chakra, Flex, Heading, Text } from '@chakra-ui/react'
 import { IconSearch } from '@tabler/icons-react'
 import { useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { CATALOG_TABLES, UNCONTRACTED_MARTS } from '../catalog/catalog'
+import { CATALOG_TABLES, UNCONTRACTED_GOLD } from '../catalog/catalog'
 import { LayerFlow } from '../components/catalog/LayerFlow'
 import { TableDetail, UncontractedDetail } from '../components/catalog/TableDetail'
 import { TableList } from '../components/catalog/TableList'
@@ -15,21 +15,22 @@ export function Catalog() {
   const [q, setQ] = useState('')
   const needle = q.trim().toLowerCase()
 
-  const { processed, marts, uncontracted } = useMemo(() => {
+  const { bronze, silver, gold, uncontracted } = useMemo(() => {
     const hit = (name: string, cols: string[]) => !needle || name.toLowerCase().includes(needle) || cols.some((c) => c.toLowerCase().includes(needle))
     const certified = CATALOG_TABLES.filter((x) => hit(x.name, x.columns.map((c) => c.name)))
     return {
-      processed: certified.filter((x) => x.layer === 'processed'),
-      marts: certified.filter((x) => x.layer === 'marts'),
-      uncontracted: UNCONTRACTED_MARTS.filter((x) => hit(x.name, [])),
+      bronze: certified.filter((x) => x.layer === 'bronze'),
+      silver: certified.filter((x) => x.layer === 'silver'),
+      gold: certified.filter((x) => x.layer === 'gold'),
+      uncontracted: UNCONTRACTED_GOLD.filter((x) => hit(x.name, [])),
     }
   }, [needle])
 
   // Tanpa ?table= : tabel pertama (paling atas) terbuka; nama yang tidak dikenal tetap menampilkan ajakan memilih.
-  const selected = params.get('table') ?? CATALOG_TABLES.find((x) => x.layer === 'processed')?.name ?? CATALOG_TABLES[0]?.name ?? null
+  const selected = params.get('table') ?? (CATALOG_TABLES.find((x) => x.name === 'silver_sales') ?? CATALOG_TABLES.find((x) => x.layer === 'silver'))?.name ?? CATALOG_TABLES[0]?.name ?? null
   const table = CATALOG_TABLES.find((x) => x.name === selected)
-  const loose = table ? undefined : UNCONTRACTED_MARTS.find((x) => x.name === selected)
-  const none = processed.length + marts.length + uncontracted.length === 0
+  const loose = table ? undefined : UNCONTRACTED_GOLD.find((x) => x.name === selected)
+  const none = bronze.length + silver.length + gold.length + uncontracted.length === 0
   const pick = (name: string) => setParams({ table: name }, { replace: true })
 
   return (
@@ -44,7 +45,7 @@ export function Catalog() {
             <Text as="b" fontSize="xl" fontWeight="semibold" color="accent.fg" mr="1.5">{CATALOG_TABLES.length}</Text>{' '}{t('catalog.statCertified')}
           </Text>
           <Text as="span" whiteSpace="nowrap" bg="bg.panel" borderRadius="16px" px="4" py="2.5" fontSize="13px" color="fg.muted" boxShadow="soft">
-            <Text as="b" fontSize="xl" fontWeight="semibold" color="orange.fg" mr="1.5">{UNCONTRACTED_MARTS.length}</Text>{' '}{t('catalog.statUncontracted')}
+            <Text as="b" fontSize="xl" fontWeight="semibold" color="orange.fg" mr="1.5">{UNCONTRACTED_GOLD.length}</Text>{' '}{t('catalog.statUncontracted')}
           </Text>
         </Flex>
       </Flex>
@@ -81,7 +82,7 @@ export function Catalog() {
             />
           </Flex>
           <Box maxH={{ md: '760px' }} overflowY="auto">
-            {none ? <Text color="fg.muted" fontSize="sm" px="2" py="3">{t('catalog.noMatch', { q })}</Text> : <TableList processed={processed} marts={marts} uncontracted={uncontracted} selected={selected} onPick={pick} />}
+            {none ? <Text color="fg.muted" fontSize="sm" px="2" py="3">{t('catalog.noMatch', { q })}</Text> : <TableList bronze={bronze} silver={silver} gold={gold} uncontracted={uncontracted} selected={selected} onPick={pick} />}
           </Box>
         </Flex>
         <Box flex="1" minW="0" w="full">

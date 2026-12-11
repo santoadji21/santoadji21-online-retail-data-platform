@@ -90,9 +90,9 @@ func ProductComparisonOn(ctx context.Context, db Querier, a, b ResolvedFilter, f
 		return fmt.Sprintf(`
   SELECT p.product_key, SUM(f.revenue) AS rev, SUM(f.quantity)::bigint AS units,
          ROW_NUMBER() OVER (ORDER BY SUM(f.revenue) DESC, COALESCE(p.stock_code, '')) AS rnk
-  FROM marts.fact_sales f
-  JOIN marts.dim_product p ON p.product_key = f.product_key
-  LEFT JOIN marts.dim_country c ON c.country_key = f.country_key
+  FROM gold.fact_sales f
+  JOIN gold.dim_product p ON p.product_key = f.product_key
+  LEFT JOIN gold.dim_country c ON c.country_key = f.country_key
   WHERE NOT $%d::boolean
     AND f.date_key BETWEEN $%d::date AND $%d::date
     AND ($%d::text[] IS NULL OR c.country = ANY($%d::text[]))
@@ -114,7 +114,7 @@ WITH wa AS (` + win(1, 2, 3, 4) + `
 SELECT COALESCE(p.stock_code, ''), COALESCE(p.description, ''),
        j.rev_a::numeric(14,2)::text, j.rev_b::numeric(14,2)::text, j.diff::numeric(14,2)::text, j.pct_change,
        j.units_a, j.units_b, j.rank_a, j.rank_b, j.rank_a - j.rank_b
-FROM j JOIN marts.dim_product p ON p.product_key = j.product_key
+FROM j JOIN gold.dim_product p ON p.product_key = j.product_key
 ORDER BY ` + orderBy + `, COALESCE(p.stock_code, '')
 LIMIT $12`
 	rows, err := db.Query(ctx, q,

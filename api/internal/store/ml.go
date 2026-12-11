@@ -108,7 +108,7 @@ func (s *Store) ChurnOverview(ctx context.Context) (*model.ChurnOverview, error)
 
 	const q = `
 SELECT risk_band, count(*)::int, avg(churn_probability)::float8
-FROM marts.customer_churn_score
+FROM gold.customer_churn_score
 WHERE model_run_id = $1
 GROUP BY risk_band`
 	rows, err := s.Pool.Query(ctx, q, run.runID)
@@ -164,7 +164,7 @@ func (s *Store) CustomerClusters(ctx context.Context) (*model.CustomerClusters, 
 	const q = `
 SELECT cluster, label, customers, share_pct::float8, avg_recency_days::float8, avg_orders::float8,
        avg_revenue::numeric(14,2)::text, revenue_share_pct::float8
-FROM marts.customer_cluster_summary
+FROM gold.customer_cluster_summary
 WHERE model_run_id = $1
 ORDER BY revenue_share_pct DESC, cluster`
 	rows, err := s.Pool.Query(ctx, q, run.runID)

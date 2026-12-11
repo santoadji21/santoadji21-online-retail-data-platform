@@ -21,8 +21,8 @@ from retail_pipeline.config import DEFAULT_INGEST_DATE, Settings
 
 log = logging.getLogger(__name__)
 REPO_ROOT = Path(os.environ.get("PROJECT_ROOT") or Path(__file__).resolve().parents[3])
-REQUIRED_DBT_TESTS = ("recon_curated", "recon_yearly", "recon_staging_to_fact", "recon_rfm", "recon_churn_features")
-PROCESSED_KEY_RE = re.compile(r"/year=(\d{4})/month=(\d{2})/part\.parquet$")
+REQUIRED_DBT_TESTS = ("recon_gold", "recon_yearly", "recon_silver_to_fact", "recon_rfm", "recon_churn_features")
+SILVER_KEY_RE = re.compile(r"/year=(\d{4})/month=(\d{2})/part\.parquet$")
 
 
 class StageFailed(Exception):
@@ -38,67 +38,87 @@ def _zip_path() -> Path:
 
 
 def stage_extract(ingest_date: str, run_id: str) -> dict:
-    """ingest_bronze: simpan CSV mentah ke zona raw/ (MinIO) beserta SHA-256-nya.
+    """ingest_bronze: simpan CSV mentah ke zona bronze/ (MinIO) beserta SHA-256-nya, lalu salin ke bronze.sales_raw.
 
-    raw/ tidak boleh diubah. Bila ingest_date yang sama sudah ada dan isinya sama, langkah ini dilewati;
-    bila isinya berbeda, tahap gagal.
+    bronze/ tidak boleh diubah. Bila ingest_date yang sama sudah ada dan isinya sama, langkah ini dilewati;
+    bila isinya berbeda, tahap gagal. Hal yang sama berlaku untuk tabel bronze.sales_raw, yang lalu diperiksa
+    kontrak ODCS bronze_sales_raw.
     """
-    r = extract.extract_to_raw(_csv_path(), _zip_path(), ingest_date)
-    return {"rows": r["rows"], "skipped": r["skipped"]}
+    r = extract.extract_to_bronze(_csv_path(), _zip_path(), ingest_date)
+    try:
+        b = load.load_bronze(ingest_date)
+    except ValueError as exc:  # pesan buatan kita sendiri: hanya tanggal dan jumlah baris
+        raise StageFailed(f"muat bronze.sales_raw gagal: {exc}") from exc
+    if not contracts.validate(REPO_ROOT / "contracts" / "bronze_sales_raw.odcs.yaml", run_id):
+        raise StageFailed("kontrak bronze_sales_raw gagal")
+    return {"rows": r["rows"], "skipped": r["skipped"], "bronze_table_rows": b["rows"], "bronze_table_skipped": b["skipped"]}
 
 
 def stage_clean(ingest_date: str, run_id: str) -> dict:
-    """build_silver: bersihkan data mentah lalu pisahkan jadi processed (lolos) dan rejected (ditolak).
+    """build_silver: bersihkan data bronze lalu pisahkan jadi silver (lolos) dan quarantine (ditolak).
 
-    Task gagal bila jumlah baris, unit, atau revenue tidak cocok: raw harus sama dengan processed + rejected.
-    Yang diperiksa di sini jumlahnya antar zona; isi processed diperiksa task berikutnya.
+    Task gagal bila jumlah baris, unit, atau revenue tidak cocok: bronze harus sama dengan silver + quarantine.
+    Yang diperiksa di sini jumlahnya antar zona; isi silver diperiksa task berikutnya.
     """
     r = clean.run_clean(ingest_date)
     if not r["reconciled"]:
-        raise StageFailed("rekonsiliasi clean gagal: raw != processed + rejected")
+        raise StageFailed("rekonsiliasi clean gagal: bronze != silver + quarantine")
     # Alasan penolakan disimpan per run_id untuk MCP dan BI. Retry memakai run_id yang sama, jadi hasilnya tidak ganda.
     with psycopg.connect(Settings.from_env().postgres_dsn) as conn:
         clean.write_reject_reasons(conn, run_id, r["reject_detail"])
-    return {"raw": r["raw"], "processed": r["processed"], "rejected": r["rejected"]}
+    return {"bronze": r["bronze"], "silver": r["silver"], "quarantine": r["quarantine"]}
 
 
-def stage_validate_processed(ingest_date: str, run_id: str) -> dict:
-    """validate_silver: cek isi processed terhadap kontrak ODCS processed_sales.
+def stage_validate_silver(ingest_date: str, run_id: str) -> dict:
+    """validate_silver: cek isi silver terhadap kontrak ODCS silver_sales.
 
     Yang dicek: kolom dan tipe, kolom wajib, tidak kosong, baris unik, dan tanggal dalam cakupan data.
     Hasilnya masuk ke ops.contract_results. Task load berikutnya hanya jalan bila kontrak lulus.
     """
-    if not contracts.validate(REPO_ROOT / "contracts" / "processed_sales.odcs.yaml", run_id):
-        raise StageFailed("kontrak processed_sales gagal")
+    if not contracts.validate(REPO_ROOT / "contracts" / "silver_sales.odcs.yaml", run_id):
+        raise StageFailed("kontrak silver_sales gagal")
     return {"contracts": 1}
 
 
-def lake_months(prefix: str = load.PROCESSED_PREFIX) -> list[str]:
+def lake_months(prefix: str = load.SILVER_PREFIX) -> list[str]:
     months = []
     for key in storage.list_keys(prefix + "/"):
-        m = PROCESSED_KEY_RE.search(key)
+        m = SILVER_KEY_RE.search(key)
         if m:
             months.append(f"{m[1]}-{m[2]}")
     return sorted(months)
 
 
-def load_all_months(run_id: str, processed_prefix: str = load.PROCESSED_PREFIX) -> int:
-    """Muat semua bulan di processed/; bulan di raw_lake yang tidak ada di processed/ dikosongkan."""
-    in_lake = lake_months(processed_prefix)
+def load_all_months(run_id: str, silver_prefix: str = load.SILVER_PREFIX) -> int:
+    """Muat semua bulan Parquet silver ke silver.sales; bulan di silver.sales yang tidak ada di lake dikosongkan."""
+    in_lake = lake_months(silver_prefix)
     with psycopg.connect(Settings.from_env().postgres_dsn) as conn:
-        in_db = [r[0] for r in conn.execute("SELECT DISTINCT invoice_month FROM raw_lake.sales").fetchall()]
+        in_db = [r[0] for r in conn.execute("SELECT DISTINCT invoice_month FROM silver.sales").fetchall()]
     total = 0
     for month in sorted(set(in_lake) | set(in_db)):
-        total += load.load_month(month, run_id, processed_prefix=processed_prefix)
+        total += load.load_month(month, run_id, silver_prefix=silver_prefix)
     return total
 
 
+def load_all_quarantine(run_id: str, quarantine_prefix: str = load.QUARANTINE_PREFIX) -> int:
+    """Muat semua bulan Parquet quarantine ke silver.quarantine; bulan di tabel yang tidak ada di lake dikosongkan."""
+    in_lake = lake_months(quarantine_prefix)
+    with psycopg.connect(Settings.from_env().postgres_dsn) as conn:
+        in_db = [r[0] for r in conn.execute("SELECT DISTINCT partition_month FROM silver.quarantine").fetchall()]
+    return sum(load.load_quarantine_month(m, run_id, quarantine_prefix) for m in sorted(set(in_lake) | set(in_db)))
+
+
 def stage_load(ingest_date: str, run_id: str) -> dict:
-    """load_silver_to_pg: muat Parquet processed/ ke tabel raw_lake.sales di Postgres, per bulan.
+    """load_silver_to_pg: muat Parquet silver/ ke silver.sales dan Parquet quarantine/ ke silver.quarantine, per bulan.
 
     Tiap bulan diganti utuh (DELETE + INSERT satu transaksi), jadi menjalankan ulang tidak menggandakan baris.
+    silver.quarantine lalu diperiksa kontrak ODCS silver_quarantine.
     """
-    return {"months": len(lake_months()), "rows": load_all_months(run_id)}
+    rows = load_all_months(run_id)
+    quarantine_rows = load_all_quarantine(run_id)
+    if not contracts.validate(REPO_ROOT / "contracts" / "silver_quarantine.odcs.yaml", run_id):
+        raise StageFailed("kontrak silver_quarantine gagal")
+    return {"months": len(lake_months()), "rows": rows, "quarantine_rows": quarantine_rows}
 
 
 def _dbt(*args: str) -> subprocess.CompletedProcess:
@@ -108,7 +128,7 @@ def _dbt(*args: str) -> subprocess.CompletedProcess:
 
 
 def stage_dbt_build(ingest_date: str, run_id: str) -> dict:
-    """build_gold: bangun staging dan marts (dimensi, fakta, tabel analitik) lalu jalankan tes dbt.
+    """build_gold: bangun silver (view stg_sales) dan gold (dimensi, fakta, tabel analitik) lalu jalankan tes dbt.
 
     Gagal bila dbt gagal, atau bila salah satu tes rekonsiliasi wajib (REQUIRED_DBT_TESTS) tidak jalan atau tidak lulus.
     """
@@ -140,24 +160,24 @@ def stage_dbt_build(ingest_date: str, run_id: str) -> dict:
 
 
 def stage_ml_models(ingest_date: str, run_id: str) -> dict:
-    """Latih klaster pelanggan dan model churn; keluaran ke marts.* dan metrik ke ops.model_runs (hanya angka agregat di log)."""
+    """Latih klaster pelanggan dan model churn; keluaran ke gold.* dan metrik ke ops.model_runs (hanya angka agregat di log)."""
     try:
         return ml_models.run_models(run_id)
     except ValueError as exc:  # data tidak cukup/tak valid: pesan kita sendiri, agregat
         raise StageFailed(f"pelatihan model gagal: {exc}") from exc
 
 
-def stage_validate_marts(ingest_date: str, run_id: str) -> dict:
-    """validate_gold: cek setiap mart terhadap kontrak ODCS-nya (contracts/mart_*.odcs.yaml).
+def stage_validate_gold(ingest_date: str, run_id: str) -> dict:
+    """validate_gold: cek setiap tabel gold terhadap kontrak ODCS-nya (contracts/gold_*.odcs.yaml).
 
     Hasil tiap kontrak masuk ke ops.contract_results. Gagal bila ada satu kontrak yang tidak lulus.
     """
-    paths = sorted((REPO_ROOT / "contracts").glob("mart_*.odcs.yaml"))
+    paths = sorted((REPO_ROOT / "contracts").glob("gold_*.odcs.yaml"))
     if not paths:
-        raise StageFailed("tidak ada kontrak mart ditemukan")
+        raise StageFailed("tidak ada kontrak gold ditemukan")
     failed = [p.stem.removesuffix(".odcs") for p in paths if not contracts.validate(p, run_id)]
     if failed:
-        raise StageFailed(f"kontrak mart gagal: {', '.join(failed)}")
+        raise StageFailed(f"kontrak gold gagal: {', '.join(failed)}")
     return {"contracts": len(paths)}
 
 
@@ -176,11 +196,11 @@ def stage_reconcile(ingest_date: str, run_id: str) -> dict:
 STAGES = (
     ("ingest_bronze", stage_extract),
     ("build_silver", stage_clean),
-    ("validate_silver", stage_validate_processed),
+    ("validate_silver", stage_validate_silver),
     ("load_silver_to_pg", stage_load),
     ("build_gold", stage_dbt_build),
     ("score_customers", stage_ml_models),
-    ("validate_gold", stage_validate_marts),
+    ("validate_gold", stage_validate_gold),
     ("reconcile", stage_reconcile),
 )
 
@@ -233,23 +253,23 @@ def run_all(ingest_date: str, run_id: str) -> str:
 
 
 def run_summary(run_id: str) -> dict:
-    """Angka agregat untuk alert INFO: baris dari tahap clean run ini, revenue fact_sales, durasi run."""
+    """Angka agregat untuk alert INFO: baris bronze/silver/quarantine tahap clean run ini, revenue gold.fact_sales, durasi run."""
     with psycopg.connect(Settings.from_env().postgres_dsn) as conn:
         clean_details = conn.execute(
             "SELECT details FROM ops.pipeline_run_log WHERE run_id = %s AND task = 'build_silver' "
             "AND status = 'SUCCESS' ORDER BY finished_at DESC LIMIT 1",
             (run_id,),
         ).fetchone()
-        (revenue,) = conn.execute("SELECT coalesce(sum(revenue), 0) FROM marts.fact_sales").fetchone()
+        (revenue,) = conn.execute("SELECT coalesce(sum(revenue), 0) FROM gold.fact_sales").fetchone()
         (duration_s,) = conn.execute(
             "SELECT coalesce(extract(epoch FROM now() - min(started_at)), 0) FROM ops.pipeline_run_log WHERE run_id = %s",
             (run_id,),
         ).fetchone()
     d = clean_details[0] if clean_details else {}
     return {
-        "raw": int(d.get("raw", 0)),
-        "processed": int(d.get("processed", 0)),
-        "rejected": int(d.get("rejected", 0)),
+        "bronze": int(d.get("bronze", 0)),
+        "silver": int(d.get("silver", 0)),
+        "quarantine": int(d.get("quarantine", 0)),
         "revenue": revenue,
         "duration_s": float(duration_s),
     }

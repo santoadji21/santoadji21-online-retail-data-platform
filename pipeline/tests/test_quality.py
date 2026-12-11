@@ -25,7 +25,8 @@ def test_reconcile_all_pass_on_real_run():
     run_id = f"test-recon-{uuid.uuid4().hex[:8]}"
     results = quality.reconcile(run_id)
     names = {r.check_name for r in results}
-    assert {"rows", "quantity", "revenue", "lake_to_db_rows", "lake_to_db_revenue", "calendar_coverage"} <= names
+    assert {"rows", "quantity", "revenue", "silver_lake_to_db_rows", "silver_lake_to_db_revenue", "calendar_coverage",
+            "bronze_lake_to_db_rows", "quarantine_lake_to_db_rows", "bronze_to_silver_db_rows"} <= names
     assert [r for r in results if r.status == "FAIL"] == []
     by = {r.check_name: r for r in results}
     assert by["rows"].expected == 1_067_371
@@ -56,22 +57,22 @@ def test_reconcile_detects_tampered_revenue():
     run_id = f"test-tamper-{uuid.uuid4().hex[:8]}"
     dsn = Settings.from_env().postgres_dsn
     with psycopg.connect(dsn) as conn:
-        before = conn.execute("SELECT sum(quantity * price) FROM raw_lake.sales").fetchone()[0]
+        before = conn.execute("SELECT sum(quantity * price) FROM silver.sales").fetchone()[0]
         try:
             # Satu baris diubah harganya +1.00 di dalam transaksi yang selalu di-rollback.
             qty = conn.execute(
-                "WITH t AS (SELECT ctid FROM raw_lake.sales WHERE quantity > 0 LIMIT 1) "
-                "UPDATE raw_lake.sales s SET price = price + 1.00 FROM t WHERE s.ctid = t.ctid RETURNING s.quantity"
+                "WITH t AS (SELECT ctid FROM silver.sales WHERE quantity > 0 LIMIT 1) "
+                "UPDATE silver.sales s SET price = price + 1.00 FROM t WHERE s.ctid = t.ctid RETURNING s.quantity"
             ).fetchone()[0]
             results = quality.reconcile(run_id, conn=conn)
             by = {r.check_name: r for r in results}
-            r = by["lake_to_db_revenue"]
+            r = by["silver_lake_to_db_revenue"]
             assert r.status == "FAIL"
             assert r.actual - r.expected == Decimal(qty)
-            assert by["lake_to_db_rows"].status == "PASS"
+            assert by["silver_lake_to_db_rows"].status == "PASS"
             assert quality.run_status(results) == "FAILED"
         finally:
             conn.rollback()
     with psycopg.connect(dsn) as conn:
-        assert conn.execute("SELECT sum(quantity * price) FROM raw_lake.sales").fetchone()[0] == before
+        assert conn.execute("SELECT sum(quantity * price) FROM silver.sales").fetchone()[0] == before
         assert conn.execute("SELECT count(*) FROM ops.dq_results WHERE run_id = %s", (run_id,)).fetchone()[0] == 0

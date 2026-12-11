@@ -12,16 +12,18 @@ clean-targets: ["target", "dbt_packages"]
 
 models:
   retail:
-    staging:
+    # Medallion: silver = view stg_sales di atas silver.sales (dimuat dari Parquet silver),
+    # gold = model analitik (dimensi, fakta, tabel analitik) sebagai tabel.
+    silver:
       +materialized: view
-      +schema: staging
-    marts:
+      +schema: silver
+    gold:
       +materialized: table
-      +schema: marts
+      +schema: gold
 
 seeds:
   retail:
-    +schema: staging
+    +schema: silver
 
 vars:
   # Fiscal year (PLAN 11.1): start_month 1-12, start_day 1-28. Default 1 April, bukan fakta dataset.

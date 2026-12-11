@@ -1,4 +1,4 @@
-"""Fase 1: unggah CSV sumber ke zona raw/ (immutable) beserta metadata hash."""
+"""Fase 1: unggah CSV sumber ke zona bronze/ (immutable) beserta metadata hash."""
 
 import csv
 import hashlib
@@ -6,8 +6,7 @@ import json
 from pathlib import Path
 
 from retail_pipeline import storage
-
-RAW_PREFIX = "raw/online_retail_ii"
+from retail_pipeline.config import BRONZE_PREFIX
 
 
 def sha256_file(path: Path) -> str:
@@ -26,9 +25,9 @@ def count_data_rows(csv_path: Path) -> int:
         return sum(1 for _ in reader)
 
 
-def extract_to_raw(csv_path: Path, zip_path: Path, ingest_date: str) -> dict:
+def extract_to_bronze(csv_path: Path, zip_path: Path, ingest_date: str) -> dict:
     csv_path, zip_path = Path(csv_path), Path(zip_path)
-    prefix = f"{RAW_PREFIX}/ingest_date={ingest_date}"
+    prefix = f"{BRONZE_PREFIX}/ingest_date={ingest_date}"
     key = f"{prefix}/online_retail_ii.csv"
     meta_key = f"{prefix}/_meta.json"
 
@@ -37,17 +36,17 @@ def extract_to_raw(csv_path: Path, zip_path: Path, ingest_date: str) -> dict:
     rows = count_data_rows(csv_path)
     result = {"key": key, "csv_sha256": csv_sha, "zip_sha256": zip_sha, "rows": rows, "skipped": False}
 
-    # raw/ immutable: isi berbeda pada ingest_date yang sama adalah error.
+    # bronze/ immutable: isi berbeda pada ingest_date yang sama adalah error.
     if storage.exists(meta_key):
         existing = json.loads(storage.get_bytes(meta_key))
         if existing["csv_sha256"] == csv_sha:
             return {**result, "skipped": True}
         raise ValueError(
-            f"raw/ immutable: {key} sudah ada dengan hash berbeda "
+            f"bronze/ immutable: {key} sudah ada dengan hash berbeda "
             f"({existing['csv_sha256']} != {csv_sha})"
         )
     if storage.exists(key) and hashlib.sha256(storage.get_bytes(key)).hexdigest() != csv_sha:
-        raise ValueError(f"raw/ immutable: {key} sudah ada dengan isi berbeda")
+        raise ValueError(f"bronze/ immutable: {key} sudah ada dengan isi berbeda")
 
     if not storage.exists(key):
         storage.put_bytes(key, csv_path.read_bytes())

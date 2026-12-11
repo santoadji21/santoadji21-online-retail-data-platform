@@ -201,11 +201,11 @@ type ComplexityRoot struct {
 	}
 
 	PipelineRun struct {
+		Bronze     func(childComplexity int) int
 		FinishedAt func(childComplexity int) int
-		Processed  func(childComplexity int) int
-		Raw        func(childComplexity int) int
-		Rejected   func(childComplexity int) int
+		Quarantine func(childComplexity int) int
 		RunID      func(childComplexity int) int
+		Silver     func(childComplexity int) int
 		StartedAt  func(childComplexity int) int
 		Status     func(childComplexity int) int
 		Task       func(childComplexity int) int
@@ -269,12 +269,12 @@ type ComplexityRoot struct {
 	}
 
 	RejectSummary struct {
+		Bronze         func(childComplexity int) int
 		DetailRecorded func(childComplexity int) int
-		Processed      func(childComplexity int) int
-		Raw            func(childComplexity int) int
+		Quarantine     func(childComplexity int) int
 		Reasons        func(childComplexity int) int
-		Rejected       func(childComplexity int) int
 		RunID          func(childComplexity int) int
+		Silver         func(childComplexity int) int
 	}
 
 	RfmSegment struct {
@@ -1008,36 +1008,36 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.Kpis.Yoy(childComplexity), true
 
+	case "PipelineRun.bronze":
+		if e.complexity.PipelineRun.Bronze == nil {
+			break
+		}
+
+		return e.complexity.PipelineRun.Bronze(childComplexity), true
 	case "PipelineRun.finishedAt":
 		if e.complexity.PipelineRun.FinishedAt == nil {
 			break
 		}
 
 		return e.complexity.PipelineRun.FinishedAt(childComplexity), true
-	case "PipelineRun.processed":
-		if e.complexity.PipelineRun.Processed == nil {
+	case "PipelineRun.quarantine":
+		if e.complexity.PipelineRun.Quarantine == nil {
 			break
 		}
 
-		return e.complexity.PipelineRun.Processed(childComplexity), true
-	case "PipelineRun.raw":
-		if e.complexity.PipelineRun.Raw == nil {
-			break
-		}
-
-		return e.complexity.PipelineRun.Raw(childComplexity), true
-	case "PipelineRun.rejected":
-		if e.complexity.PipelineRun.Rejected == nil {
-			break
-		}
-
-		return e.complexity.PipelineRun.Rejected(childComplexity), true
+		return e.complexity.PipelineRun.Quarantine(childComplexity), true
 	case "PipelineRun.runId":
 		if e.complexity.PipelineRun.RunID == nil {
 			break
 		}
 
 		return e.complexity.PipelineRun.RunID(childComplexity), true
+	case "PipelineRun.silver":
+		if e.complexity.PipelineRun.Silver == nil {
+			break
+		}
+
+		return e.complexity.PipelineRun.Silver(childComplexity), true
 	case "PipelineRun.startedAt":
 		if e.complexity.PipelineRun.StartedAt == nil {
 			break
@@ -1391,42 +1391,42 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.RejectReason.SharePct(childComplexity), true
 
+	case "RejectSummary.bronze":
+		if e.complexity.RejectSummary.Bronze == nil {
+			break
+		}
+
+		return e.complexity.RejectSummary.Bronze(childComplexity), true
 	case "RejectSummary.detailRecorded":
 		if e.complexity.RejectSummary.DetailRecorded == nil {
 			break
 		}
 
 		return e.complexity.RejectSummary.DetailRecorded(childComplexity), true
-	case "RejectSummary.processed":
-		if e.complexity.RejectSummary.Processed == nil {
+	case "RejectSummary.quarantine":
+		if e.complexity.RejectSummary.Quarantine == nil {
 			break
 		}
 
-		return e.complexity.RejectSummary.Processed(childComplexity), true
-	case "RejectSummary.raw":
-		if e.complexity.RejectSummary.Raw == nil {
-			break
-		}
-
-		return e.complexity.RejectSummary.Raw(childComplexity), true
+		return e.complexity.RejectSummary.Quarantine(childComplexity), true
 	case "RejectSummary.reasons":
 		if e.complexity.RejectSummary.Reasons == nil {
 			break
 		}
 
 		return e.complexity.RejectSummary.Reasons(childComplexity), true
-	case "RejectSummary.rejected":
-		if e.complexity.RejectSummary.Rejected == nil {
-			break
-		}
-
-		return e.complexity.RejectSummary.Rejected(childComplexity), true
 	case "RejectSummary.runId":
 		if e.complexity.RejectSummary.RunID == nil {
 			break
 		}
 
 		return e.complexity.RejectSummary.RunID(childComplexity), true
+	case "RejectSummary.silver":
+		if e.complexity.RejectSummary.Silver == nil {
+			break
+		}
+
+		return e.complexity.RejectSummary.Silver(childComplexity), true
 
 	case "RfmSegment.customers":
 		if e.complexity.RfmSegment.Customers == nil {
@@ -1912,9 +1912,12 @@ type PipelineRun {
   status: String!
   startedAt: String!
   finishedAt: String
-  raw: Int
-  processed: Int
-  rejected: Int
+  "Baris CSV sumber di zona bronze; hanya terisi untuk task build_silver."
+  bronze: Int
+  "Baris lolos pembersihan (Parquet silver); hanya terisi untuk task build_silver."
+  silver: Int
+  "Baris ditolak (zona quarantine); bronze = silver + quarantine. Hanya terisi untuk task build_silver."
+  quarantine: Int
 }
 
 type DqResult {
@@ -1942,7 +1945,7 @@ type Query {
   rejectReasons(runId: ID): RejectSummary!
   """
   Pelanggan baru dan returning per periode kalender (bulan/kuartal) dan negara pelanggan (negara transaksi
-  pertama) dari marts.customer_acquisition_monthly. filter.from/to memilih periode yang period_start-nya di
+  pertama) dari gold.customer_acquisition_monthly. filter.from/to memilih periode yang period_start-nya di
   antara awal periode yang memuat from dan to; filter.countries menyaring negara pelanggan (maks 50).
   from > to -> BAD_USER_INPUT; jendela kosong -> []. Urut periodStart naik lalu country A-Z.
   """
@@ -2070,7 +2073,7 @@ enum AcquisitionGrain {
 }
 
 """
-Satu (periode, negara) dari marts.customer_acquisition_monthly. Hanya pelanggan teridentifikasi. Negara =
+Satu (periode, negara) dari gold.customer_acquisition_monthly. Hanya pelanggan teridentifikasi. Negara =
 negara transaksi pertama pelanggan (pelanggan lintas negara dihitung sekali); 'Unspecified' adalah nilai negara
 sumber dan dikembalikan apa adanya. (periode, negara) tanpa pelanggan baru maupun returning tidak punya baris:
 ketiadaan baris berarti 0. Periode yang hanya punya pelanggan returning tetap punya baris dengan
@@ -2089,14 +2092,14 @@ type AcquisitionPoint {
   returningCustomers: Int!
 }
 
-"Segmen RFM global pelanggan satu negara (marts.country_rfm_segments)."
+"Segmen RFM global pelanggan satu negara (gold.country_rfm_segments)."
 type CountrySegment {
   segment: String!
   customers: Int!
   revenue: Decimal!
 }
 
-"Retensi satu negara pelanggan (marts.country_retention); seluruh data, tanpa filter."
+"Retensi satu negara pelanggan (gold.country_retention); seluruh data, tanpa filter."
 type CountryRetention {
   country: String!
   customers: Int!
@@ -2120,15 +2123,15 @@ type RejectReason {
 }
 
 """
-Ringkasan penolakan satu run. raw/processed/rejected dari baris build_silver di ops.pipeline_run_log
+Ringkasan penolakan satu run. bronze/silver/quarantine dari baris build_silver di ops.pipeline_run_log
 (null bila tidak ada). detailRecorded false berarti run ini tidak punya rincian di ops.reject_reasons
 (run lama, atau run tanpa penolakan: keduanya tidak bisa dibedakan); reasons kemudian [] dan bukan nol.
 """
 type RejectSummary {
   runId: ID!
-  raw: Int
-  processed: Int
-  rejected: Int
+  bronze: Int
+  silver: Int
+  quarantine: Int
   reasons: [RejectReason!]!
   detailRecorded: Boolean!
 }
@@ -5648,14 +5651,14 @@ func (ec *executionContext) fieldContext_PipelineRun_finishedAt(_ context.Contex
 	return fc, nil
 }
 
-func (ec *executionContext) _PipelineRun_raw(ctx context.Context, field graphql.CollectedField, obj *model.PipelineRun) (ret graphql.Marshaler) {
+func (ec *executionContext) _PipelineRun_bronze(ctx context.Context, field graphql.CollectedField, obj *model.PipelineRun) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_PipelineRun_raw,
+		ec.fieldContext_PipelineRun_bronze,
 		func(ctx context.Context) (any, error) {
-			return obj.Raw, nil
+			return obj.Bronze, nil
 		},
 		nil,
 		ec.marshalOInt2ᚖint,
@@ -5664,7 +5667,7 @@ func (ec *executionContext) _PipelineRun_raw(ctx context.Context, field graphql.
 	)
 }
 
-func (ec *executionContext) fieldContext_PipelineRun_raw(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_PipelineRun_bronze(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "PipelineRun",
 		Field:      field,
@@ -5677,14 +5680,14 @@ func (ec *executionContext) fieldContext_PipelineRun_raw(_ context.Context, fiel
 	return fc, nil
 }
 
-func (ec *executionContext) _PipelineRun_processed(ctx context.Context, field graphql.CollectedField, obj *model.PipelineRun) (ret graphql.Marshaler) {
+func (ec *executionContext) _PipelineRun_silver(ctx context.Context, field graphql.CollectedField, obj *model.PipelineRun) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_PipelineRun_processed,
+		ec.fieldContext_PipelineRun_silver,
 		func(ctx context.Context) (any, error) {
-			return obj.Processed, nil
+			return obj.Silver, nil
 		},
 		nil,
 		ec.marshalOInt2ᚖint,
@@ -5693,7 +5696,7 @@ func (ec *executionContext) _PipelineRun_processed(ctx context.Context, field gr
 	)
 }
 
-func (ec *executionContext) fieldContext_PipelineRun_processed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_PipelineRun_silver(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "PipelineRun",
 		Field:      field,
@@ -5706,14 +5709,14 @@ func (ec *executionContext) fieldContext_PipelineRun_processed(_ context.Context
 	return fc, nil
 }
 
-func (ec *executionContext) _PipelineRun_rejected(ctx context.Context, field graphql.CollectedField, obj *model.PipelineRun) (ret graphql.Marshaler) {
+func (ec *executionContext) _PipelineRun_quarantine(ctx context.Context, field graphql.CollectedField, obj *model.PipelineRun) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_PipelineRun_rejected,
+		ec.fieldContext_PipelineRun_quarantine,
 		func(ctx context.Context) (any, error) {
-			return obj.Rejected, nil
+			return obj.Quarantine, nil
 		},
 		nil,
 		ec.marshalOInt2ᚖint,
@@ -5722,7 +5725,7 @@ func (ec *executionContext) _PipelineRun_rejected(ctx context.Context, field gra
 	)
 }
 
-func (ec *executionContext) fieldContext_PipelineRun_rejected(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_PipelineRun_quarantine(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "PipelineRun",
 		Field:      field,
@@ -6727,12 +6730,12 @@ func (ec *executionContext) fieldContext_Query_pipelineRuns(ctx context.Context,
 				return ec.fieldContext_PipelineRun_startedAt(ctx, field)
 			case "finishedAt":
 				return ec.fieldContext_PipelineRun_finishedAt(ctx, field)
-			case "raw":
-				return ec.fieldContext_PipelineRun_raw(ctx, field)
-			case "processed":
-				return ec.fieldContext_PipelineRun_processed(ctx, field)
-			case "rejected":
-				return ec.fieldContext_PipelineRun_rejected(ctx, field)
+			case "bronze":
+				return ec.fieldContext_PipelineRun_bronze(ctx, field)
+			case "silver":
+				return ec.fieldContext_PipelineRun_silver(ctx, field)
+			case "quarantine":
+				return ec.fieldContext_PipelineRun_quarantine(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type PipelineRun", field.Name)
 		},
@@ -6831,12 +6834,12 @@ func (ec *executionContext) fieldContext_Query_rejectReasons(ctx context.Context
 			switch field.Name {
 			case "runId":
 				return ec.fieldContext_RejectSummary_runId(ctx, field)
-			case "raw":
-				return ec.fieldContext_RejectSummary_raw(ctx, field)
-			case "processed":
-				return ec.fieldContext_RejectSummary_processed(ctx, field)
-			case "rejected":
-				return ec.fieldContext_RejectSummary_rejected(ctx, field)
+			case "bronze":
+				return ec.fieldContext_RejectSummary_bronze(ctx, field)
+			case "silver":
+				return ec.fieldContext_RejectSummary_silver(ctx, field)
+			case "quarantine":
+				return ec.fieldContext_RejectSummary_quarantine(ctx, field)
 			case "reasons":
 				return ec.fieldContext_RejectSummary_reasons(ctx, field)
 			case "detailRecorded":
@@ -7623,14 +7626,14 @@ func (ec *executionContext) fieldContext_RejectSummary_runId(_ context.Context, 
 	return fc, nil
 }
 
-func (ec *executionContext) _RejectSummary_raw(ctx context.Context, field graphql.CollectedField, obj *model.RejectSummary) (ret graphql.Marshaler) {
+func (ec *executionContext) _RejectSummary_bronze(ctx context.Context, field graphql.CollectedField, obj *model.RejectSummary) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_RejectSummary_raw,
+		ec.fieldContext_RejectSummary_bronze,
 		func(ctx context.Context) (any, error) {
-			return obj.Raw, nil
+			return obj.Bronze, nil
 		},
 		nil,
 		ec.marshalOInt2ᚖint,
@@ -7639,7 +7642,7 @@ func (ec *executionContext) _RejectSummary_raw(ctx context.Context, field graphq
 	)
 }
 
-func (ec *executionContext) fieldContext_RejectSummary_raw(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_RejectSummary_bronze(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "RejectSummary",
 		Field:      field,
@@ -7652,14 +7655,14 @@ func (ec *executionContext) fieldContext_RejectSummary_raw(_ context.Context, fi
 	return fc, nil
 }
 
-func (ec *executionContext) _RejectSummary_processed(ctx context.Context, field graphql.CollectedField, obj *model.RejectSummary) (ret graphql.Marshaler) {
+func (ec *executionContext) _RejectSummary_silver(ctx context.Context, field graphql.CollectedField, obj *model.RejectSummary) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_RejectSummary_processed,
+		ec.fieldContext_RejectSummary_silver,
 		func(ctx context.Context) (any, error) {
-			return obj.Processed, nil
+			return obj.Silver, nil
 		},
 		nil,
 		ec.marshalOInt2ᚖint,
@@ -7668,7 +7671,7 @@ func (ec *executionContext) _RejectSummary_processed(ctx context.Context, field 
 	)
 }
 
-func (ec *executionContext) fieldContext_RejectSummary_processed(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_RejectSummary_silver(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "RejectSummary",
 		Field:      field,
@@ -7681,14 +7684,14 @@ func (ec *executionContext) fieldContext_RejectSummary_processed(_ context.Conte
 	return fc, nil
 }
 
-func (ec *executionContext) _RejectSummary_rejected(ctx context.Context, field graphql.CollectedField, obj *model.RejectSummary) (ret graphql.Marshaler) {
+func (ec *executionContext) _RejectSummary_quarantine(ctx context.Context, field graphql.CollectedField, obj *model.RejectSummary) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
 		ec.OperationContext,
 		field,
-		ec.fieldContext_RejectSummary_rejected,
+		ec.fieldContext_RejectSummary_quarantine,
 		func(ctx context.Context) (any, error) {
-			return obj.Rejected, nil
+			return obj.Quarantine, nil
 		},
 		nil,
 		ec.marshalOInt2ᚖint,
@@ -7697,7 +7700,7 @@ func (ec *executionContext) _RejectSummary_rejected(ctx context.Context, field g
 	)
 }
 
-func (ec *executionContext) fieldContext_RejectSummary_rejected(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+func (ec *executionContext) fieldContext_RejectSummary_quarantine(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
 	fc = &graphql.FieldContext{
 		Object:     "RejectSummary",
 		Field:      field,
@@ -11539,12 +11542,12 @@ func (ec *executionContext) _PipelineRun(ctx context.Context, sel ast.SelectionS
 			}
 		case "finishedAt":
 			out.Values[i] = ec._PipelineRun_finishedAt(ctx, field, obj)
-		case "raw":
-			out.Values[i] = ec._PipelineRun_raw(ctx, field, obj)
-		case "processed":
-			out.Values[i] = ec._PipelineRun_processed(ctx, field, obj)
-		case "rejected":
-			out.Values[i] = ec._PipelineRun_rejected(ctx, field, obj)
+		case "bronze":
+			out.Values[i] = ec._PipelineRun_bronze(ctx, field, obj)
+		case "silver":
+			out.Values[i] = ec._PipelineRun_silver(ctx, field, obj)
+		case "quarantine":
+			out.Values[i] = ec._PipelineRun_quarantine(ctx, field, obj)
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -12254,12 +12257,12 @@ func (ec *executionContext) _RejectSummary(ctx context.Context, sel ast.Selectio
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
-		case "raw":
-			out.Values[i] = ec._RejectSummary_raw(ctx, field, obj)
-		case "processed":
-			out.Values[i] = ec._RejectSummary_processed(ctx, field, obj)
-		case "rejected":
-			out.Values[i] = ec._RejectSummary_rejected(ctx, field, obj)
+		case "bronze":
+			out.Values[i] = ec._RejectSummary_bronze(ctx, field, obj)
+		case "silver":
+			out.Values[i] = ec._RejectSummary_silver(ctx, field, obj)
+		case "quarantine":
+			out.Values[i] = ec._RejectSummary_quarantine(ctx, field, obj)
 		case "reasons":
 			out.Values[i] = ec._RejectSummary_reasons(ctx, field, obj)
 			if out.Values[i] == graphql.Null {

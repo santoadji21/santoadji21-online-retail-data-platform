@@ -15,7 +15,7 @@ def sent(monkeypatch):
     calls = []
     monkeypatch.setattr(run.notifier, "send", lambda *a: calls.append(a) or True)
     monkeypatch.setattr(
-        run, "run_summary", lambda rid: {"raw": 3, "processed": 2, "rejected": 1, "revenue": 0, "duration_s": 1.0}
+        run, "run_summary", lambda rid: {"bronze": 3, "silver": 2, "quarantine": 1, "revenue": 0, "duration_s": 1.0}
     )
     return calls
 
@@ -73,7 +73,7 @@ def _fake_dbt(monkeypatch, tmp_path, statuses: dict, returncode: int = 0):
     monkeypatch.setattr(run, "_dbt", fake)
 
 
-ALL_PASS = {"recon_curated": "pass", "recon_yearly": "pass", "recon_staging_to_fact": "pass", "recon_rfm": "pass", "recon_churn_features": "pass"}
+ALL_PASS = {"recon_gold": "pass", "recon_yearly": "pass", "recon_silver_to_fact": "pass", "recon_rfm": "pass", "recon_churn_features": "pass"}
 
 
 def test_dbt_stage_fails_when_recon_test_missing(monkeypatch, tmp_path):
@@ -83,8 +83,8 @@ def test_dbt_stage_fails_when_recon_test_missing(monkeypatch, tmp_path):
 
 
 def test_dbt_stage_fails_when_recon_test_failed(monkeypatch, tmp_path):
-    _fake_dbt(monkeypatch, tmp_path, {**ALL_PASS, "recon_curated": "fail"}, returncode=1)
-    with pytest.raises(run.StageFailed, match="recon_curated"):
+    _fake_dbt(monkeypatch, tmp_path, {**ALL_PASS, "recon_gold": "fail"}, returncode=1)
+    with pytest.raises(run.StageFailed, match="recon_gold"):
         run.stage_dbt_build("d", "r")
 
 
@@ -128,13 +128,15 @@ def test_stage_notify_sends_info_summary(monkeypatch):
     monkeypatch.setattr(
         run,
         "run_summary",
-        lambda rid: {"raw": 10, "processed": 8, "rejected": 2, "revenue": Decimal("5.00"), "duration_s": 61.0},
+        lambda rid: {"bronze": 10, "silver": 8, "quarantine": 2, "revenue": Decimal("5.00"), "duration_s": 61.0},
     )
     monkeypatch.setattr(run.notifier, "send", lambda *a: sent.append(a) or False)
     assert run.stage_notify("2011-12-09", "rid") == {"sent": False}
     ((level, rid, kind, msg),) = sent
     assert (level, rid, kind) == ("INFO", "rid", "run_success")
-    assert "10 / 8 / 2" in msg and "5.00" in msg and "1m 01s" in msg
+    fields = dict(msg.fields)
+    assert (fields["Baris bronze"], fields["Baris silver"], fields["Baris quarantine"]) == ("10", "8", "2")
+    assert fields["Total revenue (gold)"] == "5.00" and fields["Durasi"] == "1m 01s"
 
 
 @pytest.mark.integration
@@ -153,16 +155,16 @@ def test_run_summary_reads_ops_tables():
             "INSERT INTO ops.pipeline_run_log (run_id, task, status, started_at, finished_at, details) VALUES "
             "(%s, 'ingest_bronze', 'SUCCESS', now() - interval '90 seconds', now(), '{}'), "
             "(%s, 'build_silver', 'SUCCESS', now() - interval '60 seconds', now(), %s)",
-            (rid, rid, Jsonb({"raw": 10, "processed": 8, "rejected": 2})),
+            (rid, rid, Jsonb({"bronze": 10, "silver": 8, "quarantine": 2})),
         )
     try:
         s = REAL_RUN_SUMMARY(rid)
         with psycopg.connect(dsn) as conn:
-            (fact_rev,) = conn.execute("SELECT coalesce(sum(revenue), 0) FROM marts.fact_sales").fetchone()
+            (fact_rev,) = conn.execute("SELECT coalesce(sum(revenue), 0) FROM gold.fact_sales").fetchone()
     finally:
         with psycopg.connect(dsn) as conn:
             conn.execute("DELETE FROM ops.pipeline_run_log WHERE run_id = %s", (rid,))
-    assert (s["raw"], s["processed"], s["rejected"]) == (10, 8, 2)
+    assert (s["bronze"], s["silver"], s["quarantine"]) == (10, 8, 2)
     assert s["revenue"] == fact_rev
     assert 89 <= s["duration_s"] < 120
 
@@ -193,8 +195,8 @@ def test_run_all_sends_error_alert_with_failed_stage(monkeypatch, sent):
     assert run.run_all("2011-12-09", "rid") == "FAILED"
     ((level, rid, kind, msg),) = sent
     assert (level, rid, kind) == ("ERROR", "rid", "load_silver_to_pg")
-    assert "load_silver_to_pg" in msg and "ValueError" in msg
-    assert "12345" not in msg and "9.99" not in msg
+    assert "load_silver_to_pg" in str(msg) and "ValueError" in str(msg)
+    assert "12345" not in str(msg) and "9.99" not in str(msg)
 
 
 def test_run_all_sends_info_summary_on_success(monkeypatch, sent):
@@ -203,7 +205,7 @@ def test_run_all_sends_info_summary_on_success(monkeypatch, sent):
     assert run.run_all("2011-12-09", "rid") == "SUCCESS"
     ((level, rid, kind, msg),) = sent
     assert (level, rid, kind) == ("INFO", "rid", "run_success")
-    assert "3 / 2 / 1" in msg
+    assert dict(msg.fields)["Baris bronze"] == "3" and dict(msg.fields)["Baris quarantine"] == "1"
 
 
 def test_run_all_alert_failure_does_not_change_status(monkeypatch):
@@ -222,7 +224,7 @@ def test_stage_clean_writes_reject_detail_and_keeps_details_shape(monkeypatch):
     from decimal import Decimal
 
     detail = {"duplicate_row": {"rows": 2, "quantity": 4, "revenue": Decimal("10.20")}}
-    result = {"raw": 5, "processed": 3, "rejected": 2, "reject_detail": detail, "reconciled": True}
+    result = {"bronze": 5, "silver": 3, "quarantine": 2, "reject_detail": detail, "reconciled": True}
     monkeypatch.setattr(run.clean, "run_clean", lambda d: result)
     seen = []
 
@@ -232,5 +234,5 @@ def test_stage_clean_writes_reject_detail_and_keeps_details_shape(monkeypatch):
 
     monkeypatch.setattr(run.psycopg, "connect", fake_connect)
     monkeypatch.setattr(run.clean, "write_reject_reasons", lambda conn, rid, d: seen.append((conn, rid, d)))
-    assert run.stage_clean("2011-12-09", "rid-1") == {"raw": 5, "processed": 3, "rejected": 2}
+    assert run.stage_clean("2011-12-09", "rid-1") == {"bronze": 5, "silver": 3, "quarantine": 2}
     assert seen == [("CONN", "rid-1", detail)]

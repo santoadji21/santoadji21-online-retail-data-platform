@@ -58,35 +58,35 @@ def zip_file(tmp_path):
 
 def test_extract_is_idempotent(fake, tmp_path, zip_file):
     csv_path = write_csv(tmp_path / "a.csv", ROWS)
-    first = extract.extract_to_raw(csv_path, zip_file, "2026-01-01")
+    first = extract.extract_to_bronze(csv_path, zip_file, "2026-01-01")
     assert first["skipped"] is False
     snapshot = dict(fake.objects)
     puts_after_first = len(fake.puts)
 
-    second = extract.extract_to_raw(csv_path, zip_file, "2026-01-01")
+    second = extract.extract_to_bronze(csv_path, zip_file, "2026-01-01")
     assert second["skipped"] is True
     assert fake.objects == snapshot
     assert len(fake.puts) == puts_after_first
-    assert second["key"] == "raw/online_retail_ii/ingest_date=2026-01-01/online_retail_ii.csv"
+    assert second["key"] == "bronze/online_retail_ii/ingest_date=2026-01-01/online_retail_ii.csv"
 
 
 def test_different_content_same_ingest_date_raises(fake, tmp_path, zip_file):
-    extract.extract_to_raw(write_csv(tmp_path / "a.csv", ROWS), zip_file, "2026-01-01")
+    extract.extract_to_bronze(write_csv(tmp_path / "a.csv", ROWS), zip_file, "2026-01-01")
     changed = write_csv(tmp_path / "b.csv", ROWS[:1])
     with pytest.raises(ValueError):
-        extract.extract_to_raw(changed, zip_file, "2026-01-01")
+        extract.extract_to_bronze(changed, zip_file, "2026-01-01")
 
 
 def test_rows_match_csv(fake, tmp_path, zip_file):
     csv_path = write_csv(tmp_path / "a.csv", ROWS)
-    res = extract.extract_to_raw(csv_path, zip_file, "2026-01-01")
+    res = extract.extract_to_bronze(csv_path, zip_file, "2026-01-01")
     assert res["rows"] == len(ROWS)
 
 
 def test_meta_contents(fake, tmp_path, zip_file):
     csv_path = write_csv(tmp_path / "a.csv", ROWS)
-    res = extract.extract_to_raw(csv_path, zip_file, "2026-01-01")
-    meta = json.loads(fake.objects["raw/online_retail_ii/ingest_date=2026-01-01/_meta.json"])
+    res = extract.extract_to_bronze(csv_path, zip_file, "2026-01-01")
+    meta = json.loads(fake.objects["bronze/online_retail_ii/ingest_date=2026-01-01/_meta.json"])
     assert meta == {
         "csv_sha256": hashlib.sha256(csv_path.read_bytes()).hexdigest(),
         "zip_sha256": hashlib.sha256(b"zipbytes").hexdigest(),
@@ -100,7 +100,7 @@ def test_meta_contents(fake, tmp_path, zip_file):
 def test_description_with_comma_and_quote_survives(fake, tmp_path, zip_file):
     tricky = ["489436", "85123A", 'MUG, "LARGE"\nsecond line', "1", "2009-12-01 08:00:00", "1.00", "1", "Spain"]
     csv_path = write_csv(tmp_path / "q.csv", [tricky])
-    res = extract.extract_to_raw(csv_path, zip_file, "2026-01-01")
+    res = extract.extract_to_bronze(csv_path, zip_file, "2026-01-01")
     assert res["rows"] == 1
     stored = fake.objects[res["key"]]
     assert stored == csv_path.read_bytes()
@@ -114,11 +114,11 @@ def test_roundtrip_on_minio(tmp_path, zip_file):
     d = f"test-{uuid.uuid4().hex}"
     keys = []
     try:
-        first = extract.extract_to_raw(csv_path, zip_file, d)
+        first = extract.extract_to_bronze(csv_path, zip_file, d)
         keys = [first["key"], first["key"].replace("online_retail_ii.csv", "_meta.json")]
         assert all(storage.exists(k) for k in keys)
         assert storage.get_bytes(first["key"]) == csv_path.read_bytes()
-        assert extract.extract_to_raw(csv_path, zip_file, d)["skipped"] is True
+        assert extract.extract_to_bronze(csv_path, zip_file, d)["skipped"] is True
     finally:
         from retail_pipeline.config import Settings
 

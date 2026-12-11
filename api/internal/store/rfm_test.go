@@ -22,17 +22,17 @@ func TestRfmReadonlyRoleCanSelect(t *testing.T) {
 	var user string
 	var ok bool
 	if err := pool.QueryRow(context.Background(),
-		`SELECT current_user, has_table_privilege(current_user, 'marts.customer_rfm', 'SELECT')`).Scan(&user, &ok); err != nil {
+		`SELECT current_user, has_table_privilege(current_user, 'gold.customer_rfm', 'SELECT')`).Scan(&user, &ok); err != nil {
 		t.Fatal(err)
 	}
 	if user != "bi_readonly" {
 		t.Fatalf("pool tes harus memakai bi_readonly, dapat %q", user)
 	}
 	if !ok {
-		t.Fatal("bi_readonly tidak punya SELECT pada marts.customer_rfm")
+		t.Fatal("bi_readonly tidak punya SELECT pada gold.customer_rfm")
 	}
 	var n int
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM marts.customer_rfm`).Scan(&n); err != nil || n == 0 {
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM gold.customer_rfm`).Scan(&n); err != nil || n == 0 {
 		t.Fatalf("customer_rfm tidak terbaca: %d %v", n, err)
 	}
 }
@@ -46,9 +46,9 @@ func TestRfmSegmentsPartition(t *testing.T) {
 	var rfm, summary int
 	var rev, asOf string
 	if err := pool.QueryRow(context.Background(), `SELECT
-		(SELECT count(*) FROM marts.customer_rfm), (SELECT count(*) FROM marts.customer_summary),
-		(SELECT SUM(revenue)::numeric(14,2)::text FROM marts.customer_summary),
-		(SELECT MAX(date_key)::text FROM marts.fact_sales)`).Scan(&rfm, &summary, &rev, &asOf); err != nil {
+		(SELECT count(*) FROM gold.customer_rfm), (SELECT count(*) FROM gold.customer_summary),
+		(SELECT SUM(revenue)::numeric(14,2)::text FROM gold.customer_summary),
+		(SELECT MAX(date_key)::text FROM gold.fact_sales)`).Scan(&rfm, &summary, &rev, &asOf); err != nil {
 		t.Fatal(err)
 	}
 	sum := 0
@@ -84,7 +84,7 @@ func TestRfmSegmentsAllSixSortedAndMatchSQL(t *testing.T) {
 		var rev, per string
 		if err := pool.QueryRow(context.Background(), `SELECT count(*), COALESCE(SUM(revenue),0)::numeric(14,2)::text,
 			CASE WHEN count(*) = 0 THEN '0.00' ELSE (SUM(revenue)/count(*))::numeric(14,2)::text END
-			FROM marts.customer_rfm WHERE segment = $1`, g.Segment).Scan(&n, &rev, &per); err != nil {
+			FROM gold.customer_rfm WHERE segment = $1`, g.Segment).Scan(&n, &rev, &per); err != nil {
 			t.Fatal(err)
 		}
 		if g.Customers != n || g.Revenue != rev || g.RevenuePerCustomer != per {
@@ -127,7 +127,7 @@ func TestRfmEmptySegmentStillReturnedWithZeros(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
-	if _, err := tx.Exec(ctx, `DELETE FROM marts.customer_rfm WHERE segment = 'Lost'`); err != nil {
+	if _, err := tx.Exec(ctx, `DELETE FROM gold.customer_rfm WHERE segment = 'Lost'`); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.RfmSegmentsOn(ctx, tx)
@@ -159,7 +159,7 @@ func TestRfmEmptyTableIsSafe(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tx.Rollback(ctx) })
-	if _, err := tx.Exec(ctx, `DELETE FROM marts.customer_rfm`); err != nil {
+	if _, err := tx.Exec(ctx, `DELETE FROM gold.customer_rfm`); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.RfmSegmentsOn(ctx, tx)
@@ -192,7 +192,7 @@ func rfmTx(t *testing.T) pgx.Tx {
 func TestRfmEmptyFactSalesIsClearError(t *testing.T) {
 	tx := rfmTx(t)
 	ctx := context.Background()
-	if _, err := tx.Exec(ctx, `DELETE FROM marts.fact_sales`); err != nil {
+	if _, err := tx.Exec(ctx, `DELETE FROM gold.fact_sales`); err != nil {
 		t.Fatal(err)
 	}
 	got, err := store.RfmSegmentsOn(ctx, tx)
@@ -208,7 +208,7 @@ func TestRfmEmptyFactSalesIsClearError(t *testing.T) {
 func TestRfmSegmentDriftIsError(t *testing.T) {
 	tx := rfmTx(t)
 	ctx := context.Background()
-	if _, err := tx.Exec(ctx, `INSERT INTO marts.customer_rfm (customer_key, customer_id, last_order, orders, revenue, recency_days, r_score, f_score, m_score, segment)
+	if _, err := tx.Exec(ctx, `INSERT INTO gold.customer_rfm (customer_key, customer_id, last_order, orders, revenue, recency_days, r_score, f_score, m_score, segment)
 VALUES ('bi-test-rfm-drift', -1, '2011-12-09', 1, 1.00, 0, 3, 3, 3, 'Brand New Segment')`); err != nil {
 		t.Fatal(err)
 	}

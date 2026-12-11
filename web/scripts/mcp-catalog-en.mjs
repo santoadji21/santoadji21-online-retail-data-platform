@@ -111,7 +111,7 @@ export const EN = {
     args: {},
   },
   get_pipeline_runs: {
-    description: `History of data pipeline runs (task, status, start/finish time, raw, processed, and rejected row counts). last 1 to 50 (default 10). Aggregate numbers only, no row data or customer IDs. Examples: "Did the last pipeline run succeed?", "How many rows were rejected in the last run?".`,
+    description: `History of data pipeline runs (task, status, start/finish time, bronze, silver, and quarantine row counts; bronze = silver + quarantine). last 1 to 50 (default 10). Aggregate numbers only, no row data or customer IDs. Examples: "Did the last pipeline run succeed?", "How many rows were rejected in the last run?".`,
     args: { last: `number of latest runs 1 to 50 (default 10)` },
   },
   get_data_quality: {
@@ -119,12 +119,20 @@ export const EN = {
     args: { run_id: `run ID; empty means the latest run` },
   },
   get_rejects_by_reason: {
-    description: `Breakdown of the rows rejected by the clean stage per reason for one pipeline run: raw, processed, rejected, and per reason the row count, share, quantity, and revenue. The run_id argument is optional (empty = the latest run that has a breakdown). Examples: "Why were 290 thousand rows rejected?", "Biggest rejection reason of the last run." Notes: each rejected row has exactly one reason, so rows can be summed across reasons. rejected already includes removed duplicates, and raw = processed + rejected (an example on the current data: 1,067,371 = 776,579 + 290,792; not a guarantee). quantity is a whole-number string without scale (e.g. "951648"); revenue is a 2-digit decimal string (GBP; can be negative for cancelled invoices). The breakdown only exists when the run recorded it: detailRecorded=false means an older run or a run with no rejections, which cannot be told apart, and empty reasons does not mean zero rejections. Aggregates only, no row data.`,
+    description: `Breakdown of the rows rejected by the clean stage per reason for one pipeline run: bronze, silver, quarantine, and per reason the row count, share, quantity, and revenue. The run_id argument is optional (empty = the latest run that has a breakdown). Examples: "Why were 290 thousand rows rejected?", "Biggest rejection reason of the last run." Notes: each rejected row has exactly one reason, so rows can be summed across reasons. quarantine (the rejected-rows zone) already includes removed duplicates, and bronze = silver + quarantine (an example on the current data: 1,067,371 = 776,579 + 290,792; not a guarantee). quantity is a whole-number string without scale (e.g. "951648"); revenue is a 2-digit decimal string (GBP; can be negative for cancelled invoices). The breakdown only exists when the run recorded it: detailRecorded=false means an older run or a run with no rejections, which cannot be told apart, and empty reasons does not mean zero rejections. Aggregates only, no row data.`,
     args: { run_id: `pipeline run id; empty = the latest run that has a breakdown` },
   },
   get_churn_overview: {
     description: `Customer churn model summary (latest run): algorithm, snapshot date, test metrics (AUC, precision, recall, baseRate), number of customers scored, and the distribution of customers per risk band LOW/MEDIUM/HIGH with the average probability. No arguments. Examples: "How many customers are at high churn risk?", "How accurate is the churn model?" Notes: churn = no order within horizonDays (90) days after the snapshot date (asOf, the last day of data, 2011-12-09). avgProbability and the LOW/MEDIUM/HIGH bands are model PROBABILITIES, not certainty; no single customer can be concluded to be leaving. The metrics (auc, precision, recall at the threshold) belong to the model trained up to trainUntil and tested on the testFrom snapshot..; baseRate is the churn share of the test data, a benchmark for precision. The final scores use a model retrained on all labelled data, so the metrics are not exactly that model's. The data spans only about 2 years and the label window is right-censored; churn at snapshots after October is high because of the Christmas season. Aggregates only: no customer IDs or row data. If the model has never been trained, data is empty (null) with a note.`,
     args: {},
+  },
+  search: {
+    description: `Search retail data documents: countries, top products (50 by revenue), the KPI summary, RFM segmentation, and pipeline status. Returns a list of ids to read with fetch. Examples: "Germany", "lantern", "85123A", "rfm", "pipeline". Aggregate numbers only, no Customer ID. Money in GBP; data 2009-12-01 to 2011-12-09 (the start and end are partial).`,
+    args: { query: `keywords: a country name, a product code or name, or a topic (kpi, rfm, pipeline)` },
+  },
+  fetch: {
+    description: `Fetch the full content of one document from the search results by id (e.g. country:Germany, product:85123A, overview:kpis, rfm:segments, pipeline:latest). text holds aggregate JSON; metadata describes the currency and data range.`,
+    args: { id: `an id from the search results, e.g. country:Germany, product:85123A, overview:kpis` },
   },
   get_customer_clusters: {
     description: `Customer clusters (K-Means, latest run): the number of clusters k, the silhouette, and per cluster the label, number of customers, share, average recency, orders, revenue, and revenue share. No arguments. Examples: "Which customer segment contributes the most?", "How many customers are dormant?" Notes: K-Means over identified customers on standardised features (recency, number of orders, revenue) at the snapshot date asOf; k is chosen by silhouette (-1..1, higher means better separated). Labels (high_value, loyal, at_risk, new, occasional, dormant) come from RULES over the cluster averages, not a model finding, so two different clusters can have similar labels and labels can change between runs. avgRevenue is in GBP (£, decimal string). Sorted by revenueSharePct descending. Aggregates only: no customer IDs or row data. If the model has never been trained, data is empty (null) with a note.`,

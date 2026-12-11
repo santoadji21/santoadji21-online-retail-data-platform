@@ -8,7 +8,7 @@ import pytest
 
 from retail_pipeline import contracts
 
-CONTRACT = Path(__file__).resolve().parents[2] / "contracts" / "processed_sales.odcs.yaml"
+CONTRACT = Path(__file__).resolve().parents[2] / "contracts" / "silver_sales.odcs.yaml"
 
 
 def _check(result: str, name: str = "c", field: str | None = "f", reason: str | None = None):

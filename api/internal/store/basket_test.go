@@ -31,16 +31,16 @@ func truth(t *testing.T, s *store.Store, a, b string, from, to *time.Time) baske
 	t.Helper()
 	var x basketTruth
 	err := s.Pool.QueryRow(context.Background(), `
-SELECT (SELECT COALESCE(SUM(pair_orders),0) FROM marts.basket_pair_weekly p, marts.weekly_sales w
+SELECT (SELECT COALESCE(SUM(pair_orders),0) FROM gold.basket_pair_weekly p, gold.weekly_sales w
          WHERE w.retail_year=p.retail_year AND w.retail_week=p.retail_week AND p.product_a=$3 AND p.product_b=$4
            AND ($1::date IS NULL OR w.week_end>=$1) AND ($2::date IS NULL OR w.week_start<=$2)),
-       (SELECT COALESCE(SUM(q.orders),0) FROM marts.basket_product_weekly q, marts.weekly_sales w
+       (SELECT COALESCE(SUM(q.orders),0) FROM gold.basket_product_weekly q, gold.weekly_sales w
          WHERE w.retail_year=q.retail_year AND w.retail_week=q.retail_week AND q.product_key=$3
            AND ($1::date IS NULL OR w.week_end>=$1) AND ($2::date IS NULL OR w.week_start<=$2)),
-       (SELECT COALESCE(SUM(q.orders),0) FROM marts.basket_product_weekly q, marts.weekly_sales w
+       (SELECT COALESCE(SUM(q.orders),0) FROM gold.basket_product_weekly q, gold.weekly_sales w
          WHERE w.retail_year=q.retail_year AND w.retail_week=q.retail_week AND q.product_key=$4
            AND ($1::date IS NULL OR w.week_end>=$1) AND ($2::date IS NULL OR w.week_start<=$2)),
-       (SELECT COALESCE(SUM(orders),0) FROM marts.weekly_sales w
+       (SELECT COALESCE(SUM(orders),0) FROM gold.weekly_sales w
          WHERE ($1::date IS NULL OR w.week_end>=$1) AND ($2::date IS NULL OR w.week_start<=$2))`,
 		from, to, a, b).Scan(&x.pair, &x.oa, &x.ob, &x.n)
 	if err != nil {
@@ -52,7 +52,7 @@ SELECT (SELECT COALESCE(SUM(pair_orders),0) FROM marts.basket_pair_weekly p, mar
 
 func TestBasketReadonlyRoleCanSelect(t *testing.T) {
 	_, pool := setup(t)
-	for _, tbl := range []string{"marts.basket_pair_weekly", "marts.basket_product_weekly", "marts.dim_product"} {
+	for _, tbl := range []string{"gold.basket_pair_weekly", "gold.basket_product_weekly", "gold.dim_product"} {
 		var ok bool
 		if err := pool.QueryRow(context.Background(), `SELECT has_table_privilege(current_user, $1, 'SELECT')`, tbl).Scan(&ok); err != nil || !ok {
 			t.Fatalf("bi_readonly tanpa SELECT pada %s (%v)", tbl, err)
@@ -75,9 +75,9 @@ func TestBasketPairsRangelessTopByLift(t *testing.T) {
 	var wantA, wantB string
 	var wantLift float64
 	if err := s.Pool.QueryRow(ctx, `
-WITH p AS (SELECT product_a a, product_b b, SUM(pair_orders) pr FROM marts.basket_pair_weekly GROUP BY 1,2 HAVING SUM(pair_orders) >= 30),
-     pp AS (SELECT product_key k, SUM(orders) o FROM marts.basket_product_weekly GROUP BY 1),
-     n AS (SELECT SUM(orders) n FROM marts.weekly_sales)
+WITH p AS (SELECT product_a a, product_b b, SUM(pair_orders) pr FROM gold.basket_pair_weekly GROUP BY 1,2 HAVING SUM(pair_orders) >= 30),
+     pp AS (SELECT product_key k, SUM(orders) o FROM gold.basket_product_weekly GROUP BY 1),
+     n AS (SELECT SUM(orders) n FROM gold.weekly_sales)
 SELECT p.a, p.b, p.pr::float8 * n.n / (x.o::float8 * y.o)
 FROM p JOIN pp x ON x.k = p.a JOIN pp y ON y.k = p.b, n ORDER BY 3 DESC, p.pr DESC, p.a, p.b LIMIT 1`).Scan(&wantA, &wantB, &wantLift); err != nil {
 		t.Fatal(err)
@@ -114,7 +114,7 @@ func TestBasketPairsMidYearRangeWeekMapping(t *testing.T) {
 	}
 	var ws, we time.Time
 	var n int64
-	if err := s.Pool.QueryRow(ctx, `SELECT MIN(week_start), MAX(week_end), SUM(orders) FROM marts.weekly_sales WHERE week_end >= '2011-03-01' AND week_start <= '2011-05-31'`).Scan(&ws, &we, &n); err != nil {
+	if err := s.Pool.QueryRow(ctx, `SELECT MIN(week_start), MAX(week_end), SUM(orders) FROM gold.weekly_sales WHERE week_end >= '2011-03-01' AND week_start <= '2011-05-31'`).Scan(&ws, &we, &n); err != nil {
 		t.Fatal(err)
 	}
 	if !got.AppliedFrom.Equal(ws) || !got.AppliedTo.Equal(we) || int64(got.TotalOrders) != n {
@@ -206,7 +206,7 @@ func TestProductCompanions(t *testing.T) {
 	}
 	p := top.Pairs[0]
 	var codeA, codeB string
-	if err := s.Pool.QueryRow(ctx, `SELECT (SELECT stock_code FROM marts.dim_product WHERE product_key=$1), (SELECT stock_code FROM marts.dim_product WHERE product_key=$2)`, p.ProductA, p.ProductB).Scan(&codeA, &codeB); err != nil {
+	if err := s.Pool.QueryRow(ctx, `SELECT (SELECT stock_code FROM gold.dim_product WHERE product_key=$1), (SELECT stock_code FROM gold.dim_product WHERE product_key=$2)`, p.ProductA, p.ProductB).Scan(&codeA, &codeB); err != nil {
 		t.Fatal(err)
 	}
 	// kode dinormalisasi (huruf kecil + spasi) dan sisi A maupun B sama-sama menemukan pasangannya
@@ -253,8 +253,8 @@ func TestProductCompanions(t *testing.T) {
 		t.Fatalf("%v %v", got, err)
 	}
 	var keyA, keyOther string
-	_ = s.Pool.QueryRow(ctx, `SELECT product_key FROM marts.dim_product WHERE stock_code=$1`, codeA).Scan(&keyA)
-	_ = s.Pool.QueryRow(ctx, `SELECT product_key FROM marts.dim_product WHERE stock_code=$1`, got[0].StockCode).Scan(&keyOther)
+	_ = s.Pool.QueryRow(ctx, `SELECT product_key FROM gold.dim_product WHERE stock_code=$1`, codeA).Scan(&keyA)
+	_ = s.Pool.QueryRow(ctx, `SELECT product_key FROM gold.dim_product WHERE stock_code=$1`, got[0].StockCode).Scan(&keyOther)
 	a, b := keyA, keyOther
 	if a > b {
 		a, b = b, a
