@@ -6,7 +6,7 @@ import (
 	"capstone/bi-api/internal/mcp/apiclient"
 )
 
-// Register mendaftarkan semua tool read-only (ringkasan, negara, analitik) ke server MCP.
+// Register mendaftarkan semua tool read-only (ringkasan, negara, analitik, search/fetch) ke server MCP.
 func Register(s *mcp.Server, c *apiclient.Client) {
 	registerSummaryTools(s, c)
 	registerCountryTools(s, c)
@@ -16,4 +16,5 @@ func Register(s *mcp.Server, c *apiclient.Client) {
 	registerRetentionTools(s, c)
 	registerRejectsTools(s, c)
 	registerMLTools(s, c)
+	registerSearchTools(s, c)
 }

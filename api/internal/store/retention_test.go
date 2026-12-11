@@ -16,7 +16,7 @@ func TestCountryRetentionRealData(t *testing.T) {
 		t.Fatal(err)
 	}
 	var wantRows int
-	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM marts.country_retention`).Scan(&wantRows); err != nil {
+	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM gold.country_retention`).Scan(&wantRows); err != nil {
 		t.Fatal(err)
 	}
 	if len(got) != wantRows {
@@ -56,7 +56,7 @@ func TestCountryRetentionRealData(t *testing.T) {
 	var customers, repeat int
 	var rate, opc float64
 	if err := s.Pool.QueryRow(ctx, `SELECT country, customers, repeat_customers, repeat_rate_pct::float8, orders_per_customer::float8
-		FROM marts.country_retention ORDER BY customers DESC, country COLLATE "C" LIMIT 1`).Scan(&country, &customers, &repeat, &rate, &opc); err != nil {
+		FROM gold.country_retention ORDER BY customers DESC, country COLLATE "C" LIMIT 1`).Scan(&country, &customers, &repeat, &rate, &opc); err != nil {
 		t.Fatal(err)
 	}
 	top := got[0]

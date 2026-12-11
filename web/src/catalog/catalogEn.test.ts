@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CATALOG_TABLES, UNCONTRACTED_MARTS } from './catalog'
+import { CATALOG_TABLES, UNCONTRACTED_GOLD } from './catalog'
 import { CATALOG_EN, trCatalog } from './catalogEn'
 
 // Teks katalog yang tampil di UI (bukan identifier): harus punya terjemahan Inggris.
@@ -10,7 +10,7 @@ function shown(): string[] {
     for (const c of t.columns) out.push(c.description)
     for (const q of t.quality) out.push(q.description)
   }
-  for (const m of UNCONTRACTED_MARTS) out.push(m.description)
+  for (const m of UNCONTRACTED_GOLD) out.push(m.description)
   return out.filter((x) => x && x.trim() !== '')
 }
 

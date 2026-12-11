@@ -1,4 +1,4 @@
-"""Fase 2: raw CSV (semua teks) -> processed + rejected Parquet, dengan rekonsiliasi."""
+"""Fase 2: CSV bronze (semua teks) -> Parquet silver + quarantine, dengan rekonsiliasi bronze = silver + quarantine."""
 
 import io
 from decimal import Decimal
@@ -6,10 +6,7 @@ from decimal import Decimal
 import polars as pl
 
 from retail_pipeline import storage
-from retail_pipeline.extract import RAW_PREFIX
-
-PROCESSED_PREFIX = "processed"
-REJECTED_PREFIX = "rejected"
+from retail_pipeline.config import BRONZE_PREFIX, QUARANTINE_PREFIX, SILVER_PREFIX
 
 # StockCode non-produk (biaya/ongkir/penyesuaian/uji), dicocokkan persis setelah UPPER(TRIM).
 NON_PRODUCT_CODES = frozenset(
@@ -48,7 +45,7 @@ TS_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
 def clean_frame(df: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
-    """df: kolom teks seperti CSV mentah. Mengembalikan (processed, rejected)."""
+    """df: kolom teks seperti CSV mentah. Mengembalikan (silver, quarantine)."""
     s = pl.col
     norm = df.select(
         s("Invoice").str.strip_chars().alias("invoice"),
@@ -83,7 +80,7 @@ def clean_frame(df: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
     ).alias("reject_reason")
     typed = typed.with_columns(reason)
 
-    processed = typed.filter(s("reject_reason").is_null()).select(
+    silver = typed.filter(s("reject_reason").is_null()).select(
         "invoice",
         "stock_code",
         "description",
@@ -94,12 +91,12 @@ def clean_frame(df: pl.DataFrame) -> tuple[pl.DataFrame, pl.DataFrame]:
         "country",
         s("invoice_ts").dt.strftime("%Y-%m").alias("invoice_month"),
     )
-    rejected = df.with_columns(typed["reject_reason"]).filter(s("reject_reason").is_not_null())
-    return processed, rejected
+    quarantine = df.with_columns(typed["reject_reason"]).filter(s("reject_reason").is_not_null())
+    return silver, quarantine
 
 
-def _read_raw(ingest_date: str) -> pl.DataFrame:
-    key = f"{RAW_PREFIX}/ingest_date={ingest_date}/online_retail_ii.csv"
+def _read_bronze(ingest_date: str) -> pl.DataFrame:
+    key = f"{BRONZE_PREFIX}/ingest_date={ingest_date}/online_retail_ii.csv"
     return pl.read_csv(io.BytesIO(storage.get_bytes(key)), infer_schema=False)
 
 
@@ -125,39 +122,39 @@ def _write_partitions(df: pl.DataFrame, prefix: str, year_month: pl.Expr) -> Non
 
 
 def run_clean(ingest_date: str) -> dict:
-    raw = _read_raw(ingest_date)
-    processed, rejected = clean_frame(raw)
+    bronze = _read_bronze(ingest_date)
+    silver, quarantine = clean_frame(bronze)
 
-    _write_partitions(processed, PROCESSED_PREFIX, pl.col("invoice_month"))
+    _write_partitions(silver, SILVER_PREFIX, pl.col("invoice_month"))
     _write_partitions(
-        rejected,
-        REJECTED_PREFIX,
+        quarantine,
+        QUARANTINE_PREFIX,
         pl.col("InvoiceDate").str.strip_chars().str.to_datetime(TS_FORMAT, strict=False).dt.strftime("%Y-%m"),
     )
 
-    raw_q, raw_r = _totals(raw, "Quantity", "Price")
-    p_q = int(processed["quantity"].sum() or 0)
-    p_r = (processed["quantity"].cast(pl.Decimal(18, 6)) * processed["price"].cast(PRICE_PARSE)).sum() or Decimal(0)
-    j_q, j_r = _totals(rejected, "Quantity", "Price")
-    by_reason = {r["reject_reason"]: r["n"] for r in rejected.group_by("reject_reason").len("n").to_dicts()}
+    b_q, b_r = _totals(bronze, "Quantity", "Price")
+    s_q = int(silver["quantity"].sum() or 0)
+    s_r = (silver["quantity"].cast(pl.Decimal(18, 6)) * silver["price"].cast(PRICE_PARSE)).sum() or Decimal(0)
+    q_q, q_r = _totals(quarantine, "Quantity", "Price")
+    by_reason = {r["reject_reason"]: r["n"] for r in quarantine.group_by("reject_reason").len("n").to_dicts()}
     # Rincian per alasan: baris, SUM quantity, SUM quantity*price (Decimal). Baris tak terparse dilewati
-    # di jumlah, sama seperti total rejected, sehingga jumlah semua alasan = total rejected.
+    # di jumlah, sama seperti total quarantine, sehingga jumlah semua alasan = total quarantine.
     reject_detail = {}
     for reason in sorted(by_reason):
-        sub = rejected.filter(pl.col("reject_reason") == reason)
+        sub = quarantine.filter(pl.col("reject_reason") == reason)
         q, r = _totals(sub, "Quantity", "Price")
         reject_detail[reason] = {"rows": sub.height, "quantity": q, "revenue": r}
     return {
-        "raw": raw.height,
-        "processed": processed.height,
-        "rejected": rejected.height,
+        "bronze": bronze.height,
+        "silver": silver.height,
+        "quarantine": quarantine.height,
         "by_reason": dict(sorted(by_reason.items())),
         "reject_detail": reject_detail,
-        "quantity": {"raw": raw_q, "processed": p_q, "rejected": j_q},
-        "revenue": {"raw": raw_r, "processed": p_r, "rejected": j_r},
-        "reconciled": raw.height == processed.height + rejected.height
-        and raw_q == p_q + j_q
-        and raw_r == p_r + j_r,
+        "quantity": {"bronze": b_q, "silver": s_q, "quarantine": q_q},
+        "revenue": {"bronze": b_r, "silver": s_r, "quarantine": q_r},
+        "reconciled": bronze.height == silver.height + quarantine.height
+        and b_q == s_q + q_q
+        and b_r == s_r + q_r,
     }
 
 

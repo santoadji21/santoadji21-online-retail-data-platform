@@ -1,4 +1,4 @@
-// Membangkitkan web/src/catalog/catalog.ts dari contracts/*.odcs.yaml dan dbt/models/marts/schema.yml.
+// Membangkitkan web/src/catalog/catalog.ts dari contracts/*.odcs.yaml dan dbt/models/gold/schema.yml.
 //
 //   node web/scripts/gen-catalog.mjs        (atau: make catalog-gen)
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -17,15 +17,15 @@ try {
   const tables = files.flatMap((f) => parseContract(readFileSync(join(contractsDir, f), 'utf8'), f).map((t) => ({ ...t, contract: f })))
   const names = tables.map((t) => t.name)
   if (new Set(names).size !== names.length) throw new Error('nama tabel ganda antar kontrak')
-  const models = parseDbtModels(readFileSync(join(root, 'dbt/models/marts/schema.yml'), 'utf8'))
+  const models = parseDbtModels(readFileSync(join(root, 'dbt/models/gold/schema.yml'), 'utf8'))
   const loose = uncontracted(models, names)
 
-  const header = `// DIBANGKITKAN oleh web/scripts/gen-catalog.mjs dari contracts/*.odcs.yaml dan dbt/models/marts/schema.yml (make catalog-gen). Jangan diedit tangan.\n`
+  const header = `// DIBANGKITKAN oleh web/scripts/gen-catalog.mjs dari contracts/*.odcs.yaml dan dbt/models/gold/schema.yml (make catalog-gen). Jangan diedit tangan.\n`
   const body = `export interface CatalogColumn { name: string; logicalType: string; physicalType: string; description: string; required: boolean; unique: boolean; primaryKey: boolean }
 export interface CatalogRule { name: string; type: string; description: string; check: string }
 export interface CatalogTable {
   name: string
-  layer: 'processed' | 'marts'
+  layer: 'bronze' | 'silver' | 'gold'
   version: string
   status: string
   description: string
@@ -35,14 +35,14 @@ export interface CatalogTable {
   columns: CatalogColumn[]
   quality: CatalogRule[]
 }
-export interface UncontractedMart { name: string; description: string }
+export interface UncontractedGold { name: string; description: string }
 
 export const CATALOG_TABLES: CatalogTable[] = ${JSON.stringify(tables, null, 2)}
 
-export const UNCONTRACTED_MARTS: UncontractedMart[] = ${JSON.stringify(loose, null, 2)}
+export const UNCONTRACTED_GOLD: UncontractedGold[] = ${JSON.stringify(loose, null, 2)}
 `
   writeFileSync(out, header + body)
-  console.log(`ditulis ${out}: ${tables.length} tabel bersertifikat, ${loose.length} mart tanpa kontrak`)
+  console.log(`ditulis ${out}: ${tables.length} tabel bersertifikat, ${loose.length} tabel gold tanpa kontrak`)
 } catch (e) {
   console.error(`gen-catalog gagal: ${e.message}`)
   process.exit(1)

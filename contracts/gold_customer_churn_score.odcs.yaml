@@ -1,0 +1,91 @@
+# Kontrak data: gold.customer_churn_score (Postgres). Contract-first untuk irisan B (klaster pelanggan dan model churn).
+# datacontract-cli 1.2.11, ODCS apiVersion v3.2.0. Hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+apiVersion: v3.2.0
+kind: DataContract
+id: gold_customer_churn_score
+name: gold_customer_churn_score
+version: 2.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: Probabilitas churn 90 hari per pelanggan pada potret terakhir dan pita risikonya.
+  usage: "Hanya dibaca agregat oleh API BI (churnOverview: jumlah per pita); skor per pelanggan tidak pernah dikirim ke UI."
+  limitations: >-
+    Probabilitas dari regresi logistik atas fitur RFM; bukan kepastian. Metrik uji ada di ops.model_runs. Dua tahun data, jendela label 90 hari dengan sensor kanan, musiman Natal.
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: gold
+
+schema:
+  - name: customer_churn_score
+    physicalName: customer_churn_score
+    physicalType: table
+    description: Satu baris per pelanggan teridentifikasi dengan probabilitas churn.
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: probability_in_range
+        query: >-
+          SELECT COUNT(*) FROM gold.customer_churn_score WHERE churn_probability NOT BETWEEN 0 AND 1
+        mustBe: 0
+        description: Probabilitas 0..1.
+      - type: sql
+        name: band_accepted_values
+        query: >-
+          SELECT COUNT(*) FROM gold.customer_churn_score WHERE risk_band NOT IN ('LOW', 'MEDIUM', 'HIGH')
+        mustBe: 0
+        description: Pita salah satu dari LOW, MEDIUM, HIGH.
+      - type: sql
+        name: band_matches_probability
+        query: >-
+          SELECT COUNT(*) FROM gold.customer_churn_score WHERE risk_band <> CASE WHEN churn_probability < 0.4 THEN 'LOW' WHEN churn_probability < 0.7 THEN 'MEDIUM' ELSE 'HIGH' END
+        mustBe: 0
+        description: Pita sesuai ambang 0,4 dan 0,7.
+      - type: sql
+        name: one_snapshot_date
+        query: >-
+          SELECT COUNT(DISTINCT snapshot_date) - 1 FROM gold.customer_churn_score
+        mustBe: 0
+        description: Semua baris pada satu tanggal potret.
+    properties:
+      - name: customer_id
+        logicalType: integer
+        physicalType: bigint
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: ID pelanggan sumber. Tidak boleh masuk pesan alert.
+      - name: snapshot_date
+        logicalType: date
+        physicalType: date
+        required: true
+        description: Tanggal potret yang diberi skor.
+      - name: churn_probability
+        logicalType: number
+        physicalType: numeric(7,6)
+        required: true
+        description: Probabilitas tidak ada order dalam 90 hari sesudah potret.
+      - name: risk_band
+        logicalType: string
+        physicalType: text
+        required: true
+        description: LOW (< 0,4), MEDIUM (0,4 sampai < 0,7), HIGH (>= 0,7).
+      - name: model_run_id
+        logicalType: string
+        physicalType: text
+        required: true
+        description: run_id yang melatih model (ops.model_runs).

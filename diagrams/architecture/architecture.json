@@ -2,7 +2,7 @@
   "schema_version": 1,
   "diagram_type": "architecture",
   "meta": {
-    "title": "Arsitektur Data Platform Ritel Online",
+    "title": "Arsitektur Data Platform Ritel Online (Medallion)",
     "output": "architecture.html",
     "quality_profile": "showcase",
     "viewBox": [
@@ -29,7 +29,7 @@
       "id": "py",
       "type": "backend",
       "label": "Python Pipeline",
-      "sublabel": "extract, clean, load",
+      "sublabel": "bronze ke silver",
       "pos": [
         208,
         210
@@ -43,7 +43,7 @@
       "id": "minio",
       "type": "cloud",
       "label": "MinIO Data Lake",
-      "sublabel": "3 zona, Parquet",
+      "sublabel": "bronze, silver, quarantine",
       "pos": [
         208,
         70
@@ -54,10 +54,10 @@
       ]
     },
     {
-      "id": "pgraw",
+      "id": "pgsilver",
       "type": "database",
       "label": "PostgreSQL",
-      "sublabel": "schema raw_lake",
+      "sublabel": "schema bronze + silver",
       "pos": [
         386,
         210
@@ -71,7 +71,7 @@
       "id": "dbt",
       "type": "backend",
       "label": "dbt",
-      "sublabel": "staging, marts, tes",
+      "sublabel": "silver ke gold, tes",
       "pos": [
         564,
         210
@@ -97,10 +97,10 @@
       ]
     },
     {
-      "id": "pgmarts",
+      "id": "pggold",
       "type": "database",
       "label": "PostgreSQL",
-      "sublabel": "schema marts + ops",
+      "sublabel": "schema gold + ops",
       "pos": [
         742,
         210
@@ -155,11 +155,39 @@
     {
       "id": "alert",
       "type": "external",
-      "label": "Telegram / Slack",
-      "sublabel": "alert gagal + ringkasan",
+      "label": "Discord",
+      "sublabel": "webhook: sukses, warn, gagal",
       "pos": [
         386,
         470
+      ],
+      "size": [
+        124,
+        60
+      ]
+    },
+    {
+      "id": "mcp",
+      "type": "backend",
+      "label": "MCP Server",
+      "sublabel": "25 tool read-only",
+      "pos": [
+        920,
+        350
+      ],
+      "size": [
+        124,
+        60
+      ]
+    },
+    {
+      "id": "chatgpt",
+      "type": "external",
+      "label": "ChatGPT",
+      "sublabel": "developer mode",
+      "pos": [
+        1098,
+        350
       ],
       "size": [
         124,
@@ -174,13 +202,14 @@
       "wraps": [
         "py",
         "minio",
-        "pgraw",
+        "pgsilver",
         "dbt",
         "contracts",
-        "pgmarts",
+        "pggold",
         "api",
         "web",
-        "airflow"
+        "airflow",
+        "mcp"
       ]
     }
   ],
@@ -196,32 +225,32 @@
       "id": "py-to-minio",
       "from": "py",
       "to": "minio",
-      "label": "raw + processed",
+      "label": "bronze + silver",
       "fromSide": "top",
       "toSide": "bottom"
     },
     {
-      "id": "py-to-pgraw",
+      "id": "py-to-pgsilver",
       "from": "py",
-      "to": "pgraw",
-      "label": "load"
+      "to": "pgsilver",
+      "label": "load bronze + silver"
     },
     {
-      "id": "pgraw-to-dbt",
-      "from": "pgraw",
+      "id": "pgsilver-to-dbt",
+      "from": "pgsilver",
       "to": "dbt",
-      "label": "staging"
+      "label": "stg_sales"
     },
     {
-      "id": "dbt-to-marts",
+      "id": "dbt-to-gold",
       "from": "dbt",
-      "to": "pgmarts",
-      "label": "marts",
+      "to": "pggold",
+      "label": "gold",
       "variant": "emphasis"
     },
     {
-      "id": "marts-to-api",
-      "from": "pgmarts",
+      "id": "gold-to-api",
+      "from": "pggold",
       "to": "api",
       "label": "SQL"
     },
@@ -236,7 +265,7 @@
       "id": "contracts-to-minio",
       "from": "contracts",
       "to": "minio",
-      "label": "validasi processed",
+      "label": "validasi silver",
       "variant": "security",
       "fromSide": "left",
       "toSide": "right"
@@ -245,7 +274,7 @@
       "id": "contracts-to-dbt",
       "from": "contracts",
       "to": "dbt",
-      "label": "validasi marts",
+      "label": "validasi gold",
       "variant": "security",
       "fromSide": "bottom",
       "toSide": "top",
@@ -273,39 +302,63 @@
       "id": "airflow-to-alert",
       "from": "airflow",
       "to": "alert",
-      "label": "alert",
+      "label": "webhook",
       "variant": "security",
       "fromSide": "bottom",
       "toSide": "top",
       "labelDy": 24
+    },
+    {
+      "id": "api-to-mcp",
+      "from": "api",
+      "to": "mcp",
+      "label": "GraphQL",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "mcp-to-chatgpt",
+      "from": "mcp",
+      "to": "chatgpt",
+      "label": "tunnel HTTPS",
+      "variant": "dashed"
     }
   ],
   "cards": [
     {
       "dot": "cyan",
-      "title": "Data Lake",
+      "title": "Medallion",
       "items": [
-        "CSV sumber tersimpan tidak berubah di raw",
-        "Parquet bersih per bulan di processed",
-        "Baris ditolak di rejected, lengkap dengan alasan"
+        "Bronze: CSV sumber tidak pernah diubah (SHA-256)",
+        "Silver: Parquet bersih per bulan, baris ditolak di quarantine",
+        "Gold: star schema dan tabel analitik dari dbt"
       ]
     },
     {
       "dot": "emerald",
       "title": "Transformasi",
       "items": [
-        "dbt membangun star schema dan 6 tabel curated",
+        "dbt membangun gold dari view silver stg_sales",
         "Retail calendar NRF 4-5-4 sebagai dimensi tanggal",
         "Aman dijalankan ulang (idempotent)"
       ]
     },
     {
       "dot": "rose",
-      "title": "Kontrak dan Kualitas",
+      "title": "Kontrak, Kualitas, Alert",
       "items": [
-        "Kontrak ODCS menjaga data processed dan marts",
+        "Kontrak ODCS menjaga silver dan gold",
         "Pipeline gagal jika kontrak atau rekonsiliasi dilanggar",
-        "Alert gagal dan ringkasan sukses dikirim ke Telegram atau Slack"
+        "Alert Discord: hijau sukses, kuning peringatan, merah gagal"
+      ]
+    },
+    {
+      "dot": "orange",
+      "title": "Konsumsi",
+      "items": [
+        "API Go GraphQL read-only atas gold dan ops",
+        "Konektor MCP 25 tool untuk klien LLM",
+        "ChatGPT lewat tunnel HTTPS (demo, tanpa auth)"
       ]
     }
   ]

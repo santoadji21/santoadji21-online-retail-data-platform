@@ -1,6 +1,6 @@
 import { Box, chakra, Flex, Text } from '@chakra-ui/react'
 import { useT } from '../../i18n'
-import type { CatalogTable, UncontractedMart } from '../../catalog/catalog'
+import type { CatalogTable, UncontractedGold } from '../../catalog/catalog'
 
 function Item({ name, selected, uncontracted, onPick }: { name: string; selected: boolean; uncontracted?: boolean; onPick: (n: string) => void }) {
   const t = useT()
@@ -47,24 +47,30 @@ function Group({ title, count, note, tone, children }: { title: string; count: n
   )
 }
 
-export function TableList({ processed, marts, uncontracted, selected, onPick }: {
-  processed: CatalogTable[]
-  marts: CatalogTable[]
-  uncontracted: UncontractedMart[]
+export function TableList({ bronze, silver, gold, uncontracted, selected, onPick }: {
+  bronze: CatalogTable[]
+  silver: CatalogTable[]
+  gold: CatalogTable[]
+  uncontracted: UncontractedGold[]
   selected: string | null
   onPick: (name: string) => void
 }) {
   const t = useT()
   return (
     <Flex direction="column" gap="3.5" minW="0">
-      {processed.length > 0 && (
-        <Group title={t('catalog.layerProcessed')} count={processed.length} tone="accent">
-          {processed.map((x) => <Item key={x.name} name={x.name} selected={selected === x.name} onPick={onPick} />)}
+      {bronze.length > 0 && (
+        <Group title={t('catalog.layerBronze')} count={bronze.length} tone="accent">
+          {bronze.map((x) => <Item key={x.name} name={x.name} selected={selected === x.name} onPick={onPick} />)}
         </Group>
       )}
-      {marts.length > 0 && (
-        <Group title={t('catalog.layerMarts')} count={marts.length} tone="accent">
-          {marts.map((x) => <Item key={x.name} name={x.name} selected={selected === x.name} onPick={onPick} />)}
+      {silver.length > 0 && (
+        <Group title={t('catalog.layerSilver')} count={silver.length} tone="accent">
+          {silver.map((x) => <Item key={x.name} name={x.name} selected={selected === x.name} onPick={onPick} />)}
+        </Group>
+      )}
+      {gold.length > 0 && (
+        <Group title={t('catalog.layerGold')} count={gold.length} tone="accent">
+          {gold.map((x) => <Item key={x.name} name={x.name} selected={selected === x.name} onPick={onPick} />)}
         </Group>
       )}
       {uncontracted.length > 0 && (

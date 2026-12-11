@@ -106,7 +106,7 @@ Transaksi ritel online dengan banyak fitur dan urutan waktu (**multivariate**), 
 
 <v-click>
 
-Pipeline **tidak pernah membaca xlsx**: semua kolom CSV dibaca sebagai teks. Zona `raw/` immutable dan menyimpan SHA-256.
+Pipeline **tidak pernah membaca xlsx**: semua kolom CSV dibaca sebagai teks. Zona `bronze/` immutable dan menyimpan SHA-256.
 
 </v-click>
 
@@ -132,7 +132,7 @@ Pipeline **tidak pernah membaca xlsx**: semua kolom CSV dibaca sebagai teks. Zon
 <div class="bz-e"><div class="bz-en">238.800</div><div class="bz-et">Tanpa Customer ID</div><div class="bz-ed">Tidak terkait pelanggan yang teridentifikasi</div></div>
 </div>
 
-<div class="bz-foot">Baris-baris ini masuk zona <b>rejected</b>, sisanya ke <b>processed</b>.</div>
+<div class="bz-foot">Baris-baris ini masuk zona <b>quarantine</b>, sisanya ke <b>silver</b>.</div>
 
 </div>
 
@@ -157,7 +157,7 @@ Pipeline **tidak pernah membaca xlsx**: semua kolom CSV dibaca sebagai teks. Zon
 # Kamus data: wajib atau tidak
 
 <div class="kd-wrap">
-<div class="kd kh"><span>Kolom sumber</span><span>Arti</span><span>Di processed</span><span>Ditolak bila</span><span class="kn">Baris</span></div>
+<div class="kd kh"><span>Kolom sumber</span><span>Arti</span><span>Di silver</span><span>Ditolak bila</span><span class="kn">Baris</span></div>
 <div class="kd"><code class="kc">Invoice</code><span class="km">Nomor faktur</span><span class="pill req">Wajib</span><span class="kr">berawalan <code>C</code> → <code>cancelled_invoice</code></span><span class="kn">19.494</span></div>
 <div class="kd"><code class="kc">StockCode</code><span class="km">Kode produk</span><span class="pill req">Wajib</span><span class="kr">kode non-produk → <code>non_product_code</code></span><span class="kn">2.846</span></div>
 <div class="kd"><code class="kc">Description</code><span class="km">Nama produk</span><span class="pill opt">Opsional</span><span class="kr">boleh kosong</span><span class="kn"></span></div>
@@ -168,7 +168,7 @@ Pipeline **tidak pernah membaca xlsx**: semua kolom CSV dibaca sebagai teks. Zon
 <div class="kd"><code class="kc">Country</code><span class="km">Negara pelanggan</span><span class="pill req">Wajib</span><span class="kr dim">tidak ada aturan tolak</span><span class="kn"></span></div>
 </div>
 
-<div class="kd-foot">Baris dengan seluruh kolom identik ditolak sebagai <code>duplicate_row</code> (26.125). Status wajib/opsional dari kontrak ODCS <code>processed_sales</code>.</div>
+<div class="kd-foot">Baris dengan seluruh kolom identik ditolak sebagai <code>duplicate_row</code> (26.125). Status wajib/opsional dari kontrak ODCS <code>silver_sales</code>.</div>
 
 <style>
 .kd-wrap { margin-top: 8px; }
@@ -197,7 +197,7 @@ layout: default
 | Lapisan | Teknologi |
 |---|---|
 | Ekstrak, bersihkan, muat | Python 3.12 + `uv`, polars, Parquet |
-| Data lake | MinIO (raw / processed / rejected) |
+| Data lake | MinIO medallion (bronze / silver / quarantine), gold di PostgreSQL |
 | Warehouse | PostgreSQL 16 |
 | Transformasi | dbt-postgres |
 | Kontrak | ODCS + `datacontract-cli` |
@@ -206,7 +206,7 @@ layout: default
 | API | Go + gqlgen (GraphQL) |
 | Web | React 19, Vite, Chakra UI v3, ECharts (id/en, terang/gelap) |
 | Agen | MCP (Go), 23 tool |
-| Alert | Discord (webhook), dikerjakan anggota tim lain |
+| Alert | Discord (incoming webhook) |
 
 </div>
 
@@ -235,11 +235,11 @@ layout: default
 <div class="zona">
 
 <div class="zcards">
-<div class="zc"><div class="zl">raw</div><div class="zv">1.067.371</div><div class="zs">CSV, immutable, SHA-256</div></div>
+<div class="zc"><div class="zl">bronze</div><div class="zv">1.067.371</div><div class="zs">CSV, immutable, SHA-256</div></div>
 <div class="zop">=</div>
-<div class="zc zok"><div class="zl">processed</div><div class="zv">776.579</div><div class="zs">Parquet per bulan · 72,8%</div></div>
+<div class="zc zok"><div class="zl">silver</div><div class="zv">776.579</div><div class="zs">Parquet per bulan · 72,8%</div></div>
 <div class="zop">+</div>
-<div class="zc zbad"><div class="zl">rejected</div><div class="zv">290.792</div><div class="zs">Parquet per bulan · 27,2%</div></div>
+<div class="zc zbad"><div class="zl">quarantine</div><div class="zv">290.792</div><div class="zs">Parquet per bulan · 27,2%</div></div>
 </div>
 
 <div class="zh">Alasan penolakan (satu baris, satu alasan)</div>
@@ -310,7 +310,7 @@ reason = pl.coalesce(                      # alasan PERTAMA yang cocok saja
 
 - `StockCode` di-`UPPER(TRIM)` **sebelum** dedup dan agregasi
 - Harga dibaca sebagai `Decimal`, bukan float; hasil disimpan `NUMERIC`
-- `coalesce` membuat satu baris hanya punya **satu** alasan, jadi `raw = processed + rejected` tidak pernah hitung ganda
+- `coalesce` membuat satu baris hanya punya **satu** alasan, jadi `bronze = silver + quarantine` tidak pernah hitung ganda
 
 </v-clicks>
 
@@ -327,10 +327,10 @@ reason = pl.coalesce(                      # alasan PERTAMA yang cocok saja
 
 ---
 
-# DDL: tabel pemuatan raw_lake.sales
+# DDL: tabel pemuatan silver.sales
 
 ```sql
-CREATE TABLE IF NOT EXISTS raw_lake.sales (
+CREATE TABLE IF NOT EXISTS silver.sales (
     invoice       text          NOT NULL,
     stock_code    text          NOT NULL,
     description   text,
@@ -344,7 +344,7 @@ CREATE TABLE IF NOT EXISTS raw_lake.sales (
     loaded_at     timestamptz   NOT NULL DEFAULT now()
 );
 
-CREATE INDEX IF NOT EXISTS sales_invoice_month_idx ON raw_lake.sales (invoice_month);
+CREATE INDEX IF NOT EXISTS sales_invoice_month_idx ON silver.sales (invoice_month);
 ```
 
 <v-clicks>
@@ -352,7 +352,7 @@ CREATE INDEX IF NOT EXISTS sales_invoice_month_idx ON raw_lake.sales (invoice_mo
 - Tipe kuat: bila Parquet tidak cocok dengan tipe kolom, pemuatan gagal
 - `price` `numeric(10,2)`, bukan float; `invoice_ts` tanpa zona waktu
 - `invoice_month` dipakai `DELETE` + `INSERT` per partisi bulan; `run_id` mencatat run yang memuat
-- Skema `staging`, `marts`, `ops` dibuat di `sql/001_schemas.sql` dan `sql/002_ops.sql`
+- Skema `silver`, `gold`, `ops` dibuat di `sql/001_schemas.sql` dan `sql/002_ops.sql`; data lama dimigrasi oleh `sql/000_medallion_migration.sql`
 
 </v-clicks>
 
@@ -380,7 +380,7 @@ Catatan: tes integrasi memuat bulan fiktif ke tabel hidup lalu membersihkannya. 
 <v-clicks>
 
 - Kontrak ditulis **lebih dulu**, lalu kode mengikuti
-- 25 kontrak ODCS (processed + semua mart) divalidasi `datacontract-cli` pada data asli
+- 27 kontrak ODCS (`bronze_sales_raw`, `silver_sales`, `silver_quarantine` + 24 `gold_*`) divalidasi `datacontract-cli` pada data asli
 - Menghapus kolom atau mengubah tipe = **breaking change**, versi mayor naik
 - Katalog Data di web **dibangkitkan** dari kontrak (`make catalog-gen`)
 
@@ -398,9 +398,9 @@ Katalog Data: 25 tabel bersertifikat, 0 mart tanpa kontrak.
 
 <v-clicks>
 
-- **15 cek DQ** lulus pada run terbaru, hasilnya di `ops.dq_results`
+- **18 cek DQ** lulus pada run terbaru, hasilnya di `ops.dq_results`
 - Rekonsiliasi antar tahap: jumlah baris dan **total revenue** harus cocok
-- Revenue `marts.fact_sales` = **17.068.582,72** = revenue API = revenue di web
+- Revenue `gold.fact_sales` = **17.068.582,72** = revenue API = revenue di web
 - Hasil DQ tampil di halaman Pipeline & DQ, dengan cincin skor dan filter Lulus/Gagal
 
 </v-clicks>
@@ -442,12 +442,12 @@ Semua run nyata berstatus SUCCESS; status FAIL/RUNNING hanya ada di fixture tes.
 
 <div class="text-sm mt-2">
 
-Airflow 2.x menjalankan extract → clean → load → dbt → DQ → rekonsiliasi. Alert ke Discord hanya memuat **angka agregat**, tidak pernah Customer ID. Implementasi kanal Discord dikerjakan anggota tim lain; di repo ini baru ada Telegram dan Slack.
+Airflow 2.x menjalankan extract → clean → load → dbt → DQ → rekonsiliasi. Alert Discord (embed hijau/kuning/merah) hanya memuat **angka agregat**, tidak pernah Customer ID.
 
 </div>
 
 <div class="text-sm opacity-70">
-Status: DAG penuh dijalankan lewat <code>airflow dags test</code>: 9 dari 9 task SUCCESS (termasuk <code>score_customers</code> dan 24 kontrak mart), 15 cek DQ PASS, revenue 17.068.582,72. Lewat scheduler belum.
+Status: alert Discord diuji white-box (HTTP dimock) dan punya tes black-box `make test-discord` yang belum dijalankan dengan webhook sungguhan; DAG penuh dijalankan lewat <code>airflow dags test</code>: 9 dari 9 task SUCCESS (termasuk <code>score_customers</code> dan 24 kontrak gold), 15 cek DQ PASS, revenue 17.068.582,72. Lewat scheduler belum.
 </div>
 
 ---
@@ -456,7 +456,7 @@ Status: DAG penuh dijalankan lewat <code>airflow dags test</code>: 9 dari 9 task
 
 <v-clicks>
 
-- Role Postgres **`bi_readonly`** hanya membaca schema `marts` dan `ops`
+- Role Postgres **`bi_readonly`** hanya membaca schema `gold` dan `ops`
 - Batas kompleksitas query: 150 alias `countrySummary` ditolak dengan galat generik
 - Query utama: `kpis` (dengan YoY), `trend`, `topProducts`, `rfmSegments`, `newCustomers`, `countryRetention`, `churnOverview`, `customerClusters`
 - Angka dicocokkan dengan psql sampai 4 desimal (delta YoY, jembatan, keranjang, transisi)
@@ -520,7 +520,7 @@ Urutan demo langsung (server web dan API sudah menyala):
 <v-clicks>
 
 1. **Overview**: filter tanggal retail, KPI, tren, segmentasi RFM, peta negara
-2. **Pipeline & DQ**: run terbaru, raw vs processed vs rejected, 15 cek kualitas data
+2. **Pipeline & DQ**: run terbaru, bronze vs silver vs quarantine, 18 cek kualitas data
 3. **Analytics**: keranjang belanja, prakiraan musiman, jembatan pertumbuhan YoY
 4. **Pelanggan**: pelanggan baru dan returning, retensi, klaster dan churn
 5. **Dokumentasi MCP**: cara menyambung klien dan katalog 23 tool
@@ -548,10 +548,10 @@ layout: default
 
 # Demo: Pipeline & DQ
 
-<div class="mt-4"><ul class="mb-6"><li>Run terbaru: raw 1.067.371, processed 776.579 (72,8%), rejected 290.792 (27,2%)</li><li>Riwayat run dan 15 cek kualitas data</li><li>Cincin skor, filter Lulus/Gagal, pencarian cek</li></ul><a href="http://127.0.0.1:25173/pipeline" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka Pipeline & DQ ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/pipeline</div></div>
+<div class="mt-4"><ul class="mb-6"><li>Run terbaru: bronze 1.067.371, silver 776.579 (72,8%), quarantine 290.792 (27,2%)</li><li>Riwayat run dan 18 cek kualitas data</li><li>Cincin skor, filter Lulus/Gagal, pencarian cek</li></ul><a href="http://127.0.0.1:25173/pipeline" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka Pipeline & DQ ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/pipeline</div></div>
 
 <!--
-Run terbaru, raw vs processed vs rejected (72,8% / 27,2%), riwayat run, 15 cek DQ.
+Run terbaru, bronze vs silver vs quarantine (72,8% / 27,2%), riwayat run, 18 cek DQ.
 -->
 
 ---
@@ -590,11 +590,11 @@ layout: default
 
 <v-clicks>
 
-- Revenue **17.068.582,72**: `marts.fact_sales` = API = web = MCP
-- `raw = processed + rejected` dan 15 cek DQ PASS
+- Revenue **17.068.582,72**: `gold.fact_sales` = API = web = MCP
+- `bronze = silver + quarantine` (juga di dalam database) dan 18 cek DQ PASS
 - Idempotent: dua run identik; tahap ML memberi angka identik saat diulang
 - Tes: Go `make api-test` 348 PASS; web 891 tes lulus + typecheck bersih; Python unit 87
-- 25 kontrak ODCS lulus `datacontract` pada data asli
+- 27 kontrak ODCS lulus `datacontract` pada data asli
 
 </v-clicks>
 
@@ -607,8 +607,8 @@ layout: default
 - Data hanya 2009-12-01 s/d 2011-12-09; periode parsial **ditandai** di tabel dan UI
 - Prakiraan = rasio musiman satu tahun basis, bukan ML
 - Churn: dua tahun data, musiman Natal, probabilitas bukan kepastian
-- DAG belum dijalankan lewat scheduler (hanya `airflow dags test`)
-- MCP hanya dicoba dari Claude Code dan Codex CLI; belum ada OAuth/URL publik
+- Discord sungguhan belum diuji (`make test-discord` butuh URL webhook); DAG belum dijalankan lewat scheduler (hanya `airflow dags test`)
+- MCP dicoba dari Claude Code, Codex CLI, dan aplikasi ChatGPT (tunnel HTTPS publik, tanpa auth, khusus demo); belum ada OAuth
 
 </v-clicks>
 
@@ -619,8 +619,9 @@ layout: default
 <v-clicks>
 
 - Menjalankan DAG lewat scheduler Airflow (selama ini lewat `airflow dags test`)
+- Mengisi `DISCORD_WEBHOOK_URL` lalu menjalankan `make test-discord`
 - Mencoba konfigurasi MCP di VS Code, Gemini CLI, dan Claude Desktop
-- OAuth + HTTPS publik agar ChatGPT/Claude.ai bisa terhubung
+- Menghubungkan ChatGPT lewat `make mcp-tunnel`; OAuth agar Claude.ai dan pemakaian di luar demo aman
 
 </v-clicks>
 

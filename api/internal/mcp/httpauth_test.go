@@ -552,3 +552,66 @@ func TestAuthUnknownModeRejected(t *testing.T) {
 		t.Fatal("mode tak dikenal harus gagal")
 	}
 }
+
+// Mode demo ChatGPT: MCP_AUTH=none + MCP_PATH rahasia. Hanya path rahasia yang dilayani; /mcp dan
+// prefiks/sufiks path rahasia mendapat 404 yang sama, tanpa bearer.
+func TestSecretPathNoAuthServesOnlyThatPath(t *testing.T) {
+	cfg := authTestConfig()
+	cfg.AuthMode, cfg.Token = AuthNone, ""
+	cfg.Path = "/mcp/0123456789abcdef0123456789abcdef"
+	cfg.AllowedOrigins = []string{"https://chatgpt.com"}
+	hit := 0
+	h := authTestHandler(t, cfg, &hit)
+	if w := authDo(h, http.MethodPost, cfg.Path, strings.NewReader("{}"), map[string]string{"Origin": "https://chatgpt.com"}); w.Code != http.StatusOK || hit != 1 {
+		t.Fatalf("path rahasia: status %d, hit %d", w.Code, hit)
+	}
+	for _, p := range []string{"/mcp", "/", "/mcp/0123456789abcdef", cfg.Path + "x", cfg.Path + "/", "/MCP/0123456789ABCDEF0123456789ABCDEF"} {
+		w := authDo(h, http.MethodPost, p, strings.NewReader("{}"), nil)
+		if w.Code != http.StatusNotFound {
+			t.Fatalf("%s: status %d, ingin 404", p, w.Code)
+		}
+	}
+	if hit != 1 {
+		t.Fatalf("path lain tidak boleh sampai ke handler: hit %d", hit)
+	}
+	// Origin lain tetap ditolak walau tanpa auth.
+	if w := authDo(h, http.MethodPost, cfg.Path, strings.NewReader("{}"), map[string]string{"Origin": "https://evil.example"}); w.Code != http.StatusForbidden {
+		t.Fatalf("origin asing: status %d", w.Code)
+	}
+}
+
+// Tanpa auth tetap hanya untuk host loopback, juga dengan path rahasia (tunnel berjalan di mesin yang sama).
+func TestSecretPathNoAuthStillRequiresLoopback(t *testing.T) {
+	cfg := authTestConfig()
+	cfg.AuthMode, cfg.Token, cfg.Host = AuthNone, "", "0.0.0.0"
+	cfg.Path = "/mcp/0123456789abcdef0123456789abcdef"
+	if _, err := httpauthWrap(cfg, authTestNext(nil), time.Now); err == nil {
+		t.Fatal("MCP_AUTH=none di host non-loopback harus ditolak")
+	}
+}
+
+// MCP_ACCESS_LOG: satu baris per permintaan, path rahasia hanya tampil sebagai "mcp"/"lain", Authorization tidak dicatat.
+func TestAccessLogNeverLeaksSecretPathOrToken(t *testing.T) {
+	var buf bytes.Buffer
+	prev := log.Writer()
+	log.SetOutput(&buf)
+	t.Cleanup(func() { log.SetOutput(prev) })
+	cfg := authTestConfig()
+	cfg.Path = "/mcp/0123456789abcdef0123456789abcdef"
+	cfg.AccessLog = true
+	h := authTestHandler(t, cfg, nil)
+	authDo(h, http.MethodPost, cfg.Path, strings.NewReader("{}"), map[string]string{
+		"Authorization": "Bearer " + authTestToken, "Origin": "http://localhost:25173", "Accept": "application/json, text/event-stream",
+	})
+	authDo(h, http.MethodPost, "/mcp", strings.NewReader("{}"), map[string]string{"Origin": "https://evil.example\nmcp-akses PALSU"})
+	out := buf.String()
+	if strings.Contains(out, "0123456789abcdef") || strings.Contains(out, authTestToken) {
+		t.Fatalf("log membocorkan path atau token: %s", out)
+	}
+	if !strings.Contains(out, "mcp-akses POST mcp -> 200") || !strings.Contains(out, "mcp-akses POST lain -> 404") {
+		t.Fatalf("baris akses tidak sesuai: %s", out)
+	}
+	if strings.Count(out, "\n") != 2 || strings.Contains(out, "\nmcp-akses PALSU") {
+		t.Fatalf("header bisa menyisipkan baris palsu: %q", out)
+	}
+}

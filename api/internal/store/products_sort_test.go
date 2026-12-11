@@ -34,7 +34,7 @@ func factTx(t *testing.T, facts []fxFact) pgx.Tx {
 	tx := fixtureTx(t, nil)
 	ctx := context.Background()
 	for k, id := range fxCustomers {
-		if _, err := tx.Exec(ctx, `INSERT INTO marts.dim_customer (customer_key, customer_id) VALUES ($1,$2)`, k, id); err != nil {
+		if _, err := tx.Exec(ctx, `INSERT INTO gold.dim_customer (customer_key, customer_id) VALUES ($1,$2)`, k, id); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -43,7 +43,7 @@ func factTx(t *testing.T, facts []fxFact) pgx.Tx {
 		pk := "bi-test-pk-" + f.code
 		if !seen[f.code] {
 			seen[f.code] = true
-			if _, err := tx.Exec(ctx, `INSERT INTO marts.dim_product VALUES ($1,$2,$3)`, pk, f.code, f.desc); err != nil {
+			if _, err := tx.Exec(ctx, `INSERT INTO gold.dim_product VALUES ($1,$2,$3)`, pk, f.code, f.desc); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -51,7 +51,7 @@ func factTx(t *testing.T, facts []fxFact) pgx.Tx {
 		if date == "" {
 			date = fxFrom
 		}
-		if _, err := tx.Exec(ctx, `INSERT INTO marts.fact_sales (sales_key,date_key,product_key,customer_key,country_key,quantity,revenue,invoice)
+		if _, err := tx.Exec(ctx, `INSERT INTO gold.fact_sales (sales_key,date_key,product_key,customer_key,country_key,quantity,revenue,invoice)
 VALUES ($1,$2::date,$3,$4,$5,$6,$7::numeric,$8)`, "bi-test-sk-"+f.code+"-"+string(rune('a'+i)), date, pk, f.cust, fxCountry, f.qty, f.rev, "bi-test-inv-"+f.invoice); err != nil {
 			t.Fatal(err)
 		}
@@ -178,8 +178,8 @@ func TestTopProductsBulkDrivenNonPositiveUnits(t *testing.T) {
 func directProductsBy(t *testing.T, pool *pgxpool.Pool, metric string, limit int) []string {
 	t.Helper()
 	rows, err := pool.Query(context.Background(), `
-SELECT p.stock_code FROM marts.fact_sales f JOIN marts.dim_product p USING (product_key)
-LEFT JOIN marts.dim_customer dc USING (customer_key)
+SELECT p.stock_code FROM gold.fact_sales f JOIN gold.dim_product p USING (product_key)
+LEFT JOIN gold.dim_customer dc USING (customer_key)
 GROUP BY p.stock_code
 ORDER BY CASE $1 WHEN 'orders' THEN COUNT(DISTINCT f.invoice) WHEN 'customers' THEN COUNT(DISTINCT dc.customer_key)
   ELSE SUM(f.quantity) END DESC, p.stock_code LIMIT $2`, metric, limit)
@@ -233,11 +233,11 @@ func TestTopProductsBulkDrivenRealData(t *testing.T) {
 	var units, maxUnits, orders, customers int
 	if err := pool.QueryRow(ctx, `
 WITH inv AS (
-  SELECT f.invoice, SUM(f.quantity) AS u FROM marts.fact_sales f JOIN marts.dim_product p USING (product_key)
+  SELECT f.invoice, SUM(f.quantity) AS u FROM gold.fact_sales f JOIN gold.dim_product p USING (product_key)
   WHERE p.stock_code = '23843' GROUP BY f.invoice)
 SELECT (SELECT SUM(u) FROM inv), (SELECT MAX(u) FROM inv), (SELECT count(*) FROM inv),
-  (SELECT COUNT(DISTINCT dc.customer_key) FROM marts.fact_sales f JOIN marts.dim_product p USING (product_key)
-   JOIN marts.dim_customer dc USING (customer_key) WHERE p.stock_code = '23843')`).Scan(&units, &maxUnits, &orders, &customers); err != nil {
+  (SELECT COUNT(DISTINCT dc.customer_key) FROM gold.fact_sales f JOIN gold.dim_product p USING (product_key)
+   JOIN gold.dim_customer dc USING (customer_key) WHERE p.stock_code = '23843')`).Scan(&units, &maxUnits, &orders, &customers); err != nil {
 		t.Fatal(err)
 	}
 	var found, spread bool

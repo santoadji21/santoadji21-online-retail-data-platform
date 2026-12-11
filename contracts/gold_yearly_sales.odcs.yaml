@@ -1,0 +1,126 @@
+# Kontrak data: gold.yearly_sales (Postgres), keluaran dbt untuk API BI. Contract-first: ditulis sebelum model dbt-nya.
+# Dibuat dengan: datacontract-cli 1.2.11, ODCS apiVersion v3.2.0. Aturan versi: hapus kolom atau ubah tipe = breaking change, naikkan versi mayor.
+# Koneksi Postgres dari environment (DATACONTRACT_POSTGRES_*); host/port/database di bawah hanya placeholder. Tanpa rahasia.
+# Catatan ekspor dbt dan SLA freshness: lihat contracts/gold_fact_sales.odcs.yaml.
+apiVersion: v3.2.0
+kind: DataContract
+id: gold_yearly_sales
+name: gold_yearly_sales
+version: 2.0.0
+status: active
+domain: retail
+dataProduct: online_retail
+
+description:
+  purpose: Penjualan tahunan untuk tiga jenis tahun (calendar, fiscal, retail); periode parsial ditandai.
+  usage: Dibaca API BI (role Postgres read-only pada schema gold).
+  limitations: >-
+    Data hanya 2009-12-01 s/d 2011-12-09; periode parsial ditandai di tabel ini. customers adalah COUNT DISTINCT per grain dan tidak boleh dijumlahkan antar baris.
+
+team:
+  name: Group 1 DE Advanced
+
+servers:
+  - server: postgres
+    type: postgres
+    environment: local
+    host: localhost
+    port: 5432
+    database: retail
+    schema: gold
+
+slaProperties:
+  - property: freshness
+    value: 7300
+    unit: d
+    element: yearly_sales.period_end
+    description: >-
+      Ambang longgar 7300 hari (20 tahun): dataset historis statis berakhir 2011-12-09 dan CLI mengukur terhadap
+      waktu sekarang. Bukan SLA operasional; lihat gold_fact_sales untuk penjelasan.
+
+schema:
+  - name: yearly_sales
+    physicalName: yearly_sales
+    physicalType: table
+    description: Satu baris per (year_type, year).
+    quality:
+      - type: library
+        metric: rowCount
+        mustBeGreaterThan: 0
+      - type: sql
+        name: revenue_non_negative
+        query: SELECT COUNT(*) FROM gold.yearly_sales WHERE revenue < 0
+        mustBe: 0
+        description: revenue >= 0.
+      - type: sql
+        name: orders_non_negative
+        query: SELECT COUNT(*) FROM gold.yearly_sales WHERE orders < 0
+        mustBe: 0
+        description: orders >= 0.
+      - type: sql
+        name: units_non_negative
+        query: SELECT COUNT(*) FROM gold.yearly_sales WHERE units < 0
+        mustBe: 0
+        description: units >= 0.
+      - type: sql
+        name: customers_non_negative
+        query: SELECT COUNT(*) FROM gold.yearly_sales WHERE customers < 0
+        mustBe: 0
+        description: customers >= 0.
+      - type: sql
+        name: year_type_valid
+        query: SELECT COUNT(*) FROM gold.yearly_sales WHERE year_type NOT IN ('calendar','fiscal','retail')
+        mustBe: 0
+        description: year_type hanya calendar, fiscal, atau retail.
+    properties:
+      - name: year_type
+        logicalType: string
+        physicalType: text
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 1
+        description: calendar | fiscal | retail.
+        logicalTypeOptions:
+          pattern: ^(calendar|fiscal|retail)$
+      - name: year
+        logicalType: integer
+        physicalType: integer
+        required: true
+        primaryKey: true
+        primaryKeyPosition: 2
+        description: "Tahun menurut year_type (fiscal: tahun saat FY berakhir; retail: tahun saat dimulai)."
+      - name: period_start
+        logicalType: date
+        physicalType: date
+        required: true
+        description: Awal periode tahun.
+      - name: period_end
+        logicalType: date
+        physicalType: date
+        required: true
+        description: Akhir periode tahun.
+      - name: orders
+        logicalType: integer
+        physicalType: bigint
+        required: true
+        description: Jumlah faktur distinct.
+      - name: units
+        logicalType: integer
+        physicalType: bigint
+        required: true
+        description: Jumlah unit (SUM quantity).
+      - name: revenue
+        logicalType: number
+        physicalType: numeric(14,2)
+        required: true
+        description: SUM revenue, NUMERIC(14,2), tidak negatif.
+      - name: customers
+        logicalType: integer
+        physicalType: bigint
+        required: true
+        description: Pelanggan distinct (COUNT DISTINCT customer_key) pada grain ini. Non-aditif, jangan dijumlahkan.
+      - name: is_partial
+        logicalType: boolean
+        physicalType: boolean
+        required: true
+        description: true bila tahun tidak tercakup penuh oleh rentang data.

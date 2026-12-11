@@ -152,7 +152,7 @@ func TestSalesTrendViaGraphQL(t *testing.T) {
 	const fields = `{ period periodStart periodEnd revenue orders units customers lastYearRevenue yoyPct isPartial }`
 	pts := run(`{ salesTrend(grain: MONTH) ` + fields + ` }`)
 	var want int64
-	if err := pool.QueryRow(context.Background(), `SELECT (SUM(revenue)*100)::bigint FROM marts.fact_sales`).Scan(&want); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT (SUM(revenue)*100)::bigint FROM gold.fact_sales`).Scan(&want); err != nil {
 		t.Fatal(err)
 	}
 	var cents int64
@@ -195,7 +195,7 @@ type failingQuery struct {
 
 func (q failingQuery) Kpis(ctx context.Context, _ *model.SalesFilter) (*model.Kpis, error) {
 	var x int
-	err := q.pool.QueryRow(ctx, "SELECT customer_secret_col FROM marts.fact_sales WHERE customer_key = $1", 12345).Scan(&x)
+	err := q.pool.QueryRow(ctx, "SELECT customer_secret_col FROM gold.fact_sales WHERE customer_key = $1", 12345).Scan(&x)
 	var pgErr *pgconn.PgError
 	if !errors.As(err, &pgErr) {
 		return nil, fmt.Errorf("tes: harapkan PgError, dapat %v", err)
@@ -262,7 +262,7 @@ func TestErrorGenericFromRealPipelineRunsPath(t *testing.T) {
 func TestPipelineRunsAndDataQualityViaGraphQL(t *testing.T) {
 	pool, _ := testdb.Pool(t)
 	h := graph.NewServer(testOpts(), graph.NewSchema(&graph.Resolver{Pool: pool}), nil)
-	_, resp := post(t, h, `{ pipelineRuns(last: 2) { runId task status startedAt finishedAt raw processed rejected } }`, nil)
+	_, resp := post(t, h, `{ pipelineRuns(last: 2) { runId task status startedAt finishedAt bronze silver quarantine } }`, nil)
 	if len(resp.Errors) != 0 {
 		t.Fatalf("errors: %+v", resp.Errors)
 	}
@@ -284,7 +284,7 @@ func TestKpisViaGraphQL(t *testing.T) {
 	pool, _ := testdb.Pool(t)
 	h := graph.NewServer(testOpts(), graph.NewSchema(&graph.Resolver{Pool: pool}), nil)
 	var want string
-	if err := pool.QueryRow(context.Background(), `SELECT SUM(revenue)::text FROM marts.fact_sales`).Scan(&want); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT SUM(revenue)::text FROM gold.fact_sales`).Scan(&want); err != nil {
 		t.Fatal(err)
 	}
 	rec, resp := post(t, h, `{ kpis { revenue orders units customers avgOrderValue dataFrom dataTo isPartial } }`, nil)
@@ -403,12 +403,12 @@ func TestReadOnlyRole(t *testing.T) {
 	pool, _ := testdb.Pool(t)
 	ctx := context.Background()
 	stmts := []string{
-		"INSERT INTO marts.fact_sales DEFAULT VALUES",
-		"UPDATE marts.fact_sales SET revenue = 0",
-		"DELETE FROM marts.fact_sales",
-		"DROP TABLE marts.fact_sales",
-		"TRUNCATE marts.fact_sales",
-		"CREATE TABLE marts.x_bi_probe (a int)",
+		"INSERT INTO gold.fact_sales DEFAULT VALUES",
+		"UPDATE gold.fact_sales SET revenue = 0",
+		"DELETE FROM gold.fact_sales",
+		"DROP TABLE gold.fact_sales",
+		"TRUNCATE gold.fact_sales",
+		"CREATE TABLE gold.x_bi_probe (a int)",
 		"INSERT INTO ops.pipeline_run_log DEFAULT VALUES",
 		"UPDATE ops.pipeline_run_log SET status = 'x'",
 		"DELETE FROM ops.pipeline_run_log",
@@ -438,7 +438,7 @@ func TestReadOnlyRole(t *testing.T) {
 	}
 	// Baca tetap boleh.
 	var n int
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM marts.fact_sales").Scan(&n); err != nil || n == 0 {
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM gold.fact_sales").Scan(&n); err != nil || n == 0 {
 		t.Fatalf("SELECT harus berhasil: n=%d err=%v", n, err)
 	}
 }
@@ -545,7 +545,7 @@ func TestDashboardDocumentWithinComplexity(t *testing.T) {
 	  topProducts(first: 8, excludeServiceCodes: true) { stockCode description units revenue sharePct }
 	  rfmSegments { asOf totalCustomers totalRevenue
 	    segments { segment customers revenue revenueSharePct revenuePerCustomer } }
-	  pipelineRuns(last: 10) { runId task status startedAt finishedAt raw processed rejected }
+	  pipelineRuns(last: 10) { runId task status startedAt finishedAt bronze silver quarantine }
 	  dataQuality(runId: $runId) { runId checkName status expected actual }
 	}`
 	_, resp := post(t, noDBServer(), q, nil)
@@ -1018,7 +1018,7 @@ func TestNewCustomersBadInputs(t *testing.T) {
 const customerDoc = `query C($f: SalesFilter, $r: ID) {
   newCustomers(filter: $f, grain: QUARTER) { periodStart country newCustomers returningCustomers }
   countryRetention { country customers repeatCustomers repeatRatePct ordersPerCustomer segments { segment customers revenue } }
-  rejectReasons(runId: $r) { runId raw processed rejected detailRecorded reasons { reason rows sharePct quantity revenue } }
+  rejectReasons(runId: $r) { runId bronze silver quarantine detailRecorded reasons { reason rows sharePct quantity revenue } }
 }`
 
 // Lewat server pada data asli: dokumen tiga query lolos batas; angka sama dengan store langsung;
@@ -1086,8 +1086,8 @@ func TestChurnAndClusterQueriesViaGraphQL(t *testing.T) {
 	cluID := fmt.Sprintf("bi-test-gql-clu-%d", time.Now().UnixNano())
 	t.Cleanup(func() {
 		for _, q := range []string{
-			"DELETE FROM marts.customer_churn_score WHERE model_run_id LIKE 'bi-test-gql-%'",
-			"DELETE FROM marts.customer_cluster_summary WHERE model_run_id LIKE 'bi-test-gql-%'",
+			"DELETE FROM gold.customer_churn_score WHERE model_run_id LIKE 'bi-test-gql-%'",
+			"DELETE FROM gold.customer_cluster_summary WHERE model_run_id LIKE 'bi-test-gql-%'",
 			"DELETE FROM ops.model_runs WHERE run_id LIKE 'bi-test-gql-%'",
 		} {
 			if _, err := admin.Exec(context.Background(), q); err != nil {
@@ -1098,10 +1098,10 @@ func TestChurnAndClusterQueriesViaGraphQL(t *testing.T) {
 	for _, q := range []string{
 		fmt.Sprintf(`INSERT INTO ops.model_runs VALUES ('%s','churn', now() + interval '9 seconds','logistic_regression','{}',
  '{"as_of":"2011-12-09","horizon_days":90,"train_until":"2011-06-30","test_from":"2011-07-01","train_rows":10,"test_rows":5,"base_rate":0.3,"auc":0.8,"precision":0.6,"recall":0.5,"threshold":0.5,"scored_customers":2}')`, churnID),
-		fmt.Sprintf(`INSERT INTO marts.customer_churn_score VALUES (%d,'2011-12-09',0.25,'LOW','%s'),(%d,'2011-12-09',0.75,'HIGH','%s')`,
+		fmt.Sprintf(`INSERT INTO gold.customer_churn_score VALUES (%d,'2011-12-09',0.25,'LOW','%s'),(%d,'2011-12-09',0.75,'HIGH','%s')`,
 			900000000+time.Now().UnixNano()%100000000, churnID, 900000000+(time.Now().UnixNano()+1)%100000000, churnID),
 		fmt.Sprintf(`INSERT INTO ops.model_runs VALUES ('%s','cluster', now() + interval '9 seconds','kmeans','{}','{"k":1,"silhouette":0.6,"as_of":"2011-12-09"}')`, cluID),
-		fmt.Sprintf(`INSERT INTO marts.customer_cluster_summary VALUES ('%s',0,'loyal',7,100,12.5,3.25,1500.5,100)`, cluID),
+		fmt.Sprintf(`INSERT INTO gold.customer_cluster_summary VALUES ('%s',0,'loyal',7,100,12.5,3.25,1500.5,100)`, cluID),
 	} {
 		if _, err := admin.Exec(ctx, q); err != nil {
 			t.Fatalf("fixture: %v", err)

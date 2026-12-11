@@ -55,7 +55,7 @@ func TestNewCustomersTotalsRealData(t *testing.T) {
 	}
 	// Pembanding SQL langsung pada mart.
 	var want int
-	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM marts.customer_acquisition_monthly WHERE grain = 'month'`).Scan(&want); err != nil {
+	if err := s.Pool.QueryRow(ctx, `SELECT count(*) FROM gold.customer_acquisition_monthly WHERE grain = 'month'`).Scan(&want); err != nil {
 		t.Fatal(err)
 	}
 	got, err := s.NewCustomers(ctx, nil, model.AcquisitionGrainMonth)
@@ -123,7 +123,7 @@ func TestNewCustomersWindowAndCountry(t *testing.T) {
 	}
 	var want [2][2]int
 	for i, ps := range []string{"2010-10-01", "2011-01-01"} {
-		if err := s.Pool.QueryRow(ctx, `SELECT new_customers, returning_customers FROM marts.customer_acquisition_monthly
+		if err := s.Pool.QueryRow(ctx, `SELECT new_customers, returning_customers FROM gold.customer_acquisition_monthly
 			WHERE grain = 'quarter' AND country = 'France' AND period_start = $1::date`, ps).Scan(&want[i][0], &want[i][1]); err != nil {
 			t.Fatal(err)
 		}

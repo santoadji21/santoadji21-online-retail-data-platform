@@ -5,8 +5,8 @@ query PipelineRuns($last: Int = 10) {
     status
     startedAt
     finishedAt
-    raw
-    processed
-    rejected
+    bronze
+    silver
+    quarantine
   }
 }

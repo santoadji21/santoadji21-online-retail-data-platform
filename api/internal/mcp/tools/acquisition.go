@@ -10,7 +10,7 @@ import (
 	"capstone/bi-api/internal/mcp/apiclient"
 )
 
-// Dokumen GraphQL mencerminkan operasi newCustomers di API (marts.customer_acquisition_monthly).
+// Dokumen GraphQL mencerminkan operasi newCustomers di API (gold.customer_acquisition_monthly).
 const acqQuery = `query NewCustomers($filter: SalesFilter, $grain: AcquisitionGrain) {
   newCustomers(filter: $filter, grain: $grain) {
     periodStart country newCustomers returningCustomers

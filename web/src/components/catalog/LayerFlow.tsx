@@ -4,11 +4,11 @@ import { Fragment } from 'react'
 import { useT } from '../../i18n'
 import type { MessageKey } from '../../i18n'
 
-const STEPS: MessageKey[] = ['catalog.flowRaw', 'catalog.flowProcessed', 'catalog.flowRawLake', 'catalog.flowStaging', 'catalog.flowMarts', 'catalog.flowApi']
-/** Langkah yang disorot (lapisan marts: tempat tabel katalog ini berada). */
-const HIGHLIGHT = 4
+const STEPS: MessageKey[] = ['catalog.flowBronze', 'catalog.flowSilverLake', 'catalog.flowSilverDb', 'catalog.flowGold', 'catalog.flowApi']
+/** Langkah yang disorot (lapisan gold: tempat sebagian besar tabel katalog ini berada). */
+const HIGHLIGHT = 3
 
-/** Strip alur lapisan data bernomor; langkah marts disorot. Membungkus ke baris berikutnya di layar sempit. */
+/** Strip alur lapisan data medallion bernomor; langkah gold disorot. Membungkus ke baris berikutnya di layar sempit. */
 export function LayerFlow() {
   const t = useT()
   return (

@@ -15,7 +15,7 @@ import (
 
 func TestInsightReadonlyRoleCanSelect(t *testing.T) {
 	_, pool := setup(t)
-	for _, tbl := range []string{"marts.weekly_sales", "marts.customer_rfm_quarterly"} {
+	for _, tbl := range []string{"gold.weekly_sales", "gold.customer_rfm_quarterly"} {
 		var ok bool
 		if err := pool.QueryRow(context.Background(), `SELECT has_table_privilege(current_user, $1, 'SELECT')`, tbl).Scan(&ok); err != nil || !ok {
 			t.Fatalf("bi_readonly tanpa SELECT pada %s (%v)", tbl, err)
@@ -46,7 +46,7 @@ func TestGrowthBridgeMatchesFactSales(t *testing.T) {
 	if err := pool.QueryRow(ctx, `
 SELECT COALESCE(SUM(f.revenue) FILTER (WHERE c.retail_year = $1), 0)::numeric(14,2)::text,
        COALESCE(SUM(f.revenue) FILTER (WHERE c.retail_year = $2), 0)::numeric(14,2)::text
-FROM marts.fact_sales f JOIN marts.dim_retail_calendar c ON c.date_key = f.date_key
+FROM gold.fact_sales f JOIN gold.dim_retail_calendar c ON c.date_key = f.date_key
 WHERE c.retail_week <= $3 AND f.customer_key IS NOT NULL`, b.YearTo, b.YearFrom, b.ThroughWeek).Scan(&wantTo, &wantFrom); err != nil {
 		t.Fatal(err)
 	}
@@ -82,7 +82,7 @@ func TestYearForecastConsistent(t *testing.T) {
 		t.Skip("data asli tidak cukup untuk prakiraan")
 	}
 	var want string
-	if err := pool.QueryRow(ctx, `SELECT SUM(revenue)::numeric(14,2)::text FROM marts.weekly_sales WHERE retail_year = $1 AND retail_week <= $2`,
+	if err := pool.QueryRow(ctx, `SELECT SUM(revenue)::numeric(14,2)::text FROM gold.weekly_sales WHERE retail_year = $1 AND retail_week <= $2`,
 		f.Year, f.WeeksObserved).Scan(&want); err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestRfmSnapshotsAscendingAndMatchTable(t *testing.T) {
 		t.Fatalf("potret %d", len(got))
 	}
 	var n int
-	if err := pool.QueryRow(ctx, `SELECT count(DISTINCT snapshot_date) FROM marts.customer_rfm_quarterly`).Scan(&n); err != nil || n != len(got) {
+	if err := pool.QueryRow(ctx, `SELECT count(DISTINCT snapshot_date) FROM gold.customer_rfm_quarterly`).Scan(&n); err != nil || n != len(got) {
 		t.Fatalf("jumlah %d want %d (%v)", len(got), n, err)
 	}
 	for i := 1; i < len(got); i++ {
@@ -165,7 +165,7 @@ func TestSegmentTransitionsToSumsEqualSnapshotCounts(t *testing.T) {
 				t.Fatalf("aliran nol/negatif %+v", f)
 			}
 		}
-		rows, err := pool.Query(ctx, `SELECT segment, count(*) FROM marts.customer_rfm_quarterly WHERE snapshot_date = $1 GROUP BY 1`, p[1])
+		rows, err := pool.Query(ctx, `SELECT segment, count(*) FROM gold.customer_rfm_quarterly WHERE snapshot_date = $1 GROUP BY 1`, p[1])
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -188,7 +188,7 @@ func TestSegmentTransitionsToSumsEqualSnapshotCounts(t *testing.T) {
 			t.Fatalf("%v: segmen tujuan %v vs %v", p, byTo, want)
 		}
 		var inFrom int
-		if err := pool.QueryRow(ctx, `SELECT count(*) FROM marts.customer_rfm_quarterly WHERE snapshot_date = $1`, p[0]).Scan(&inFrom); err != nil {
+		if err := pool.QueryRow(ctx, `SELECT count(*) FROM gold.customer_rfm_quarterly WHERE snapshot_date = $1`, p[0]).Scan(&inFrom); err != nil {
 			t.Fatal(err)
 		}
 		total := 0

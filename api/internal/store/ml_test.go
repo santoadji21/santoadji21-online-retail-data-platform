@@ -23,8 +23,8 @@ func fixtureModelRun(t *testing.T, admin *pgxpool.Pool, runID, kind, algorithm, 
 	}
 	t.Cleanup(func() {
 		for _, q := range []string{
-			"DELETE FROM marts.customer_churn_score WHERE model_run_id = $1",
-			"DELETE FROM marts.customer_cluster_summary WHERE model_run_id = $1",
+			"DELETE FROM gold.customer_churn_score WHERE model_run_id = $1",
+			"DELETE FROM gold.customer_cluster_summary WHERE model_run_id = $1",
 			"DELETE FROM ops.model_runs WHERE run_id = $1",
 		} {
 			if _, err := admin.Exec(context.Background(), q, runID); err != nil {
@@ -48,7 +48,7 @@ func fixtureScores(t *testing.T, admin *pgxpool.Pool, runID string, base int, ro
 	t.Helper()
 	for i, r := range rows {
 		if _, err := admin.Exec(context.Background(),
-			`INSERT INTO marts.customer_churn_score(customer_id, snapshot_date, churn_probability, risk_band, model_run_id)
+			`INSERT INTO gold.customer_churn_score(customer_id, snapshot_date, churn_probability, risk_band, model_run_id)
 			 VALUES ($1, '2011-12-09', $2, $3, $4)`, 900000000+base+i, r.p, r.band, runID); err != nil {
 			t.Fatalf("fixture skor: %v", err)
 		}
@@ -184,7 +184,7 @@ func fixtureClusterRows(t *testing.T, admin *pgxpool.Pool, runID string, rows []
 	for _, r := range rows {
 		args := append([]any{runID}, r...)
 		if _, err := admin.Exec(context.Background(),
-			`INSERT INTO marts.customer_cluster_summary(model_run_id, cluster, label, customers, share_pct, avg_recency_days, avg_orders, avg_revenue, revenue_share_pct)
+			`INSERT INTO gold.customer_cluster_summary(model_run_id, cluster, label, customers, share_pct, avg_recency_days, avg_orders, avg_revenue, revenue_share_pct)
 			 VALUES ($1, $2, $3, $4, $5, $6, $7, $8::numeric, $9)`, args...); err != nil {
 			t.Fatalf("fixture klaster: %v", err)
 		}

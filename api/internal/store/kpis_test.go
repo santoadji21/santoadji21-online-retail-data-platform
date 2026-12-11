@@ -33,7 +33,7 @@ func directQuery(t *testing.T, pool *pgxpool.Pool, where string, args ...any) di
 	var x direct
 	err := pool.QueryRow(context.Background(), `
 SELECT COALESCE(SUM(f.revenue),0)::numeric(14,2)::text, COUNT(DISTINCT f.invoice), COALESCE(SUM(f.quantity),0), COUNT(DISTINCT f.customer_key)
-FROM marts.fact_sales f JOIN marts.dim_country c USING (country_key) WHERE `+where, args...).
+FROM gold.fact_sales f JOIN gold.dim_country c USING (country_key) WHERE `+where, args...).
 		Scan(&x.Revenue, &x.Orders, &x.Units, &x.Customers)
 	if err != nil {
 		t.Fatal(err)
@@ -49,7 +49,7 @@ func setup(t *testing.T) (*store.Store, *pgxpool.Pool) {
 func TestKpisUnfilteredEqualsFactSum(t *testing.T) {
 	s, pool := setup(t)
 	var want string
-	if err := pool.QueryRow(context.Background(), `SELECT SUM(revenue)::text FROM marts.fact_sales`).Scan(&want); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT SUM(revenue)::text FROM gold.fact_sales`).Scan(&want); err != nil {
 		t.Fatal(err)
 	}
 	k, err := s.Kpis(context.Background(), nil)
@@ -76,7 +76,7 @@ func TestKpisOrdersUnitsCustomersMatchFact(t *testing.T) {
 		t.Fatal("avgOrderValue nil")
 	}
 	var avg string
-	if err := pool.QueryRow(context.Background(), `SELECT round(SUM(revenue)/COUNT(DISTINCT invoice),2)::text FROM marts.fact_sales`).Scan(&avg); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT round(SUM(revenue)/COUNT(DISTINCT invoice),2)::text FROM gold.fact_sales`).Scan(&avg); err != nil {
 		t.Fatal(err)
 	}
 	if *k.AvgOrderValue != avg {
@@ -88,7 +88,7 @@ func TestCustomersNeverSummedAcrossMonths(t *testing.T) {
 	s, pool := setup(t)
 	ctx := context.Background()
 	var m1, m2 int
-	q := `SELECT COUNT(DISTINCT customer_key) FROM marts.fact_sales WHERE date_key BETWEEN $1 AND $2`
+	q := `SELECT COUNT(DISTINCT customer_key) FROM gold.fact_sales WHERE date_key BETWEEN $1 AND $2`
 	pool.QueryRow(ctx, q, "2011-01-01", "2011-01-31").Scan(&m1)
 	pool.QueryRow(ctx, q, "2011-02-01", "2011-02-28").Scan(&m2)
 	both := directQuery(t, pool, "f.date_key BETWEEN '2011-01-01' AND '2011-02-28'")
@@ -104,12 +104,12 @@ func TestCustomersNeverSummedAcrossMonths(t *testing.T) {
 	}
 }
 
-// Jalur fakta untuk rentang penuh data dibandingkan dengan jalur curated (SUM daily_sales) untuk revenue dan units.
-func TestKpisFilteredPathMatchesCuratedPath(t *testing.T) {
+// Jalur fakta untuk rentang penuh data dibandingkan dengan jalur agregat gold (SUM daily_sales) untuk revenue dan units.
+func TestKpisFilteredPathMatchesGoldAggregatePath(t *testing.T) {
 	s, pool := setup(t)
 	var rev string
 	var units int
-	if err := pool.QueryRow(context.Background(), `SELECT SUM(revenue)::numeric(14,2)::text, SUM(units) FROM marts.daily_sales`).Scan(&rev, &units); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT SUM(revenue)::numeric(14,2)::text, SUM(units) FROM gold.daily_sales`).Scan(&rev, &units); err != nil {
 		t.Fatal(err)
 	}
 	from, to, _ := s.DataRange(context.Background())
@@ -118,7 +118,7 @@ func TestKpisFilteredPathMatchesCuratedPath(t *testing.T) {
 		t.Fatal(err)
 	}
 	if k.Revenue != rev || k.Units != units {
-		t.Fatalf("fakta %s/%d != curated %s/%d", k.Revenue, k.Units, rev, units)
+		t.Fatalf("fakta %s/%d != agregat gold %s/%d", k.Revenue, k.Units, rev, units)
 	}
 }
 
@@ -147,12 +147,12 @@ func TestKpisEmptyResult(t *testing.T) {
 
 func TestKpisCountriesInjectionSafe(t *testing.T) {
 	s, pool := setup(t)
-	k, err := s.Kpis(context.Background(), &model.SalesFilter{Countries: []string{"'; DROP TABLE marts.fact_sales;--"}})
+	k, err := s.Kpis(context.Background(), &model.SalesFilter{Countries: []string{"'; DROP TABLE gold.fact_sales;--"}})
 	if err != nil || k.Orders != 0 || k.Revenue != "0.00" {
 		t.Fatalf("%+v %v", k, err)
 	}
 	var n int
-	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM marts.fact_sales`).Scan(&n); err != nil || n == 0 {
+	if err := pool.QueryRow(context.Background(), `SELECT count(*) FROM gold.fact_sales`).Scan(&n); err != nil || n == 0 {
 		t.Fatalf("tabel rusak: %d %v", n, err)
 	}
 }
@@ -171,8 +171,8 @@ func TestKpisFiscalYearIntersectsRange(t *testing.T) {
 	var fyStart, fyEnd time.Time
 	var fy int
 	// tahun fiskal yang seluruhnya ada di data
-	if err := pool.QueryRow(ctx, `SELECT fiscal_year, MIN(fiscal_year_start), MAX(fiscal_year_end) FROM marts.dim_date
-	  WHERE fiscal_year_start >= (SELECT MIN(date_key) FROM marts.fact_sales) AND fiscal_year_end <= (SELECT MAX(date_key) FROM marts.fact_sales)
+	if err := pool.QueryRow(ctx, `SELECT fiscal_year, MIN(fiscal_year_start), MAX(fiscal_year_end) FROM gold.dim_date
+	  WHERE fiscal_year_start >= (SELECT MIN(date_key) FROM gold.fact_sales) AND fiscal_year_end <= (SELECT MAX(date_key) FROM gold.fact_sales)
 	  GROUP BY fiscal_year ORDER BY fiscal_year LIMIT 1`).Scan(&fy, &fyStart, &fyEnd); err != nil {
 		t.Skipf("tidak ada tahun fiskal penuh di data: %v", err)
 	}
@@ -208,8 +208,8 @@ func TestKpisFiscalYearIntersectsRange(t *testing.T) {
 	// retail year
 	var ry int
 	var rs, re time.Time
-	if err := pool.QueryRow(ctx, `SELECT retail_year, MIN(retail_year_start), MAX(retail_year_end) FROM marts.dim_retail_calendar
-	  WHERE retail_year_start >= (SELECT MIN(date_key) FROM marts.fact_sales) AND retail_year_end <= (SELECT MAX(date_key) FROM marts.fact_sales)
+	if err := pool.QueryRow(ctx, `SELECT retail_year, MIN(retail_year_start), MAX(retail_year_end) FROM gold.dim_retail_calendar
+	  WHERE retail_year_start >= (SELECT MIN(date_key) FROM gold.fact_sales) AND retail_year_end <= (SELECT MAX(date_key) FROM gold.fact_sales)
 	  GROUP BY retail_year ORDER BY retail_year LIMIT 1`).Scan(&ry, &rs, &re); err != nil {
 		t.Fatalf("tahun retail penuh di dalam data harus ada: %v", err)
 	}
@@ -230,8 +230,8 @@ func TestKpisFiscalAndRetailYearIntersect(t *testing.T) {
 		}
 		return
 	}
-	const fq = `SELECT MIN(fiscal_year_start), MAX(fiscal_year_end) FROM marts.dim_date WHERE fiscal_year = $1`
-	const rq = `SELECT MIN(retail_year_start), MAX(retail_year_end) FROM marts.dim_retail_calendar WHERE retail_year = $1`
+	const fq = `SELECT MIN(fiscal_year_start), MAX(fiscal_year_end) FROM gold.dim_date WHERE fiscal_year = $1`
+	const rq = `SELECT MIN(retail_year_start), MAX(retail_year_end) FROM gold.dim_retail_calendar WHERE retail_year = $1`
 	fy, ry := 2011, 2011 // fiskal 2010-04-01..2011-03-31, retail 2011-01-30..2012-01-28
 	fa, fb := span(fq, fy)
 	ra, rb := span(rq, ry)
@@ -300,7 +300,7 @@ func TestKpisIsPartialFlag(t *testing.T) {
 func TestKpisDataRange(t *testing.T) {
 	s, pool := setup(t)
 	var mn, mx time.Time
-	if err := pool.QueryRow(context.Background(), `SELECT MIN(date_key), MAX(date_key) FROM marts.fact_sales`).Scan(&mn, &mx); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT MIN(date_key), MAX(date_key) FROM gold.fact_sales`).Scan(&mn, &mx); err != nil {
 		t.Fatal(err)
 	}
 	k, err := s.Kpis(context.Background(), &model.SalesFilter{Countries: []string{"France"}})
@@ -330,7 +330,7 @@ func lyDirect(t *testing.T, pool *pgxpool.Pool, from, to string, country string)
 	q := `
 SELECT COALESCE(SUM(f.revenue),0)::float8, COUNT(DISTINCT f.invoice)::float8, COUNT(DISTINCT f.customer_key)::float8,
        COALESCE(SUM(f.revenue)/NULLIF(COUNT(DISTINCT f.invoice),0),0)::float8
-FROM marts.fact_sales f JOIN marts.dim_country c USING (country_key)
+FROM gold.fact_sales f JOIN gold.dim_country c USING (country_key)
 WHERE f.date_key BETWEEN $1::date AND $2::date AND ($3 = '' OR c.country = $3)`
 	var a, b [4]float64
 	if err := pool.QueryRow(context.Background(), q, from, to, country).Scan(&a[0], &a[1], &a[2], &a[3]); err != nil {
@@ -340,7 +340,7 @@ WHERE f.date_key BETWEEN $1::date AND $2::date AND ($3 = '' OR c.country = $3)`
 		`WITH w AS (SELECT $1::date - 364 AS a, $2::date - 364 AS b) `+
 			`SELECT COALESCE(SUM(f.revenue),0)::float8, COUNT(DISTINCT f.invoice)::float8, COUNT(DISTINCT f.customer_key)::float8,
        COALESCE(SUM(f.revenue)/NULLIF(COUNT(DISTINCT f.invoice),0),0)::float8
-FROM w, marts.fact_sales f JOIN marts.dim_country c USING (country_key)
+FROM w, gold.fact_sales f JOIN gold.dim_country c USING (country_key)
 WHERE f.date_key BETWEEN w.a AND w.b AND ($3 = '' OR c.country = $3)`, from, to, country).Scan(&b[0], &b[1], &b[2], &b[3]); err != nil {
 		t.Fatal(err)
 	}
@@ -420,7 +420,7 @@ func TestKpisYoyLyEmptyIsNull(t *testing.T) {
 	s, pool := setup(t)
 	var country string
 	err := pool.QueryRow(context.Background(), `
-SELECT c.country FROM marts.fact_sales f JOIN marts.dim_country c USING (country_key)
+SELECT c.country FROM gold.fact_sales f JOIN gold.dim_country c USING (country_key)
 GROUP BY c.country
 HAVING COUNT(*) FILTER (WHERE f.date_key BETWEEN '2011-06-01' AND '2011-11-30') > 0
    AND COUNT(*) FILTER (WHERE f.date_key BETWEEN '2011-06-01'::date - 364 AND '2011-11-30'::date - 364) = 0
@@ -477,7 +477,7 @@ func TestKpisYoyCurrentZeroLyPositive(t *testing.T) {
 	s, pool := setup(t)
 	var country string
 	err := pool.QueryRow(context.Background(), `
-SELECT c.country FROM marts.fact_sales f JOIN marts.dim_country c USING (country_key)
+SELECT c.country FROM gold.fact_sales f JOIN gold.dim_country c USING (country_key)
 GROUP BY c.country
 HAVING COUNT(*) FILTER (WHERE f.date_key BETWEEN '2011-06-01' AND '2011-11-30') = 0
    AND COUNT(*) FILTER (WHERE f.date_key BETWEEN '2011-06-01'::date - 364 AND '2011-11-30'::date - 364) > 0

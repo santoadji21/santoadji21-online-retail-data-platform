@@ -2,7 +2,25 @@ SHELL := /bin/bash
 include .env
 export
 
-.PHONY: data up down db-init db-bi-role test test-integration dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev mcp-run docs-gen catalog-gen
+# RUNTIME=docker (bawaan): Postgres, MinIO, Airflow, dan API BI di Docker Compose.
+# RUNTIME=local: semuanya di host: Postgres lokal (mis. Postgres.app), MinIO lokal yang sudah jalan, API BI lewat
+# `go run`, Airflow di venv airflow/.venv. Isi RUNTIME di .env (lihat .env.example) atau per perintah.
+RUNTIME ?= docker
+# psql lokal; bawaan Postgres.app bila terpasang, selain itu psql di PATH.
+# (PG_BIN kosong di .env juga dianggap belum diisi.)
+ifeq ($(strip $(PG_BIN)),)
+PG_BIN := $(shell test -d /Applications/Postgres.app/Contents/Versions/latest/bin && echo /Applications/Postgres.app/Contents/Versions/latest/bin)
+endif
+export PG_BIN
+ifeq ($(RUNTIME),local)
+PSQL = PGPASSWORD="$(POSTGRES_PASSWORD)" PGOPTIONS="-c client_min_messages=warning" $(if $(PG_BIN),$(PG_BIN)/)psql -h $(POSTGRES_HOST) -p $(POSTGRES_PORT) -U $(POSTGRES_USER) -d $(POSTGRES_DB)
+else ifeq ($(RUNTIME),docker)
+PSQL = docker compose exec -T -e PGOPTIONS="-c client_min_messages=warning" postgres psql -U $(POSTGRES_USER) -d $(POSTGRES_DB)
+else
+$(error RUNTIME harus docker atau local, bukan "$(RUNTIME)")
+endif
+
+.PHONY: data up down db-init db-bi-role migrate-medallion test test-integration test-discord dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev mcp-run mcp-tunnel docs-gen catalog-gen local-api local-airflow-setup local-airflow local-airflow-test local-airflow-dag-test
 
 # Siapkan data/online_retail_II.csv dari nol (idempotent: langkah yang keluarannya sudah ada dilewati).
 data:
@@ -12,9 +30,14 @@ data:
 	@test -f data/online_retail_II.csv || uv run --project pipeline python scripts/convert_xlsx.py
 
 up:
+ifeq ($(RUNTIME),local)
+	./scripts/local_postgres_setup.sh
+	./scripts/local_minio_setup.sh
+else
 	docker compose up -d --wait postgres
 	docker compose up -d minio
 	docker compose run --rm minio-init
+endif
 	$(MAKE) db-init
 	@# Role BI hanya bila BI_DB_PASSWORD terisi: anggota yang hanya menjalankan pipeline data
 	@# dengan .env lama tetap bisa `make up`. db-bi-role sendiri tetap gagal keras bila kosong.
@@ -22,24 +45,41 @@ up:
 	else echo "PERINGATAN: BI_DB_PASSWORD kosong: role bi_readonly dilewati; jalankan make db-bi-role setelah mengisinya"; fi
 
 down:
+ifeq ($(RUNTIME),local)
+	@echo "RUNTIME=local: Postgres dan MinIO lokal dikelola di luar proyek ini (Postgres.app, LaunchAgent); tidak dihentikan."
+else
 	docker compose down
+endif
 
 # Idempotent: terapkan semua sql/*.sql ke Postgres yang sudah berjalan.
 db-init:
 	@for f in $$(ls sql/*.sql | grep -v 005_bi_readonly.sql); do \
 		echo "apply $$f"; \
-		docker compose exec -T -e PGOPTIONS="-c client_min_messages=warning" postgres psql -v ON_ERROR_STOP=1 -q -U $(POSTGRES_USER) -d $(POSTGRES_DB) < $$f || exit 1; \
+		$(PSQL) -v ON_ERROR_STOP=1 -q < $$f || exit 1; \
 	done
 
 # Role read-only untuk API BI (butuh BI_DB_PASSWORD di .env). Idempotent.
 db-bi-role:
 	@test -n "$(BI_DB_PASSWORD)" || { echo "BI_DB_PASSWORD kosong: isi di .env"; exit 1; }
-	@docker compose exec -T -e PGOPTIONS="-c client_min_messages=warning" postgres psql -v ON_ERROR_STOP=1 -q -v bi_password="$(BI_DB_PASSWORD)" -U $(POSTGRES_USER) -d $(POSTGRES_DB) < sql/005_bi_readonly.sql
+	@$(PSQL) -v ON_ERROR_STOP=1 -q -v bi_password="$(BI_DB_PASSWORD)" < sql/005_bi_readonly.sql
 
+# Migrasi sekali dari tata letak lama (raw/processed/rejected, schema raw_lake/staging/marts) ke medallion.
+# Idempotent. Postgres: sql/000_medallion_migration.sql (ikut di db-init). MinIO: salin + verifikasi SHA-256.
+# Jalankan SEBELUM `make run` pada data lama. Objek lama baru dihapus bila DELETE_OLD=1.
+migrate-medallion:
+	$(MAKE) db-init
+	uv run --project pipeline python scripts/migrate_medallion.py $(if $(filter 1,$(DELETE_OLD)),--delete-old)
+
+# Unit + white-box (HTTP Discord dimock). Tidak pernah mengirim pesan sungguhan.
 test:
-	cd pipeline && uv run pytest -m "not integration"; test $$? -eq 0 -o $$? -eq 5
+	cd pipeline && uv run pytest -m "not integration and not discord"; test $$? -eq 0 -o $$? -eq 5
 
-# Tes integrasi memuat bulan fiktif 2098/2099 ke raw_lake hidup dan memanjangkan marts.dim_retail_calendar: marts selalu dibangun ulang sesudahnya, exit code pytest dipertahankan, dan build ulang yang gagal juga menggagalkan target.
+# Black-box Discord: mengirim pesan SUNGGUHAN (sukses, gagal, peringatan) ke DISCORD_WEBHOOK_URL dari .env.
+test-discord:
+	@test -n "$(DISCORD_WEBHOOK_URL)" || { echo "DISCORD_WEBHOOK_URL kosong: isi di .env"; exit 1; }
+	cd pipeline && ALERT_CHANNEL=discord uv run pytest -m discord -v
+
+# Tes integrasi memuat bulan fiktif 2098/2099 ke silver.sales hidup dan memanjangkan gold.dim_retail_calendar: gold selalu dibangun ulang sesudahnya, exit code pytest dipertahankan, dan build ulang yang gagal juga menggagalkan target.
 test-integration:
 	cd pipeline && uv run pytest -m integration -v; rc=$$?; cd .. && $(MAKE) dbt-build || { [ $$rc -ne 0 ] || rc=1; }; exit $$rc
 
@@ -48,7 +88,7 @@ dbt-build:
 	uv run --project pipeline dbt deps --project-dir dbt --profiles-dir dbt
 	uv run --project pipeline dbt build --project-dir dbt --profiles-dir dbt $(ARGS)
 
-# Pipeline end-to-end: extract -> clean -> kontrak -> load -> dbt -> kontrak marts -> rekonsiliasi.
+# Pipeline end-to-end: bronze -> silver (+ quarantine) -> kontrak silver -> load silver -> dbt gold -> kontrak gold -> rekonsiliasi -> alert Discord.
 # INGEST_DATE opsional (default 2011-12-09).
 run:
 	uv run --project pipeline python -m retail_pipeline.run $(INGEST_DATE)
@@ -66,7 +106,7 @@ airflow-up: up
 airflow-test:
 	$(AIRFLOW) run --rm --no-deps --entrypoint bash airflow -c "airflow db migrate >/dev/null && pytest -q -p no:cacheprovider /opt/airflow/tests"
 
-# Satu DAG run penuh di dalam container (tanpa scheduler). Contoh tanpa alert: make airflow-dag-test ALERT_CHANNEL=none
+# Satu DAG run penuh di dalam container (tanpa scheduler). Kanal alert dari .env; tanpa alert: make airflow-dag-test ALERT_CHANNEL=none
 airflow-dag-test:
 	$(AIRFLOW) run --rm --no-deps -e ALERT_CHANNEL=$(ALERT_CHANNEL) --entrypoint bash airflow -c "airflow db migrate >/dev/null && airflow dags test online_retail $(or $(INGEST_DATE),2011-12-09)"
 
@@ -75,19 +115,46 @@ api-test:
 	cd api && go test -count=1 -p 1 $(GOFLAGS) ./...
 
 # Regenerasi kode GraphQL dari api/graph/schema.graphqls (struct Resolver di deps.go tidak ditimpa).
+# Toolchain dikunci ke Go 1.25: gqlgen v0.17.81 gagal TANPA pesan di Go 1.27 (berkas generated terhapus, exit 1).
 api-gen:
-	cd api && go tool gqlgen generate
+	cd api && GOTOOLCHAIN=go1.25.5 go tool gqlgen generate
 
 web-test:
 	cd web && npm test
 
 # API BI di container (profile "bi"). Web dev server jalan di host: make web-dev (http://localhost:$(BI_WEB_PORT)).
-bi-up: up
+# RUNTIME=local: pakai make local-api (jalan di depan, Ctrl-C untuk berhenti).
+bi-up:
+ifeq ($(RUNTIME),local)
+	@echo "RUNTIME=local: jalankan API BI dengan make local-api"; exit 1
+else
+	$(MAKE) up
 	docker compose --profile bi up -d --build --wait bi-api
+endif
 
 bi-down:
 	docker compose --profile bi stop bi-api
 	docker compose --profile bi rm -f bi-api
+
+# API BI di host (tanpa Docker): http://127.0.0.1:$(BI_API_PORT), role bi_readonly ke Postgres dari .env.
+local-api:
+	cd api && go run ./cmd/server
+
+# --- Airflow di host (RUNTIME=local; lihat scripts/local_airflow.sh). ---
+# Sekali: venv airflow/.venv (Airflow 2.10.5, Python 3.12) dan venv pipeline.
+local-airflow-setup:
+	./scripts/local_airflow.sh setup
+
+# UI di http://localhost:$(AIRFLOW_PORT), login AIRFLOW_ADMIN_USER/AIRFLOW_ADMIN_PASSWORD (bawaan airflow/airflow).
+local-airflow:
+	./scripts/local_airflow.sh standalone
+
+local-airflow-test:
+	./scripts/local_airflow.sh test
+
+# Satu DAG run penuh tanpa scheduler; tanpa alert: make local-airflow-dag-test ALERT_CHANNEL=none
+local-airflow-dag-test:
+	./scripts/local_airflow.sh dag-test $(or $(INGEST_DATE),2011-12-09)
 
 web-dev:
 	cd web && npm run dev
@@ -95,6 +162,11 @@ web-dev:
 # Konektor MCP (HTTP, butuh MCP_TOKEN di .env).
 mcp-run:
 	cd api && go run ./cmd/mcp --transport http
+
+# Konektor MCP untuk ChatGPT (developer mode): tunnel cloudflared publik + MCP TANPA auth di path rahasia.
+# Khusus demo; butuh `make bi-up` dan cloudflared. URL lengkap dicetak sekali di terminal, Ctrl-C menghentikan.
+mcp-tunnel:
+	@MCP_PORT=$(MCP_PORT) BI_API_PORT=$(BI_API_PORT) MCP_ALLOWED_ORIGINS=$(MCP_ALLOWED_ORIGINS) MCP_ACCESS_LOG=$(MCP_ACCESS_LOG) ./scripts/mcp_tunnel.sh
 
 # Bangkitkan katalog tool halaman /docs dari server MCP sungguhan (tools/list lewat stdio).
 docs-gen:

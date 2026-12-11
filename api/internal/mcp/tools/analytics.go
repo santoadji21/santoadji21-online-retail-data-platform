@@ -61,7 +61,7 @@ const analyticsForecastQuery = `query YearForecast {
 
 const analyticsRunsQuery = `query PipelineRuns($last: Int = 10) {
   pipelineRuns(last: $last) {
-    runId task status startedAt finishedAt raw processed rejected
+    runId task status startedAt finishedAt bronze silver quarantine
   }
 }`
 
@@ -354,7 +354,7 @@ func registerAnalyticsTools(s *mcp.Server, c *apiclient.Client) {
 
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "get_pipeline_runs",
-		Description: "Riwayat run pipeline data (task, status, waktu mulai/selesai, jumlah baris raw, processed, rejected). last 1 sampai 50 (bawaan 10). " +
+		Description: "Riwayat run pipeline data (task, status, waktu mulai/selesai, jumlah baris bronze, silver, quarantine; bronze = silver + quarantine). last 1 sampai 50 (bawaan 10). " +
 			"Hanya angka agregat, tanpa data baris atau ID pelanggan. Contoh: \"Apakah pipeline terakhir berhasil?\", \"Berapa baris ditolak di run terakhir?\".",
 		Annotations: ro,
 	}, func(ctx context.Context, _ *mcp.CallToolRequest, in analyticsRunsArgs) (*mcp.CallToolResult, Envelope, error) {

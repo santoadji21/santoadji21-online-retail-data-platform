@@ -6,6 +6,35 @@ sebelum mengubah arsitektur atau urutan fase.
 
 ## Status
 
+**Versi 3 (PLAN.md, 2026-12-10).** (1) **Medallion**: MinIO `bronze/` (CSV immutable), `silver/sales/` (Parquet),
+`quarantine/sales/` (baris ditolak); Postgres schema `silver` (`silver.sales`, view `stg_sales`, seed) dan `gold` (model dbt
++ keluaran ML); task `ingest_bronze`, `build_silver`, `validate_silver`, `load_silver_to_pg`,
+`validate_gold`; kontrak `silver_sales` + 24 `gold_*` (versi 2.0.0); field GraphQL/MCP `bronze`/`silver`/`quarantine`.
+Database/lake lama dimigrasi dengan `make migrate-medallion` (idempotent; terbukti: 52 objek MinIO tersalin dengan SHA-256 sama,
+jalan kedua 0 salinan; histori `ops` ikut diganti). Pipeline pada medallion terbukti: run `run-20261210T014329-efd4d2` SUCCESS,
+bronze 1067371 = silver 776579 + quarantine 290792, `gold.fact_sales` 776579 baris / 17068582.72. (2) **Alert Discord**
+menggantikan Telegram/Slack; tes white-box di `make test`, tes black-box webhook sungguhan di `make test-discord` (opt-in;
+terbukti 2026-12-11 pada webhook asli: 7 dari 7 lulus, pesan dibaca balik dari Discord: hijau, merah x3, kuning, token salah ditolak, dedupe). (3) **MCP untuk ChatGPT**: `make mcp-tunnel`
+(cloudflared, tanpa auth, path rahasia, khusus demo), 25 tool termasuk `search`/`fetch`; terbukti lewat HTTPS publik dengan
+klien JSON-RPC (`docs/mcp.md` Bukti 8) dan **terbukti dari aplikasi ChatGPT** 2026-12-11 (Bukti 9; server MCP kini
+stateless untuk protokol 2026-07-28 yang dipakai ChatGPT, daftar tool disederhanakan di `toolscompat.go`, log akses opsional
+`MCP_ACCESS_LOG=1`). (4) **Tanpa Docker** (`RUNTIME=local`,
+README "Tanpa Docker"): Postgres.app 18.7 di 127.0.0.1:5432, MinIO Homebrew yang sudah jalan di :9001 (bucket `retail-lake` +
+user khusus bucket), API BI lewat `make local-api`, Airflow 2.10.5 di `airflow/.venv` (`make local-airflow*`). Terbukti dengan
+container proyek dihentikan: `make up` idempotent, `make run` SUCCESS (776579 baris / 17068582.72, 15 DQ PASS, 25 kontrak),
+`make api-test` hijau, `make test` 105, `make test-integration` 42 + dbt PASS=281, tes DAG 6, `airflow dags test` 9/9 SUCCESS,
+UI Airflow lokal login 200. Docker tetap bawaan (`RUNTIME=docker`). (5) **Tabel bronze dan quarantine** (2026-12-11, PLAN bagian 6):
+`bronze.sales_raw` (salinan CSV bronze, 8 kolom teks + `ingest_date`/`source_row_number`/`source_sha256`, dimuat sekali per
+`ingest_date` di `ingest_bronze`, hash beda ditolak) dan `silver.quarantine` (baris ditolak + `reject_reason`, per bulan di
+`load_silver_to_pg`); DDL `sql/009_bronze_quarantine.sql`; kontrak `bronze_sales_raw` dan `silver_quarantine` (27 kontrak);
+cek `bronze_lake_to_db_rows`, `quarantine_lake_to_db_rows`, `bronze_to_silver_db_rows` (18 cek); tes dbt `recon_bronze_to_silver`.
+Berkas MinIO tetap sumber kebenaran; clean tetap membaca berkas bronze. `bi_readonly` tidak punya akses ke `bronze` maupun
+`silver.quarantine` (terbukti `has_schema_privilege` false). Terbukti lokal: run kedua melewati muat bronze (hash sama),
+1067371 = 776579 + 290792 di database, ukuran 235 MB + 111 MB.
+
+Paragraf status di bawah ini adalah catatan historis sebelum versi 3 dan memakai nama lama (`raw/`, `processed/`,
+`rejected/`, `raw_lake`, `marts`, Telegram/Slack).
+
 Fase 0–9 selesai dan terbukti pada data asli (pipeline Python, dbt, kontrak ODCS, DQ dan rekonsiliasi, Airflow,
 alert Telegram/Slack). Satu hal belum terbukti: pesan Telegram sungguhan (butuh token bot). BI irisan 1 (API Go
 GraphQL read-only + web React: halaman Overview dan Pipeline & DQ) selesai dan terbukti pada data asli (revenue API
@@ -35,7 +64,7 @@ Klaster pelanggan dan model churn (irisan B, label tanggal proyek 2026-11-30; be
 
 Penutupan celah (label tanggal proyek 2026-11-30, dikerjakan tiga agen paralel dan diperiksa controller; belum di-commit saat ditulis; menggantikan angka "14 kontrak/8 mart tanpa kontrak", "tahap `score_customers` belum dijalankan di Airflow" dan "tool MCP untuk klaster/churn belum ada" di atas): (1) kontrak ODCS untuk 8 mart tersisa (`weekly_sales`, `customer_rfm_quarterly`, `basket_product_weekly`, `basket_pair_weekly`, `dim_country`, `dim_customer`, `dim_date`, `dim_product`) sehingga ada 25 kontrak (processed_sales + 24 mart); lulus `datacontract` lewat `contracts.validate` pada Postgres hidup (tipe kolom dari `information_schema`); katalog web kini 25 tabel bersertifikat dan 0 mart tanpa kontrak. Belum diamati lewat `make run` penuh; dua deskripsi ditulis agen dan perlu tinjauan pemilik (`weekly_sales.week_start` Minggu/`week_end` Sabtu, penamaan FY `dim_date`); terjemahan Inggris katalog ditulis tangan. (2) Dua tool MCP baru `get_churn_overview` dan `get_customer_clusters` (tanpa argumen, hanya agregat, tanpa Customer ID) sehingga ada 23 tool; pada data asli cocok dengan psql (5852 pelanggan; LOW 1551 / MEDIUM 1880 / HIGH 2421; klaster high_value 1110, at_risk 1468, new 1220, dormant 2054; AUC 0,80024, silhouette 0,365244) lewat klien HTTP sekali pakai; belum dicoba dari Claude Code atau Codex CLI; tes Go paket mcp lulus, web 892 tes. (3) `score_customers` berjalan di Airflow: image dibangun ulang (scikit-learn 1.9.1 di venv pipeline dari `uv.lock`), task dijalankan dua kali lewat `airflow tasks test online_retail ml_models 2011-12-09` dengan hasil identik; DAG penuh kemudian dijalankan lewat `make airflow-dag-test ALERT_CHANNEL=none` (`airflow dags test online_retail 2011-12-09`): 9 dari 9 task SUCCESS (validate_gold 24 kontrak mart, 15 cek DQ PASS, revenue `fact_sales` 17068582.72, 776579 baris, skor churn kembali 5852 dengan run_id `airflow-manual__2011-12-09T00_00_00_00_00`); lewat scheduler Airflow belum, dan log Airflow memuat traceback `PackageNotFoundError apache-airflow` serta `No module named 'pendulum'` yang tidak menggagalkan task dan belum diselidiki. CATATAN OPERASIONAL: `score_customers` menimpa seluruh `marts.customer_churn_score` dan `marts.customer_cluster_summary` dengan `model_run_id` run yang sedang berjalan; `test_idempotency` menjalankan tahap itu dengan run_id `test-idem-*` dan bila baris `ops.model_runs`-nya dibersihkan, API (memakai run terbaru) mengembalikan pita risiko dan klaster kosong (teramati sesi ini). Pulihkan dengan menjalankan ulang `score_customers` (mis. `docker compose --profile airflow run --rm --no-deps --entrypoint bash airflow -c "airflow tasks test online_retail ml_models 2011-12-09"`). Yang tetap belum ada: OAuth/URL publik untuk klien web, token bot Telegram, keputusan pemilik soal model churn dilatih vs aturan.
 
-Penamaan ulang task pipeline dan login Airflow (label tanggal proyek 2026-12-10; belum di-commit saat ditulis): task DAG dan tahap `run.STAGES` kini bernama ingest_bronze (dulu extract_to_raw), build_silver (clean_to_processed), validate_silver (validate_contract_processed), load_silver_to_pg (load_raw_lake), build_gold (dbt_build), score_customers (ml_models), validate_gold (validate_contract_marts), reconcile (tetap), dan notify_run (notify). Hanya nama task yang berubah: fungsi `extract.extract_to_raw`, modul `ml_models`, dan fungsi `stage_*` tetap. Nama dipakai di API Go (`ops.go`, `rejects.go`: `task = 'build_silver'`), web (`lib/pipeline.ts`), tes, dan docs; dokumen sejarah di `docs/superpowers/` sengaja tidak diubah. Baris lama di `ops.pipeline_run_log` dan `ops.alert_log.kind` diganti namanya oleh `sql/008_rename_pipeline_tasks.sql` (idempotent; jalan lewat `make up` atau `make db-init`); database yang belum menjalankannya akan membuat API tidak menemukan baris `build_silver`. Terbukti: `make api-test` hijau, web 892 tes, Python unit 87, tes DAG 6, dan `make airflow-dag-test ALERT_CHANNEL=none` 9 dari 9 task SUCCESS dengan nama baru. Login UI Airflow dibaca dari `AIRFLOW_ADMIN_USER` dan `AIRFLOW_ADMIN_PASSWORD` di `.env` (bawaan airflow / airflow, UI hanya di 127.0.0.1): perintah start container membuat user itu atau menyamakan passwordnya bila sudah ada, dan login airflow/airflow terbukti masuk (halaman home 200). User `admin` hasil `airflow standalone` (password acak) tetap ikut dibuat oleh Airflow.
+Penamaan ulang task pipeline dan login Airflow (label tanggal proyek 2026-12-10; belum di-commit saat ditulis): task DAG dan tahap `run.STAGES` kini bernama ingest_bronze (dulu extract_to_raw), build_silver (clean_to_processed), validate_silver (validate_contract_processed), load_silver_to_pg (load_raw_lake), build_gold (dbt_build), score_customers (ml_models), validate_gold (validate_contract_marts), reconcile (tetap), dan notify_run (notify). Hanya nama task yang berubah: fungsi `extract.extract_to_raw`, modul `score_customers`, dan fungsi `stage_*` tetap. Nama dipakai di API Go (`ops.go`, `rejects.go`: `task = 'build_silver'`), web (`lib/pipeline.ts`), tes, dan docs; dokumen sejarah di `docs/superpowers/` sengaja tidak diubah. Baris lama di `ops.pipeline_run_log` dan `ops.alert_log.kind` diganti namanya oleh `sql/008_rename_pipeline_tasks.sql` (idempotent; jalan lewat `make up` atau `make db-init`); database yang belum menjalankannya akan membuat API tidak menemukan baris `build_silver`. Terbukti: `make api-test` hijau, web 892 tes, Python unit 87, tes DAG 6, dan `make airflow-dag-test ALERT_CHANNEL=none` 9 dari 9 task SUCCESS dengan nama baru. Login UI Airflow dibaca dari `AIRFLOW_ADMIN_USER` dan `AIRFLOW_ADMIN_PASSWORD` di `.env` (bawaan airflow / airflow, UI hanya di 127.0.0.1): perintah start container membuat user itu atau menyamakan passwordnya bila sudah ada, dan login airflow/airflow terbukti masuk (halaman home 200). User `admin` hasil `airflow standalone` (password acak) tetap ikut dibuat oleh Airflow.
 
 Port lokal khusus proyek ini (semua di 127.0.0.1, bisa diubah di `.env`): Postgres 15432, MinIO 19000/19001, API BI 28090, konektor MCP 28091, web dev 25173,
 Airflow 28088.
@@ -44,23 +73,24 @@ Airflow 28088.
 
 Python 3.12 + `uv` (extract, clean, load) · MinIO · PostgreSQL 16 · dbt-postgres · ODCS +
 `datacontract-cli` · Airflow 2.x · Go + gqlgen (GraphQL) · React + TypeScript + Vite · Docker Compose ·
-alerting Telegram (Slack opsional).
+alerting Discord (incoming webhook) · konektor MCP (Go, ChatGPT lewat cloudflared tunnel).
 
 ## Struktur (target, lihat PLAN.md bagian 4)
 
 ```
-pipeline/   Python: extract, clean, load, quality, notifier
+pipeline/   Python: extract (bronze), clean (silver + quarantine), load, quality, notifier (Discord)
 contracts/  kontrak ODCS (*.odcs.yaml)
-dbt/        staging, intermediate, marts, retail calendar
+dbt/        silver (stg_sales), gold (dimensi, fakta, tabel analitik), retail calendar
 api/        Go GraphQL
 web/        React BI
 airflow/    DAG
 diagrams/   diagram Archify (architecture, dataflow, workflow)
+scripts/    convert_xlsx.py, migrate_medallion.py, mcp_tunnel.sh
 ```
 
 ## Perintah
 
-Sudah tersedia: `make data` (unduh zip UCI, ekstrak xlsx, konversi ke CSV; langkah yang keluarannya ada dilewati) · `make up` (role `bi_readonly` dilewati dengan peringatan bila `BI_DB_PASSWORD` kosong; `make db-bi-role` membuatnya) · `make run` · `make dbt-build` · `make airflow-up` · `make test` / `cd pipeline && uv run pytest -q` · `make bi-up` (API BI di container, profile `bi`, http://127.0.0.1:28090) · `make bi-down` · `make api-test` (tes fixture memakai run_id `bi-test-*`, disapu sebelum dan sesudah suite store) · `make api-gen` (regenerasi gqlgen; struct `Resolver` di `api/internal/graph/deps.go` tidak ditimpa) · `make web-dev` (Vite di http://localhost:25173) · `make web-test` · `make mcp-run` (konektor MCP HTTP di http://127.0.0.1:28091/mcp, butuh `MCP_TOKEN` >= 16 karakter; lihat `docs/mcp.md`).
+Sudah tersedia: `make data` (unduh zip UCI, ekstrak xlsx, konversi ke CSV; langkah yang keluarannya ada dilewati) · `make up` (role `bi_readonly` dilewati dengan peringatan bila `BI_DB_PASSWORD` kosong; `make db-bi-role` membuatnya) · `make run` · `make dbt-build` · `make airflow-up` · `make test` / `cd pipeline && uv run pytest -q` · `make bi-up` (API BI di container, profile `bi`, http://127.0.0.1:28090) · `make bi-down` · `make api-test` (tes fixture memakai run_id `bi-test-*`, disapu sebelum dan sesudah suite store) · `make api-gen` (regenerasi gqlgen; struct `Resolver` di `api/internal/graph/deps.go` tidak ditimpa) · `make web-dev` (Vite di http://localhost:25173) · `make web-test` · `make mcp-run` (konektor MCP HTTP di http://127.0.0.1:28091/mcp, butuh `MCP_TOKEN` >= 16 karakter; lihat `docs/mcp.md`) · `make migrate-medallion` (sekali, data lama ke bronze/silver/gold; `DELETE_OLD=1` menghapus objek lama) · `make test-discord` (black-box, mengirim pesan SUNGGUHAN ke `DISCORD_WEBHOOK_URL`) · `make mcp-tunnel` (MCP publik untuk ChatGPT, tanpa auth, khusus demo; butuh `make bi-up` dan `cloudflared`) · mode tanpa Docker: `RUNTIME=local` + `make up`, `make local-api`, `make local-airflow-setup`, `make local-airflow`, `make local-airflow-dag-test`, `make local-airflow-test` · `make api-gen` memakai `GOTOOLCHAIN=go1.25.5` karena gqlgen v0.17.81 gagal tanpa pesan di Go 1.27.
 
 Date picker retail dan i18n (HEAD 8603e0d): (a) pemilih rentang kalender retail (desain pemilik "Retail Date Picker Minimal") dibangun dan menggantikan dua input tanggal bawaan. Mesin kalender TypeScript `web/src/lib/retailCalendar.ts` dilintas-cek dengan `marts.dim_retail_calendar` untuk 36 periode tahun retail 2009-2011; FY2012 (53 minggu) hanya dicek terhadap batas yang diberikan pemilik karena dim berakhir 2012-01-28. Popover dua panel bulan dengan nomor minggu, mode minggu, tampilan bulanan/tahunan, pola 4-4-5/4-5-4/5-4-4, batas data, satu rentang kontigu. (b) UI dwibahasa Indonesia/Inggris: default Indonesia, tombol `ID | EN` di header, pilihan disimpan lewat zustand `persist` di `localStorage` (kunci `retail-bi-lang`), tanpa parameter URL; angka mengikuti bahasa; pesan galat API dipetakan per kode ke teks lokal. (c) Baris ketiga Overview: Ringkasan Segmen dan Peta masing-masing selebar halaman, bertumpuk. (d) Terverifikasi di HEAD 8603e0d: web `npx vitest run` 44 berkas / 514 tes lulus, `tsc --noEmit` bersih, build berhasil (chunk utama 863,28 kB, gzip 255,13 kB), penjaga warna literal bersih; backend tidak berubah sejak 4e8d121. Belum dibuktikan: bentuk jamak "1 product/1 customer" tidak terlihat di UI nyata (hanya tes unit); pemetaan galat jaringan hanya diuji dengan tiruan, dan dengan server nyata hanya untuk kode galat.
 
@@ -72,29 +102,31 @@ Belum tersedia: fitur BI irisan 3–4.
 
 ## Catatan operasional
 
-- **PENTING:** `make test` hanya menjalankan tes tanpa marker `integration`. Tes integrasi Python (`make test-integration`, atau `pytest` penuh tanpa filter) memuat bulan **fiktif** (2098/2099, di `test_load.py` dan `test_idempotency.py`) ke `raw_lake.sales` yang **hidup**; fixture menghapus baris fiktif itu saat teardown. Teramati (irisan 2): setelah `pytest` penuh (termasuk tes integrasi), `marts.dim_retail_calendar` memanjang sampai 2099 dan tes tren API gagal; `make dbt-build` memulihkannya. Dugaan penyebab (belum direproduksi): marts terbangun saat bulan fiktif masih ada di `raw_lake.sales`, dan tidak dibangun ulang setelah barisnya dihapus. `make test-integration` (Makefile) kini selalu menjalankan `make dbt-build` sesudahnya dan mempertahankan exit code pytest (build ulang yang gagal juga menggagalkan target), jadi marts pulih otomatis. Menjalankan `pytest` langsung (di luar make) tetap perlu `make dbt-build` lalu `make api-test` manual.
+- **PENTING:** `make test` hanya menjalankan tes tanpa marker `integration`. Tes integrasi Python (`make test-integration`, atau `pytest` penuh tanpa filter) memuat bulan **fiktif** (2098/2099, di `test_load.py` dan `test_idempotency.py`) ke `silver.sales` yang **hidup** (dulu `raw_lake.sales`); fixture menghapus baris fiktif itu saat teardown. Teramati (irisan 2): setelah `pytest` penuh (termasuk tes integrasi), `gold.dim_retail_calendar` (dulu `marts.`) memanjang sampai 2099 dan tes tren API gagal; `make dbt-build` memulihkannya. Dugaan penyebab (belum direproduksi): marts terbangun saat bulan fiktif masih ada di `raw_lake.sales`, dan tidak dibangun ulang setelah barisnya dihapus. `make test-integration` (Makefile) kini selalu menjalankan `make dbt-build` sesudahnya dan mempertahankan exit code pytest (build ulang yang gagal juga menggagalkan target), jadi marts pulih otomatis. Menjalankan `pytest` langsung (di luar make) tetap perlu `make dbt-build` lalu `make api-test` manual.
 
 - **Token warna web:** token semantik yang namanya sama dengan bawaan Chakra (`bg.subtle`, `bg.panel`, `fg.muted`, `border.subtle`, dst.) memakai kondisi `_light` di bawaan Chakra, yang lebih spesifik daripada `base`. Karena itu helper `v()` di `web/src/theme/tokens.ts` mengisi `base` DAN `_light`; tanpa itu nilai terang kita kalah diam-diam (teramati: `border.subtle` terang tampil `#fafafa`, bukan nilai di tokens.ts, sampai diperbaiki).
 
 ## Aturan data (penting)
 
 - **Pipeline tidak membaca xlsx.** Xlsx dikonversi sekali ke CSV (semua kolom sebagai teks), pipeline hanya memakai CSV.
-- Zona `raw/` **immutable**: tidak pernah diubah atau ditimpa dengan isi berbeda. Simpan SHA-256.
+- Arsitektur **medallion**: bronze (MinIO `bronze/`, CSV sumber) → silver (MinIO `silver/sales/` + `quarantine/sales/`, Postgres schema `silver`) → gold (Postgres schema `gold`, dbt). Jangan memakai lagi nama `raw/`, `processed/`, `rejected/`, `raw_lake`, `staging`, `marts`, `curated` di kode baru.
+- Zona `bronze/` **immutable**: tidak pernah diubah atau ditimpa dengan isi berbeda. Simpan SHA-256.
 - Satu baris ditolak hanya dengan **satu** `reject_reason` (alasan pertama yang cocok), supaya rekonsiliasi tidak menghitung ganda.
 - Normalisasi `StockCode` (`UPPER(TRIM(...))`) **sebelum** dedup dan agregasi.
 - Revenue memakai `NUMERIC(14,2)`, bukan float.
 - Semua tahap harus **idempotent**: path deterministik, `DELETE` + `INSERT` per partisi bulan dalam satu transaksi. Menjalankan dua kali harus menghasilkan data identik.
-- Setiap tahap harus bisa direkonsiliasi: `raw = processed + rejected`, dan total revenue cocok antar tahap.
+- Setiap tahap harus bisa direkonsiliasi: `bronze = silver + quarantine`, dan total revenue cocok antar tahap.
 - Kontrak ODCS ditulis **lebih dulu** (contract-first). Perubahan yang menghapus kolom atau mengubah tipe adalah breaking change dan menaikkan versi mayor.
-- Pemodelan analitik (dimensi, fakta, curated, retail calendar) dikerjakan **dbt**, bukan Python.
+- Pemodelan analitik (dimensi, fakta, tabel analitik gold, retail calendar) dikerjakan **dbt**, bukan Python.
 - Dua konsep waktu terpisah: **fiscal year** berbasis bulan di `dim_date` (prefix `fiscal_*`, dikonfigurasi lewat objek var dbt `fiscal_settings: {start_month, start_day}`, default 1 April) dan **retail calendar** NRF 4-5-4 di `dim_retail_calendar` (prefix `retail_*`). Jangan mencampur nama kolomnya.
 - Retail calendar: pola configurable. Tahun 53 minggu harus punya unit test walau tidak ada di data.
 - Data hanya 2009-12-01 s/d 2011-12-09: tandai periode parsial, jangan disembunyikan.
 
 ## Keamanan
 
-- Token dan kredensial (`TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SLACK_WEBHOOK_URL`, password Postgres/MinIO) hanya di `.env` atau Airflow Connection. `.env.example` hanya berisi nama variabel.
-- API BI memakai role Postgres **read-only** pada schema `marts` dan `ops`.
+- Token dan kredensial (`DISCORD_WEBHOOK_URL`, `MCP_TOKEN`, `MCP_PATH`/`MCP_TUNNEL_PATH` rahasia, password Postgres/MinIO) hanya di `.env` atau Airflow Connection. `.env.example` hanya berisi nama variabel. URL webhook Discord dan URL tunnel MCP tidak boleh muncul di log, commit, issue, atau chat.
+- API BI memakai role Postgres **read-only** pada schema `gold` dan `ops` (bukan `silver`).
+- Tunnel MCP untuk ChatGPT tanpa auth hanya untuk demo: path rahasia acak per sesi, server tetap bind loopback, matikan setelah demo.
 - Pesan alert tidak boleh memuat Customer ID atau data baris; hanya angka agregat.
 - `data/` dan `.env` jangan pernah di-commit.
 
@@ -114,13 +146,7 @@ Dibuat dengan skill **archify** dari spec JSON di `diagrams/<tipe>/<tipe>.json`.
 ## Git
 
 - Commit atau push **hanya jika diminta**.
-- Setiap commit **wajib** diakhiri trailer co-author ini, persis:
-
-  ```
-  Co-Authored-By: Group 1 DE Advanced <kelompok-1>
-  ```
-
-  Bagian dalam `<...>` sengaja hanya username grup (`kelompok-1`), bukan alamat email lengkap.
-- Pesan commit singkat dan menjelaskan alasan perubahan. Trailer co-author ada di baris paling akhir, dipisah satu baris kosong dari isi pesan.
+- Commit **tanpa** trailer `Co-Authored-By` apa pun (bukan untuk grup, bukan untuk Claude/AI), dan tanpa atribusi lain.
+- Pesan commit singkat dan menjelaskan alasan perubahan.
 - Jangan commit file dari `data/` atau `.env`.
-- Deskripsi pull request tidak memakai atribusi lain kecuali diminta.
+- Deskripsi pull request juga tanpa atribusi atau co-author kecuali diminta.

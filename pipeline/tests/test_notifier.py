@@ -1,4 +1,6 @@
-"""Tes notifier: HTTP dimock (httpx.MockTransport), alert_log in-memory; satu tes integrasi ke Postgres."""
+"""Tes white-box notifier Discord: HTTP dimock (httpx.MockTransport), payload embed diperiksa langsung,
+alert_log in-memory; dua tes integrasi ke Postgres. Tes black-box (webhook sungguhan) ada di
+test_discord_blackbox.py dengan marker `discord`."""
 
 import json
 import logging
@@ -13,9 +15,12 @@ from retail_pipeline import notifier
 from retail_pipeline.config import Settings
 from retail_pipeline.quality import CheckResult
 
-TOKEN = "123456:SECRET-token-value"
-CHAT_ID = "-100987"
-WEBHOOK = "https://hooks.slack.test/services/T000/B000/SECRETHOOK"
+TOKEN = "SECRET-webhook-token-value"
+WEBHOOK = f"https://discord.com/api/webhooks/123456789/{TOKEN}"
+
+
+def ok_message(request: httpx.Request) -> httpx.Response:
+    return httpx.Response(200, json={"id": "1111", "channel_id": "2222"})
 
 
 class MemoryAlertLog:
@@ -46,9 +51,7 @@ def http(monkeypatch):
     class Recorder:
         requests: list[httpx.Request] = []
 
-        @staticmethod
-        def handler(request: httpx.Request) -> httpx.Response:
-            return httpx.Response(200, json={"ok": True})
+        handler = staticmethod(ok_message)
 
     rec = Recorder()
     rec.requests = []
@@ -62,13 +65,26 @@ def http(monkeypatch):
 
 
 @pytest.fixture
-def telegram_env(monkeypatch):
-    monkeypatch.setenv("ALERT_CHANNEL", "telegram")
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", TOKEN)
-    monkeypatch.setenv("TELEGRAM_CHAT_ID", CHAT_ID)
+def discord_env(monkeypatch):
+    monkeypatch.setenv("ALERT_CHANNEL", "discord")
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", WEBHOOK)
+    monkeypatch.delenv("ALERT_TITLE_PREFIX", raising=False)
+    monkeypatch.setattr(notifier, "_sleep", lambda s: None)
 
 
-def test_error_alert_sent_once_per_run_and_kind(telegram_env, alert_log, http):
+def embed_of(request: httpx.Request) -> dict:
+    body = json.loads(request.content)
+    assert body["username"] == notifier.USERNAME
+    assert body["allowed_mentions"] == {"parse": []}  # pesan tidak pernah me-mention siapa pun
+    (embed,) = body["embeds"]
+    return embed
+
+
+def fields_of(embed: dict) -> dict:
+    return {f["name"]: f["value"] for f in embed["fields"]}
+
+
+def test_error_alert_sent_once_per_run_and_kind(discord_env, alert_log, http):
     assert notifier.send("ERROR", "run-1", "build_gold", "gagal") is True
     assert notifier.send("ERROR", "run-1", "build_gold", "gagal lagi") is False
     assert len(http.requests) == 1
@@ -79,18 +95,18 @@ def test_error_alert_sent_once_per_run_and_kind(telegram_env, alert_log, http):
     assert notifier.send("INFO", "run-1", "run_success", "ok") is True
     assert len(http.requests) == 5
     assert [r["status"] for r in alert_log.rows] == ["SENT", "DEDUPED", "SENT", "SENT", "SENT", "SENT"]
-    assert all(r["channel"] == "telegram" for r in alert_log.rows)
+    assert all(r["channel"] == "discord" for r in alert_log.rows)
 
 
-def test_failed_send_does_not_block_later_error(telegram_env, alert_log, http):
+def test_failed_send_does_not_block_later_error(discord_env, alert_log, http):
     http.handler = lambda req: httpx.Response(500)
     assert notifier.send("ERROR", "run-1", "build_gold", "x") is False
-    http.handler = lambda req: httpx.Response(200, json={"ok": True})
+    http.handler = ok_message
     assert notifier.send("ERROR", "run-1", "build_gold", "x") is True
     assert [r["status"] for r in alert_log.rows] == ["FAILED", "SENT"]
 
 
-def test_timeout_does_not_raise(telegram_env, alert_log, http):
+def test_timeout_does_not_raise(discord_env, alert_log, http):
     def slow(request):
         raise httpx.ReadTimeout("timed out", request=request)
 
@@ -99,34 +115,30 @@ def test_timeout_does_not_raise(telegram_env, alert_log, http):
     assert alert_log.rows[-1]["status"] == "FAILED"
 
 
-def test_client_uses_five_second_timeout(telegram_env, alert_log, http):
+def test_client_uses_five_second_timeout(discord_env, alert_log, http):
     seen = {}
 
     def handler(request):
         seen.update(request.extensions["timeout"])
-        return httpx.Response(200, json={"ok": True})
+        return ok_message(request)
 
     http.handler = handler
     notifier.send("INFO", "run-1", "run_success", "x")
     assert seen == {"connect": 5.0, "read": 5.0, "write": 5.0, "pool": 5.0}
 
 
-@pytest.mark.parametrize("missing", ["TELEGRAM_BOT_TOKEN", "TELEGRAM_CHAT_ID"])
-def test_missing_token_returns_false_without_raising(telegram_env, alert_log, http, monkeypatch, missing):
-    monkeypatch.delenv(missing)
+@pytest.mark.parametrize("value", [None, "", "   "])
+def test_missing_webhook_returns_false_without_raising(discord_env, alert_log, http, monkeypatch, value):
+    if value is None:
+        monkeypatch.delenv("DISCORD_WEBHOOK_URL")
+    else:
+        monkeypatch.setenv("DISCORD_WEBHOOK_URL", value)
     assert notifier.send("ERROR", "run-1", "build_gold", "x") is False
     assert http.requests == []
     assert alert_log.rows[-1]["status"] == "FAILED"
 
 
-def test_missing_slack_webhook_returns_false(monkeypatch, alert_log, http):
-    monkeypatch.setenv("ALERT_CHANNEL", "slack")
-    monkeypatch.delenv("SLACK_WEBHOOK_URL", raising=False)
-    assert notifier.send("ERROR", "run-1", "build_gold", "x") is False
-    assert http.requests == []
-
-
-def test_db_down_still_delivers_error_once_without_raising(telegram_env, http, monkeypatch, caplog):
+def test_db_down_still_delivers_error_once_without_raising(discord_env, http, monkeypatch, caplog):
     # Fail-open: Postgres mati adalah kegagalan yang paling perlu dikabari; duplikat lebih ringan daripada senyap.
     class BrokenLog:
         def seen(self, *a):
@@ -141,7 +153,7 @@ def test_db_down_still_delivers_error_once_without_raising(telegram_env, http, m
     assert "OperationalError" in caplog.text
 
 
-def test_record_failure_after_delivery_still_returns_true(telegram_env, http, monkeypatch):
+def test_record_failure_after_delivery_still_returns_true(discord_env, http, monkeypatch):
     class RecordBroken(MemoryAlertLog):
         def record(self, *a):
             raise psycopg.OperationalError("connection lost")
@@ -154,7 +166,7 @@ def test_record_failure_after_delivery_still_returns_true(telegram_env, http, mo
 
 def test_channel_none_sends_nothing(monkeypatch, alert_log, http):
     monkeypatch.setenv("ALERT_CHANNEL", "none")
-    monkeypatch.setenv("TELEGRAM_BOT_TOKEN", TOKEN)
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", WEBHOOK)
     assert notifier.send("ERROR", "run-1", "build_gold", "x") is False
     assert notifier.send("ERROR", "run-1", "build_gold", "x") is False
     assert notifier.send("INFO", "run-1", "run_success", "x") is False
@@ -166,43 +178,114 @@ def test_channel_none_sends_nothing(monkeypatch, alert_log, http):
     ]
 
 
-def test_unknown_channel_sends_nothing(monkeypatch, alert_log, http):
-    monkeypatch.setenv("ALERT_CHANNEL", "pigeon")
+@pytest.mark.parametrize("channel", ["pigeon", "telegram", "slack"])
+def test_unknown_channel_sends_nothing(monkeypatch, alert_log, http, channel):
+    # Telegram dan Slack sudah dihapus: nilai lama di .env tidak boleh diam-diam mengirim ke mana pun.
+    monkeypatch.setenv("ALERT_CHANNEL", channel)
+    monkeypatch.setenv("DISCORD_WEBHOOK_URL", WEBHOOK)
     assert notifier.send("INFO", "run-1", "run_success", "x") is False
     assert http.requests == []
     assert alert_log.rows[-1]["status"] == "SKIPPED"
 
 
-def test_telegram_request_format(telegram_env, alert_log, http):
-    notifier.send("ERROR", "run-1", "build_gold", "isi pesan")
+def test_default_channel_is_discord(discord_env, alert_log, http, monkeypatch):
+    monkeypatch.delenv("ALERT_CHANNEL")
+    assert notifier.send("INFO", "run-1", "run_success", "x") is True
+    assert alert_log.rows[-1]["channel"] == "discord"
+
+
+def test_discord_request_format(discord_env, alert_log, http):
+    assert notifier.send("ERROR", "run-1", "build_gold", "judul\nisi pesan") is True
     (req,) = http.requests
     assert req.method == "POST"
-    assert req.url.host == "api.telegram.org"
-    assert req.url.path == f"/bot{TOKEN}/sendMessage"
-    body = json.loads(req.content)
-    assert body["chat_id"] == CHAT_ID
-    assert "isi pesan" in body["text"] and "ERROR" in body["text"] and "run-1" in body["text"]
+    assert req.url.host == "discord.com"
+    assert req.url.path == f"/api/webhooks/123456789/{TOKEN}"
+    assert req.url.params["wait"] == "true"
+    embed = embed_of(req)
+    assert embed["title"] == "[ERROR] judul"
+    assert embed["description"] == "isi pesan"
+    assert embed["fields"][0] == {"name": "run_id", "value": "run-1", "inline": False}
+    assert embed["footer"] == {"text": "online_retail"}
+    assert embed["timestamp"]
+    assert notifier.last_message_id == "1111"
 
 
-def test_telegram_ok_false_counts_as_failed(telegram_env, alert_log, http):
-    http.handler = lambda req: httpx.Response(200, json={"ok": False, "description": "chat not found"})
+@pytest.mark.parametrize(("level", "color"), [("INFO", 0x2ECC71), ("WARN", 0xF1C40F), ("ERROR", 0xE74C3C)])
+def test_embed_color_per_level(discord_env, alert_log, http, level, color):
+    notifier.send(level, "run-1", "k", "x")
+    assert embed_of(http.requests[0])["color"] == color
+
+
+def test_204_without_body_counts_as_sent(discord_env, alert_log, http):
+    http.handler = lambda req: httpx.Response(204)
+    assert notifier.send("INFO", "run-1", "run_success", "x") is True
+    assert alert_log.rows[-1]["status"] == "SENT"
+
+
+@pytest.mark.parametrize("code", [400, 401, 403, 404, 500, 502])
+def test_http_error_counts_as_failed(discord_env, alert_log, http, code):
+    http.handler = lambda req: httpx.Response(code, json={"message": "Unknown Webhook", "code": 10015})
     assert notifier.send("INFO", "run-1", "run_success", "x") is False
     assert alert_log.rows[-1]["status"] == "FAILED"
 
 
-def test_slack_payload_format(monkeypatch, alert_log, http):
-    monkeypatch.setenv("ALERT_CHANNEL", "slack")
-    monkeypatch.setenv("SLACK_WEBHOOK_URL", WEBHOOK)
-    http.handler = lambda req: httpx.Response(200, text="ok")
-    assert notifier.send("WARN", "run-1", "sla_miss", "lambat") is True
-    (req,) = http.requests
-    assert str(req.url) == WEBHOOK
-    body = json.loads(req.content)
-    assert set(body) == {"text"} and "lambat" in body["text"] and "WARN" in body["text"]
-    assert alert_log.rows[-1]["channel"] == "slack"
+def test_rate_limit_retried_once(discord_env, alert_log, http, monkeypatch):
+    waits = []
+    monkeypatch.setattr(notifier, "_sleep", waits.append)
+    responses = iter([httpx.Response(429, json={"retry_after": 0.4, "global": False}), ok_message(None)])
+    http.handler = lambda req: next(responses)
+    assert notifier.send("ERROR", "run-1", "build_gold", "x") is True
+    assert len(http.requests) == 2 and waits == [0.4]
+    assert alert_log.rows[-1]["status"] == "SENT"
 
 
-def test_secrets_never_logged(telegram_env, alert_log, http, monkeypatch, caplog):
+def test_rate_limit_uses_retry_after_header(discord_env, alert_log, http, monkeypatch):
+    waits = []
+    monkeypatch.setattr(notifier, "_sleep", waits.append)
+    responses = iter([httpx.Response(429, headers={"Retry-After": "1"}), httpx.Response(204)])
+    http.handler = lambda req: next(responses)
+    assert notifier.send("INFO", "run-1", "k", "x") is True
+    assert waits == [1.0]
+
+
+def test_rate_limit_twice_fails_without_raising(discord_env, alert_log, http):
+    http.handler = lambda req: httpx.Response(429, json={"retry_after": 0.1})
+    assert notifier.send("ERROR", "run-1", "build_gold", "x") is False
+    assert len(http.requests) == 2  # satu percobaan ulang saja
+    assert alert_log.rows[-1]["status"] == "FAILED"
+
+
+def test_long_rate_limit_not_waited(discord_env, alert_log, http, monkeypatch):
+    waits = []
+    monkeypatch.setattr(notifier, "_sleep", waits.append)
+    http.handler = lambda req: httpx.Response(429, json={"retry_after": 30})
+    assert notifier.send("ERROR", "run-1", "build_gold", "x") is False
+    assert len(http.requests) == 1 and waits == []
+
+
+def test_payload_respects_discord_limits():
+    alert = notifier.Alert(
+        title="T" * 400,
+        fields=[(f"f{i}" * 200, "v" * 2000) for i in range(40)],
+        description="d" * 10_000,
+    )
+    embed = notifier.build_payload("ERROR", "r" * 2000, alert)["embeds"][0]
+    assert len(embed["title"]) <= notifier.MAX_TITLE
+    assert len(embed["fields"]) <= notifier.MAX_FIELDS
+    assert all(len(f["name"]) <= notifier.MAX_FIELD_NAME and len(f["value"]) <= notifier.MAX_FIELD_VALUE for f in embed["fields"])
+    assert len(embed.get("description", "")) <= notifier.MAX_DESCRIPTION
+    total = len(embed["title"]) + len(embed.get("description", "")) + len(embed["footer"]["text"])
+    total += sum(len(f["name"]) + len(f["value"]) for f in embed["fields"])
+    assert total <= notifier.MAX_EMBED_TOTAL
+
+
+def test_title_prefix_from_env(discord_env, alert_log, http, monkeypatch):
+    monkeypatch.setenv("ALERT_TITLE_PREFIX", "[TEST] ")
+    notifier.send("WARN", "run-1", "sla_miss", notifier.format_warn("build_gold", "lambat"))
+    assert embed_of(http.requests[0])["title"] == "[TEST] [WARN] Task lambat: build_gold"
+
+
+def test_secrets_never_logged(discord_env, alert_log, http, monkeypatch, caplog):
     caplog.set_level(logging.DEBUG)
 
     def boom(request):
@@ -212,14 +295,12 @@ def test_secrets_never_logged(telegram_env, alert_log, http, monkeypatch, caplog
     notifier.send("ERROR", "run-1", "a", "x")
     http.handler = lambda req: httpx.Response(500)
     notifier.send("ERROR", "run-1", "b", "x")
-    http.handler = lambda req: httpx.Response(200, json={"ok": True})
+    http.handler = lambda req: httpx.Response(429, json={"retry_after": 60})
     notifier.send("ERROR", "run-1", "c", "x")
-    monkeypatch.setenv("ALERT_CHANNEL", "slack")
-    monkeypatch.setenv("SLACK_WEBHOOK_URL", WEBHOOK)
-    http.handler = boom
+    http.handler = ok_message
     notifier.send("ERROR", "run-1", "d", "x")
     assert caplog.records, "kegagalan kirim harus dicatat di log"
-    assert TOKEN not in caplog.text and "SECRET" not in caplog.text and "SECRETHOOK" not in caplog.text
+    assert TOKEN not in caplog.text and "SECRET" not in caplog.text and "webhooks/" not in caplog.text
 
 
 # --- format pesan: hanya angka agregat dan nama cek/task ---
@@ -228,13 +309,13 @@ def test_message_has_no_customer_id():
         CheckResult("lake_to_db_revenue", "FAIL", Decimal("9747747.93"), Decimal("9747700.00")),
         CheckResult("rows", "FAIL", Decimal(1067371), Decimal(1067300)),
     ]
-    msg = notifier.format_error(
+    msg = str(notifier.format_error(
         task="reconcile",
         ds="2011-12-09",
         error=ValueError("customer 13085 invoice 489434 price 6.95 bad row"),
         log_url="http://localhost:8080/log?task_id=reconcile",
         checks=checks,
-    )
+    ))
     for leaked in ("13085", "489434", "6.95", "bad row"):
         assert leaked not in msg
     assert "lake_to_db_revenue" in msg and "rows" in msg and "ValueError" in msg
@@ -245,23 +326,45 @@ def test_message_has_no_customer_id():
 def test_error_message_keeps_stagefailed_summary():
     from retail_pipeline.run import StageFailed
 
-    msg = notifier.format_error("build_gold", "2011-12-09", StageFailed("tes rekonsiliasi dbt tidak lulus: recon_curated"))
-    assert "recon_curated" in msg and "StageFailed" in msg
+    msg = str(notifier.format_error("build_gold", "2011-12-09", StageFailed("tes rekonsiliasi dbt tidak lulus: recon_gold")))
+    assert "recon_gold" in msg and "StageFailed" in msg
 
 
-def test_success_message_has_aggregates(telegram_env, alert_log, http):
+def test_success_message_has_aggregates(discord_env, alert_log, http):
     msg = notifier.format_success(
-        raw=1067371, processed=1040000, rejected=27371, revenue=Decimal("19287250.57"), duration_s=754.2
+        bronze=1067371, silver=1040000, quarantine=27371, revenue=Decimal("19287250.57"), duration_s=754.2
     )
     notifier.send("INFO", "run-1", "run_success", msg)
-    sent = json.loads(http.requests[0].content)["text"]
-    for part in ("run-1", "1,067,371", "1,040,000", "27,371", "19,287,250.57", "12m 34s"):
-        assert part in sent
+    embed = embed_of(http.requests[0])
+    assert embed["title"] == "[INFO] Run sukses" and embed["color"] == notifier.COLORS["INFO"]
+    assert fields_of(embed) == {
+        "run_id": "run-1",
+        "Baris bronze": "1,067,371",
+        "Baris silver": "1,040,000",
+        "Baris quarantine": "27,371",
+        "Total revenue (gold)": "19,287,250.57",
+        "Durasi": "12m 34s",
+    }
 
 
-def test_warn_message():
+def test_error_embed_lists_failed_checks(discord_env, alert_log, http):
+    checks = [CheckResult("silver_lake_to_db_revenue", "FAIL", Decimal("100.00"), Decimal("101.00"))]
+    msg = notifier.format_error("reconcile", "2011-12-09", "StageFailed: rekonsiliasi gagal", "http://log", checks)
+    notifier.send("ERROR", "run-1", "reconcile", msg)
+    embed = embed_of(http.requests[0])
+    assert embed["title"] == "[ERROR] Task gagal: reconcile" and embed["color"] == notifier.COLORS["ERROR"]
+    f = fields_of(embed)
+    assert f["Task"] == "reconcile" and f["ds"] == "2011-12-09" and f["Log"] == "http://log"
+    assert f["Error"] == "StageFailed: rekonsiliasi gagal"
+    assert "- silver_lake_to_db_revenue: 100.00 / 101.00 / 1.00" in embed["description"]
+
+
+def test_warn_message(discord_env, alert_log, http):
     msg = notifier.format_warn("build_gold", "melewati SLA 1 jam")
-    assert "build_gold" in msg and "SLA" in msg
+    assert "build_gold" in str(msg) and "SLA" in str(msg)
+    notifier.send("WARN", "run-1", "sla_miss", msg)
+    embed = embed_of(http.requests[0])
+    assert embed["color"] == notifier.COLORS["WARN"] and embed["description"] == "melewati SLA 1 jam"
 
 
 # --- integrasi: dedupe nyata lewat ops.alert_log ---
@@ -291,7 +394,7 @@ def test_error_dedupe_against_postgres_alert_log(monkeypatch, http):
 
 def test_error_text_from_run_log_is_used_verbatim():
     # Teks dari ops.pipeline_run_log sudah disaring run_stage (StageFailed agregat atau nama kelas).
-    msg = notifier.format_error("build_gold", "2011-12-09", "StageFailed: dbt build gagal (exit 1)")
+    msg = str(notifier.format_error("build_gold", "2011-12-09", "StageFailed: dbt build gagal (exit 1)"))
     assert "Error: StageFailed: dbt build gagal (exit 1)" in msg
 
 

@@ -16,16 +16,17 @@ export type ArticleId = 'product' | 'platform' | 'data'
 
 const RUN = `make data          # unduh zip UCI, konversi xlsx ke CSV
 make up            # Postgres, MinIO
-make run           # extract, clean, load, dbt, kontrak, DQ
-make dbt-build     # bangun ulang marts
+make run           # bronze, silver, gold (dbt), kontrak, DQ, alert Discord
+make dbt-build     # bangun ulang gold
 make bi-up         # API BI di http://127.0.0.1:28090
 make web-dev       # web di http://localhost:25173
-make mcp-run       # konektor MCP di http://127.0.0.1:28091/mcp`
+make mcp-run       # konektor MCP di http://127.0.0.1:28091/mcp
+make mcp-tunnel    # MCP publik untuk ChatGPT (tunnel, tanpa auth, demo)`
 
 const REPO: [string, string, string][] = [
   ['pipeline/', 'Python: extract, clean, load, quality, notifier', 'Python: extract, clean, load, quality, notifier'],
   ['contracts/', 'kontrak ODCS (*.odcs.yaml)', 'ODCS contracts (*.odcs.yaml)'],
-  ['dbt/', 'staging, intermediate, marts, retail calendar', 'staging, intermediate, marts, retail calendar'],
+  ['dbt/', 'silver (stg_sales), gold (dimensi, fakta, tabel analitik), retail calendar', 'silver (stg_sales), gold (dimensions, facts, analytic tables), retail calendar'],
   ['api/', 'Go: API GraphQL dan konektor MCP', 'Go: GraphQL API and the MCP connector'],
   ['web/', 'React: dashboard BI dan halaman Docs ini', 'React: the BI dashboard and this Docs page'],
   ['airflow/', 'DAG orkestrasi', 'orchestration DAG'],
@@ -76,7 +77,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
                 ['Docs', 'Halaman ini: produk, platform, definisi data, dan konektor MCP.'],
               ],
             },
-            { kind: 'p', text: 'Di luar dashboard, konektor MCP membiarkan pengguna menanyakan data yang sama dari klien LLM miliknya sendiri (23 tool, read-only).' },
+            { kind: 'p', text: 'Di luar dashboard, konektor MCP membiarkan pengguna menanyakan data yang sama dari klien LLM miliknya sendiri, termasuk ChatGPT (25 tool read-only, termasuk search dan fetch).' },
           ],
         },
         {
@@ -88,14 +89,14 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
               valueCol: 1,
               rows: [
                 ['Revenue total', '£17.068.582,72'],
-                ['Baris bersih (processed)', '776.579'],
-                ['Baris sumber (raw)', '1.067.371'],
-                ['Baris ditolak', '290.792'],
+                ['Baris bersih (silver)', '776.579'],
+                ['Baris sumber (bronze)', '1.067.371'],
+                ['Baris ditolak (quarantine)', '290.792'],
                 ['Pelanggan teridentifikasi', '5.852'],
                 ['Rentang data', '2009-12-01 sampai 2011-12-09'],
               ],
             },
-            { kind: 'p', text: 'Revenue yang dilaporkan API sama dengan jumlah revenue di tabel fakta, dan raw sama dengan processed ditambah rejected.' },
+            { kind: 'p', text: 'Revenue yang dilaporkan API sama dengan jumlah revenue di tabel fakta, dan bronze sama dengan silver ditambah quarantine.' },
           ],
         },
         {
@@ -120,8 +121,8 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
               kind: 'list',
               items: [
                 'Klaster pelanggan dan model churn.',
-                'Alert ke Discord: implementasinya dikerjakan anggota tim lain dan belum ada di repo ini. Kode saat ini mengenal kanal Telegram dan Slack.',
-                'Konektor MCP belum dicoba dari Claude Desktop, ChatGPT, atau Claude.ai, dan belum punya URL publik atau OAuth.',
+                'Alert Discord ke kanal tim: tes black-box siap (make test-discord) dan butuh URL webhook di .env.',
+                'Konektor MCP untuk ChatGPT memakai tunnel publik tanpa auth (khusus demo, make mcp-tunnel); belum punya OAuth dan belum dicoba dari Claude Desktop atau Claude.ai.',
               ],
             },
           ],
@@ -130,7 +131,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
     },
     platform: {
       title: 'Yang kita bangun',
-      lead: 'Pipeline data lake dari file sumber sampai dashboard. Tiap tahap idempotent dan bisa direkonsiliasi.',
+      lead: 'Pipeline data lake medallion (bronze, silver, gold) dari file sumber sampai dashboard. Tiap tahap idempotent dan bisa direkonsiliasi.',
       sections: [
         {
           heading: 'Alur data', icon: 'route',
@@ -138,12 +139,12 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
             {
               kind: 'steps',
               items: [
-                { title: 'Extract', text: 'Xlsx UCI dikonversi sekali ke CSV. CSV disimpan apa adanya di MinIO zona raw, immutable, dengan SHA-256.' },
-                { title: 'Clean', text: 'Python (polars, pyarrow) membersihkan data. Hasilnya Parquet per bulan di zona processed; baris ditolak masuk zona rejected dengan satu alasan.' },
-                { title: 'Load', text: 'Parquet dimuat ke PostgreSQL schema raw_lake: hapus per partisi bulan lalu sisipkan, dalam satu transaksi.' },
-                { title: 'Transform', text: 'dbt membangun staging, intermediate, dan marts (dimensi, fakta, ringkasan) lengkap dengan tes.' },
-                { title: 'Serve', text: 'API Go GraphQL read-only (role bi_readonly pada schema marts dan ops) melayani web React dan konektor MCP.' },
-                { title: 'Orkestrasi', text: 'Airflow menjalankan tahap-tahap itu dan mengirim alert. Kanal yang dituju adalah Discord (dikerjakan anggota tim lain); kode di repo ini baru mengenal Telegram dan Slack.' },
+                { title: 'Extract', text: 'Xlsx UCI dikonversi sekali ke CSV. CSV disimpan apa adanya di MinIO zona bronze, immutable, dengan SHA-256.' },
+                { title: 'Clean', text: 'Python (polars, pyarrow) membersihkan data. Hasilnya Parquet per bulan di zona silver; baris ditolak masuk zona quarantine dengan satu alasan.' },
+                { title: 'Load', text: 'Parquet silver dimuat ke PostgreSQL schema silver: hapus per partisi bulan lalu sisipkan, dalam satu transaksi.' },
+                { title: 'Transform', text: 'dbt membangun lapisan gold (dimensi, fakta, ringkasan) dari view silver stg_sales, lengkap dengan tes.' },
+                { title: 'Serve', text: 'API Go GraphQL read-only (role bi_readonly pada schema gold dan ops) melayani web React dan konektor MCP.' },
+                { title: 'Orkestrasi', text: 'Airflow menjalankan tahap-tahap itu dan mengirim alert Discord (sukses hijau, peringatan kuning, gagal merah).' },
               ],
             },
           ],
@@ -155,9 +156,9 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
               kind: 'list',
               items: [
                 'Idempotent: menjalankan dua kali menghasilkan data identik.',
-                'Rekonsiliasi: raw = processed + rejected (1.067.371 = 776.579 + 290.792), dan total revenue cocok antar tahap.',
-                'Kontrak data ODCS ditulis lebih dulu (contract-first) dan divalidasi otomatis; 13 kontrak mart lulus pada run terakhir.',
-                '15 cek kualitas data lulus; tes dbt lulus (PASS=274).',
+                'Rekonsiliasi: bronze = silver + quarantine (1.067.371 = 776.579 + 290.792), dan total revenue cocok antar tahap.',
+                'Kontrak data ODCS ditulis lebih dulu (contract-first) dan divalidasi otomatis; 1 kontrak bronze, 2 kontrak silver, dan 24 kontrak gold lulus pada run terakhir.',
+                '18 cek kualitas data lulus; tes dbt lulus (PASS=287).',
                 'API memakai role Postgres read-only; alert tidak memuat Customer ID atau data baris.',
               ],
             },
@@ -222,9 +223,11 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
               head: ['Zona', 'Isi'],
               monoFirst: true,
               rows: [
-                ['raw/', 'CSV sumber, immutable, dengan SHA-256'],
-                ['processed/', 'Parquet per bulan (year=YYYY/month=MM)'],
-                ['rejected/', 'baris yang ditolak beserta alasannya'],
+                ['bronze/', 'CSV sumber, immutable, dengan SHA-256'],
+                ['silver/sales/', 'Parquet per bulan (year=YYYY/month=MM)'],
+                ['quarantine/sales/', 'baris yang ditolak beserta alasannya'],
+                ['bronze.sales_raw', 'salinan CSV bronze di Postgres (teks apa adanya), untuk penelusuran SQL'],
+                ['silver.quarantine', 'baris ditolak di Postgres dengan satu reject_reason'],
               ],
             },
           ],
@@ -247,7 +250,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
                 ['non_positive_price', '70'],
               ],
             },
-            { kind: 'p', text: 'Jumlahnya 290.792. Rincian per alasan hanya ada untuk run yang merekamnya; untuk run terbaru ini adalah backfill dari eksekusi tahap clean atas raw yang sama.' },
+            { kind: 'p', text: 'Jumlahnya 290.792. Rincian per alasan hanya ada untuk run yang merekamnya; untuk run terbaru ini adalah backfill dari eksekusi tahap clean atas bronze yang sama.' },
           ],
         },
         {
@@ -326,7 +329,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
                 ['Docs', 'This page: the product, the platform, data definitions, and the MCP connector.'],
               ],
             },
-            { kind: 'p', text: 'Beyond the dashboard, the MCP connector lets users ask about the same data from an LLM client of their own (23 read-only tools).' },
+            { kind: 'p', text: 'Beyond the dashboard, the MCP connector lets users ask about the same data from an LLM client of their own, including ChatGPT (25 read-only tools, including search and fetch).' },
           ],
         },
         {
@@ -338,14 +341,14 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
               valueCol: 1,
               rows: [
                 ['Total revenue', '£17,068,582.72'],
-                ['Clean rows (processed)', '776,579'],
-                ['Source rows (raw)', '1,067,371'],
-                ['Rejected rows', '290,792'],
+                ['Clean rows (silver)', '776,579'],
+                ['Source rows (bronze)', '1,067,371'],
+                ['Rejected rows (quarantine)', '290,792'],
                 ['Identified customers', '5,852'],
                 ['Data range', '2009-12-01 to 2011-12-09'],
               ],
             },
-            { kind: 'p', text: 'The revenue the API reports equals the sum of revenue in the fact table, and raw equals processed plus rejected.' },
+            { kind: 'p', text: 'The revenue the API reports equals the sum of revenue in the fact table, and bronze equals silver plus quarantine.' },
           ],
         },
         {
@@ -370,8 +373,8 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
               kind: 'list',
               items: [
                 'Customer clustering and a churn model.',
-                'Alerts to Discord: a teammate is implementing this and it is not in this repo yet. The code currently supports Telegram and Slack channels.',
-                'The MCP connector has not been tried from Claude Desktop, ChatGPT, or Claude.ai, and has no public URL or OAuth.',
+                'Discord alerts to the team channel: the black-box tests are ready (make test-discord) and need a webhook URL in .env.',
+                'The MCP connector for ChatGPT uses a public tunnel without auth (demo only, make mcp-tunnel); it has no OAuth yet and has not been tried from Claude Desktop or Claude.ai.',
               ],
             },
           ],
@@ -380,7 +383,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
     },
     platform: {
       title: 'What we build',
-      lead: 'A data lake pipeline from the source file to the dashboard. Every stage is idempotent and reconcilable.',
+      lead: 'A medallion data lake pipeline (bronze, silver, gold) from the source file to the dashboard. Every stage is idempotent and reconcilable.',
       sections: [
         {
           heading: 'Data flow', icon: 'route',
@@ -388,12 +391,12 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
             {
               kind: 'steps',
               items: [
-                { title: 'Extract', text: 'The UCI xlsx is converted once to CSV. The CSV is stored as-is in the MinIO raw zone, immutable, with a SHA-256.' },
-                { title: 'Clean', text: 'Python (polars, pyarrow) cleans the data. The result is monthly Parquet in the processed zone; rejected rows go to the rejected zone with one reason each.' },
-                { title: 'Load', text: 'Parquet is loaded into the PostgreSQL raw_lake schema: delete per monthly partition then insert, in one transaction.' },
-                { title: 'Transform', text: 'dbt builds staging, intermediate and marts (dimensions, facts, summaries) with tests.' },
-                { title: 'Serve', text: 'A read-only Go GraphQL API (the bi_readonly role on the marts and ops schemas) serves the React web app and the MCP connector.' },
-                { title: 'Orchestration', text: 'Airflow runs those stages and sends alerts. The target channel is Discord (a teammate is implementing it); the code in this repo only supports Telegram and Slack so far.' },
+                { title: 'Extract', text: 'The UCI xlsx is converted once to CSV. The CSV is stored as-is in the MinIO bronze zone, immutable, with a SHA-256.' },
+                { title: 'Clean', text: 'Python (polars, pyarrow) cleans the data. The result is monthly Parquet in the silver zone; rejected rows go to the quarantine zone with one reason each.' },
+                { title: 'Load', text: 'Silver Parquet is loaded into the PostgreSQL silver schema: delete per monthly partition then insert, in one transaction.' },
+                { title: 'Transform', text: 'dbt builds the gold layer (dimensions, facts, summaries) from the silver stg_sales view, with tests.' },
+                { title: 'Serve', text: 'A read-only Go GraphQL API (the bi_readonly role on the gold and ops schemas) serves the React web app and the MCP connector.' },
+                { title: 'Orchestration', text: 'Airflow runs those stages and sends Discord alerts (green for success, yellow for warnings, red for failures).' },
               ],
             },
           ],
@@ -405,9 +408,9 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
               kind: 'list',
               items: [
                 'Idempotent: running twice produces identical data.',
-                'Reconciliation: raw = processed + rejected (1,067,371 = 776,579 + 290,792), and total revenue matches across stages.',
-                'ODCS data contracts are written first (contract-first) and validated automatically; 13 mart contracts passed on the latest run.',
-                '15 data quality checks pass; dbt tests pass (PASS=274).',
+                'Reconciliation: bronze = silver + quarantine (1,067,371 = 776,579 + 290,792), and total revenue matches across stages.',
+                'ODCS data contracts are written first (contract-first) and validated automatically; 1 bronze contract, 2 silver contracts and 24 gold contracts passed on the latest run.',
+                '18 data quality checks pass; dbt tests pass (PASS=287).',
                 'The API uses a read-only Postgres role; alerts never carry a Customer ID or row data.',
               ],
             },
@@ -452,7 +455,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
             },
           ],
         },
-        { heading: 'Running it', icon: 'terminal', blocks: [{ kind: 'code', code: RUN.replace('unduh zip UCI, konversi xlsx ke CSV', 'download the UCI zip, convert xlsx to CSV').replace('extract, clean, load, dbt, kontrak, DQ', 'extract, clean, load, dbt, contracts, DQ').replace('bangun ulang marts', 'rebuild the marts').replace('API BI di', 'BI API at').replace('web di', 'web at').replace('konektor MCP di', 'MCP connector at') }] },
+        { heading: 'Running it', icon: 'terminal', blocks: [{ kind: 'code', code: RUN.replace('unduh zip UCI, konversi xlsx ke CSV', 'download the UCI zip, convert xlsx to CSV').replace('bronze, silver, gold (dbt), kontrak, DQ, alert Discord', 'bronze, silver, gold (dbt), contracts, DQ, Discord alert').replace('MCP publik untuk ChatGPT (tunnel, tanpa auth, demo)', 'public MCP for ChatGPT (tunnel, no auth, demo)').replace('bangun ulang gold', 'rebuild gold').replace('API BI di', 'BI API at').replace('web di', 'web at').replace('konektor MCP di', 'MCP connector at') }] },
         {
           heading: 'Repo layout', icon: 'folders',
           blocks: [{ kind: 'table', head: ['Folder', 'Contents'], monoFirst: true, rows: REPO.map(([a, , c]) => [a, c]) }],
@@ -472,9 +475,11 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
               head: ['Zone', 'Contents'],
               monoFirst: true,
               rows: [
-                ['raw/', 'source CSV, immutable, with a SHA-256'],
-                ['processed/', 'monthly Parquet (year=YYYY/month=MM)'],
-                ['rejected/', 'rejected rows with their reason'],
+                ['bronze/', 'source CSV, immutable, with a SHA-256'],
+                ['silver/sales/', 'monthly Parquet (year=YYYY/month=MM)'],
+                ['quarantine/sales/', 'rejected rows with their reason'],
+                ['bronze.sales_raw', 'copy of the bronze CSV in Postgres (text as-is), for SQL tracing'],
+                ['silver.quarantine', 'rejected rows in Postgres with one reject_reason'],
               ],
             },
           ],
@@ -497,7 +502,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
                 ['non_positive_price', '70'],
               ],
             },
-            { kind: 'p', text: 'They add up to 290,792. The per-reason breakdown only exists for runs that recorded it; for the latest run it is a backfill from running the clean stage over the same raw data.' },
+            { kind: 'p', text: 'They add up to 290,792. The per-reason breakdown only exists for runs that recorded it; for the latest run it is a backfill from running the clean stage over the same bronze data.' },
           ],
         },
         {

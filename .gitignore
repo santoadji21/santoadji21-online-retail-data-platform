@@ -28,3 +28,5 @@ api/bin/
 
 # Airflow
 airflow/logs/
+airflow/.home/
+airflow/.venv/

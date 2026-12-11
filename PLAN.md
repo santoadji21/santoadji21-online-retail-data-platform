@@ -3,6 +3,12 @@
 Capstone Advanced Data Engineering. Dataset: UCI **Online Retail II** (±1,06 juta baris, Des 2009 – Des 2011).
 Referensi arsitektur awal: [sejal2117/online-retail-ii-pipeline](https://github.com/sejal2117/online-retail-ii-pipeline) (Python ETL → Snowflake star schema → Power BI + Airflow).
 
+**Versi 3 (2026-12-10).** Perubahan dari versi 2:
+- **Arsitektur medallion**: zona `raw/`, `processed/`, `rejected/` dan schema `raw_lake`/`staging`/`marts` diganti **bronze / silver / gold** (bagian 2, 6, 8). Rename penuh, termasuk task Airflow, kontrak ODCS, field GraphQL/MCP, dan UI. Data lama dimigrasi sekali (`make migrate-medallion`).
+- **Alert Discord** (incoming webhook) menggantikan Telegram/Slack (bagian 14.1), dengan tes **white-box** (HTTP dimock) dan **black-box** (webhook sungguhan, pesan sukses/gagal/peringatan).
+- **Konektor MCP di ChatGPT**: tunnel HTTPS publik tanpa auth (khusus demo) plus tool `search`/`fetch` (bagian 13.4).
+- **Tabel bronze dan quarantine di Postgres** (2026-12-11): `bronze.sales_raw` (salinan CSV bronze, semua teks) dan `silver.quarantine` (baris ditolak + alasan), sehingga ketiga tier terlihat sebagai schema Postgres dan bisa ditelusuri dengan SQL. Berkas bronze di MinIO tetap sumber kebenaran (bagian 6).
+
 **Versi 2.** Perubahan dari versi 1:
 - **dbt** untuk transformasi di warehouse (staging → marts, tes, dokumentasi, lineage).
 - **ODCS (Open Data Contract Standard)** untuk kontrak data di batas antar-layer.
@@ -11,14 +17,15 @@ Referensi arsitektur awal: [sejal2117/online-retail-ii-pipeline](https://github.
 
 ## 1. Tujuan
 
-1. Menyimpan data sumber apa adanya di zona **raw** (MinIO), dalam format **CSV** hasil konversi sekali dari xlsx UCI.
-2. Membersihkan data lalu menyimpannya sebagai **Parquet per bulan** di zona **processed**.
-3. Memuat processed ke PostgreSQL, lalu membangun tabel **curated** (penjualan harian, produk terlaris, ringkasan per negara dan per pelanggan) dengan **dbt**.
+1. Menyimpan data sumber apa adanya di zona **bronze** (MinIO), dalam format **CSV** hasil konversi sekali dari xlsx UCI.
+2. Membersihkan data lalu menyimpannya sebagai **Parquet per bulan** di zona **silver**; baris ditolak masuk zona **quarantine**.
+3. Memuat silver ke PostgreSQL (schema `silver`), lalu membangun lapisan **gold** (dimensi, fakta, penjualan harian, produk terlaris, ringkasan per negara dan per pelanggan) dengan **dbt**.
 4. Mendefinisikan **kontrak data ODCS** dan memvalidasinya otomatis.
 5. Pipeline **idempotent**: aman dijalankan ulang.
 6. **Cek kualitas** dan **rekonsiliasi** total sumber vs hasil di setiap tahap.
 7. **Fiscal year** berbasis tanggal awal (`fiscal_settings`: `start_month` + `start_day`, default 1 April) dan **retail calendar** NRF 4-5-4 (52/53 minggu) sebagai dimensi tanggal.
-8. **BI sendiri** (Go GraphQL + React) sebagai dashboard.
+8. **BI sendiri** (Go GraphQL + React) sebagai dashboard, plus **konektor MCP** yang bisa dipakai dari ChatGPT.
+9. **Alert Discord** untuk run sukses, peringatan, dan kegagalan, dengan tes yang benar-benar memicu Discord.
 
 ## 2. Arsitektur
 
@@ -27,40 +34,43 @@ online_retail_II.xlsx (UCI zip)
       │ convert sekali: xlsx → CSV (skrip terpisah)
       ▼
 online_retail_II.csv
-      │ extract (SHA-256, simpan apa adanya)
+      │ ingest_bronze (SHA-256, simpan apa adanya)
       ▼
-MinIO  raw/                 CSV sumber, immutable
-      │ clean (Python: polars/pyarrow)           ◄── kontrak ODCS: processed_sales
-      ▼
-MinIO  processed/           Parquet year=YYYY/month=MM
-       rejected/            baris ditolak + reject_reason
-      │ load (delete-by-partition + insert, 1 transaksi)
-      ▼
-PostgreSQL  schema raw_lake      ← Parquet processed apa adanya (partisi bulan)
-      │
-      ▼
-┌─────────────────────────── dbt (dbt-postgres) ───────────────────────────┐
-│ staging       (view)   stg_sales: tipe, penamaan, normalisasi            │
-│ intermediate  (view)   int_sales_enriched: join kalender & dimensi       │
-│ marts         (table)  dim_retail_calendar, dim_date, dim_product,       │
-│                        dim_customer, dim_country, fact_sales,            │
-│                        daily_sales, monthly_sales, yearly_sales,         │
-│                        top_products,                                     │
-│                        country_summary, customer_summary                 │
-│ dbt tests + docs + lineage        ◄── kontrak ODCS: marts                │
-└───────────────────────────────────────────────────────────────────────────┘
-      │ hasil di PostgreSQL schema marts; log di schema ops
-      │ (pipeline_run_log, dq_results, contract_results)
-      │ read-only role
+┌─ BRONZE ── MinIO bronze/online_retail_ii/ingest_date=…/   CSV sumber, immutable
+│     │ build_silver (Python: polars)              ◄── kontrak ODCS: silver_sales
+│     ▼
+├─ SILVER ── MinIO silver/sales/year=YYYY/month=MM/       Parquet bersih
+│            MinIO quarantine/sales/…                     baris ditolak + reject_reason
+│     │ load_silver_to_pg (delete-by-partition + insert, 1 transaksi)
+│     ▼
+│            PostgreSQL schema silver: sales (+ view dbt stg_sales, seed kalender)
+│     │
+│     ▼
+└─ GOLD ──── dbt (dbt-postgres) → PostgreSQL schema gold
+             dim_retail_calendar, dim_date, dim_product, dim_customer, dim_country, fact_sales,
+             daily/weekly/monthly/yearly_sales, top_products, country_summary, customer_summary,
+             customer_rfm, basket, retention, churn/klaster (score_customers)
+             dbt tests + docs + lineage                ◄── kontrak ODCS: gold_*
+      │ log di schema ops (pipeline_run_log, dq_results, contract_results, alert_log)
+      │ read-only role bi_readonly (gold + ops)
       ▼
 Go API (GraphQL)  ──►  React app (dashboard BI)
+      └──► konektor MCP (Go) ──► Claude Code / CLI lokal; ChatGPT lewat tunnel HTTPS (make mcp-tunnel)
 
-Orkestrasi: Airflow  |  Infra: Docker Compose (MinIO, Postgres, Airflow, API, web)
+Orkestrasi: Airflow  |  Alert: Discord webhook  |  Infra: Docker Compose (MinIO, Postgres, Airflow, API)
 ```
 
-**Keputusan arsitektur penting:** pembersihan baris (aturan di bagian 8) tetap di Python karena hasilnya harus ditulis ke Parquet dan `rejected/`. Semua pemodelan analitik (dimensi, fakta, agregat curated, retail calendar) dikerjakan dbt di Postgres, bukan Python. Dengan begitu tidak ada dua tempat yang menghitung agregat.
+**Bronze, silver, gold.** Bronze = data sumber apa adanya (tidak pernah diubah). Silver = data bersih bertipe kuat, satu
+baris per baris faktur valid; baris yang ditolak disimpan di **quarantine** (bagian dari tier silver) agar
+`bronze = silver + quarantine` selalu bisa direkonsiliasi. Gold = model analitik siap pakai untuk BI dan MCP.
 
-Zona `curated/` di MinIO bersifat **opsional (stretch)**: ekspor tabel marts ke Parquet. Tabel curated utama berada di schema `marts`.
+**Keputusan arsitektur penting:** pembersihan baris (aturan di bagian 7) tetap di Python karena hasilnya harus ditulis ke Parquet silver dan `quarantine/`. Semua pemodelan analitik (dimensi, fakta, agregat gold, retail calendar) dikerjakan dbt di Postgres, bukan Python. Dengan begitu tidak ada dua tempat yang menghitung agregat.
+
+**Berkas vs tabel.** Berkas di MinIO adalah sumber kebenaran tiap tier (bronze immutable dengan SHA-256); tabel Postgres
+`bronze.sales_raw`, `silver.sales`, dan `silver.quarantine` adalah salinannya agar seluruh alur bisa ditelusuri dengan SQL
+(`bronze = silver + quarantine` juga dicek di dalam database). Tahap clean tetap membaca berkas bronze, bukan tabelnya.
+
+Ekspor gold ke MinIO `gold/` (Parquet) bersifat **opsional (stretch)**. Tabel gold utama berada di schema Postgres `gold`.
 
 ## 3. Tech stack
 
@@ -69,13 +79,14 @@ Zona `curated/` di MinIO bersifat **opsional (stretch)**: ekspor tabel marts ke 
 | Bahasa data | Python 3.12 + `uv` | extract, clean, load |
 | Data lake | MinIO | akses `boto3` / `s3fs` |
 | Warehouse | PostgreSQL 16 | |
-| Transformasi | **dbt-core + dbt-postgres** | staging, marts, tes, docs |
+| Transformasi | **dbt-core + dbt-postgres** | silver (view stg_sales), gold, tes, docs |
 | Kontrak data | **ODCS v3.x** (YAML) + `datacontract-cli` | validasi skema/kualitas; cek versi spec terbaru saat setup |
 | Orkestrasi | Apache Airflow 2.x | `BashOperator` untuk dbt; Cosmos sebagai stretch |
-| Alerting | **Telegram Bot API** (utama), Slack incoming webhook (opsional) | modul `notifier` tipis lewat `httpx`; rahasia di env / Airflow Connection |
+| Alerting | **Discord incoming webhook** | modul `notifier` tipis lewat `httpx` (embed berwarna); URL webhook rahasia di env / Airflow Connection |
+| Konektor LLM | **MCP** (Go, `modelcontextprotocol/go-sdk`) | Streamable HTTP; ChatGPT lewat `cloudflared` quick tunnel |
 | API BI | **Go 1.22+**, `gqlgen`, `pgx`, `sqlc` | GraphQL schema-first |
 | Frontend | **React + TypeScript + Vite** | React Query + graphql-request, GraphQL Codegen, ECharts atau Recharts |
-| Infra | Docker Compose | `make up` |
+| Infra | Docker Compose (bawaan) atau host tanpa Docker (`RUNTIME=local`: Postgres lokal, MinIO lokal, API `go run`, Airflow di venv) | `make up` |
 | Test | pytest, dbt test, `go test` (+ testcontainers), Vitest | |
 
 ## 4. Struktur repo
@@ -87,21 +98,15 @@ Zona `curated/` di MinIO bersifat **opsional (stretch)**: ekspor tabel marts ke 
 ├── pipeline/                      # Python
 │   ├── pyproject.toml
 │   └── src/retail_pipeline/
-│       ├── extract.py  clean.py  load.py  quality.py  run_log.py  config.py
+│       ├── extract.py  clean.py  load.py  quality.py  run_log.py  config.py  notifier.py
 ├── contracts/                     # ODCS
-│   ├── processed_sales.odcs.yaml
-│   ├── mart_fact_sales.odcs.yaml
-│   ├── mart_daily_sales.odcs.yaml
-│   ├── mart_top_products.odcs.yaml
-│   ├── mart_country_summary.odcs.yaml
-│   ├── mart_customer_summary.odcs.yaml
-│   └── mart_dim_retail_calendar.odcs.yaml
+│   ├── silver_sales.odcs.yaml
+│   └── gold_*.odcs.yaml           # 24 kontrak gold (fact, dimensi, tabel analitik)
 ├── dbt/
 │   ├── dbt_project.yml  profiles.yml
 │   ├── models/
-│   │   ├── staging/        stg_sales.sql
-│   │   ├── intermediate/   int_sales_enriched.sql
-│   │   └── marts/          dim_date, dim_retail_calendar, dim_product,
+│   │   ├── silver/         stg_sales.sql (view di atas silver.sales)
+│   │   └── gold/           dim_date, dim_retail_calendar, dim_product,
 │   │                       dim_customer, dim_country, fact_sales,
 │   │                       daily_sales, monthly_sales, yearly_sales,
 │   │                       top_products,
@@ -118,7 +123,8 @@ Zona `curated/` di MinIO bersifat **opsional (stretch)**: ekspor tabel marts ke 
 │   ├── src/  (pages, components, graphql/, charts/)
 │   └── codegen.ts
 ├── airflow/dags/online_retail_dag.py
-├── sql/                           # DDL ops + roles
+├── sql/                           # DDL schema silver/gold/ops + roles (000 = migrasi medallion)
+├── scripts/                       # convert_xlsx.py, migrate_medallion.py, mcp_tunnel.sh
 └── docs/                          # arsitektur, data dictionary, masalah & solusi
 ```
 
@@ -129,19 +135,28 @@ Zona `curated/` di MinIO bersifat **opsional (stretch)**: ekspor tabel marts ke 
 - **Pipeline tidak membaca xlsx.** Xlsx dikonversi sekali ke CSV (satu file gabungan dua sheet), lalu pipeline hanya memakai CSV.
 - Kolom: `Invoice`, `StockCode`, `Description`, `Quantity`, `InvoiceDate`, `Price`, `Customer ID`, `Country`.
 - Rentang data: 2009-12-01 s/d 2011-12-09. Awal dan akhir rentang adalah **periode parsial** (lihat bagian 11).
-- Konversi dilakukan sekali dan hasilnya dicatat: SHA-256 zip asli dan SHA-256 CSV disimpan di metadata raw, supaya asal data tetap terlacak walau xlsx tidak ikut di lake.
+- Konversi dilakukan sekali dan hasilnya dicatat: SHA-256 zip asli dan SHA-256 CSV disimpan di metadata bronze, supaya asal data tetap terlacak walau xlsx tidak ikut di lake.
 - Saat konversi, semua kolom dibaca sebagai teks (tanpa menebak tipe) agar nilai seperti `StockCode` dan `Customer ID` tidak berubah; pengetikan baru dilakukan di tahap clean.
 
-## 6. Zona data lake
+## 6. Zona data lake (medallion)
 
-| Zona | Isi | Aturan |
-|---|---|---|
-| `raw/` | CSV sumber, path `raw/online_retail_ii/ingest_date=YYYY-MM-DD/` | Tidak pernah diubah. SHA-256 CSV dan zip asli di metadata. |
-| `processed/` | Parquet bersih, partisi `year=/month=` dari `InvoiceDate` | Skema tetap, snake_case, divalidasi kontrak ODCS. |
-| `rejected/` | Baris yang dibuang + `reject_reason` | `processed + rejected = raw`. |
-| `curated/` (opsional) | Ekspor Parquet dari marts | Dibangun ulang penuh. |
+| Tier | Lokasi | Isi | Aturan |
+|---|---|---|---|
+| **Bronze** | MinIO `bronze/online_retail_ii/ingest_date=YYYY-MM-DD/` | CSV sumber + `_meta.json` | Tidak pernah diubah atau ditimpa dengan isi berbeda. SHA-256 CSV dan zip asli di metadata. |
+| **Silver** | MinIO `silver/sales/year=YYYY/month=MM/part.parquet` | Parquet bersih, partisi dari `InvoiceDate` | Skema tetap, snake_case, divalidasi kontrak ODCS `silver_sales`. |
+| **Silver (quarantine)** | MinIO `quarantine/sales/year=/month=/` | Baris yang dibuang + `reject_reason` | `bronze = silver + quarantine` (baris, quantity, revenue). |
+| **Bronze (DB)** | Postgres `bronze.sales_raw` | Salinan CSV bronze baris per baris: 8 kolom sumber **sebagai teks** + `ingest_date`, `source_sha256`, `source_row_number` | Dimuat sekali per `ingest_date` oleh `ingest_bronze`; hash sama = dilewati, hash beda = gagal (immutable seperti berkasnya). Kontrak `bronze_sales_raw`. Tidak dibaca API BI. |
+| **Silver (DB)** | Postgres schema `silver` | `silver.sales` (salinan Parquet silver), view dbt `stg_sales`, seed | Tidak dibaca API BI. |
+| **Silver (DB, quarantine)** | Postgres `silver.quarantine` | Baris ditolak apa adanya (8 kolom sumber sebagai teks) + `reject_reason` + `partition_month` | Diganti per bulan (DELETE + INSERT) oleh `load_silver_to_pg`, seperti `silver.sales`. Kontrak `silver_quarantine`. Memuat Customer ID: tidak dibaca API BI. |
+| **Gold** | Postgres schema `gold` | model dbt + keluaran `score_customers` | Dibaca API BI dan MCP lewat `bi_readonly`; kontrak ODCS `gold_*`. |
+| `gold/` di MinIO (opsional) | Ekspor Parquet dari gold | | Dibangun ulang penuh. |
 
-## 7. Aturan pembersihan (Python, menulis processed dan rejected)
+**Migrasi dari tata letak lama** (sekali, idempotent): `make migrate-medallion` = `sql/000_medallion_migration.sql`
+(rename `raw_lake` → `silver`, `marts` → `gold`, hapus `staging`, ganti nama task/cek/kontrak di histori `ops`) dan
+`scripts/migrate_medallion.py` (salin objek MinIO dengan verifikasi SHA-256; objek lama baru dihapus dengan `DELETE_OLD=1`).
+Wajib sebelum `make run` pada data lama, karena load mengosongkan bulan yang tidak ada di prefix silver.
+
+## 7. Aturan pembersihan (Python, menulis silver dan quarantine)
 
 | # | Aturan | `reject_reason` |
 |---|---|---|
@@ -162,13 +177,14 @@ Zona `curated/` di MinIO bersifat **opsional (stretch)**: ekspor tabel marts ke 
 
 | Layer | Materialisasi | Isi |
 |---|---|---|
-| `staging` | view | `stg_sales` dari `raw_lake.sales`: rename, cast, hitung `line_revenue = quantity * price` |
-| `intermediate` | view / ephemeral | `int_sales_enriched`: join ke kalender dan dimensi |
-| `marts` | table (fact: incremental `delete+insert` per bulan) | star schema + curated |
+| `silver` (`models/silver`, schema `silver`) | view | `stg_sales` dari `silver.sales`: rename, cast, hitung `line_revenue = quantity * price` |
+| `gold` (`models/gold`, schema `gold`) | table | star schema + tabel analitik |
+
+Layer `intermediate` di versi 2 tidak pernah dibuat; join kalender dan dimensi dilakukan langsung di model gold.
 
 **Star schema:** `fact_sales` (grain: 1 baris per invoice line) dengan `dim_date`, `dim_retail_calendar`, `dim_product`, `dim_customer`, `dim_country`.
 
-**Tabel curated:**
+**Tabel analitik gold:**
 
 | Tabel | Grain | Kolom utama |
 |---|---|---|
@@ -190,14 +206,18 @@ Open Data Contract Standard mendeskripsikan dataset dalam YAML: metadata dan own
 
 | Kontrak | Menjaga batas | Server | Isi utama |
 |---|---|---|---|
-| `processed_sales` | Python → lake / lake → Postgres | S3 (MinIO) | kolom & tipe, `quantity > 0`, `price > 0`, `customer_id` not null, rentang tanggal, unik per baris |
-| `mart_fact_sales` | dbt → konsumen | Postgres | skema, PK, FK, `revenue >= 0` |
-| `mart_daily_sales`, `mart_monthly_sales`, `mart_yearly_sales`, `mart_top_products`, `mart_country_summary`, `mart_customer_summary` | dbt → API BI | Postgres | skema, PK, SLA freshness, aturan kualitas |
-| `mart_dim_retail_calendar` | dbt → API BI | Postgres | skema, aturan 52/53 minggu |
+| `silver_sales` | Python → silver / silver → Postgres | S3 (MinIO) | kolom & tipe, `quantity > 0`, `price > 0`, `customer_id` not null, rentang tanggal, unik per baris |
+| `gold_fact_sales` | dbt → konsumen | Postgres (`gold`) | skema, PK, FK, `revenue >= 0` |
+| `gold_daily_sales`, `gold_monthly_sales`, `gold_yearly_sales`, `gold_top_products`, `gold_country_summary`, `gold_customer_summary`, dst. | dbt → API BI | Postgres (`gold`) | skema, PK, SLA freshness, aturan kualitas |
+| `gold_dim_retail_calendar` | dbt → API BI | Postgres (`gold`) | skema, aturan 52/53 minggu |
+| `bronze_sales_raw` | berkas bronze → Postgres | Postgres (`bronze`) | 8 kolom sumber teks, `(ingest_date, source_row_number)` unik, `source_sha256` 64 hex; divalidasi di akhir `ingest_bronze` |
+| `silver_quarantine` | clean → Postgres | Postgres (`silver`) | 8 kolom sumber teks, `reject_reason` wajib dan salah satu dari 7 alasan; divalidasi di akhir `load_silver_to_pg` |
+
+Rename medallion (versi 3) mengubah nama kontrak, server (`schema: gold`), dan lokasi S3, jadi semua kontrak naik ke **versi 2.0.0** (breaking change).
 
 **Cara dipakai:**
 1. Kontrak ditulis **lebih dulu** (contract-first), lalu pipeline dibuat memenuhinya.
-2. `datacontract-cli test` memvalidasi data aktual terhadap kontrak: terhadap Parquet di MinIO (sebelum load) dan terhadap tabel marts (setelah dbt).
+2. `datacontract-cli test` memvalidasi data aktual terhadap kontrak: terhadap Parquet silver di MinIO (sebelum load) dan terhadap tabel gold (setelah dbt).
 3. Kontrak dapat diekspor ke tes dbt (`datacontract export --format dbt`), jadi definisi kolom dan tes tidak ditulis dua kali. Verifikasi kemampuan ekspor pada versi CLI yang terpasang.
 4. Hasil validasi ditulis ke `ops.contract_results`; pipeline **gagal** bila kontrak dilanggar.
 5. Kontrak ditampilkan di BI (halaman *Data Catalog*) lewat query GraphQL `dataContracts`.
@@ -207,10 +227,10 @@ Open Data Contract Standard mendeskripsikan dataset dalam YAML: metadata dan own
 
 Menjalankan ulang run yang sama menghasilkan keadaan akhir yang identik.
 
-- **Extract**: key raw dari hash file; hash sama → lewati upload.
+- **Extract**: key bronze dari tanggal ingest; hash sama → lewati upload, hash beda → gagal (bronze immutable).
 - **Clean**: path Parquet deterministik per bulan, menimpa file lama. Tidak ada nama acak/timestamp.
-- **Load ke `raw_lake`**: per partisi bulan, `DELETE WHERE invoice_month = X` + `INSERT` dalam **satu transaksi**.
-- **dbt**: tabel dimensi/curated `table` (dibangun ulang penuh); `fact_sales` incremental `delete+insert` berbasis `invoice_month`.
+- **Load ke `silver.sales`**: per partisi bulan, `DELETE WHERE invoice_month = X` + `INSERT` dalam **satu transaksi**.
+- **dbt**: tabel gold `table` (dibangun ulang penuh); `fact_sales` incremental `delete+insert` berbasis `invoice_month`.
 - **Airflow**: task deterministik terhadap `ds`, aman di-retry dan di-backfill.
 - **Tes otomatis**: jalankan pipeline 2x, assert jumlah baris dan checksum revenue tiap tabel tidak berubah.
 
@@ -297,12 +317,15 @@ Setiap cek ditulis ke `ops.dq_results` (run_id, check_name, status, expected, ac
 
 | Cek | Rumus |
 |---|---|
-| Baris | `raw_rows = processed_rows + rejected_rows` |
-| Quantity | `SUM(qty)` raw = processed + rejected |
-| Revenue | `SUM(qty*price)` raw = processed + rejected |
-| Lake → DB | `SUM(revenue)` Parquet processed = `SUM(line_revenue)` di `raw_lake` |
-| Staging → fact | `SUM(line_revenue)` `stg_sales` = `SUM(revenue)` `fact_sales` |
-| Curated | `SUM(daily_sales.revenue)` = `monthly_sales` = `country_summary` = `customer_summary` = `fact_sales` |
+| Baris (`rows`) | `bronze_rows = silver_rows + quarantine_rows` |
+| Quantity (`quantity`) | `SUM(qty)` bronze = silver + quarantine |
+| Revenue (`revenue`) | `SUM(qty*price)` bronze = silver + quarantine |
+| Bronze berkas → DB (`bronze_lake_to_db_rows`) | baris CSV bronze `ingest_date` itu = baris `bronze.sales_raw` `ingest_date` itu |
+| Quarantine berkas → DB (`quarantine_lake_to_db_rows`) | baris Parquet `quarantine/` = baris `silver.quarantine` |
+| Bronze = silver + quarantine di DB (`bronze_to_silver_db_rows`) | baris `bronze.sales_raw` (`ingest_date` run) = `silver.sales` + `silver.quarantine` |
+| Lake → DB (`silver_lake_to_db_*`) | `SUM(revenue)` Parquet silver = `SUM(quantity*price)` di `silver.sales` |
+| Silver → fact (`silver_to_fact_*`) | `SUM(line_revenue)` `silver.stg_sales` = `SUM(revenue)` `gold.fact_sales` |
+| Gold (`gold_*_revenue`) | `SUM(daily_sales.revenue)` = `monthly_sales` = `country_summary` = `customer_summary` = `fact_sales` |
 | Tahunan | untuk tiap `year_type`, `SUM(yearly_sales.revenue)` = `SUM(monthly_sales.revenue)` = `fact_sales` (jumlah `orders` dan `units` juga cocok; `customers` tidak dijumlahkan) |
 | Kalender | semua tanggal transaksi punya padanan di `dim_retail_calendar` |
 
@@ -312,10 +335,10 @@ Cek dijalankan lewat tes singular dbt dan skrip Python (`quality.py`). Hasil dbt
 
 ### 13.1 API (Go)
 
-- `gqlgen` (schema-first), `pgx` pool, `sqlc` untuk query bertipe aman. Terhubung memakai **role Postgres read-only** yang hanya boleh `SELECT` pada schema `marts` dan `ops`.
+- `gqlgen` (schema-first), `pgx` pool, `sqlc` untuk query bertipe aman. Terhubung memakai **role Postgres read-only** yang hanya boleh `SELECT` pada schema `gold` dan `ops` (silver tidak terbaca).
 - Dataloader untuk mencegah N+1; paginasi cursor pada daftar besar (`customerSummary`).
 - Batas keamanan: query depth/complexity limit, timeout, CORS terkonfigurasi, tanpa mutation pada data bisnis.
-- Cache hasil agregat dengan TTL singkat (in-memory) karena marts hanya berubah saat pipeline jalan.
+- Cache hasil agregat dengan TTL singkat (in-memory) karena gold hanya berubah saat pipeline jalan.
 
 **Sketsa skema GraphQL:**
 
@@ -357,67 +380,92 @@ type Query {
 
 `go test` dengan Postgres testcontainers dan data seed kecil, uji resolver KPI dan YoY; Vitest untuk komponen kunci; (stretch) Playwright untuk satu alur end-to-end.
 
+### 13.4 Konektor MCP dan ChatGPT
+
+Konektor MCP read-only (`api/cmd/mcp`, `api/internal/mcp`) membungkus API GraphQL sebagai **25 tool**, termasuk `search`
+dan `fetch` dalam bentuk yang diharapkan konektor ChatGPT (`{"results":[{id,title,url}]}` dan `{id,title,text,url,metadata}`).
+Detail dan bukti di `docs/mcp.md`.
+
+**ChatGPT (developer mode)** hanya menjangkau URL HTTPS publik. Keputusan pemilik: **tunnel tanpa auth, khusus demo**.
+`make mcp-tunnel` menjalankan server MCP dengan `MCP_AUTH=none` di loopback, path rahasia `MCP_PATH=/mcp/<48 hex acak>`,
+dan `cloudflared` quick tunnel (`--http-host-header localhost`, sehingga proteksi DNS-rebinding SDK tetap aktif), lalu
+mencetak URL sekali. Di ChatGPT: Settings → Apps & Connectors → Developer mode → Create, Authentication = No authentication.
+
+Aturan keamanan: path rahasia adalah satu-satunya penghalang, tidak pernah dicetak ke log, dan path lain dijawab 404 yang
+sama; `MCP_AUTH=none` tetap ditolak di host non-loopback; Origin selain `https://chatgpt.com` (dan `MCP_ALLOWED_ORIGINS`)
+ditolak 403; hanya data agregat (tanpa Customer ID). Tunnel dimatikan setelah demo. OAuth di luar lingkup versi 3.
+
 ## 14. Orkestrasi (Airflow)
 
 ```
 ingest_bronze >> build_silver >> validate_silver >> load_silver_to_pg
-  >> build_gold >> validate_gold >> reconcile >> notify_run
+  >> build_gold >> score_customers >> validate_gold >> reconcile >> notify_run
 ```
 
 - `@daily`, `retries=2`, `retry_delay=5m`, `on_failure_callback`.
 - `build_gold` = `dbt build` (run + test). Tiap task menulis ke `ops.pipeline_run_log`.
 - Dataset statis: DAG diparameterisasi per bulan (`ds`) untuk mensimulasikan ingest inkremental, atau full refresh idempotent.
 
-### 14.1 Alerting (Telegram / Slack)
+### 14.1 Alerting (Discord)
 
-**Pilihan:** Telegram sebagai kanal utama, karena paling mudah (satu bot, satu `chat_id`, satu HTTP POST, gratis, tanpa workspace). Slack didukung lewat kanal kedua yang sama-sama tipis, dipilih dengan satu variabel env. Keduanya memakai `httpx` langsung, tanpa provider Airflow, supaya modulnya juga bisa dipakai di luar Airflow (skrip `make run`).
+**Pilihan:** satu **Discord incoming webhook** (Server Settings → Integrations → Webhooks). Satu URL rahasia, satu HTTP POST,
+gratis, tanpa bot atau OAuth. Dikirim lewat `httpx` langsung, tanpa provider Airflow, supaya modulnya juga dipakai di luar
+Airflow (`make run`). Telegram dan Slack dihapus.
 
 ```
 pipeline/src/retail_pipeline/notifier.py
-  send(event)                    # pilih kanal dari ALERT_CHANNEL = telegram | slack | none
-  ├─ TelegramNotifier            # POST https://api.telegram.org/bot<TOKEN>/sendMessage
-  └─ SlackNotifier               # POST ke incoming webhook URL
+  send(level, run_id, kind, alert)   # ALERT_CHANNEL = discord | none
+  └─ DiscordNotifier                 # POST {DISCORD_WEBHOOK_URL}?wait=true, satu embed per alert
 ```
+
+**Bentuk pesan:** satu embed. Judul `[LEVEL] <ringkasan>`; warna INFO hijau `#2ECC71`, WARN kuning `#F1C40F`, ERROR merah
+`#E74C3C`; field `run_id` lalu angka agregat; footer `online_retail`; `allowed_mentions` kosong (tidak pernah me-mention).
+Teks dipotong sesuai batas Discord (judul 256, deskripsi 4096, field 1024, maks 25 field, total 6000).
 
 **Kapan alert dikirim:**
 
 | Peristiwa | Level | Isi |
 |---|---|---|
-| Task gagal setelah semua retry habis | ERROR | DAG, task, `run_id`, `ds`, ringkasan error, tautan log Airflow |
-| Kontrak ODCS dilanggar | ERROR | nama kontrak, jumlah dan contoh pelanggaran |
-| Rekonsiliasi tidak cocok | ERROR | cek yang gagal, `expected` vs `actual`, selisih |
-| Run sukses | INFO | ringkasan satu pesan: baris raw / processed / rejected, total revenue, durasi |
-| Run melewati batas durasi (SLA miss) | WARN | task yang lambat |
+| Task gagal setelah semua retry habis | ERROR (merah) | task, `ds`, ringkasan error, tautan log Airflow |
+| Kontrak ODCS dilanggar | ERROR (merah) | nama kontrak yang gagal |
+| Rekonsiliasi tidak cocok | ERROR (merah) | cek yang gagal, `expected` / `actual` / selisih |
+| Run sukses | INFO (hijau) | baris bronze / silver / quarantine, total revenue gold, durasi |
+| Run melewati batas durasi (SLA miss) | WARN (kuning) | task yang lambat |
 
 **Aturan desain:**
-- Dipanggil dari `on_failure_callback` Airflow dan dari gerbang kontrak/rekonsiliasi. Pesan ERROR dikirim **sekali per run** (dedupe berdasarkan `run_id` + jenis alert), bukan satu pesan per retry.
-- Pengiriman alert tidak boleh menjatuhkan pipeline: timeout pendek, `try/except`, kegagalan kirim hanya dicatat di log.
-- Pesan tidak memuat data pelanggan (Customer ID, nilai baris); hanya angka agregat dan nama cek.
-- Token dan chat id tidak masuk repo: `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `SLACK_WEBHOOK_URL` dari `.env` / Airflow Connection; `.env.example` hanya berisi nama variabel.
-- Setiap alert dicatat juga ke `ops.alert_log` (waktu, level, run_id, kanal, status kirim) agar terlihat di halaman Pipeline & DQ.
+- Dipanggil dari `on_failure_callback`/`sla_miss_callback` Airflow dan dari `run_all`. ERROR dikirim **sekali per run** (dedupe `run_id` + kind di `ops.alert_log`), bukan satu pesan per retry; bila `ops.alert_log` tak terbaca, alert tetap dikirim (fail-open).
+- Pengiriman tidak boleh menjatuhkan pipeline: timeout 5 detik, `send()` tidak pernah melempar. HTTP 429 dicoba ulang sekali bila `retry_after` <= 2 detik; selain itu FAILED dan dicatat.
+- Pesan tidak memuat data pelanggan (Customer ID, nilai baris); hanya angka agregat dan nama task/cek/kontrak.
+- URL webhook memuat token: hanya di `.env` / Airflow Connection sebagai `DISCORD_WEBHOOK_URL`, tidak pernah ditulis ke log (logging httpx dinaikkan ke WARNING, galat HTTP hanya nama kelasnya).
+- Setiap percobaan dicatat ke `ops.alert_log` (waktu, level, run_id, kind, kanal, status `SENT`/`FAILED`/`SKIPPED`/`DEDUPED`).
 
-**Tes:** unit test notifier dengan HTTP dimock (format pesan, dedupe, kegagalan kirim tidak melempar); satu tes manual ke bot Telegram nyata sebelum fase 9 ditutup.
+**Tes:**
+
+| Jenis | Berkas / perintah | Isi |
+|---|---|---|
+| White-box (offline, `make test`) | `pipeline/tests/test_notifier.py` | `httpx.MockTransport`: URL `?wait=true`, struktur embed dan warna per level, field ringkasan sukses, cek rekonsiliasi di deskripsi, 200/204 = SENT, 4xx/5xx/timeout = FAILED tanpa melempar, 429 dicoba ulang sekali (body `retry_after` atau header `Retry-After`), batas panjang Discord, dedupe, fail-open, `telegram`/`slack` lama ditolak, URL/token tidak pernah di log, tanpa Customer ID |
+| Black-box (webhook sungguhan, opt-in) | `pipeline/tests/test_discord_blackbox.py`, `make test-discord` (marker `discord`, butuh `DISCORD_WEBHOOK_URL`) | Lewat antarmuka publik (`run.run_all`, `notifier.send`), lalu pesan dibaca balik dari Discord (`GET webhook/messages/<id>`): (1) run sukses → hijau, (2) tahap gagal → merah, (3) kontrak silver dilanggar → merah, (4) rekonsiliasi tidak cocok → merah dengan selisih, (5) SLA terlewati → kuning, (6) webhook bertoken salah → FAILED tanpa melempar, (7) ERROR kedua di-dedupe. Judul diberi prefiks `[TEST] ` |
 
 ## 15. Roadmap
 
 | Fase | Pekerjaan | Kriteria selesai |
 |---|---|---|
 | 0 | Setup repo, `uv`, Docker Compose (MinIO, Postgres), `.env.example` | `make up` jalan, bucket terbuat |
-| 1 | Konversi xlsx → CSV (sekali), lalu extract ke `raw/` | CSV + hash CSV dan zip asli di MinIO; jumlah baris CSV = jumlah baris dua sheet xlsx |
-| 2 | Clean → `processed/` + `rejected/` | `processed + rejected = raw` (baris dan nilai) |
-| 3 | Kontrak ODCS `processed_sales` + validasi | `datacontract test` lulus terhadap Parquet |
-| 4 | Load ke `raw_lake` + tabel `ops` | Idempotent per partisi bulan |
-| 5 | dbt: staging, dimensi, fact | `dbt build` hijau, FK teruji |
+| 1 | Konversi xlsx → CSV (sekali), lalu extract ke `bronze/` | CSV + hash CSV dan zip asli di MinIO; jumlah baris CSV = jumlah baris dua sheet xlsx |
+| 2 | Clean → `silver/` + `quarantine/` | `bronze = silver + quarantine` (baris dan nilai) |
+| 3 | Kontrak ODCS `silver_sales` + validasi | `datacontract test` lulus terhadap Parquet |
+| 4 | Load ke `silver.sales` + tabel `ops` | Idempotent per partisi bulan |
+| 5 | dbt: silver (`stg_sales`), dimensi dan fact gold | `dbt build` hijau, FK teruji |
 | 6 | Fiscal year di `dim_date` + retail calendar (macro, tes, unit test 53 minggu) | Semua tes kalender dan fiscal year lulus |
-| 7 | dbt curated (6 tabel: harian, bulanan, tahunan, produk, negara, pelanggan) + kontrak marts | Total antar tabel cocok, kontrak lulus |
+| 7 | dbt gold (6 tabel analitik: harian, bulanan, tahunan, produk, negara, pelanggan) + kontrak gold | Total antar tabel cocok, kontrak lulus |
 | 8 | DQ dan rekonsiliasi lengkap, tes idempotency 2x run | Hasil di `ops.dq_results` |
-| 9 | Airflow DAG end-to-end + alerting Telegram (Slack opsional) | DAG hijau, retry teruji, alert gagal dan ringkasan sukses terkirim ke Telegram |
+| 9 | Airflow DAG end-to-end + alerting Discord | DAG hijau, retry teruji; tes white-box lulus di `make test`; `make test-discord` mengirim pesan sukses, gagal, dan peringatan ke kanal Discord sungguhan |
 | 10 | API Go GraphQL | Query KPI, tren, produk, negara jalan, tes lulus |
 | 11 | Frontend React: Overview, Produk, Negara | Dashboard utama terhubung ke API |
 | 12 | Halaman Calendar, Pipeline/DQ, Data Catalog | Seluruh halaman selesai |
 | 13 | Dokumentasi: README, diagram, data dictionary, catatan masalah, `dbt docs` | Orang lain bisa menjalankan dari nol |
 
-**Stretch:** Snowflake sebagai target kedua, dbt via Cosmos, ekspor `curated/` ke Parquet, CI (GitHub Actions: lint, `dbt build`, `go test`, `vitest`), Playwright.
+**Stretch:** Snowflake sebagai target kedua, dbt via Cosmos, ekspor gold ke MinIO `gold/` (Parquet), OAuth untuk konektor MCP, CI (GitHub Actions: lint, `dbt build`, `go test`, `vitest`), Playwright.
 
 **Perubahan setelah fase 12 (2026-11-25):** segmentasi RFM keluar dari stretch menjadi bagian BI irisan 2 (Overview v4, desain pemilik), dengan model dbt `customer_rfm`, kontrak ODCS, dan query `rfmSegments`, `countrySummary`, `topProducts`.
 
@@ -437,6 +485,10 @@ pipeline/src/retail_pipeline/notifier.py
 
 **Perubahan setelah fase 12 (2026-11-30, klaster pelanggan dan model churn; dikerjakan sebelum kodenya):** tahap pipeline baru `score_customers` (Python, scikit-learn, seed tetap) berjalan sesudah `build_gold` dan sebelum `validate_gold`. Mart dbt baru `customer_churn_features` (fitur potret akhir bulan dan label churn 90 hari tanpa kebocoran masa depan; tes `recon_churn_features` wajib lulus). Keluaran: `marts.customer_churn_score` (probabilitas dan pita risiko per pelanggan; hanya agregat yang keluar lewat API), `marts.customer_cluster_summary` (K-Means atas recency/orders/revenue log-terstandar, k 3-6 dipilih silhouette), dan metrik di `ops.model_runs` (`sql/007_model_runs.sql`). Model churn regresi logistik dengan pemisahan menurut waktu (uji = 3 potret berlabel terakhir; potret latih dibuang bila jendela labelnya menyentuh periode uji); metrik (AUC, presisi, recall, base rate) ditampilkan apa adanya. Kontrak ODCS: `mart_customer_churn_features`, `mart_customer_churn_score`, `mart_customer_cluster_summary`. API: query `churnOverview` dan `customerClusters`; web: dua bagian di halaman Pelanggan. Keputusan "dilatih, bukan skor aturan" diambil controller (usulan; belum dijawab pemilik). Rancangan: `docs/superpowers/specs/2026-11-30-halaman-lanjutan-design.md` (Irisan B).
 
+**Perubahan versi 3, lanjutan (2026-12-11):** tabel `bronze.sales_raw` dan `silver.quarantine` (DDL `sql/009_bronze_quarantine.sql`), kontrak `bronze_sales_raw` dan `silver_quarantine`, tiga cek rekonsiliasi baru (`bronze_lake_to_db_rows`, `quarantine_lake_to_db_rows`, `bronze_to_silver_db_rows`), source dbt `bronze`/`silver.quarantine` dengan tes singular `recon_bronze_to_silver`. Tanpa task DAG baru: dimuat di `ingest_bronze` dan `load_silver_to_pg`. `bi_readonly` tetap hanya `gold` dan `ops`.
+
+**Perubahan versi 3 (2026-12-10):** medallion bronze/silver/gold (rename penuh + migrasi `make migrate-medallion`), alert Discord dengan tes white-box/black-box (`make test-discord`), dan konektor MCP untuk ChatGPT (`make mcp-tunnel`, tool `search`/`fetch`, 25 tool). Lihat ringkasan Versi 3 di atas.
+
 **Urutan prioritas bila waktu mepet (MVP):** fase 0–9 adalah inti pipeline dan wajib. BI buatan sendiri (fase 10–12) adalah bagian paling besar; bila terlambat, kecilkan ke satu halaman Overview + satu halaman Pipeline/DQ dan pertahankan kualitas pipeline.
 
 ## 16. Risiko
@@ -451,30 +503,35 @@ pipeline/src/retail_pipeline/notifier.py
 | Logika 53 minggu/restatement NRF keliru | Unit test dengan tahun-tahun 53 minggu yang diketahui; dokumentasikan aturan yang dipilih |
 | Data hanya ±2 tahun, YoY penuh terbatas | Tandai periode parsial; jelaskan di dashboard dan README |
 | Spec/CLI ODCS berubah antar versi | Kunci versi `datacontract-cli`, catat versi spec di tiap kontrak |
-| Query BI lambat pada 1 juta baris | Dashboard membaca dari marts agregat, bukan fact; indeks; cache TTL |
+| Query BI lambat pada 1 juta baris | Dashboard membaca dari tabel agregat gold, bukan fact; indeks; cache TTL |
+| Rename medallion memutus data/histori lama | Migrasi idempotent (`sql/000_medallion_migration.sql` + salin MinIO terverifikasi SHA-256) sebelum `make run`; histori `ops` ikut diganti |
+| URL tunnel ChatGPT bocor (tanpa auth) | Path rahasia 48 hex per sesi, tidak di log; tunnel hanya selama demo; data agregat saja |
+| Webhook Discord bocor atau kena rate limit | URL hanya di `.env`; tidak di log; 429 dicoba ulang sekali; kegagalan kirim tidak menjatuhkan pipeline |
 | Airflow berat di laptop | `LocalExecutor`; fallback `make run` + cron |
 
 ## 17. Keputusan yang masih terbuka
 
-1. **Customer ID kosong**: dibuang ke `rejected/` (sesuai brief) atau dimasukkan sebagai `customer_id = -1`? Rekomendasi: ikuti brief (buang) dan laporkan revenue guest di rekonsiliasi.
-2. **Invoice pembatalan (`C`)**: hanya dibuang, atau juga jadi KPI retur di BI? Rekomendasi: dibuang dari marts, tampilkan jumlahnya sebagai KPI terpisah dari `rejected/`.
+1. **Customer ID kosong**: dibuang ke `quarantine/` (sesuai brief) atau dimasukkan sebagai `customer_id = -1`? Rekomendasi: ikuti brief (buang) dan laporkan revenue guest di rekonsiliasi.
+2. **Invoice pembatalan (`C`)**: hanya dibuang, atau juga jadi KPI retur di BI? Rekomendasi: dibuang dari gold, tampilkan jumlahnya sebagai KPI terpisah dari `quarantine/`.
 3. **StockCode non-produk**: dibuang atau dipertahankan? Rekomendasi: dibuang (`non_product_code`).
 4. **Retail calendar**: NRF 4-5-4 dengan akhir tahun Sabtu terdekat 31 Januari (rekomendasi, standar industri), atau akhir tahun lain karena retailer ini di UK? Rekomendasi: NRF 4-5-4, pola dibuat configurable.
 5. **Chart library**: ECharts (kaya fitur) atau Recharts (lebih sederhana)? Rekomendasi: ECharts.
 6. **Klien GraphQL**: Apollo Client atau urql? Keputusan: React Query + `graphql-request` (tanpa cache normalisasi).
-7. **Kanal alert**: Telegram saja, Slack saja, atau keduanya? Rekomendasi: Telegram sebagai default, Slack ditambahkan hanya bila ada workspace yang memang dipakai.
+7. **Kanal alert**: diputuskan (versi 3): **Discord webhook** saja; Telegram dan Slack dihapus.
 8. **Nilai `fiscal_settings`** (`start_month`, `start_day`): default sementara 1 April (gaya UK, retailer dalam data berbasis di UK), tahun diberi nama sesuai tahun berakhir. Dataset tidak mencantumkan kalender fiskal perusahaan, jadi ini asumsi yang dicatat di README. Diubah lewat `fiscal_settings` tanpa mengubah model.
+9. **Auth konektor MCP untuk ChatGPT**: diputuskan (versi 3): tunnel tanpa auth dengan path rahasia, khusus demo. OAuth 2.1 tetap terbuka bila konektor dipakai di luar demo.
 
 ## 18. Definition of Done
 
 - [ ] `make up && make run` menjalankan seluruh pipeline dari nol.
-- [ ] Raw, processed, rejected terisi di MinIO.
-- [ ] dbt membangun star schema dan 6 tabel curated di PostgreSQL; `dbt build` hijau.
-- [ ] Kontrak ODCS ada untuk processed dan semua marts, divalidasi otomatis, hasil tercatat di `ops.contract_results`.
-- [ ] `dim_date` memuat fiscal year (dari `fiscal_settings`) dan `dim_retail_calendar` benar (tes lolos, termasuk 53 minggu); keduanya dipakai di curated dan BI.
+- [ ] Bronze, silver, dan quarantine terisi di MinIO; schema `silver` dan `gold` terisi di PostgreSQL.
+- [ ] dbt membangun star schema dan tabel analitik gold di PostgreSQL; `dbt build` hijau.
+- [ ] Kontrak ODCS ada untuk silver dan semua tabel gold, divalidasi otomatis, hasil tercatat di `ops.contract_results`.
+- [ ] `dim_date` memuat fiscal year (dari `fiscal_settings`) dan `dim_retail_calendar` benar (tes lolos, termasuk 53 minggu); keduanya dipakai di gold dan BI.
 - [ ] Pipeline 2x run menghasilkan data identik (tes otomatis).
 - [ ] Rekonsiliasi baris dan nilai lulus dan tercatat di `ops.dq_results`.
 - [ ] DAG Airflow hijau end-to-end.
-- [ ] Alert Telegram terkirim untuk kegagalan dan ringkasan sukses; token tidak ada di repo.
+- [ ] Alert Discord terkirim untuk kegagalan, peringatan, dan ringkasan sukses (`make test-discord` lulus pada webhook sungguhan); URL webhook tidak ada di repo.
+- [ ] Konektor MCP bisa dihubungkan dari ChatGPT lewat `make mcp-tunnel` (25 tool, termasuk `search`/`fetch`).
 - [ ] API Go GraphQL dan frontend React berjalan, minimal halaman Overview dan Pipeline/DQ.
 - [ ] README, diagram arsitektur, data dictionary, `dbt docs`, dan catatan masalah selesai.

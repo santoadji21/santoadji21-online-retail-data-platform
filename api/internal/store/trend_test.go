@@ -48,7 +48,7 @@ func TestTrendSumsToKpisRevenue(t *testing.T) {
 	s, pool := setup(t)
 	ctx := context.Background()
 	var crossing int
-	if err := pool.QueryRow(ctx, `SELECT count(*) FROM (SELECT invoice FROM marts.fact_sales GROUP BY invoice HAVING count(DISTINCT date_key) > 1) x`).Scan(&crossing); err != nil {
+	if err := pool.QueryRow(ctx, `SELECT count(*) FROM (SELECT invoice FROM gold.fact_sales GROUP BY invoice HAVING count(DISTINCT date_key) > 1) x`).Scan(&crossing); err != nil {
 		t.Fatal(err)
 	}
 	if crossing != 0 {
@@ -94,8 +94,8 @@ func TestTrendCustomersNotSummable(t *testing.T) {
 	for _, p := range pts {
 		var distinct, naiveDaily int
 		err := pool.QueryRow(ctx, `
-SELECT (SELECT COUNT(DISTINCT customer_key) FROM marts.fact_sales WHERE date_key BETWEEN $1 AND $2),
-       (SELECT COALESCE(SUM(c), 0) FROM (SELECT COUNT(DISTINCT customer_key) c FROM marts.fact_sales WHERE date_key BETWEEN $1 AND $2 GROUP BY date_key) x)`,
+SELECT (SELECT COUNT(DISTINCT customer_key) FROM gold.fact_sales WHERE date_key BETWEEN $1 AND $2),
+       (SELECT COALESCE(SUM(c), 0) FROM (SELECT COUNT(DISTINCT customer_key) c FROM gold.fact_sales WHERE date_key BETWEEN $1 AND $2 GROUP BY date_key) x)`,
 			p.PeriodStart, p.PeriodEnd).Scan(&distinct, &naiveDaily)
 		if err != nil {
 			t.Fatal(err)
@@ -117,23 +117,23 @@ SELECT (SELECT COUNT(DISTINCT customer_key) FROM marts.fact_sales WHERE date_key
 	}
 }
 
-type curatedRow struct {
+type goldAggRow struct {
 	start                    time.Time
 	revenue                  string
 	orders, units, customers int
 	partial                  bool
 }
 
-func curated(t *testing.T, pool *pgxpool.Pool, q string) []curatedRow {
+func goldAgg(t *testing.T, pool *pgxpool.Pool, q string) []goldAggRow {
 	t.Helper()
 	rows, err := pool.Query(context.Background(), q)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer rows.Close()
-	var out []curatedRow
+	var out []goldAggRow
 	for rows.Next() {
-		var r curatedRow
+		var r goldAggRow
 		if err := rows.Scan(&r.start, &r.revenue, &r.orders, &r.units, &r.customers, &r.partial); err != nil {
 			t.Fatal(err)
 		}
@@ -145,9 +145,9 @@ func curated(t *testing.T, pool *pgxpool.Pool, q string) []curatedRow {
 	return out
 }
 
-// Tanpa filter (jalur curated) dan dengan filter = rentang data penuh (jalur fakta) harus sama persis
-// dengan tabel curated, termasuk customers dan bendera parsial.
-func TestTrendCuratedParity(t *testing.T) {
+// Tanpa filter (jalur agregat gold) dan dengan filter = rentang data penuh (jalur fakta) harus sama persis
+// dengan tabel agregat gold, termasuk customers dan bendera parsial.
+func TestTrendGoldAggregateParity(t *testing.T) {
 	s, pool := setup(t)
 	from, to, err := s.DataRange(context.Background())
 	if err != nil {
@@ -157,17 +157,17 @@ func TestTrendCuratedParity(t *testing.T) {
 		g model.TimeGrain
 		q string
 	}{
-		{model.TimeGrainDay, `SELECT sales_date, revenue::text, orders, units, customers, false FROM marts.daily_sales ORDER BY 1`},
-		{model.TimeGrainMonth, `SELECT month_start, revenue::text, orders, units, customers, is_partial_month FROM marts.monthly_sales ORDER BY 1`},
-		{model.TimeGrainYear, `SELECT period_start, revenue::text, orders, units, customers, is_partial FROM marts.yearly_sales WHERE year_type = 'calendar' ORDER BY 1`},
-		{model.TimeGrainRetailYear, `SELECT period_start, revenue::text, orders, units, customers, is_partial FROM marts.yearly_sales WHERE year_type = 'retail' ORDER BY 1`},
+		{model.TimeGrainDay, `SELECT sales_date, revenue::text, orders, units, customers, false FROM gold.daily_sales ORDER BY 1`},
+		{model.TimeGrainMonth, `SELECT month_start, revenue::text, orders, units, customers, is_partial_month FROM gold.monthly_sales ORDER BY 1`},
+		{model.TimeGrainYear, `SELECT period_start, revenue::text, orders, units, customers, is_partial FROM gold.yearly_sales WHERE year_type = 'calendar' ORDER BY 1`},
+		{model.TimeGrainRetailYear, `SELECT period_start, revenue::text, orders, units, customers, is_partial FROM gold.yearly_sales WHERE year_type = 'retail' ORDER BY 1`},
 	}
 	for _, c := range cases {
-		want := curated(t, pool, c.q)
-		for name, f := range map[string]*model.SalesFilter{"curated": nil, "fakta": {From: &from, To: &to}} {
+		want := goldAgg(t, pool, c.q)
+		for name, f := range map[string]*model.SalesFilter{"agregat gold": nil, "fakta": {From: &from, To: &to}} {
 			got := trend(t, s, f, c.g, false)
 			if len(got) != len(want) {
-				t.Errorf("%s/%s: %d titik, curated %d", c.g, name, len(got), len(want))
+				t.Errorf("%s/%s: %d titik, agregat gold %d", c.g, name, len(got), len(want))
 				continue
 			}
 			for i, w := range want {
@@ -221,8 +221,8 @@ func lyOracle(t *testing.T, pool *pgxpool.Pool, start, end time.Time, countries 
 	var v string
 	err := pool.QueryRow(context.Background(), `
 SELECT COALESCE(SUM(f.revenue), 0)::numeric(14,2)::text
-FROM marts.fact_sales f JOIN marts.dim_country c USING (country_key)
-WHERE f.date_key IN (SELECT r.ly_date FROM marts.dim_retail_calendar r WHERE r.date_key BETWEEN $1 AND $2)
+FROM gold.fact_sales f JOIN gold.dim_country c USING (country_key)
+WHERE f.date_key IN (SELECT r.ly_date FROM gold.dim_retail_calendar r WHERE r.date_key BETWEEN $1 AND $2)
   AND ($3::text[] IS NULL OR c.country = ANY($3))`, start, end, countries).Scan(&v)
 	if err != nil {
 		t.Fatal(err)
@@ -331,7 +331,7 @@ func TestTrendPartialFlags(t *testing.T) {
 	// WEEK_RETAIL: dari batas minggu vs rentang data (oracle dari dim langsung).
 	for _, p := range trend(t, s, nil, model.TimeGrainWeekRetail, false) {
 		var ws, we time.Time
-		if err := pool.QueryRow(ctx, `SELECT retail_week_start, retail_week_end FROM marts.dim_retail_calendar WHERE date_key = $1`, p.PeriodStart).Scan(&ws, &we); err != nil {
+		if err := pool.QueryRow(ctx, `SELECT retail_week_start, retail_week_end FROM gold.dim_retail_calendar WHERE date_key = $1`, p.PeriodStart).Scan(&ws, &we); err != nil {
 			t.Fatal(err)
 		}
 		want := ws.Before(from) || we.After(to)
@@ -345,8 +345,8 @@ func TestTrendPartialFlags(t *testing.T) {
 		var flag bool
 		err := pool.QueryRow(ctx, `
 SELECT MIN(r.date_key), MAX(r.date_key), bool_or(r.is_partial)
-FROM marts.dim_retail_calendar r
-JOIN (SELECT retail_year, retail_period FROM marts.dim_retail_calendar WHERE date_key = $1) k USING (retail_year, retail_period)`,
+FROM gold.dim_retail_calendar r
+JOIN (SELECT retail_year, retail_period FROM gold.dim_retail_calendar WHERE date_key = $1) k USING (retail_year, retail_period)`,
 			p.PeriodStart).Scan(&ps, &pe, &flag)
 		if err != nil {
 			t.Fatal(err)
@@ -419,7 +419,7 @@ func TestTrendOrderedAscending(t *testing.T) {
 	}
 	// Label minggu/periode cocok dengan dim (oracle langsung).
 	var wl, pl string
-	if err := pool.QueryRow(context.Background(), `SELECT retail_year || '-W' || retail_week, retail_year || '-P' || retail_period FROM marts.dim_retail_calendar WHERE date_key = '2010-06-15'`).Scan(&wl, &pl); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT retail_year || '-W' || retail_week, retail_year || '-P' || retail_period FROM gold.dim_retail_calendar WHERE date_key = '2010-06-15'`).Scan(&wl, &pl); err != nil {
 		t.Fatal(err)
 	}
 	found := map[string]bool{}
@@ -437,7 +437,7 @@ func factSum(t *testing.T, pool *pgxpool.Pool, from, to time.Time) string {
 	t.Helper()
 	var v string
 	if err := pool.QueryRow(context.Background(),
-		`SELECT COALESCE(SUM(revenue), 0)::numeric(14,2)::text FROM marts.fact_sales WHERE date_key BETWEEN $1 AND $2`, from, to).Scan(&v); err != nil {
+		`SELECT COALESCE(SUM(revenue), 0)::numeric(14,2)::text FROM gold.fact_sales WHERE date_key BETWEEN $1 AND $2`, from, to).Scan(&v); err != nil {
 		t.Fatal(err)
 	}
 	return v
@@ -464,7 +464,7 @@ func TestTrendQuarterMatchesFact(t *testing.T) {
 		sum.Add(sum, rat(t, p.Revenue))
 	}
 	var total string
-	if err := pool.QueryRow(context.Background(), `SELECT SUM(revenue)::numeric(14,2)::text FROM marts.fact_sales`).Scan(&total); err != nil {
+	if err := pool.QueryRow(context.Background(), `SELECT SUM(revenue)::numeric(14,2)::text FROM gold.fact_sales`).Scan(&total); err != nil {
 		t.Fatal(err)
 	}
 	if sum.Cmp(rat(t, total)) != 0 {

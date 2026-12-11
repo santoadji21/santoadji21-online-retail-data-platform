@@ -1,4 +1,4 @@
-{# Pakai nama schema kustom apa adanya (staging, marts), tanpa prefix schema target. #}
+{# Pakai nama schema kustom apa adanya (silver, gold), tanpa prefix schema target. #}
 {% macro generate_schema_name(custom_schema_name, node) -%}
     {%- if custom_schema_name is none -%}
         {{ target.schema }}

@@ -24,7 +24,7 @@ func Config(t testing.TB) config.Config {
 }
 
 // Pool membuka pool API (role bi_readonly). Tes dilewati bila DB tidak terjangkau
-// atau marts.fact_sales kosong (jalankan `make up` dan `make run` lebih dulu).
+// atau gold.fact_sales kosong (jalankan `make up` dan `make run` lebih dulu).
 func Pool(t testing.TB) (*pgxpool.Pool, config.Config) {
 	t.Helper()
 	cfg := Config(t)
@@ -36,11 +36,11 @@ func Pool(t testing.TB) (*pgxpool.Pool, config.Config) {
 	}
 	t.Cleanup(pool.Close)
 	var n int
-	if err := pool.QueryRow(ctx, "SELECT count(*) FROM marts.fact_sales").Scan(&n); err != nil {
-		t.Skipf("DB tes dilewati: marts.fact_sales tidak bisa dibaca (%T). Jalankan `make run`.", err)
+	if err := pool.QueryRow(ctx, "SELECT count(*) FROM gold.fact_sales").Scan(&n); err != nil {
+		t.Skipf("DB tes dilewati: gold.fact_sales tidak bisa dibaca (%T). Jalankan `make run`.", err)
 	}
 	if n == 0 {
-		t.Skip("DB tes dilewati: marts.fact_sales kosong. Jalankan `make run` lebih dulu.")
+		t.Skip("DB tes dilewati: gold.fact_sales kosong. Jalankan `make run` lebih dulu.")
 	}
 	return pool, cfg
 }
@@ -85,8 +85,8 @@ func SweepFixtures(ctx context.Context, admin *pgxpool.Pool) (int64, error) {
 	}
 	// Keluaran model ML: fixture memakai model_run_id/run_id berawalan sama; baris run nyata tidak disentuh.
 	for _, t := range []struct{ tbl, col string }{
-		{"marts.customer_churn_score", "model_run_id"},
-		{"marts.customer_cluster_summary", "model_run_id"},
+		{"gold.customer_churn_score", "model_run_id"},
+		{"gold.customer_cluster_summary", "model_run_id"},
 		{"ops.model_runs", "run_id"},
 	} {
 		tag, err := tx.Exec(ctx, "DELETE FROM "+t.tbl+" WHERE "+t.col+" LIKE $1", FixturePrefix+"%")

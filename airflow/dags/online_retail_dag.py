@@ -28,18 +28,18 @@ SLA = timedelta(minutes=30)  # run normal ~2 menit, dengan 2 retry ~12 menit
 DEFAULT_INGEST_DATE = "2011-12-09"  # dataset statis: snapshot terakhir UCI Online Retail II
 # Urutan task = urutan tahap pipeline; tiap task bergantung pada task sebelumnya.
 # Fungsi masing-masing tahap ada di docstring retail_pipeline.run (stage_*).
-# Dua tahap yang mirip tapi berbeda: build_silver membuat processed/ (membersihkan, memisahkan, mencocokkan jumlah);
+# Dua tahap yang mirip tapi berbeda: build_silver membuat silver/ dan quarantine/ (membersihkan, memisahkan, mencocokkan jumlah);
 # validate_silver menguji hasilnya terhadap kontrak, dan baru sesudah lulus data boleh dimuat ke Postgres.
 TASKS = (
-    "ingest_bronze",  # simpan CSV mentah ke raw/ dengan SHA-256 (raw tidak boleh berubah)
-    "build_silver",  # bersihkan data mentah: baris valid ke processed/, baris ditolak ke rejected/. Cek jumlah: raw = processed + rejected
-    "validate_silver",  # uji isi processed/ terhadap kontrak ODCS (kolom, tipe, aturan). Jika gagal, load_silver_to_pg tidak jalan
-    "load_silver_to_pg",  # muat processed/ ke raw_lake.sales di Postgres, per bulan (DELETE + INSERT)
-    "build_gold",  # bangun staging dan marts, jalankan tes dbt termasuk tes rekonsiliasi wajib
+    "ingest_bronze",  # simpan CSV mentah ke bronze/ dengan SHA-256 (bronze tidak boleh berubah)
+    "build_silver",  # bersihkan data: lolos ke silver/, ditolak ke quarantine/; cek bronze = silver + quarantine
+    "validate_silver",  # cek isi silver terhadap kontrak silver_sales; bila gagal, load tidak jalan
+    "load_silver_to_pg",  # muat Parquet silver/ ke silver.sales di Postgres, per bulan (DELETE + INSERT)
+    "build_gold",  # bangun silver (stg_sales) dan gold, jalankan tes dbt termasuk tes rekonsiliasi wajib
     "score_customers",  # latih klaster pelanggan dan model churn, tulis skor dan metrik
-    "validate_gold",  # cek setiap mart terhadap kontrak ODCS-nya
+    "validate_gold",  # cek setiap tabel gold terhadap kontrak ODCS-nya
     "reconcile",  # cocokkan angka antar tahap, tulis hasil cek ke ops.dq_results
-    "notify_run",  # kirim ringkasan run lewat kanal alert (hanya angka agregat)
+    "notify_run",  # kirim ringkasan run ke Discord (hanya angka agregat)
 )
 
 
@@ -87,7 +87,7 @@ def on_sla_miss(dag, task_list, blocking_task_list, slas, blocking_tis) -> None:
 
 with DAG(
     dag_id="online_retail",
-    description="UCI Online Retail II: raw -> processed -> raw_lake -> dbt marts -> rekonsiliasi -> alert",
+    description="UCI Online Retail II: bronze -> silver -> dbt gold -> rekonsiliasi -> alert Discord",
     schedule="@daily",
     start_date=pendulum.datetime(2011, 12, 9, tz="UTC"),
     catchup=False,

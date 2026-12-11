@@ -115,8 +115,8 @@ func TestPipelineRunSummaryFromCleanTask(t *testing.T) {
 	admin := testdb.AdminPool(t)
 	ctx := context.Background()
 	id := fixtureRun(t, admin, "sum", []logRow{
-		{"build_silver", "SUCCESS", `{"raw": 100, "processed": 93, "rejected": 7}`, true, 0},
-		{"reconcile", "SUCCESS", `{"raw": 5}`, true, 1}, // bukan task clean: tidak boleh jadi raw
+		{"build_silver", "SUCCESS", `{"bronze": 100, "silver": 93, "quarantine": 7}`, true, 0},
+		{"reconcile", "SUCCESS", `{"bronze": 5}`, true, 1}, // bukan task clean: tidak boleh jadi bronze
 	}, nil)
 	got, err := s.PipelineRuns(ctx, intp(100))
 	if err != nil {
@@ -130,18 +130,18 @@ func TestPipelineRunSummaryFromCleanTask(t *testing.T) {
 		seen++
 		switch r.Task {
 		case "build_silver":
-			if r.Raw == nil || r.Processed == nil || r.Rejected == nil ||
-				*r.Raw != 100 || *r.Processed != 93 || *r.Rejected != 7 {
+			if r.Bronze == nil || r.Silver == nil || r.Quarantine == nil ||
+				*r.Bronze != 100 || *r.Silver != 93 || *r.Quarantine != 7 {
 				t.Fatalf("ringkasan salah: %+v", r)
 			}
-			if *r.Raw != *r.Processed+*r.Rejected {
-				t.Fatal("raw != processed + rejected")
+			if *r.Bronze != *r.Silver+*r.Quarantine {
+				t.Fatal("bronze != silver + quarantine")
 			}
 			if r.FinishedAt == nil {
 				t.Fatal("finishedAt harus terisi untuk SUCCESS")
 			}
 		case "reconcile":
-			if r.Raw != nil || r.Processed != nil || r.Rejected != nil {
+			if r.Bronze != nil || r.Silver != nil || r.Quarantine != nil {
 				t.Fatalf("task non-clean harus null: %+v", r)
 			}
 		}
@@ -154,16 +154,16 @@ func TestPipelineRunSummaryFromCleanTask(t *testing.T) {
 		if r.Task != "build_silver" || r.Status != "SUCCESS" || r.RunID == id {
 			continue
 		}
-		if r.Raw == nil || r.Processed == nil || r.Rejected == nil || *r.Raw != *r.Processed+*r.Rejected {
+		if r.Bronze == nil || r.Silver == nil || r.Quarantine == nil || *r.Bronze != *r.Silver+*r.Quarantine {
 			t.Fatalf("run nyata %s tidak terekonsiliasi: %+v", r.RunID, r)
 		}
-		var raw string
+		var bronze string
 		if err := s.Pool.QueryRow(ctx,
-			"SELECT details->>'raw' FROM ops.pipeline_run_log WHERE run_id=$1 AND task=$2", r.RunID, r.Task).Scan(&raw); err != nil {
+			"SELECT details->>'bronze' FROM ops.pipeline_run_log WHERE run_id=$1 AND task=$2", r.RunID, r.Task).Scan(&bronze); err != nil {
 			t.Fatal(err)
 		}
-		if raw != strconv.Itoa(*r.Raw) {
-			t.Fatalf("raw %d != details %s", *r.Raw, raw)
+		if bronze != strconv.Itoa(*r.Bronze) {
+			t.Fatalf("bronze %d != details %s", *r.Bronze, bronze)
 		}
 	}
 }
@@ -281,12 +281,12 @@ func TestLatestRunRunningOrFailedDoesNotBreak(t *testing.T) {
 		switch r.RunID {
 		case running:
 			found["running"] = true
-			if r.Status != "RUNNING" || r.FinishedAt != nil || r.Raw != nil {
+			if r.Status != "RUNNING" || r.FinishedAt != nil || r.Bronze != nil {
 				t.Fatalf("RUNNING salah: %+v", r)
 			}
 		case failed:
 			found["failed"] = true
-			if r.Status != "FAILED" || r.Raw != nil || r.Processed != nil || r.Rejected != nil {
+			if r.Status != "FAILED" || r.Bronze != nil || r.Silver != nil || r.Quarantine != nil {
 				t.Fatalf("FAILED salah: %+v", r)
 			}
 		}

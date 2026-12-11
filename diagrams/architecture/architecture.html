@@ -5034,14 +5034,14 @@
 
         <!-- Connection paths (before components for correct z-order) -->
         <path data-edge-from="uci" data-edge-to="py" data-edge-label="CSV" data-edge-key="0" data-edge-id="uci-to-py" data-composition-points="154,240;208,240" d="M 154 240 L 208 240" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="py" data-edge-to="minio" data-edge-label="raw + processed" data-edge-key="1" data-edge-id="py-to-minio" data-composition-points="270,210;270,130" d="M 270 210 L 270 130" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="py" data-edge-to="minio" data-edge-label="bronze + silver" data-edge-key="1" data-edge-id="py-to-minio" data-composition-points="270,210;270,130" d="M 270 210 L 270 130" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         <path data-edge-from="py" data-edge-to="pgraw" data-edge-label="load" data-edge-key="2" data-edge-id="py-to-pgraw" data-composition-points="332,240;386,240" d="M 332 240 L 386 240" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="pgraw" data-edge-to="dbt" data-edge-label="staging" data-edge-key="3" data-edge-id="pgraw-to-dbt" data-composition-points="510,240;564,240" d="M 510 240 L 564 240" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
-        <path data-edge-from="dbt" data-edge-to="pgmarts" data-edge-label="marts" data-edge-key="4" data-edge-id="dbt-to-marts" data-composition-points="688,240;742,240" d="M 688 240 L 742 240" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
+        <path data-edge-from="pgraw" data-edge-to="dbt" data-edge-label="stg_sales" data-edge-key="3" data-edge-id="pgraw-to-dbt" data-composition-points="510,240;564,240" d="M 510 240 L 564 240" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
+        <path data-edge-from="dbt" data-edge-to="pgmarts" data-edge-label="gold" data-edge-key="4" data-edge-id="dbt-to-marts" data-composition-points="688,240;742,240" d="M 688 240 L 742 240" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
         <path data-edge-from="pgmarts" data-edge-to="api" data-edge-label="SQL" data-edge-key="5" data-edge-id="marts-to-api" data-composition-points="866,240;920,240" d="M 866 240 L 920 240" class="a-default" stroke-width="1.5" marker-end="url(#arrowhead)"/>
         <path data-edge-from="api" data-edge-to="web" data-edge-label="GraphQL" data-edge-key="6" data-edge-id="api-to-web" data-composition-points="1044,240;1098,240" d="M 1044 240 L 1098 240" class="a-emphasis" stroke-width="1.8" marker-end="url(#arrowhead-emphasis)"/>
-        <path data-edge-from="contracts" data-edge-to="minio" data-edge-label="validasi processed" data-edge-key="7" data-edge-id="contracts-to-minio" data-composition-points="564,100;332,100" d="M 564 100 L 332 100" class="a-security" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
-        <path data-edge-from="contracts" data-edge-to="dbt" data-edge-label="validasi marts" data-edge-key="8" data-edge-id="contracts-to-dbt" data-composition-points="626,130;626,210" d="M 626 130 L 626 210" class="a-security" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="contracts" data-edge-to="minio" data-edge-label="validasi silver" data-edge-key="7" data-edge-id="contracts-to-minio" data-composition-points="564,100;332,100" d="M 564 100 L 332 100" class="a-security" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
+        <path data-edge-from="contracts" data-edge-to="dbt" data-edge-label="validasi gold" data-edge-key="8" data-edge-id="contracts-to-dbt" data-composition-points="626,130;626,210" d="M 626 130 L 626 210" class="a-security" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
         <path data-edge-from="airflow" data-edge-to="py" data-edge-label="jadwal" data-edge-key="9" data-edge-id="airflow-to-py" data-composition-points="386,380;270,380;270,270" d="M 386 380 L 278 380 Q 270 380 270 372 L 270 270" class="a-dashed" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         <path data-edge-from="airflow" data-edge-to="dbt" data-edge-label="dbt build" data-edge-key="10" data-edge-id="airflow-to-dbt" data-composition-points="510,380;626,380;626,270" d="M 510 380 L 618 380 Q 626 380 626 372 L 626 270" class="a-dashed" stroke-width="1.5" marker-end="url(#arrowhead-dashed)"/>
         <path data-edge-from="airflow" data-edge-to="alert" data-edge-label="alert" data-edge-key="11" data-edge-id="airflow-to-alert" data-composition-points="448,410;448,470" d="M 448 410 L 448 470" class="a-security" stroke-width="1.5" marker-end="url(#arrowhead-security)"/>
@@ -5059,30 +5059,30 @@
         <text data-detail="context" x="92" y="254" class="t-muted" font-size="9" text-anchor="middle">CSV, ±1,06 juta baris</text>
         </g>
 
-        <g id="node-py" data-node-id="py" data-node-label="Python Pipeline" tabindex="0" role="button" aria-label="Focus Python Pipeline, extract, clean, load, Docker Compose (lokal)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="extract, clean, load" data-node-context="Docker Compose (lokal)">
-          <title>Python Pipeline · extract, clean, load · Docker Compose (lokal)</title>
+        <g id="node-py" data-node-id="py" data-node-label="Python Pipeline" tabindex="0" role="button" aria-label="Focus Python Pipeline, bronze ke silver, Docker Compose (lokal)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="bronze ke silver" data-node-context="Docker Compose (lokal)">
+          <title>Python Pipeline · bronze ke silver · Docker Compose (lokal)</title>
           <rect x="208" y="210" width="124" height="60" rx="6" class="c-mask"/>
           <rect x="208" y="210" width="124" height="60" rx="6" class="c-backend" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(214 216) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="270" y="238" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Python Pipeline</text>
-        <text data-detail="context" x="270" y="254" class="t-muted" font-size="9" text-anchor="middle">extract, clean, load</text>
+        <text data-detail="context" x="270" y="254" class="t-muted" font-size="9" text-anchor="middle">bronze ke silver</text>
         </g>
 
-        <g id="node-minio" data-node-id="minio" data-node-label="MinIO Data Lake" tabindex="0" role="button" aria-label="Focus MinIO Data Lake, 3 zona, Parquet, Docker Compose (lokal)" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="3 zona, Parquet" data-node-context="Docker Compose (lokal)">
-          <title>MinIO Data Lake · 3 zona, Parquet · Docker Compose (lokal)</title>
+        <g id="node-minio" data-node-id="minio" data-node-label="MinIO Data Lake" tabindex="0" role="button" aria-label="Focus MinIO Data Lake, bronze, silver, quarantine, Docker Compose (lokal)" aria-pressed="false" data-node-kind="cloud" data-node-sublabel="bronze, silver, quarantine" data-node-context="Docker Compose (lokal)">
+          <title>MinIO Data Lake · bronze, silver, quarantine · Docker Compose (lokal)</title>
           <rect x="208" y="70" width="124" height="60" rx="6" class="c-mask"/>
           <rect x="208" y="70" width="124" height="60" rx="6" class="c-cloud" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="cloud" class="semantic-sigil s-cloud" transform="translate(214 76) scale(0.6875)">
             <path d="M4.3 12.5h7.3a2.4 2.4 0 0 0 .2-4.8 4 4 0 0 0-7.5-1.3A3.1 3.1 0 0 0 4.3 12.5Z"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="270" y="98" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">MinIO Data Lake</text>
-        <text data-detail="context" x="270" y="114" class="t-muted" font-size="9" text-anchor="middle">3 zona, Parquet</text>
+        <text data-detail="context" x="270" y="114" class="t-muted" font-size="9" text-anchor="middle">bronze, silver, quarantine</text>
         </g>
 
-        <g id="node-pgraw" data-node-id="pgraw" data-node-label="PostgreSQL" tabindex="0" role="button" aria-label="Focus PostgreSQL, schema raw_lake, Docker Compose (lokal)" aria-pressed="false" data-node-kind="database" data-node-sublabel="schema raw_lake" data-node-context="Docker Compose (lokal)">
-          <title>PostgreSQL · schema raw_lake · Docker Compose (lokal)</title>
+        <g id="node-pgraw" data-node-id="pgraw" data-node-label="PostgreSQL" tabindex="0" role="button" aria-label="Focus PostgreSQL, schema silver, Docker Compose (lokal)" aria-pressed="false" data-node-kind="database" data-node-sublabel="schema silver" data-node-context="Docker Compose (lokal)">
+          <title>PostgreSQL · schema silver · Docker Compose (lokal)</title>
           <rect x="386" y="210" width="124" height="60" rx="6" class="c-mask"/>
           <rect x="386" y="210" width="124" height="60" rx="6" class="c-database" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(392 216) scale(0.6875)">
@@ -5090,18 +5090,18 @@
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="448" y="238" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">PostgreSQL</text>
-        <text data-detail="context" x="448" y="254" class="t-muted" font-size="9" text-anchor="middle">schema raw_lake</text>
+        <text data-detail="context" x="448" y="254" class="t-muted" font-size="9" text-anchor="middle">schema silver</text>
         </g>
 
-        <g id="node-dbt" data-node-id="dbt" data-node-label="dbt" tabindex="0" role="button" aria-label="Focus dbt, staging, marts, tes, Docker Compose (lokal)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="staging, marts, tes" data-node-tag="retail calendar" data-node-context="Docker Compose (lokal)">
-          <title>dbt · staging, marts, tes · Docker Compose (lokal) · retail calendar</title>
+        <g id="node-dbt" data-node-id="dbt" data-node-label="dbt" tabindex="0" role="button" aria-label="Focus dbt, silver ke gold, tes, Docker Compose (lokal)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="silver ke gold, tes" data-node-tag="retail calendar" data-node-context="Docker Compose (lokal)">
+          <title>dbt · silver ke gold, tes · Docker Compose (lokal) · retail calendar</title>
           <rect x="564" y="210" width="124" height="60" rx="6" class="c-mask"/>
           <rect x="564" y="210" width="124" height="60" rx="6" class="c-backend" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="backend" class="semantic-sigil s-backend" transform="translate(570 216) scale(0.6875)">
             <path d="M6 3 3 8l3 5M10 3l3 5-3 5"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="626" y="238" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">dbt</text>
-        <text data-detail="context" x="626" y="254" class="t-muted" font-size="9" text-anchor="middle">staging, marts, tes</text>
+        <text data-detail="context" x="626" y="254" class="t-muted" font-size="9" text-anchor="middle">silver ke gold, tes</text>
         <text data-detail="fine" x="626" y="262" class="t-backend" font-size="7" text-anchor="middle">retail calendar</text>
         </g>
 
@@ -5117,8 +5117,8 @@
         <text data-detail="context" x="626" y="114" class="t-muted" font-size="9" text-anchor="middle">datacontract-cli</text>
         </g>
 
-        <g id="node-pgmarts" data-node-id="pgmarts" data-node-label="PostgreSQL" tabindex="0" role="button" aria-label="Focus PostgreSQL, schema marts + ops, Docker Compose (lokal)" aria-pressed="false" data-node-kind="database" data-node-sublabel="schema marts + ops" data-node-context="Docker Compose (lokal)">
-          <title>PostgreSQL · schema marts + ops · Docker Compose (lokal)</title>
+        <g id="node-pgmarts" data-node-id="pgmarts" data-node-label="PostgreSQL" tabindex="0" role="button" aria-label="Focus PostgreSQL, schema gold + ops, Docker Compose (lokal)" aria-pressed="false" data-node-kind="database" data-node-sublabel="schema gold + ops" data-node-context="Docker Compose (lokal)">
+          <title>PostgreSQL · schema gold + ops · Docker Compose (lokal)</title>
           <rect x="742" y="210" width="124" height="60" rx="6" class="c-mask"/>
           <rect x="742" y="210" width="124" height="60" rx="6" class="c-database" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="database" class="semantic-sigil s-database" transform="translate(748 216) scale(0.6875)">
@@ -5126,7 +5126,7 @@
             <path d="M3 4v8c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8c0 1.1 2.2 2 5 2s5-.9 5-2"/>
           </g>
           <text data-node-label="" data-detail-anchor="" x="804" y="238" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">PostgreSQL</text>
-        <text data-detail="context" x="804" y="254" class="t-muted" font-size="9" text-anchor="middle">schema marts + ops</text>
+        <text data-detail="context" x="804" y="254" class="t-muted" font-size="9" text-anchor="middle">schema gold + ops</text>
         </g>
 
         <g id="node-api" data-node-id="api" data-node-label="Go GraphQL API" tabindex="0" role="button" aria-label="Focus Go GraphQL API, gqlgen, read-only, Docker Compose (lokal)" aria-pressed="false" data-node-kind="backend" data-node-sublabel="gqlgen, read-only" data-node-context="Docker Compose (lokal)">
@@ -5165,16 +5165,16 @@
         <text data-detail="context" x="448" y="394" class="t-muted" font-size="9" text-anchor="middle">orkestrasi harian</text>
         </g>
 
-        <g id="node-alert" data-node-id="alert" data-node-label="Telegram / Slack" tabindex="0" role="button" aria-label="Focus Telegram / Slack, alert gagal + ringkasan, Architecture component" aria-pressed="false" data-node-kind="external" data-node-sublabel="alert gagal + ringkasan" data-node-context="Architecture component">
-          <title>Telegram / Slack · alert gagal + ringkasan · Architecture component</title>
+        <g id="node-alert" data-node-id="alert" data-node-label="Discord" tabindex="0" role="button" aria-label="Focus Discord, webhook: sukses, warn, gagal, Architecture component" aria-pressed="false" data-node-kind="external" data-node-sublabel="webhook: sukses, warn, gagal" data-node-context="Architecture component">
+          <title>Discord · webhook: sukses, warn, gagal · Architecture component</title>
           <rect x="386" y="470" width="124" height="60" rx="6" class="c-mask"/>
           <rect x="386" y="470" width="124" height="60" rx="6" class="c-external" stroke-width="1.5"/>
           <g aria-hidden="true" data-semantic-sigil="external" class="semantic-sigil s-external" transform="translate(392 476) scale(0.6875)">
             <rect x="2.5" y="5" width="8.5" height="8" rx="1.5"/>
             <path d="M8 2.5h5.5V8M13.5 2.5 7.5 8.5"/>
           </g>
-          <text data-node-label="" data-detail-anchor="" x="448" y="498" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Telegram / Slack</text>
-        <text data-detail="context" x="448" y="514" class="t-muted" font-size="8.4" text-anchor="middle">alert gagal + ringkasan</text>
+          <text data-node-label="" data-detail-anchor="" x="448" y="498" class="t-primary" font-size="11" font-weight="600" text-anchor="middle">Discord</text>
+        <text data-detail="context" x="448" y="514" class="t-muted" font-size="8.4" text-anchor="middle">webhook: sukses, warn, gagal</text>
         </g>
 
         <!-- Connection labels -->
@@ -5182,21 +5182,21 @@
           <rect x="166" y="220" width="30" height="14" rx="3" class="c-mask"/>
           <text x="181" y="230" class="t-backend" font-size="8" text-anchor="middle">CSV</text>
         </g>
-        <g data-detail="context" data-edge-from="py" data-edge-to="minio" data-edge-label="raw + processed" data-edge-key="1" data-edge-id="py-to-minio">
+        <g data-detail="context" data-edge-from="py" data-edge-to="minio" data-edge-label="bronze + silver" data-edge-key="1" data-edge-id="py-to-minio">
           <rect x="229" y="190" width="82" height="14" rx="3" class="c-mask"/>
-          <text x="270" y="200" class="t-muted" font-size="8" text-anchor="middle">raw + processed</text>
+          <text x="270" y="200" class="t-muted" font-size="8" text-anchor="middle">bronze + silver</text>
         </g>
         <g data-detail="context" data-edge-from="py" data-edge-to="pgraw" data-edge-label="load" data-edge-key="2" data-edge-id="py-to-pgraw">
           <rect x="344" y="220" width="30" height="14" rx="3" class="c-mask"/>
           <text x="359" y="230" class="t-muted" font-size="8" text-anchor="middle">load</text>
         </g>
-        <g data-detail="context" data-edge-from="pgraw" data-edge-to="dbt" data-edge-label="staging" data-edge-key="3" data-edge-id="pgraw-to-dbt">
+        <g data-detail="context" data-edge-from="pgraw" data-edge-to="dbt" data-edge-label="stg_sales" data-edge-key="3" data-edge-id="pgraw-to-dbt">
           <rect x="515.2" y="220" width="43.6" height="14" rx="3" class="c-mask"/>
-          <text x="537" y="230" class="t-muted" font-size="8" text-anchor="middle">staging</text>
+          <text x="537" y="230" class="t-muted" font-size="8" text-anchor="middle">stg_sales</text>
         </g>
-        <g data-detail="context" data-edge-from="dbt" data-edge-to="pgmarts" data-edge-label="marts" data-edge-key="4" data-edge-id="dbt-to-marts">
+        <g data-detail="context" data-edge-from="dbt" data-edge-to="pgmarts" data-edge-label="gold" data-edge-key="4" data-edge-id="dbt-to-marts">
           <rect x="698" y="220" width="34" height="14" rx="3" class="c-mask"/>
-          <text x="715" y="230" class="t-backend" font-size="8" text-anchor="middle">marts</text>
+          <text x="715" y="230" class="t-backend" font-size="8" text-anchor="middle">gold</text>
         </g>
         <g data-detail="context" data-edge-from="pgmarts" data-edge-to="api" data-edge-label="SQL" data-edge-key="5" data-edge-id="marts-to-api">
           <rect x="878" y="220" width="30" height="14" rx="3" class="c-mask"/>
@@ -5206,13 +5206,13 @@
           <rect x="1049.2" y="220" width="43.6" height="14" rx="3" class="c-mask"/>
           <text x="1071" y="230" class="t-backend" font-size="8" text-anchor="middle">GraphQL</text>
         </g>
-        <g data-detail="context" data-edge-from="contracts" data-edge-to="minio" data-edge-label="validasi processed" data-edge-key="7" data-edge-id="contracts-to-minio">
+        <g data-detail="context" data-edge-from="contracts" data-edge-to="minio" data-edge-label="validasi silver" data-edge-key="7" data-edge-id="contracts-to-minio">
           <rect x="399.8" y="80" width="96.39999999999999" height="14" rx="3" class="c-mask"/>
-          <text x="448" y="90" class="t-security" font-size="8" text-anchor="middle">validasi processed</text>
+          <text x="448" y="90" class="t-security" font-size="8" text-anchor="middle">validasi silver</text>
         </g>
-        <g data-detail="context" data-edge-from="contracts" data-edge-to="dbt" data-edge-label="validasi marts" data-edge-key="8" data-edge-id="contracts-to-dbt">
+        <g data-detail="context" data-edge-from="contracts" data-edge-to="dbt" data-edge-label="validasi gold" data-edge-key="8" data-edge-id="contracts-to-dbt">
           <rect x="587.4" y="134" width="77.2" height="14" rx="3" class="c-mask"/>
-          <text x="626" y="144" class="t-security" font-size="8" text-anchor="middle">validasi marts</text>
+          <text x="626" y="144" class="t-security" font-size="8" text-anchor="middle">validasi gold</text>
         </g>
         <g data-detail="context" data-edge-from="airflow" data-edge-to="py" data-edge-label="jadwal" data-edge-key="9" data-edge-id="airflow-to-py">
           <rect x="250.6" y="305" width="38.8" height="14" rx="3" class="c-mask"/>
@@ -5450,12 +5450,12 @@
       <div class="card">
         <div class="card-header">
           <div class="card-dot cyan"></div>
-          <h3>Data Lake</h3>
+          <h3>Medallion</h3>
         </div>
         <ul>
-          <li>&bull; CSV sumber tersimpan tidak berubah di raw</li>
-          <li>&bull; Parquet bersih per bulan di processed</li>
-          <li>&bull; Baris ditolak di rejected, lengkap dengan alasan</li>
+          <li>&bull; Bronze: CSV sumber tidak pernah diubah (SHA-256)</li>
+          <li>&bull; Silver: Parquet bersih per bulan, baris ditolak di quarantine</li>
+          <li>&bull; Gold: star schema dan tabel analitik dari dbt</li>
         </ul>
       </div>
 
@@ -5465,7 +5465,7 @@
           <h3>Transformasi</h3>
         </div>
         <ul>
-          <li>&bull; dbt membangun star schema dan 6 tabel curated</li>
+          <li>&bull; dbt membangun gold dari view silver stg_sales</li>
           <li>&bull; Retail calendar NRF 4-5-4 sebagai dimensi tanggal</li>
           <li>&bull; Aman dijalankan ulang (idempotent)</li>
         </ul>
@@ -5477,9 +5477,9 @@
           <h3>Kontrak dan Kualitas</h3>
         </div>
         <ul>
-          <li>&bull; Kontrak ODCS menjaga data processed dan marts</li>
+          <li>&bull; Kontrak ODCS menjaga silver dan gold</li>
           <li>&bull; Pipeline gagal jika kontrak atau rekonsiliasi dilanggar</li>
-          <li>&bull; Alert gagal dan ringkasan sukses dikirim ke Telegram atau Slack</li>
+          <li>&bull; Alert Discord: hijau sukses, kuning peringatan, merah gagal</li>
         </ul>
       </div>
     </div>

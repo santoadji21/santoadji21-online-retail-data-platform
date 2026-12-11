@@ -18,12 +18,18 @@ schema:
 describe('catalog-parse', () => {
   it('mengurai kontrak yang baik', () => {
     const [t] = parseContract(GOOD, 'x')
-    expect(t).toMatchObject({ name: 't1', layer: 'marts', version: '1.2.0', status: 'active' })
+    expect(t).toMatchObject({ name: 't1', layer: 'gold', version: '1.2.0', status: 'active' })
     expect(t.columns[0]).toMatchObject({ name: 'a', required: true, primaryKey: true, unique: false })
     expect(t.quality[0]).toMatchObject({ name: 'rowCount', check: 'mustBeGreaterThan 0' })
   })
-  it('server s3 berarti lapisan processed', () => {
-    expect(parseContract(GOOD.replace('type: postgres', 'type: s3'), 'x')[0].layer).toBe('processed')
+  it('server s3 berarti lapisan silver', () => {
+    expect(parseContract(GOOD.replace('type: postgres', 'type: s3'), 'x')[0].layer).toBe('silver')
+  })
+
+  it('server postgres memakai schema-nya sebagai lapisan (bronze/silver/gold); tanpa schema = gold', () => {
+    for (const layer of ['bronze', 'silver', 'gold']) {
+      expect(parseContract(GOOD.replace('type: postgres}', `type: postgres, schema: ${layer}}`), 'x')[0].layer).toBe(layer)
+    }
   })
   it('gagal tanpa nama tabel, tanpa kolom, tanpa nama kolom, tanpa schema, atau YAML rusak', () => {
     expect(() => parseContract(GOOD.replace('name: t1', 'foo: t1'), 'x')).toThrow(/tanpa nama tabel/)

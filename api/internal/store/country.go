@@ -34,17 +34,17 @@ func CountrySummaryOn(ctx context.Context, db Querier, r ResolvedFilter) ([]*mod
 	out := []*model.CountryStat{}
 	const q = `
 WITH w AS (
-  SELECT (SELECT ly_date FROM marts.dim_retail_calendar WHERE date_key = GREATEST($1::date, $3::date)) AS lys,
-         (SELECT ly_date FROM marts.dim_retail_calendar WHERE date_key = LEAST($2::date, $4::date)) AS lye
+  SELECT (SELECT ly_date FROM gold.dim_retail_calendar WHERE date_key = GREATEST($1::date, $3::date)) AS lys,
+         (SELECT ly_date FROM gold.dim_retail_calendar WHERE date_key = LEAST($2::date, $4::date)) AS lye
 ), cur AS (
   SELECT f.country_key, SUM(f.revenue) AS revenue, COUNT(DISTINCT f.invoice) AS orders,
          COUNT(DISTINCT f.customer_key) AS customers
-  FROM marts.fact_sales f
+  FROM gold.fact_sales f
   WHERE f.date_key BETWEEN $1::date AND $2::date
   GROUP BY f.country_key
 ), ly AS (
   SELECT f.country_key, SUM(f.revenue) AS revenue
-  FROM marts.fact_sales f, w
+  FROM gold.fact_sales f, w
   WHERE w.lys >= $3::date AND w.lye <= $4::date AND f.date_key BETWEEN w.lys AND w.lye
   GROUP BY f.country_key
 ), tot AS (SELECT SUM(revenue) AS revenue FROM cur)
@@ -52,7 +52,7 @@ SELECT COALESCE(c.country, 'Unknown'), COALESCE(c.continent, 'Unspecified'), cur
        CASE WHEN tot.revenue > 0 THEN (cur.revenue / tot.revenue * 100)::float8 ELSE 0 END,
        CASE WHEN ly.revenue > 0 THEN ((cur.revenue - ly.revenue) / ly.revenue * 100)::float8 END
 FROM cur CROSS JOIN tot
-LEFT JOIN marts.dim_country c ON c.country_key = cur.country_key
+LEFT JOIN gold.dim_country c ON c.country_key = cur.country_key
 LEFT JOIN ly ON ly.country_key = cur.country_key
 ORDER BY cur.revenue DESC, 1`
 	rows, err := db.Query(ctx, q, r.From, r.To, r.DataFrom, r.DataTo)
