@@ -42,8 +42,9 @@ Platform data end-to-end: dari CSV mentah, lapisan data, mart dbt, sampai dashbo
 7. Orkestrasi Airflow dan alert
 8. API GraphQL, klaster pelanggan, dan model churn
 9. Konektor MCP
-10. Sesi demo
-11. Rekonsiliasi angka, keterbatasan data, dan langkah berikutnya
+10. Ekspor data (CSV, Excel, PDF)
+11. Sesi demo
+12. Rekonsiliasi angka, keterbatasan data, dan langkah berikutnya
 
 </v-clicks>
 
@@ -198,15 +199,17 @@ layout: default
 |---|---|
 | Ekstrak, bersihkan, muat | Python 3.12 + `uv`, polars, Parquet |
 | Data lake | MinIO medallion (bronze / silver / quarantine), gold di PostgreSQL |
-| Warehouse | PostgreSQL 16 |
+| Warehouse | PostgreSQL 16 (schema `bronze`, `silver`, `gold`, `ops`) |
 | Transformasi | dbt-postgres |
 | Kontrak | ODCS + `datacontract-cli` |
 | Orkestrasi | Airflow 2.x, Docker Compose |
 | ML | scikit-learn (K-Means, regresi logistik) |
 | API | Go + gqlgen (GraphQL) |
 | Web | React 19, Vite, Chakra UI v3, ECharts (id/en, terang/gelap) |
-| Agen | MCP (Go), 23 tool |
+| Agen | MCP (Go), 25 tool |
+| Ekspor | `write-excel-file`, `jspdf` + `jspdf-autotable`, `@zumer/snapdom` (di browser) |
 | Alert | Discord (incoming webhook) |
+| Runtime | Docker Compose (bawaan) atau `RUNTIME=local` tanpa Docker |
 
 </div>
 
@@ -388,7 +391,7 @@ Catatan: tes integrasi memuat bulan fiktif ke tabel hidup lalu membersihkannya. 
 
 <v-click>
 
-Katalog Data: 25 tabel bersertifikat, 0 mart tanpa kontrak.
+Katalog Data: 27 tabel bersertifikat (1 bronze, 2 silver, 24 gold), 0 tanpa kontrak.
 
 </v-click>
 
@@ -432,22 +435,22 @@ Semua run nyata berstatus SUCCESS; status FAIL/RUNNING hanya ada di fixture tes.
 
 <DiagramFrame src="/diagrams/erd.html" :height="400" :scale="0.46" />
 
-<div class="text-xs opacity-60">Grain fact_sales: satu baris per baris faktur valid. Kunci dimensi = md5 dari kunci alami. Dibuat dengan Archify (diagrams/erd). Klik Layar penuh untuk melihat semua kolom.</div>
+<div class="text-xs opacity-60">Schema <code>gold</code>. Grain fact_sales: satu baris per baris faktur valid. Kunci dimensi = md5 dari kunci alami. Dibuat dengan Archify (diagrams/erd). Klik Layar penuh untuk melihat semua kolom.</div>
 
 ---
 
 # Orkestrasi dan alert
 
-<DiagramFrame src="/diagrams/workflow.html" :height="360" />
+<DiagramFrame src="/diagrams/workflow.html" :height="300" :scale="0.5" />
 
-<div class="text-sm mt-2">
+<div class="text-xs mt-1">
 
-Airflow 2.x menjalankan extract → clean → load → dbt → DQ → rekonsiliasi. Alert Discord (embed hijau/kuning/merah) hanya memuat **angka agregat**, tidak pernah Customer ID.
+Airflow 2.x menjalankan 9 task: `ingest_bronze` → `build_silver` → `validate_silver` → `load_silver_to_pg` → `build_gold` → `score_customers` → `validate_gold` → `reconcile` → `notify_run`. Alert Discord hanya memuat **angka agregat**, tidak pernah Customer ID.
 
 </div>
 
-<div class="text-sm opacity-70">
-Status: alert Discord diuji white-box (HTTP dimock) dan punya tes black-box `make test-discord` yang belum dijalankan dengan webhook sungguhan; DAG penuh dijalankan lewat <code>airflow dags test</code>: 9 dari 9 task SUCCESS (termasuk <code>score_customers</code> dan 24 kontrak gold), 15 cek DQ PASS, revenue 17.068.582,72. Lewat scheduler belum.
+<div class="text-[11px] opacity-70 mt-1">
+Alert Discord: tes white-box (<code>make test</code>) dan black-box ke webhook asli (<code>make test-discord</code>, 2026-12-11: 7 dari 7). DAG penuh lewat <code>airflow dags test</code>: 9 dari 9 task SUCCESS, revenue 17.068.582,72. Lewat scheduler belum.
 </div>
 
 ---
@@ -497,18 +500,59 @@ Server MCP **read-only** di atas API BI, agar agen AI bisa bertanya ke data.
 
 <v-clicks>
 
-- **23 tool** (KPI, tren, produk, negara, RFM, retensi, pelanggan baru, bandingkan periode, alasan reject, cakupan data, churn, klaster) + resource glossary + prompt
+- **25 tool** (KPI, tren, produk, negara, RFM, retensi, pelanggan baru, bandingkan periode, alasan reject, cakupan data, churn, klaster, `search`, `fetch`) + resource glossary + prompt
 - Transport: Streamable HTTP (`http://127.0.0.1:28091/mcp`) dan stdio
 - Keamanan: bearer token dari `.env`, cek Origin, batas laju; `MCP_AUTH=none` hanya di loopback
 - Cek: `get_kpis` revenue = 17.068.582,72 = hasil psql; `get_churn_overview` dan `get_customer_clusters` cocok dengan psql (5.852 pelanggan; LOW 1.551 / MEDIUM 1.880 / HIGH 2.421)
-- Dicoba dari **Claude Code** dan **Codex CLI**; konfigurasi VS Code, Gemini CLI, Claude Desktop belum dicoba dari aplikasinya
+- Dicoba dari **Claude Code**, **Codex CLI**, dan **aplikasi ChatGPT** (2026-12-11); VS Code, Gemini CLI, Claude Desktop belum dicoba dari aplikasinya
+- ChatGPT lewat `make mcp-tunnel`: cloudflared, tanpa auth, path rahasia, khusus demo; server stateless untuk protokol 2026-07-28
 
 </v-clicks>
 
 <div v-click class="mt-2 text-sm opacity-70">
-Belum: klien web (ChatGPT, Claude.ai) butuh HTTPS publik + OAuth.
+Belum: OAuth dan URL publik permanen (tunnel hanya untuk demo); Claude.ai butuh keduanya.
 </div>
 
+---
+layout: default
+---
+
+# Ekspor data: CSV, Excel, PDF
+
+Tombol **Ekspor** dan **Unduh PDF** di halaman Produk, Negara, Pelanggan, Pipeline & DQ, Overview, dan Katalog Data.
+
+<div class="tech text-[15px]">
+
+| Format | Isi |
+|---|---|
+| CSV | UTF-8 dengan BOM |
+| Excel (xlsx) | Sheet `Data` dan `Info`; sel angka bertipe angka, uang berformat £ |
+| PDF tabel | Tabel dari data kartu |
+| PDF tampilan halaman | Seluruh isi halaman sebagai gambar (`snapdom` + jsPDF) |
+
+</div>
+
+<v-clicks>
+
+- Berkas dibuat **di browser**; pustaka dimuat dinamis saat dipakai, tidak ada di chunk utama
+- **Customer ID tidak pernah diekspor**
+- Dicek: CSV Produk 50 baris, revenue 3.357.164,09 = psql; CSV Negara 41 baris, revenue 17.068.582,72 = `fact_sales`
+- Belum: dibuka di Excel dan penampil PDF sungguhan (hanya dibaca lewat zip dan pdfminer); PDF halaman berupa gambar, hanya di Chromium
+
+</v-clicks>
+
+<style>
+.tech td, .tech th { padding: 3px 10px !important; }
+</style>
+
+
+---
+layout: default
+---
+
+# Kenapa ada tombol ekspor?
+
+<img src="/img/meme-excel.jpg" alt="Meme: Data Engineer dengan modern data stack senilai 200 ribu dolar, sedangkan C-Level bertanya: bisa kirim dalam Excel?" class="h-[400px] mx-auto mt-2 rounded" />
 ---
 layout: default
 ---
@@ -523,7 +567,8 @@ Urutan demo langsung (server web dan API sudah menyala):
 2. **Pipeline & DQ**: run terbaru, bronze vs silver vs quarantine, 18 cek kualitas data
 3. **Analytics**: keranjang belanja, prakiraan musiman, jembatan pertumbuhan YoY
 4. **Pelanggan**: pelanggan baru dan returning, retensi, klaster dan churn
-5. **Dokumentasi MCP**: cara menyambung klien dan katalog 23 tool
+5. **Produk**: tombol Ekspor (CSV, Excel, PDF tabel) dan Unduh PDF di deretan filter, <code>http://127.0.0.1:25173/products</code>
+6. **Dokumentasi MCP**: cara menyambung klien dan katalog 25 tool
 
 </v-clicks>
 
@@ -582,7 +627,7 @@ layout: default
 
 # Demo: dokumentasi MCP
 
-<div class="mt-4"><ul class="mb-6"><li>Cara menyambung dari Claude Code, Codex CLI, VS Code, Gemini CLI</li><li>Tabel status: mana yang sudah dicoba</li><li>Katalog 23 tool dan contoh permintaan JSON-RPC</li></ul><a href="http://127.0.0.1:25173/docs/connect" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka dokumentasi MCP ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/docs/connect</div></div>
+<div class="mt-4"><ul class="mb-6"><li>Cara menyambung dari Claude Code, Codex CLI, ChatGPT (tunnel), VS Code, Gemini CLI</li><li>Tabel status: mana yang sudah dicoba</li><li>Katalog 25 tool dan contoh permintaan JSON-RPC</li></ul><a href="http://127.0.0.1:25173/docs/connect" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka dokumentasi MCP ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/docs/connect</div></div>
 
 ---
 
@@ -593,8 +638,9 @@ layout: default
 - Revenue **17.068.582,72**: `gold.fact_sales` = API = web = MCP
 - `bronze = silver + quarantine` (juga di dalam database) dan 18 cek DQ PASS
 - Idempotent: dua run identik; tahap ML memberi angka identik saat diulang
-- Tes: Go `make api-test` 348 PASS; web 891 tes lulus + typecheck bersih; Python unit 87
+- Tes: Go `make api-test` 348 PASS; web 980 tes lulus; Python unit 112 lulus (1 dilewati: tes Discord sungguhan, opt-in)
 - 27 kontrak ODCS lulus `datacontract` pada data asli
+- Ekspor: jumlah revenue CSV Negara = 17.068.582,72
 
 </v-clicks>
 
@@ -607,7 +653,7 @@ layout: default
 - Data hanya 2009-12-01 s/d 2011-12-09; periode parsial **ditandai** di tabel dan UI
 - Prakiraan = rasio musiman satu tahun basis, bukan ML
 - Churn: dua tahun data, musiman Natal, probabilitas bukan kepastian
-- Discord sungguhan belum diuji (`make test-discord` butuh URL webhook); DAG belum dijalankan lewat scheduler (hanya `airflow dags test`)
+- DAG belum dijalankan lewat scheduler (hanya `airflow dags test`)
 - MCP dicoba dari Claude Code, Codex CLI, dan aplikasi ChatGPT (tunnel HTTPS publik, tanpa auth, khusus demo); belum ada OAuth
 
 </v-clicks>
@@ -619,9 +665,9 @@ layout: default
 <v-clicks>
 
 - Menjalankan DAG lewat scheduler Airflow (selama ini lewat `airflow dags test`)
-- Mengisi `DISCORD_WEBHOOK_URL` lalu menjalankan `make test-discord`
 - Mencoba konfigurasi MCP di VS Code, Gemini CLI, dan Claude Desktop
-- Menghubungkan ChatGPT lewat `make mcp-tunnel`; OAuth agar Claude.ai dan pemakaian di luar demo aman
+- OAuth dan URL publik permanen untuk MCP (ChatGPT kini lewat `make mcp-tunnel`, tanpa auth, khusus demo); klien `Claude.ai`
+- Membuka berkas ekspor di Excel dan penampil PDF sungguhan
 
 </v-clicks>
 

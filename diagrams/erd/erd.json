@@ -14,7 +14,7 @@
   "entities": [
     {
       "id": "dim_product",
-      "label": "dim_product",
+      "label": "gold.dim_product",
       "tag": "dimensi bisnis",
       "row": 0,
       "col": 0,
@@ -37,7 +37,7 @@
     },
     {
       "id": "dim_customer",
-      "label": "dim_customer",
+      "label": "gold.dim_customer",
       "tag": "dimensi bisnis",
       "row": 0,
       "col": 1,
@@ -56,7 +56,7 @@
     },
     {
       "id": "dim_country",
-      "label": "dim_country",
+      "label": "gold.dim_country",
       "tag": "dimensi bisnis",
       "row": 0,
       "col": 2,
@@ -79,7 +79,7 @@
     },
     {
       "id": "fact_sales",
-      "label": "fact_sales",
+      "label": "gold.fact_sales",
       "tag": "fakta",
       "row": 1,
       "col": 1,
@@ -137,7 +137,7 @@
     },
     {
       "id": "dim_date",
-      "label": "dim_date",
+      "label": "gold.dim_date",
       "tag": "waktu",
       "row": 2,
       "col": 0,
@@ -207,7 +207,7 @@
     },
     {
       "id": "dim_retail_calendar",
-      "label": "dim_retail_calendar",
+      "label": "gold.dim_retail_calendar",
       "tag": "waktu",
       "row": 2,
       "col": 1,

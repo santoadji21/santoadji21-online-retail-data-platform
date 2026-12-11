@@ -6,7 +6,7 @@
     "output": "architecture.html",
     "quality_profile": "showcase",
     "viewBox": [
-      1262,
+      1040,
       600
     ]
   },
@@ -21,7 +21,7 @@
         210
       ],
       "size": [
-        124,
+        116,
         60
       ]
     },
@@ -31,11 +31,11 @@
       "label": "Python Pipeline",
       "sublabel": "bronze ke silver",
       "pos": [
-        208,
+        173,
         210
       ],
       "size": [
-        124,
+        116,
         60
       ]
     },
@@ -45,11 +45,11 @@
       "label": "MinIO Data Lake",
       "sublabel": "bronze, silver, quarantine",
       "pos": [
-        208,
+        173,
         70
       ],
       "size": [
-        124,
+        116,
         60
       ]
     },
@@ -59,11 +59,11 @@
       "label": "PostgreSQL",
       "sublabel": "schema bronze + silver",
       "pos": [
-        386,
+        316,
         210
       ],
       "size": [
-        124,
+        116,
         60
       ]
     },
@@ -73,11 +73,11 @@
       "label": "dbt",
       "sublabel": "silver ke gold, tes",
       "pos": [
-        564,
+        459,
         210
       ],
       "size": [
-        124,
+        116,
         60
       ],
       "tag": "retail calendar"
@@ -88,11 +88,11 @@
       "label": "Kontrak ODCS",
       "sublabel": "datacontract-cli",
       "pos": [
-        564,
+        459,
         70
       ],
       "size": [
-        124,
+        116,
         60
       ]
     },
@@ -102,11 +102,11 @@
       "label": "PostgreSQL",
       "sublabel": "schema gold + ops",
       "pos": [
-        742,
+        602,
         210
       ],
       "size": [
-        124,
+        116,
         60
       ]
     },
@@ -116,11 +116,11 @@
       "label": "Go GraphQL API",
       "sublabel": "gqlgen, read-only",
       "pos": [
-        920,
+        745,
         210
       ],
       "size": [
-        124,
+        116,
         60
       ]
     },
@@ -130,11 +130,11 @@
       "label": "React BI",
       "sublabel": "dashboard",
       "pos": [
-        1098,
+        888,
         210
       ],
       "size": [
-        124,
+        116,
         60
       ]
     },
@@ -144,11 +144,11 @@
       "label": "Airflow",
       "sublabel": "orkestrasi harian",
       "pos": [
-        386,
+        316,
         350
       ],
       "size": [
-        124,
+        116,
         60
       ]
     },
@@ -156,13 +156,13 @@
       "id": "alert",
       "type": "external",
       "label": "Discord",
-      "sublabel": "webhook: sukses, warn, gagal",
+      "sublabel": "hijau, kuning, merah",
       "pos": [
-        386,
+        316,
         470
       ],
       "size": [
-        124,
+        116,
         60
       ]
     },
@@ -172,11 +172,11 @@
       "label": "MCP Server",
       "sublabel": "25 tool read-only",
       "pos": [
-        920,
+        745,
         350
       ],
       "size": [
-        124,
+        116,
         60
       ]
     },
@@ -186,11 +186,11 @@
       "label": "ChatGPT",
       "sublabel": "developer mode",
       "pos": [
-        1098,
-        350
+        888,
+        470
       ],
       "size": [
-        124,
+        116,
         60
       ]
     }
@@ -338,7 +338,7 @@
       "dot": "emerald",
       "title": "Transformasi",
       "items": [
-        "dbt membangun gold dari view silver stg_sales",
+        "dbt membangun gold dari view silver stg_sales; score_customers menulis klaster dan churn",
         "Retail calendar NRF 4-5-4 sebagai dimensi tanggal",
         "Aman dijalankan ulang (idempotent)"
       ]

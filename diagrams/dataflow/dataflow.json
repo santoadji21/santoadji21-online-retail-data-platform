@@ -70,7 +70,7 @@
       "label": "silver",
       "sublabel": "silver.sales + stg_sales",
       "stage": 2,
-      "row": 1,
+      "row": 0,
       "tag": "bersih"
     },
     {
@@ -106,7 +106,7 @@
       "label": "MCP + ChatGPT",
       "sublabel": "25 tool, tunnel",
       "stage": 4,
-      "row": 2,
+      "row": 0,
       "tag": "agregat"
     },
     {
@@ -115,7 +115,7 @@
       "label": "bronze.sales_raw",
       "sublabel": "salinan CSV, teks",
       "stage": 2,
-      "row": 0,
+      "row": 1,
       "tag": "immutable"
     },
     {
@@ -177,8 +177,7 @@
       "label": "GraphQL",
       "classification": "read-only",
       "variant": "emphasis",
-      "route": "straight",
-      "labelDy": -24
+      "route": "straight"
     },
     {
       "id": "quality",
@@ -198,7 +197,8 @@
       "to": "bi",
       "label": "status pipeline",
       "classification": "kualitas data",
-      "variant": "dashed"
+      "variant": "dashed",
+      "toSide": "bottom"
     },
     {
       "id": "llm",
@@ -206,7 +206,9 @@
       "to": "mcp",
       "label": "MCP",
       "classification": "read-only, agregat",
-      "variant": "dashed"
+      "variant": "dashed",
+      "fromSide": "top",
+      "toSide": "left"
     },
     {
       "id": "bronze-copy",

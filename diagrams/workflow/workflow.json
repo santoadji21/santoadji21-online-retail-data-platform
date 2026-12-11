@@ -2,17 +2,17 @@
   "schema_version": 2,
   "diagram_type": "workflow",
   "meta": {
-    "title": "Workflow DAG Airflow Pipeline Ritel",
+    "title": "Workflow DAG Airflow: 9 Task Pipeline Ritel",
     "output": "workflow.html",
     "quality_profile": "showcase",
     "viewBox": [
-      1000,
-      534
+      1100,
+      680
     ],
     "legend": {
       "entries": {
         "frontend": {
-          "label": "BI"
+          "label": "Notifikasi"
         },
         "backend": {
           "label": "Python"
@@ -28,12 +28,16 @@
   },
   "lanes": [
     {
-      "id": "pipeline",
-      "label": "Pipeline (Python, dbt, BI)"
+      "id": "lake",
+      "label": "Lake dan load (Python)"
     },
     {
       "id": "contract",
       "label": "Kontrak dan Kualitas"
+    },
+    {
+      "id": "transform",
+      "label": "Transformasi dan model"
     },
     {
       "id": "exceptions",
@@ -42,133 +46,180 @@
     }
   ],
   "mainPath": [
-    "extract",
-    "clean",
-    "validate_p",
-    "load",
-    "dbt",
-    "validate_m",
-    "publish"
+    "ingest_bronze",
+    "build_silver",
+    "validate_silver",
+    "load_silver_to_pg",
+    "build_gold",
+    "score_customers",
+    "validate_gold",
+    "reconcile",
+    "notify_run"
   ],
   "nodes": [
     {
-      "id": "extract",
-      "lane": "pipeline",
-      "col": 0,
+      "id": "ingest_bronze",
+      "lane": "lake",
       "type": "backend",
-      "label": "Extract",
+      "label": "ingest_bronze",
       "sublabel": "CSV ke bronze/",
-      "tag": "SHA-256"
+      "tag": "SHA-256",
+      "col": 0,
+      "width": 124
     },
     {
-      "id": "clean",
-      "lane": "pipeline",
+      "id": "build_silver",
+      "lane": "lake",
       "col": 1,
       "type": "backend",
-      "label": "Clean",
-      "sublabel": "silver + quarantine"
+      "label": "build_silver",
+      "sublabel": "silver + quarantine",
+      "width": 124
     },
     {
-      "id": "validate_p",
+      "id": "validate_silver",
       "lane": "contract",
       "col": 2,
       "type": "security",
-      "label": "Validasi",
-      "sublabel": "ODCS silver",
-      "tag": "gerbang"
+      "label": "validate_silver",
+      "sublabel": "ODCS silver_sales",
+      "tag": "gerbang",
+      "width": 124
     },
     {
-      "id": "load",
-      "lane": "pipeline",
+      "id": "load_silver_to_pg",
+      "lane": "lake",
       "col": 3,
       "type": "backend",
-      "label": "Load",
-      "sublabel": "silver.sales per bulan"
+      "label": "load_silver_to_pg",
+      "sublabel": "silver.sales per bulan",
+      "width": 124
     },
     {
-      "id": "dbt",
-      "lane": "pipeline",
-      "col": 4,
+      "id": "build_gold",
+      "lane": "transform",
+      "col": 3,
       "type": "database",
-      "label": "dbt build",
-      "sublabel": "gold + tes"
+      "label": "build_gold",
+      "sublabel": "dbt build + tes",
+      "width": 124
     },
     {
-      "id": "validate_m",
+      "id": "score_customers",
+      "lane": "transform",
+      "col": 4,
+      "type": "backend",
+      "label": "score_customers",
+      "sublabel": "klaster + churn",
+      "width": 124
+    },
+    {
+      "id": "validate_gold",
+      "lane": "contract",
+      "col": 4,
+      "type": "security",
+      "label": "validate_gold",
+      "sublabel": "ODCS gold_*",
+      "tag": "gerbang",
+      "width": 124
+    },
+    {
+      "id": "reconcile",
       "lane": "contract",
       "col": 5,
       "type": "security",
-      "label": "Rekonsiliasi",
-      "sublabel": "ODCS gold",
-      "tag": "gerbang"
+      "label": "reconcile",
+      "sublabel": "tulis ops.dq_results",
+      "tag": "gerbang",
+      "width": 124
     },
     {
-      "id": "publish",
-      "lane": "pipeline",
+      "id": "notify_run",
+      "lane": "lake",
       "col": 5,
       "type": "frontend",
-      "label": "Publish",
-      "sublabel": "API + Discord sukses"
+      "label": "notify_run",
+      "sublabel": "ringkasan ke Discord",
+      "width": 124
     },
     {
-      "id": "stop_p",
+      "id": "stop_silver",
       "lane": "exceptions",
       "col": 2,
       "type": "security",
       "label": "Stop + Alert",
-      "sublabel": "FAILED + Discord"
+      "sublabel": "FAILED + Discord",
+      "width": 124
     },
     {
-      "id": "stop_m",
+      "id": "stop_gold",
       "lane": "exceptions",
       "col": 5,
       "type": "security",
       "label": "Stop + Alert",
-      "sublabel": "FAILED + Discord"
+      "sublabel": "FAILED + Discord",
+      "width": 124
     }
   ],
   "edges": [
     {
-      "from": "extract",
-      "to": "clean"
+      "from": "ingest_bronze",
+      "to": "build_silver"
     },
     {
-      "from": "clean",
-      "to": "validate_p",
+      "from": "build_silver",
+      "to": "validate_silver",
       "label": "Parquet",
       "variant": "emphasis"
     },
     {
-      "from": "validate_p",
-      "to": "load",
+      "from": "validate_silver",
+      "to": "load_silver_to_pg",
       "label": "lolos",
       "variant": "emphasis"
     },
     {
-      "from": "load",
-      "to": "dbt",
+      "from": "load_silver_to_pg",
+      "to": "build_gold",
       "variant": "emphasis"
     },
     {
-      "from": "dbt",
-      "to": "validate_m"
+      "from": "build_gold",
+      "to": "score_customers"
     },
     {
-      "from": "validate_m",
-      "to": "publish",
+      "from": "score_customers",
+      "to": "validate_gold"
+    },
+    {
+      "from": "validate_gold",
+      "to": "reconcile",
+      "label": "lolos",
+      "variant": "emphasis"
+    },
+    {
+      "from": "reconcile",
+      "to": "notify_run",
       "label": "cocok",
       "variant": "emphasis"
     },
     {
-      "from": "validate_p",
-      "to": "stop_p",
+      "from": "validate_silver",
+      "to": "stop_silver",
       "label": "gagal",
       "variant": "security",
       "role": "error"
     },
     {
-      "from": "validate_m",
-      "to": "stop_m",
+      "from": "validate_gold",
+      "to": "stop_gold",
+      "label": "gagal",
+      "variant": "security",
+      "role": "error"
+    },
+    {
+      "from": "reconcile",
+      "to": "stop_gold",
       "label": "tidak cocok",
       "variant": "security",
       "role": "error"
