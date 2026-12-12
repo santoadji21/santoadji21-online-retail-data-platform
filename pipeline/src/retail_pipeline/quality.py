@@ -13,7 +13,7 @@ import polars as pl
 import psycopg
 
 from retail_pipeline import clean, storage
-from retail_pipeline.config import DEFAULT_INGEST_DATE, Settings
+from retail_pipeline.config import DEFAULT_INGEST_DATE, GOLD_SCHEMA, Settings
 
 
 @dataclass(frozen=True)
@@ -62,37 +62,37 @@ def _one(conn: psycopg.Connection, sql: str):
     return conn.execute(sql).fetchone()
 
 
-def _db_checks(conn: psycopg.Connection, lake: dict) -> list[CheckResult]:
+def _db_checks(conn: psycopg.Connection, lake: dict, gold: str = GOLD_SCHEMA) -> list[CheckResult]:
     p_rows, _, p_rev = lake["silver"]
     db_rows, db_rev = _one(conn, "SELECT count(*), coalesce(sum(quantity * price), 0) FROM silver.sales")
     out = [_check("silver_lake_to_db_rows", p_rows, db_rows), _check("silver_lake_to_db_revenue", p_rev, db_rev)]
 
     stg_rev, stg_rows = _one(conn, "SELECT coalesce(sum(line_revenue), 0), count(*) FROM silver.stg_sales")
-    fact_rev, fact_rows = _one(conn, "SELECT coalesce(sum(revenue), 0), count(*) FROM gold.fact_sales")
+    fact_rev, fact_rows = _one(conn, f"SELECT coalesce(sum(revenue), 0), count(*) FROM {gold}.fact_sales")
     out += [
         _check("silver_to_fact_revenue", stg_rev, fact_rev),
         _check("silver_to_fact_rows", stg_rows, fact_rows),
     ]
     for table in ("daily_sales", "monthly_sales", "country_summary", "customer_summary"):
-        (rev,) = _one(conn, f"SELECT coalesce(sum(revenue), 0) FROM gold.{table}")
+        (rev,) = _one(conn, f"SELECT coalesce(sum(revenue), 0) FROM {gold}.{table}")
         out.append(_check(f"gold_{table}_revenue", fact_rev, rev))
     for (year_type,) in conn.execute(
         "SELECT unnest(array['calendar', 'fiscal', 'retail']) ORDER BY 1"
     ).fetchall():
         (rev,) = conn.execute(
-            "SELECT coalesce(sum(revenue), 0) FROM gold.yearly_sales WHERE year_type = %s", (year_type,)
+            f"SELECT coalesce(sum(revenue), 0) FROM {gold}.yearly_sales WHERE year_type = %s", (year_type,)
         ).fetchone()
         out.append(_check(f"yearly_{year_type}_revenue", fact_rev, rev))
     (missing,) = _one(
         conn,
-        "SELECT count(*) FROM (SELECT DISTINCT date_key FROM gold.fact_sales) f "
-        "WHERE NOT EXISTS (SELECT 1 FROM gold.dim_retail_calendar c WHERE c.date_key = f.date_key)",
+        f"SELECT count(*) FROM (SELECT DISTINCT date_key FROM {gold}.fact_sales) f "
+        f"WHERE NOT EXISTS (SELECT 1 FROM {gold}.dim_retail_calendar c WHERE c.date_key = f.date_key)",
     )
     out.append(_check("calendar_coverage", 0, missing))
     return out
 
 
-def _compute(conn: psycopg.Connection, ingest_date: str) -> list[CheckResult]:
+def _compute(conn: psycopg.Connection, ingest_date: str, gold: str = GOLD_SCHEMA) -> list[CheckResult]:
     lake = _lake_numbers(ingest_date)
     (r_rows, r_q, r_r), (p_rows, p_q, p_r), (j_rows, j_q, j_r) = lake["bronze"], lake["silver"], lake["quarantine"]
     results = [
@@ -100,7 +100,7 @@ def _compute(conn: psycopg.Connection, ingest_date: str) -> list[CheckResult]:
         _check("quantity", r_q, p_q + j_q),
         _check("revenue", r_r, p_r + j_r),
     ]
-    return results + _tier_table_checks(conn, lake, ingest_date) + _db_checks(conn, lake)
+    return results + _tier_table_checks(conn, lake, ingest_date) + _db_checks(conn, lake, gold)
 
 
 def _tier_table_checks(conn: psycopg.Connection, lake: dict, ingest_date: str) -> list[CheckResult]:
@@ -118,9 +118,14 @@ def _tier_table_checks(conn: psycopg.Connection, lake: dict, ingest_date: str) -
 
 
 def reconcile(
-    run_id: str, ingest_date: str = DEFAULT_INGEST_DATE, conn: psycopg.Connection | None = None
+    run_id: str,
+    ingest_date: str = DEFAULT_INGEST_DATE,
+    conn: psycopg.Connection | None = None,
+    gold_schema: str = GOLD_SCHEMA,
 ) -> list[CheckResult]:
     """Hitung semua cek dan tulis ke ops.dq_results.
+
+    `gold_schema`: pipeline memeriksa kandidat `gold_next` sebelum dipublikasikan (write-audit-publish, PLAN 14.2).
 
     `conn` opsional: bila diberikan (tes), baca dan tulis lewat koneksi itu tanpa commit,
     sehingga perubahan sementara pada tabel bisa di-rollback oleh pemanggil.
@@ -128,7 +133,7 @@ def reconcile(
     own = conn is None
     c = psycopg.connect(Settings.from_env().postgres_dsn) if own else conn
     try:
-        results = _compute(c, ingest_date)
+        results = _compute(c, ingest_date, gold_schema)
         with c.cursor() as cur:
             # Idempotent per run_id: retry Airflow memakai run_id sama, hasil lama diganti, bukan ditambah.
             cur.execute("DELETE FROM ops.dq_results WHERE run_id = %s", (run_id,))

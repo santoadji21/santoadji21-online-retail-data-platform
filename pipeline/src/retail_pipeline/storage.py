@@ -36,6 +36,20 @@ def exists(key: str) -> bool:
         raise
 
 
+def copy_key(src: str, dst: str) -> None:
+    """Salin objek di dalam bucket yang sama (server-side, tanpa unduh)."""
+    bucket = Settings.from_env().minio_bucket
+    get_s3().copy_object(Bucket=bucket, Key=dst, CopySource={"Bucket": bucket, "Key": src})
+
+
+def delete_key(key: str) -> None:
+    get_s3().delete_object(Bucket=Settings.from_env().minio_bucket, Key=key)
+
+
+def object_size(key: str) -> int:
+    return int(get_s3().head_object(Bucket=Settings.from_env().minio_bucket, Key=key)["ContentLength"])
+
+
 def list_keys(prefix: str) -> list[str]:
     """Semua key di bawah prefix, terurut (deterministik)."""
     paginator = get_s3().get_paginator("list_objects_v2")

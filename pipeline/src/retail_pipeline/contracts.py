@@ -1,6 +1,8 @@
 """Fase 3: validasi data terhadap kontrak ODCS lewat datacontract-cli, hasil ke ops.contract_results."""
 
 import os
+import re
+import tempfile
 from concurrent.futures import ThreadPoolExecutor
 from concurrent.futures import TimeoutError as FutureTimeout
 from contextlib import contextmanager
@@ -56,6 +58,23 @@ def _run_with_timeout(path: Path, timeout: float):
         raise TimeoutError(f"validasi melebihi {timeout:g}s") from None
     finally:
         pool.shutdown(wait=False)
+
+
+def validate_staging(contract_path: Path, run_id: str, replacements: list[tuple[str, str]]) -> bool:
+    """Validasi data STAGING memakai kontrak asli (write-audit-publish, PLAN 14.2).
+
+    Kontrak ditulis untuk lokasi hidup (mis. `silver/sales/`, schema `gold`). Untuk memeriksa kandidat sebelum
+    dipublikasikan, salinan sementara kontrak dibuat dengan penggantian regex (lokasi S3 atau nama schema), lalu
+    divalidasi seperti biasa. Berkas kontrak di repo tidak diubah; nama dan versi kontrak di ops.contract_results sama.
+    """
+    contract_path = Path(contract_path)
+    text = contract_path.read_text()
+    for pattern, repl in replacements:
+        text = re.sub(pattern, repl, text)
+    with tempfile.TemporaryDirectory() as tmp:
+        staged = Path(tmp) / contract_path.name
+        staged.write_text(text)
+        return validate(staged, run_id)
 
 
 def validate(contract_path: Path, run_id: str) -> bool:

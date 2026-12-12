@@ -16,8 +16,16 @@ from pathlib import Path
 
 import psycopg
 
-from retail_pipeline import clean, contracts, extract, load, ml_models, notifier, quality, run_log, storage
-from retail_pipeline.config import DEFAULT_INGEST_DATE, Settings
+from retail_pipeline import clean, contracts, extract, load, ml_models, notifier, publish, quality, run_log, storage
+from retail_pipeline.config import (
+    DEFAULT_INGEST_DATE,
+    GOLD_STAGING_SCHEMA,
+    QUARANTINE_PREFIX,
+    QUARANTINE_STAGING_PREFIX,
+    SILVER_PREFIX,
+    SILVER_STAGING_PREFIX,
+    Settings,
+)
 
 log = logging.getLogger(__name__)
 REPO_ROOT = Path(os.environ.get("PROJECT_ROOT") or Path(__file__).resolve().parents[3])
@@ -70,14 +78,26 @@ def stage_clean(ingest_date: str, run_id: str) -> dict:
 
 
 def stage_validate_silver(ingest_date: str, run_id: str) -> dict:
-    """validate_silver: cek isi silver terhadap kontrak ODCS silver_sales.
+    """validate_silver: cek Parquet silver di STAGING terhadap kontrak ODCS silver_sales (write-audit-publish).
 
     Yang dicek: kolom dan tipe, kolom wajib, tidak kosong, baris unik, dan tanggal dalam cakupan data.
-    Hasilnya masuk ke ops.contract_results. Task load berikutnya hanya jalan bila kontrak lulus.
+    Hasilnya masuk ke ops.contract_results. publish_silver hanya jalan bila kontrak lulus, jadi silver hidup
+    (MinIO dan silver.sales) tidak pernah memuat data yang gagal kontrak.
     """
-    if not contracts.validate(REPO_ROOT / "contracts" / "silver_sales.odcs.yaml", run_id):
+    staging = [(rf"/{re.escape(SILVER_PREFIX)}/", f"/{SILVER_STAGING_PREFIX}/")]
+    if not contracts.validate_staging(REPO_ROOT / "contracts" / "silver_sales.odcs.yaml", run_id, staging):
         raise StageFailed("kontrak silver_sales gagal")
     return {"contracts": 1}
+
+
+def stage_publish_silver(ingest_date: str, run_id: str) -> dict:
+    """publish_silver: jadikan staging silver/quarantine (sudah lulus validate_silver) sebagai data hidup di MinIO."""
+    try:
+        s = publish.publish_lake(SILVER_STAGING_PREFIX, SILVER_PREFIX)
+        q = publish.publish_lake(QUARANTINE_STAGING_PREFIX, QUARANTINE_PREFIX)
+    except ValueError as exc:  # pesan buatan kita sendiri: hanya prefix dan jumlah objek
+        raise StageFailed(f"publish silver gagal: {exc}") from exc
+    return {"silver_objects": s["objects"], "quarantine_objects": q["objects"], "removed": s["removed"] + q["removed"]}
 
 
 def lake_months(prefix: str = load.SILVER_PREFIX) -> list[str]:
@@ -121,23 +141,35 @@ def stage_load(ingest_date: str, run_id: str) -> dict:
     return {"months": len(lake_months()), "rows": rows, "quarantine_rows": quarantine_rows}
 
 
+# Batas waktu satu perintah dbt (PLAN 14.3): juga melindungi `make run` yang tidak punya execution_timeout Airflow.
+DBT_TIMEOUT_S = float(os.environ.get("DBT_TIMEOUT_S", 20 * 60))
+
+
 def _dbt(*args: str) -> subprocess.CompletedProcess:
     dbt = Path(sys.executable).parent / "dbt"
     cmd = [str(dbt) if dbt.exists() else "dbt", *args, "--project-dir", "dbt", "--profiles-dir", "dbt"]
-    return subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True)
+    try:
+        return subprocess.run(cmd, cwd=REPO_ROOT, capture_output=True, text=True, timeout=DBT_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        raise StageFailed(f"dbt {args[-1] if args else ''} melewati batas waktu {DBT_TIMEOUT_S:g} detik") from None
 
 
 def stage_dbt_build(ingest_date: str, run_id: str) -> dict:
-    """build_gold: bangun silver (view stg_sales) dan gold (dimensi, fakta, tabel analitik) lalu jalankan tes dbt.
+    """build_gold: bangun kandidat gold di schema gold_next (write-audit-publish) lalu jalankan tes dbt.
 
-    Gagal bila dbt gagal, atau bila salah satu tes rekonsiliasi wajib (REQUIRED_DBT_TESTS) tidak jalan atau tidak lulus.
+    gold_next dibuat ulang kosong tiap run (plus tabel keluaran ML), lalu dbt membangun seluruh model gold ke sana
+    dengan --full-refresh. Schema gold hidup tidak disentuh; ia baru diganti di publish_gold. View silver.stg_sales
+    dan seed tetap dibangun langsung di silver. Gagal bila dbt gagal, atau bila salah satu tes rekonsiliasi wajib
+    (REQUIRED_DBT_TESTS) tidak jalan atau tidak lulus.
     """
     results_path = REPO_ROOT / "dbt" / "target" / "run_results.json"
     results_path.unlink(missing_ok=True)  # jangan pernah membaca hasil run lama
+    with psycopg.connect(Settings.from_env().postgres_dsn) as conn:
+        publish.prepare_gold_staging(conn)
     if (deps := _dbt("deps")).returncode != 0:
         raise StageFailed(f"dbt deps gagal (exit {deps.returncode})")
     # --no-partial-parse: cache parse basi pernah melewatkan tes rekonsiliasi tanpa suara.
-    proc = _dbt("--no-partial-parse", "build")
+    proc = _dbt("--no-partial-parse", "build", "--full-refresh", "--vars", json.dumps({"gold_schema": GOLD_STAGING_SCHEMA}))
     if not results_path.exists():
         raise StageFailed(f"dbt build gagal (exit {proc.returncode}): run_results.json tidak ada")
     results = json.loads(results_path.read_text())["results"]
@@ -160,22 +192,24 @@ def stage_dbt_build(ingest_date: str, run_id: str) -> dict:
 
 
 def stage_ml_models(ingest_date: str, run_id: str) -> dict:
-    """Latih klaster pelanggan dan model churn; keluaran ke gold.* dan metrik ke ops.model_runs (hanya angka agregat di log)."""
+    """Latih klaster pelanggan dan model churn; keluaran ke kandidat gold_next.* dan metrik ke ops.model_runs (hanya angka agregat di log)."""
     try:
-        return ml_models.run_models(run_id)
+        return ml_models.run_models(run_id, schema=GOLD_STAGING_SCHEMA)
     except ValueError as exc:  # data tidak cukup/tak valid: pesan kita sendiri, agregat
         raise StageFailed(f"pelatihan model gagal: {exc}") from exc
 
 
 def stage_validate_gold(ingest_date: str, run_id: str) -> dict:
-    """validate_gold: cek setiap tabel gold terhadap kontrak ODCS-nya (contracts/gold_*.odcs.yaml).
+    """validate_gold: cek setiap tabel kandidat gold_next terhadap kontrak ODCS-nya (contracts/gold_*.odcs.yaml).
 
+    Kontrak ditulis untuk schema gold; salinan sementaranya diarahkan ke gold_next (schema server dan SQL kualitas).
     Hasil tiap kontrak masuk ke ops.contract_results. Gagal bila ada satu kontrak yang tidak lulus.
     """
     paths = sorted((REPO_ROOT / "contracts").glob("gold_*.odcs.yaml"))
     if not paths:
         raise StageFailed("tidak ada kontrak gold ditemukan")
-    failed = [p.stem.removesuffix(".odcs") for p in paths if not contracts.validate(p, run_id)]
+    staging = [(r"(?m)^(\s*schema:\s*)gold\s*$", rf"\g<1>{GOLD_STAGING_SCHEMA}"), (r"\bgold\.", f"{GOLD_STAGING_SCHEMA}.")]
+    failed = [p.stem.removesuffix(".odcs") for p in paths if not contracts.validate_staging(p, run_id, staging)]
     if failed:
         raise StageFailed(f"kontrak gold gagal: {', '.join(failed)}")
     return {"contracts": len(paths)}
@@ -184,24 +218,35 @@ def stage_validate_gold(ingest_date: str, run_id: str) -> dict:
 def stage_reconcile(ingest_date: str, run_id: str) -> dict:
     """reconcile: cocokkan angka antar tahap (baris, unit, revenue) dan tulis hasilnya ke ops.dq_results.
 
-    Gagal bila ada cek berstatus FAIL. Hasil cek inilah yang tampil di halaman Pipeline & DQ.
+    Tabel gold yang dicek adalah kandidat gold_next. Gagal bila ada cek berstatus FAIL; publish_gold tidak jalan,
+    sehingga gold hidup tetap data terakhir yang lulus. Hasil cek inilah yang tampil di halaman Pipeline & DQ.
     """
-    results = quality.reconcile(run_id, ingest_date)
+    results = quality.reconcile(run_id, ingest_date, gold_schema=GOLD_STAGING_SCHEMA)
     failed = [r.check_name for r in results if r.status == "FAIL"]
     if failed:
         raise StageFailed(f"rekonsiliasi gagal: {', '.join(failed)}")
     return {"checks": len(results)}
 
 
+def stage_publish_gold(ingest_date: str, run_id: str) -> dict:
+    """publish_gold: tukar gold_next (sudah lulus semua gerbang) menjadi gold dalam satu transaksi Postgres."""
+    try:
+        return publish.publish_gold()
+    except ValueError as exc:
+        raise StageFailed(f"publish gold gagal: {exc}") from exc
+
+
 STAGES = (
     ("ingest_bronze", stage_extract),
     ("build_silver", stage_clean),
     ("validate_silver", stage_validate_silver),
+    ("publish_silver", stage_publish_silver),
     ("load_silver_to_pg", stage_load),
     ("build_gold", stage_dbt_build),
     ("score_customers", stage_ml_models),
     ("validate_gold", stage_validate_gold),
     ("reconcile", stage_reconcile),
+    ("publish_gold", stage_publish_gold),
 )
 
 

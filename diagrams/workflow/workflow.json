@@ -49,11 +49,13 @@
     "ingest_bronze",
     "build_silver",
     "validate_silver",
+    "publish_silver",
     "load_silver_to_pg",
     "build_gold",
     "score_customers",
     "validate_gold",
     "reconcile",
+    "publish_gold",
     "notify_run"
   ],
   "nodes": [
@@ -89,7 +91,7 @@
     {
       "id": "load_silver_to_pg",
       "lane": "lake",
-      "col": 3,
+      "col": 4,
       "type": "backend",
       "label": "load_silver_to_pg",
       "sublabel": "silver.sales per bulan",
@@ -98,7 +100,7 @@
     {
       "id": "build_gold",
       "lane": "transform",
-      "col": 3,
+      "col": 4,
       "type": "database",
       "label": "build_gold",
       "sublabel": "dbt build + tes",
@@ -107,7 +109,7 @@
     {
       "id": "score_customers",
       "lane": "transform",
-      "col": 4,
+      "col": 5,
       "type": "backend",
       "label": "score_customers",
       "sublabel": "klaster + churn",
@@ -116,7 +118,7 @@
     {
       "id": "validate_gold",
       "lane": "contract",
-      "col": 4,
+      "col": 5,
       "type": "security",
       "label": "validate_gold",
       "sublabel": "ODCS gold_*",
@@ -126,7 +128,7 @@
     {
       "id": "reconcile",
       "lane": "contract",
-      "col": 5,
+      "col": 6,
       "type": "security",
       "label": "reconcile",
       "sublabel": "tulis ops.dq_results",
@@ -136,7 +138,7 @@
     {
       "id": "notify_run",
       "lane": "lake",
-      "col": 5,
+      "col": 8,
       "type": "frontend",
       "label": "notify_run",
       "sublabel": "ringkasan ke Discord",
@@ -154,11 +156,31 @@
     {
       "id": "stop_gold",
       "lane": "exceptions",
-      "col": 5,
+      "col": 6,
       "type": "security",
       "label": "Stop + Alert",
       "sublabel": "FAILED + Discord",
       "width": 124
+    },
+    {
+      "lane": "lake",
+      "type": "backend",
+      "width": 124,
+      "id": "publish_silver",
+      "label": "publish_silver",
+      "sublabel": "staging -> silver hidup",
+      "col": 3,
+      "tag": "WAP"
+    },
+    {
+      "lane": "lake",
+      "type": "backend",
+      "width": 124,
+      "id": "publish_gold",
+      "label": "publish_gold",
+      "sublabel": "gold_next -> gold (1 transaksi)",
+      "col": 7,
+      "tag": "WAP"
     }
   ],
   "edges": [
@@ -174,7 +196,7 @@
     },
     {
       "from": "validate_silver",
-      "to": "load_silver_to_pg",
+      "to": "publish_silver",
       "label": "lolos",
       "variant": "emphasis"
     },
@@ -199,7 +221,7 @@
     },
     {
       "from": "reconcile",
-      "to": "notify_run",
+      "to": "publish_gold",
       "label": "cocok",
       "variant": "emphasis"
     },
@@ -223,6 +245,16 @@
       "label": "tidak cocok",
       "variant": "security",
       "role": "error"
+    },
+    {
+      "variant": "emphasis",
+      "from": "publish_silver",
+      "to": "load_silver_to_pg"
+    },
+    {
+      "variant": "emphasis",
+      "from": "publish_gold",
+      "to": "notify_run"
     }
   ]
 }

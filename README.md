@@ -27,7 +27,9 @@ GOLD    -> dbt: schema gold (dimensi, fakta, tabel analitik)
                             -> konektor MCP (Go) -> agen AI, ChatGPT lewat tunnel (make mcp-tunnel)
 ```
 
-Airflow menjalankan sembilan tahap secara berurutan: `ingest_bronze`, `build_silver`, `validate_silver`, `load_silver_to_pg`, `build_gold`, `score_customers`, `validate_gold`, `reconcile`, dan `notify_run`. Setiap tahap bersifat idempotent, sehingga menjalankannya dua kali menghasilkan data yang sama.
+Airflow menjalankan sebelas tahap secara berurutan: `ingest_bronze`, `build_silver`, `validate_silver`, `publish_silver`, `load_silver_to_pg`, `build_gold`, `score_customers`, `validate_gold`, `reconcile`, `publish_gold`, dan `notify_run`. Setiap tahap bersifat idempotent, sehingga menjalankannya dua kali menghasilkan data yang sama.
+
+Silver dan gold memakai **write-audit-publish**: data baru ditulis ke staging (`silver_next/`, `quarantine_next/`, schema `gold_next`), diperiksa di sana (kontrak, tes dbt, rekonsiliasi), dan baru dipublikasikan oleh `publish_silver` dan `publish_gold` bila semua gerbang lulus. Bila satu gerbang gagal, dashboard, API, dan ChatGPT tetap melihat data terakhir yang lulus.
 
 Beberapa aturan yang dipegang di seluruh pipeline:
 
@@ -128,11 +130,30 @@ pnpm dev:id                                # Indonesian version, http://localhos
 ```bash
 make test               # tes Python tanpa marker integration (termasuk white-box Discord)
 make test-discord       # black-box: kirim pesan SUNGGUHAN ke DISCORD_WEBHOOK_URL
+make simulate           # simulasi kegagalan end-to-end di sandbox, alert Discord SUNGGUHAN berawalan [SIM]
 make test-integration   # tes integrasi, lalu make dbt-build otomatis
 make api-test           # tes Go (API dan MCP)
 make web-test           # tes web
 make airflow-test       # tes DAG di dalam container
 ```
+
+### Simulasi kegagalan (`make simulate`)
+
+Pipeline dijalankan utuh lima kali di **sandbox** terpisah (database `retail_sim`, bucket `retail-lake-sim`; `make sim-up` membuatnya), dengan CSV yang sengaja dirusak dan alert Discord sungguhan berjudul `[SIM] ...`. Data hidup, CSV asli, dan bronze asli tidak disentuh; modul menolak jalan bila database bukan `*_sim` atau bucket bukan `*-sim`. Sandbox direset tiap kali.
+
+| Skenario | Yang terjadi | Hasil yang diharapkan |
+|---|---|---|
+| `baseline` | CSV asli | SUCCESS, 1067371 = 776579 + 290792, pesan hijau |
+| `changed_file` | CSV lain untuk `ingest_date` yang sudah dimuat | `ingest_bronze` gagal (bronze immutable), pesan merah |
+| `gold_sabotage` | `gold_next` dirusak +£1 sebelum `reconcile` | `reconcile` gagal, gold hidup tidak berubah, pesan merah |
+| `dirty_rows` | + 16 baris kotor (tujuh alasan penolakan) | SUCCESS, quarantine naik tepat per alasan, pesan hijau |
+| `out_of_range` | + baris valid bertanggal 2013 | `validate_silver` gagal, silver dan gold hidup tidak berubah, pesan merah |
+
+Tiap skenario diperiksa otomatis (status, tahap gagal, angka, data hidup sebelum/sesudah, dan pesan Discord dibaca balik: judul dan warna). Laporan di `data/sim/report.json`; exit code bukan nol bila ada yang tidak sesuai.
+
+### Batas kegagalan
+
+Gerbang yang gagal tidak membuat loop tanpa akhir: tiap task Airflow punya `execution_timeout` 30 menit dan satu DAG run dibatasi 2 jam; gerbang deterministik (`validate_silver`, `validate_gold`, `reconcile`) tidak di-retry (task lain 2 kali); DAG dijeda sendiri sesudah 3 run gagal berturut-turut; satu perintah dbt dibatasi `DBT_TIMEOUT_S` (bawaan 20 menit), juga untuk `make run`.
 
 Perhatian: tes integrasi memuat bulan fiktif (2098 dan 2099) ke `silver.sales` yang hidup, lalu membersihkannya. `make test-integration` membangun ulang gold sesudahnya. Jika `pytest` dijalankan langsung, jalankan `make dbt-build` sendiri.
 
@@ -158,6 +179,6 @@ Tabel yang tampil di dashboard bisa diunduh lewat tombol **Export**:
 - Datanya hanya mencakup dua tahun. Periode parsial ditandai, tidak disembunyikan.
 - Prakiraan sisa tahun memakai rasio musiman dari satu tahun basis, bukan model ML.
 - Churn pada potret sesudah Oktober tinggi karena musim Natal. Probabilitasnya perlu dibaca sebagai perkiraan, bukan kepastian.
-- Alert Discord baru diuji white-box; tes black-box (`make test-discord`) belum dijalankan dengan webhook sungguhan.
+- Alert Discord terbukti pada webhook sungguhan: `make test-discord` 7 dari 7 (2026-12-11) dan `make simulate` 5 dari 5 skenario (2026-12-12).
 - Konektor MCP dicoba dari Claude Code, Codex CLI, dan aplikasi ChatGPT lewat tunnel HTTPS publik (tanpa auth, khusus demo). OAuth (untuk Claude.ai atau pemakaian di luar demo) belum ada.
 - DAG baru dijalankan lewat `airflow dags test`, belum lewat scheduler.

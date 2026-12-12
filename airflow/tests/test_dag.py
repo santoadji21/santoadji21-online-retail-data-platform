@@ -13,11 +13,13 @@ ORDER = [
     "ingest_bronze",
     "build_silver",
     "validate_silver",
+    "publish_silver",
     "load_silver_to_pg",
     "build_gold",
     "score_customers",
     "validate_gold",
     "reconcile",
+    "publish_gold",
     "notify_run",
 ]
 
@@ -36,14 +38,19 @@ def test_dag_task_order(dag):
         assert dag.get_task(upstream).downstream_task_ids == {downstream}
     assert dag.get_task(ORDER[0]).upstream_task_ids == set()
     for task in dag.tasks:
-        assert task.retries == 2
+        gate = task.task_id in {"validate_silver", "validate_gold", "reconcile"}
+        assert task.retries == (0 if gate else 2), task.task_id  # gerbang deterministik tidak di-retry
         assert task.retry_delay == timedelta(minutes=5)
+        assert task.execution_timeout == timedelta(minutes=30), task.task_id  # task menggantung dihentikan
         assert task.on_failure_callback
 
 
 def test_dag_schedule_and_params(dag):
     assert dag.schedule_interval == "@daily"
     assert dag.catchup is False
+    assert dag.max_active_runs == 1
+    assert dag.dagrun_timeout == timedelta(hours=2)
+    assert dag.max_consecutive_failed_dag_runs == 3  # dijeda sendiri sesudah 3 run gagal berturut-turut
     assert dag.params["ingest_date"] == "2011-12-09"
 
 

@@ -20,7 +20,7 @@ else
 $(error RUNTIME harus docker atau local, bukan "$(RUNTIME)")
 endif
 
-.PHONY: data up down db-init db-bi-role migrate-medallion test test-integration test-discord dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev mcp-run mcp-tunnel docs-gen catalog-gen local-api local-airflow-setup local-airflow local-airflow-test local-airflow-dag-test
+.PHONY: data up down db-init db-bi-role migrate-medallion test test-integration test-discord simulate sim-up dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev mcp-run mcp-tunnel docs-gen catalog-gen local-api local-airflow-setup local-airflow local-airflow-test local-airflow-dag-test
 
 # Siapkan data/online_retail_II.csv dari nol (idempotent: langkah yang keluarannya sudah ada dilewati).
 data:
@@ -76,8 +76,36 @@ test:
 
 # Black-box Discord: mengirim pesan SUNGGUHAN (sukses, gagal, peringatan) ke DISCORD_WEBHOOK_URL dari .env.
 test-discord:
-	@test -n "$(DISCORD_WEBHOOK_URL)" || { echo "DISCORD_WEBHOOK_URL kosong: isi di .env"; exit 1; }
+	@test -n "$$DISCORD_WEBHOOK_URL" || { echo "DISCORD_WEBHOOK_URL kosong: isi di .env"; exit 1; }
 	cd pipeline && ALERT_CHANNEL=discord uv run pytest -m discord -v
+
+# Simulasi kegagalan (PLAN 14.4): lima skenario di SANDBOX (database $(SIM_DB), bucket $(SIM_BUCKET)) dengan alert Discord
+# SUNGGUHAN berawalan [SIM]. Data hidup, CSV asli, dan bronze asli tidak disentuh; sandbox direset tiap kali.
+SIM_DB ?= retail_sim
+SIM_BUCKET ?= retail-lake-sim
+SIM_DSN = $(patsubst %/$(POSTGRES_DB),%/$(SIM_DB),$(POSTGRES_DSN))
+SIM_ENV = POSTGRES_DB=$(SIM_DB) POSTGRES_DSN=$(SIM_DSN) MINIO_BUCKET=$(SIM_BUCKET)
+
+simulate: sim-up
+	@test -n "$$DISCORD_WEBHOOK_URL" || { echo "DISCORD_WEBHOOK_URL kosong: isi di .env"; exit 1; }
+	@test "$(SIM_DSN)" != "$(POSTGRES_DSN)" || { echo "POSTGRES_DSN harus berakhiran /$(POSTGRES_DB)"; exit 1; }
+	@echo "sandbox: database $(SIM_DB), bucket $(SIM_BUCKET)"
+	@$(SIM_ENV) uv run --project pipeline python -m retail_pipeline.simulate reset
+	@$(MAKE) --no-print-directory db-init POSTGRES_DB=$(SIM_DB) >/dev/null
+	@$(SIM_ENV) ALERT_CHANNEL=discord ALERT_TITLE_PREFIX="[SIM] " uv run --project pipeline python -m retail_pipeline.simulate run
+
+# Buat database dan bucket sandbox (idempotent).
+sim-up:
+ifeq ($(RUNTIME),local)
+	@POSTGRES_DB=$(SIM_DB) ./scripts/local_postgres_setup.sh
+	@MINIO_BUCKET=$(SIM_BUCKET) ./scripts/local_minio_setup.sh
+else
+	docker compose up -d --wait postgres
+	docker compose up -d minio
+	@docker compose exec -T postgres psql -U $(POSTGRES_USER) -d postgres -Atqc "select 1 from pg_database where datname = '$(SIM_DB)'" | grep -q 1 \
+		|| docker compose exec -T postgres createdb -U $(POSTGRES_USER) $(SIM_DB)
+	MINIO_BUCKET=$(SIM_BUCKET) docker compose run --rm minio-init
+endif
 
 # Tes integrasi memuat bulan fiktif 2098/2099 ke silver.sales hidup dan memanjangkan gold.dim_retail_calendar: gold selalu dibangun ulang sesudahnya, exit code pytest dipertahankan, dan build ulang yang gagal juga menggagalkan target.
 test-integration:

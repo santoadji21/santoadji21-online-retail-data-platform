@@ -236,3 +236,14 @@ def test_stage_clean_writes_reject_detail_and_keeps_details_shape(monkeypatch):
     monkeypatch.setattr(run.clean, "write_reject_reasons", lambda conn, rid, d: seen.append((conn, rid, d)))
     assert run.stage_clean("2011-12-09", "rid-1") == {"bronze": 5, "silver": 3, "quarantine": 2}
     assert seen == [("CONN", "rid-1", detail)]
+
+
+def test_dbt_timeout_becomes_stage_failed(monkeypatch):
+    # PLAN 14.3: dbt yang menggantung tidak boleh menahan `make run` selamanya.
+    def hang(*a, **kw):
+        assert kw["timeout"] == run.DBT_TIMEOUT_S
+        raise subprocess.TimeoutExpired(cmd="dbt", timeout=kw["timeout"])
+
+    monkeypatch.setattr(run.subprocess, "run", hang)
+    with pytest.raises(run.StageFailed, match="melewati batas waktu"):
+        run._dbt("build")

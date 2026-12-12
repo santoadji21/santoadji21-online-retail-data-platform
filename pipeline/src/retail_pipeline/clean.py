@@ -6,7 +6,13 @@ from decimal import Decimal
 import polars as pl
 
 from retail_pipeline import storage
-from retail_pipeline.config import BRONZE_PREFIX, QUARANTINE_PREFIX, SILVER_PREFIX
+from retail_pipeline.config import (
+    BRONZE_PREFIX,
+    QUARANTINE_PREFIX,
+    QUARANTINE_STAGING_PREFIX,
+    SILVER_PREFIX,
+    SILVER_STAGING_PREFIX,
+)
 
 # StockCode non-produk (biaya/ongkir/penyesuaian/uji), dicocokkan persis setelah UPPER(TRIM).
 NON_PRODUCT_CODES = frozenset(
@@ -121,14 +127,26 @@ def _write_partitions(df: pl.DataFrame, prefix: str, year_month: pl.Expr) -> Non
         storage.put_bytes(f"{prefix}/year={year}/month={month}/part.parquet", buf.getvalue())
 
 
-def run_clean(ingest_date: str) -> dict:
+def run_clean(
+    ingest_date: str,
+    silver_prefix: str = SILVER_STAGING_PREFIX,
+    quarantine_prefix: str = QUARANTINE_STAGING_PREFIX,
+) -> dict:
+    """Bersihkan CSV bronze lalu tulis Parquet silver + quarantine ke prefix STAGING (write-audit-publish, PLAN 14.2).
+
+    Staging dikosongkan dulu supaya bulan dari run lama tidak tersisa. Prefix hidup (silver/sales, quarantine/sales)
+    baru berubah di publish_silver, sesudah validate_silver lulus.
+    """
     bronze = _read_bronze(ingest_date)
     silver, quarantine = clean_frame(bronze)
 
-    _write_partitions(silver, SILVER_PREFIX, pl.col("invoice_month"))
+    for prefix in (silver_prefix, quarantine_prefix):
+        for key in storage.list_keys(prefix + "/"):
+            storage.delete_key(key)
+    _write_partitions(silver, silver_prefix, pl.col("invoice_month"))
     _write_partitions(
         quarantine,
-        QUARANTINE_PREFIX,
+        quarantine_prefix,
         pl.col("InvoiceDate").str.strip_chars().str.to_datetime(TS_FORMAT, strict=False).dt.strftime("%Y-%m"),
     )
 

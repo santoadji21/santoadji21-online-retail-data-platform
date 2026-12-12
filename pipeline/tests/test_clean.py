@@ -141,12 +141,21 @@ class FakeStore:
     def exists(self, key):
         return key in self.objects
 
+    def list_keys(self, prefix):
+        return sorted(k for k in self.objects if k.startswith(prefix))
+
+    def delete_key(self, key):
+        del self.objects[key]
+
+    def patch(self, monkeypatch):
+        """Ganti semua fungsi storage yang dipakai clean, supaya tes unit tidak pernah menyentuh MinIO sungguhan."""
+        for name in ("put_bytes", "get_bytes", "exists", "list_keys", "delete_key"):
+            monkeypatch.setattr(storage, name, getattr(self, name))
+
 
 def test_run_clean_writes_deterministic_partitions_and_is_idempotent(monkeypatch):
     f = FakeStore()
-    monkeypatch.setattr(storage, "put_bytes", f.put_bytes)
-    monkeypatch.setattr(storage, "get_bytes", f.get_bytes)
-    monkeypatch.setattr(storage, "exists", f.exists)
+    f.patch(monkeypatch)
     raw = frame(
         row(ts="2010-12-31 23:59:00"),
         row(invoice="500002", ts="2011-01-01 00:00:00"),
@@ -154,18 +163,23 @@ def test_run_clean_writes_deterministic_partitions_and_is_idempotent(monkeypatch
         row(invoice="500004", ts="bad"),
     )
     f.objects["bronze/online_retail_ii/ingest_date=2011-12-09/online_retail_ii.csv"] = raw.write_csv().encode()
+    # Sisa staging dari run lama (bulan yang kini tidak ada) harus dibersihkan; data hidup tidak disentuh clean.
+    f.objects["silver_next/sales/year=2009/month=12/part.parquet"] = b"stale"
+    f.objects["silver/sales/year=2009/month=12/part.parquet"] = b"live"
 
     res = clean.run_clean("2011-12-09")
     assert (res["bronze"], res["silver"], res["quarantine"]) == (4, 2, 2)
     assert res["by_reason"] == {"cancelled_invoice": 1, "unparseable_row": 1}
     assert res["reconciled"] is True
-    keys = {k for k in f.objects if not k.startswith("bronze/")}
+    # Write-audit-publish: clean hanya menulis STAGING; prefix hidup baru berubah di publish_silver.
+    keys = {k for k in f.objects if k.startswith(("silver_next/", "quarantine_next/"))}
     assert keys == {
-        "silver/sales/year=2010/month=12/part.parquet",
-        "silver/sales/year=2011/month=01/part.parquet",
-        "quarantine/sales/year=2011/month=01/part.parquet",
-        "quarantine/sales/year=0000/month=00/part.parquet",
+        "silver_next/sales/year=2010/month=12/part.parquet",
+        "silver_next/sales/year=2011/month=01/part.parquet",
+        "quarantine_next/sales/year=2011/month=01/part.parquet",
+        "quarantine_next/sales/year=0000/month=00/part.parquet",
     }
+    assert f.objects["silver/sales/year=2009/month=12/part.parquet"] == b"live"
     before = {k: f.objects[k] for k in keys}
     assert clean.run_clean("2011-12-09") == res
     assert {k: f.objects[k] for k in keys} == before
@@ -183,9 +197,7 @@ def _raw_for_detail():
 
 def test_run_clean_reject_detail_per_reason(monkeypatch):
     f = FakeStore()
-    monkeypatch.setattr(storage, "put_bytes", f.put_bytes)
-    monkeypatch.setattr(storage, "get_bytes", f.get_bytes)
-    monkeypatch.setattr(storage, "exists", f.exists)
+    f.patch(monkeypatch)
     f.objects["bronze/online_retail_ii/ingest_date=2011-12-09/online_retail_ii.csv"] = _raw_for_detail().write_csv().encode()
     res = clean.run_clean("2011-12-09")
     d = res["reject_detail"]

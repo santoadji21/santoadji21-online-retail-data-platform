@@ -172,10 +172,59 @@ func TestChurnOverviewNilWithoutRun(t *testing.T) {
 func TestChurnOverviewMissingMetricIsError(t *testing.T) {
 	s := newStore(t)
 	admin := testdb.AdminPool(t)
-	id := fmt.Sprintf("%schurn-bad-%d", testdb.FixturePrefix, time.Now().UnixNano())
+	n := time.Now().UnixNano()
+	id := fmt.Sprintf("%schurn-bad-%d", testdb.FixturePrefix, n)
 	fixtureModelRun(t, admin, id, "churn", "x", `{"as_of":"2011-12-09"}`, 5)
+	// Run harus terpublikasi (skornya ada di gold) agar dipilih; lihat TestChurnOverviewIgnoresUnpublishedRun.
+	fixtureScores(t, admin, id, int(n%1000000)*10, []struct {
+		band string
+		p    float64
+	}{{"LOW", 0.1}})
 	if got, err := s.ChurnOverview(context.Background()); err == nil {
 		t.Fatalf("want galat, dapat %+v", got)
+	}
+}
+
+// Write-audit-publish: score_customers mencatat run di ops.model_runs sebelum gold_next dipublikasikan. Run yang lebih
+// baru tetapi skornya tidak ada di gold (belum dipublikasikan, atau gagal di gerbang berikutnya) harus diabaikan;
+// API tetap memakai run yang skornya ada di gold, tidak mengosongkan kartu churn.
+func TestChurnOverviewIgnoresUnpublishedRun(t *testing.T) {
+	s := newStore(t)
+	admin := testdb.AdminPool(t)
+	n := time.Now().UnixNano()
+	published := fmt.Sprintf("%schurn-pub-%d", testdb.FixturePrefix, n)
+	unpublished := fmt.Sprintf("%schurn-unpub-%d", testdb.FixturePrefix, n)
+	fixtureModelRun(t, admin, published, "churn", "published_algo", churnMetrics, 3)
+	fixtureModelRun(t, admin, unpublished, "churn", "unpublished_algo", churnMetrics, 9)
+	fixtureScores(t, admin, published, int(n%1000000)*10, []struct {
+		band string
+		p    float64
+	}{{"HIGH", 0.9}})
+	got, err := s.ChurnOverview(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.RunID != published {
+		t.Fatalf("run = %+v, want run terpublikasi %s (bukan %s)", got, published, unpublished)
+	}
+}
+
+// Sama untuk klaster: run lebih baru tanpa baris di gold.customer_cluster_summary diabaikan.
+func TestCustomerClustersIgnoresUnpublishedRun(t *testing.T) {
+	s := newStore(t)
+	admin := testdb.AdminPool(t)
+	n := time.Now().UnixNano()
+	published := fmt.Sprintf("%sclus-pub-%d", testdb.FixturePrefix, n)
+	unpublished := fmt.Sprintf("%sclus-unpub-%d", testdb.FixturePrefix, n)
+	fixtureModelRun(t, admin, published, "cluster", "kmeans", `{"k":1,"silhouette":0.5,"as_of":"2011-12-09"}`, 3)
+	fixtureModelRun(t, admin, unpublished, "cluster", "kmeans", `{"k":1,"silhouette":0.5,"as_of":"2011-12-09"}`, 9)
+	fixtureClusterRows(t, admin, published, [][]any{{0, "high_value", 10, 100.0, 5.0, 3.0, "50.00", 100.0}})
+	got, err := s.CustomerClusters(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got == nil || got.RunID != published {
+		t.Fatalf("run = %+v, want run terpublikasi %s (bukan %s)", got, published, unpublished)
 	}
 }
 

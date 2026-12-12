@@ -5,6 +5,12 @@ from dataclasses import dataclass
 BRONZE_PREFIX = "bronze/online_retail_ii"  # CSV sumber apa adanya, immutable, SHA-256 di _meta.json
 SILVER_PREFIX = "silver/sales"  # Parquet bersih per bulan, divalidasi kontrak silver_sales
 QUARANTINE_PREFIX = "quarantine/sales"  # baris yang ditolak tahap clean + reject_reason (bagian dari tier silver)
+# Write-audit-publish (PLAN 14.2): build_silver menulis ke staging, publish_silver memindahkannya ke prefix hidup di atas
+# hanya bila validate_silver lulus. Gold dibangun ke schema GOLD_STAGING_SCHEMA lalu ditukar menjadi GOLD_SCHEMA oleh publish_gold.
+SILVER_STAGING_PREFIX = "silver_next/sales"
+QUARANTINE_STAGING_PREFIX = "quarantine_next/sales"
+GOLD_SCHEMA = "gold"
+GOLD_STAGING_SCHEMA = "gold_next"
 
 
 @dataclass(frozen=True)
