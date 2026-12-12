@@ -33,17 +33,27 @@ for _ in $(seq 1 60); do
 done
 
 # --http-host-header localhost: proteksi DNS-rebinding go-sdk (Host non-localhost ditolak) tetap aktif.
-cloudflared tunnel --no-autoupdate --url "http://127.0.0.1:${MCP_PORT}" --http-host-header localhost \
-  >"$LOG_DIR/tunnel.log" 2>&1 &
-TUN_PID=$!
-PUBLIC=""
-for _ in $(seq 1 60); do
-  PUBLIC="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "$LOG_DIR/tunnel.log" | head -1 || true)"
-  [ -n "$PUBLIC" ] && break
-  kill -0 "$TUN_PID" 2>/dev/null || { cat "$LOG_DIR/tunnel.log" >&2; exit 1; }
-  sleep 1
-done
-[ -n "$PUBLIC" ] || { echo "URL tunnel tidak muncul dalam 60 detik" >&2; exit 1; }
+if [ -n "${MCP_TUNNEL_HOSTNAME:-}" ]; then
+  # Named tunnel (make mcp-tunnel-setup): hostname tetap, jadi URL di ChatGPT tidak perlu diisi ulang.
+  # Hanya path rahasia yang diteruskan ke MCP; path lain dijawab 404 oleh Cloudflare sebelum sampai ke mesin ini.
+  [ -n "${MCP_TUNNEL_PATH:-}" ] || { echo "MCP_TUNNEL_PATH kosong: jalankan make mcp-tunnel-setup" >&2; exit 1; }
+  "$ROOT/scripts/cf_tunnel_run.sh" "${MCP_TUNNEL_NAME:-retail-mcp}" "$MCP_TUNNEL_HOSTNAME" \
+    "http://127.0.0.1:${MCP_PORT}" "$LOG_DIR/tunnel.log" "$LOG_DIR/tunnel.pid" "^${SECRET_PATH}\$"
+  TUN_PID="$(cat "$LOG_DIR/tunnel.pid")"
+  PUBLIC="https://${MCP_TUNNEL_HOSTNAME}"
+else
+  cloudflared tunnel --no-autoupdate --url "http://127.0.0.1:${MCP_PORT}" --http-host-header localhost \
+    >"$LOG_DIR/tunnel.log" 2>&1 &
+  TUN_PID=$!
+  PUBLIC=""
+  for _ in $(seq 1 60); do
+    PUBLIC="$(grep -Eo 'https://[a-z0-9-]+\.trycloudflare\.com' "$LOG_DIR/tunnel.log" | head -1 || true)"
+    [ -n "$PUBLIC" ] && break
+    kill -0 "$TUN_PID" 2>/dev/null || { cat "$LOG_DIR/tunnel.log" >&2; exit 1; }
+    sleep 1
+  done
+  [ -n "$PUBLIC" ] || { echo "URL tunnel tidak muncul dalam 60 detik" >&2; exit 1; }
+fi
 
 cat <<EOF
 
@@ -55,10 +65,13 @@ cat <<EOF
            lalu Create / Add connector: isi URL di atas, Authentication = No authentication.
 
   URL ini rahasia: jangan ditempel ke chat, issue, atau commit. Ctrl-C untuk menghentikan.
+  Dengan MCP_TUNNEL_HOSTNAME + MCP_TUNNEL_PATH di .env, URL ini SAMA tiap sesi (cukup diisi sekali di ChatGPT).
 
 EOF
 if [ -n "${MCP_ACCESS_LOG:-}" ]; then
   echo "  Log akses MCP (tanpa path rahasia): $LOG_DIR/mcp.log  (tail -f untuk diagnosis)"
   echo
 fi
-wait "$TUN_PID"
+# Tunnel named dijalankan oleh skrip pembantu (bukan anak shell ini), jadi `wait` tidak bisa dipakai: tunggu sampai
+# tunnel atau server MCP berhenti, atau Ctrl-C.
+while kill -0 "$TUN_PID" 2>/dev/null && kill -0 "$MCP_PID" 2>/dev/null; do sleep 2; done

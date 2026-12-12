@@ -59,7 +59,7 @@ Rencana lengkap ada di [`PLAN.md`](PLAN.md). Catatan status dan angka hasil veri
 
 ## Prasyarat
 
-Docker (atau, tanpa Docker: PostgreSQL lokal dengan `psql`, MinIO lokal, dan `mc`; lihat "Tanpa Docker"), `make`, [`uv`](https://docs.astral.sh/uv/), Go, Node.js dengan npm, `cloudflared` (hanya untuk `make mcp-tunnel`), dan pnpm (hanya untuk slide).
+Docker (atau, tanpa Docker: PostgreSQL lokal dengan `psql`, MinIO lokal, dan `mc`; lihat "Tanpa Docker"), `make`, [`uv`](https://docs.astral.sh/uv/), Go, Node.js dengan npm, `cloudflared` (hanya untuk `make mcp-tunnel` dan `make web-tunnel`), dan pnpm (hanya untuk slide).
 
 Salin `.env.example` menjadi `.env`, lalu isi kredensialnya. Berkas `.env` dan folder `data/` tidak boleh di-commit.
 
@@ -77,6 +77,14 @@ Dashboard dan API:
 ```bash
 make bi-up     # API GraphQL di http://127.0.0.1:28090
 make web-dev   # web di http://localhost:25173
+```
+
+URL publik tetap lewat Cloudflare named tunnel (opsional, domain di Cloudflare; detail di `docs/mcp.md`):
+
+```bash
+cloudflared tunnel login                     # sekali
+make mcp-tunnel-setup && make mcp-tunnel     # MCP untuk ChatGPT di MCP_TUNNEL_HOSTNAME (URL sama tiap sesi)
+make web-tunnel-setup && make web-tunnel     # dashboard di WEB_TUNNEL_HOSTNAME; lindungi dengan Cloudflare Access
 ```
 
 Role `bi_readonly` dibuat oleh `make up` jika `BI_DB_PASSWORD` terisi. Jika kosong, isi dulu lalu jalankan `make db-bi-role`.

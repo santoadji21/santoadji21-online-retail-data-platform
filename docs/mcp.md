@@ -25,6 +25,8 @@ jembatan, prakiraan, run pipeline, dan DQ tidak membawa rentang.
 | `MCP_ALLOWED_ORIGINS` | Daftar Origin yang diizinkan (dipisah koma); kosong berarti permintaan ber-Origin ditolak. `*` ditolak. `make mcp-tunnel` selalu menambahkan `https://chatgpt.com`. |
 | `MCP_PATH` | Path HTTP yang dilayani, bawaan `/mcp`. Path lain dianggap **rahasia**: wajib >= 32 karakter `[A-Za-z0-9_-/]` sesudah `/`, tidak pernah dicetak ke log, dan path lain (termasuk `/mcp`) dijawab 404. |
 | `MCP_TUNNEL_PATH` | Opsional untuk `make mcp-tunnel`: path rahasia tetap; kosong berarti path acak baru (`/mcp/<48 hex>`) tiap sesi. |
+| `MCP_TUNNEL_HOSTNAME` | Opsional: hostname tetap untuk `make mcp-tunnel` lewat Cloudflare named tunnel (mis. `mcp-retail.catetin.ai`); kosong berarti quick tunnel `trycloudflare.com` acak. |
+| `MCP_TUNNEL_NAME` | Nama named tunnel MCP, bawaan `retail-mcp`. |
 
 ## Menjalankan
 
@@ -101,6 +103,34 @@ memuat subskema boolean (`"data": true`) dan tipe ["null", X] yang tidak didukun
 `tools/list` kini menghapus `outputSchema` (opsional di MCP; hasil tetap membawa teks JSON dan `structuredContent`),
 mengganti subskema boolean dengan `{}`, dan menjadikan ["null", X] menjadi X. Validasi argumen di server tetap memakai
 skema asli; urutan argumen tetap (PropertyOrder). Dijaga `TestToolsListIsSimplifiedForChatGPT`.
+
+**URL tetap lewat Cloudflare named tunnel (opsional).** Quick tunnel memberi hostname acak tiap sesi, jadi URL konektor
+ChatGPT harus diisi ulang. Dengan domain di Cloudflare:
+
+```bash
+cloudflared tunnel login          # sekali, pilih zona domain (cert.pem di ~/.cloudflared)
+# .env: MCP_TUNNEL_HOSTNAME=mcp-retail.catetin.ai
+make mcp-tunnel-setup             # sekali: tunnel retail-mcp + CNAME; MCP_TUNNEL_PATH acak ditulis ke .env (tidak dicetak)
+make mcp-tunnel                   # tiap demo: URL sama, https://<MCP_TUNNEL_HOSTNAME><MCP_TUNNEL_PATH>
+```
+
+Tunnel memakai config sementara milik proyek (`scripts/cf_tunnel_run.sh`); `~/.cloudflared/config.yml` tidak dibaca maupun
+diubah. Hanya path rahasia yang diteruskan (`ingress.path`); path lain di hostname itu dijawab 404 oleh Cloudflare sebelum
+sampai ke mesin ini. Karena URL tetap, path rahasia berlaku sampai diganti: bila bocor, hapus baris `MCP_TUNNEL_PATH` di
+`.env`, jalankan ulang `make mcp-tunnel-setup`, lalu ganti URL di ChatGPT. Data hanya terjangkau selama `make mcp-tunnel` hidup.
+
+**Dashboard lewat tunnel (opsional).** `make web-tunnel-setup` (sekali; `WEB_TUNNEL_HOSTNAME`, mis. `retail.catetin.ai`,
+tunnel `retail-web` terpisah) lalu `make web-tunnel` (`scripts/web_tunnel.sh`): web dibangun dengan `VITE_API_URL=/query`,
+disajikan `vite preview` di 127.0.0.1:25174, dan `/query` diteruskan ke API BI lokal (read-only), jadi pengunjung tidak perlu
+menjangkau 127.0.0.1:28090. Dashboard dibuka browser, jadi hostname-nya **harus** dilindungi Cloudflare Access (Zero Trust →
+Access → Applications → Self-hosted, hostname dashboard, policy Allow untuk email tertentu, login One-time PIN); tanpa itu
+siapa pun yang tahu URL bisa membuka dashboard selama tunnel hidup. Hostname MCP tidak bisa dilindungi Access (ChatGPT
+tidak bisa login Access), jadi tetap memakai path rahasia.
+
+**Membongkar tunnel sesudah demo.** Hentikan `make mcp-tunnel` dan `make web-tunnel` (Ctrl-C), lalu
+`cloudflared tunnel delete -f retail-mcp` dan `cloudflared tunnel delete -f retail-web`. Perintah itu tidak menghapus DNS:
+hapus juga CNAME hostname MCP dan dashboard di Cloudflare → DNS, lalu kosongkan `MCP_TUNNEL_HOSTNAME`, `MCP_TUNNEL_PATH`, dan
+`WEB_TUNNEL_HOSTNAME` di `.env` (`make mcp-tunnel` kembali ke quick tunnel acak).
 
 **Diagnosis klien:** `MCP_ACCESS_LOG=1 make mcp-tunnel` mencatat satu baris per permintaan (metode, status, Origin, Accept,
 versi protokol, ada/tidaknya sesi, User-Agent) ke berkas yang lokasinya dicetak skrip. Path rahasia, header Authorization,
