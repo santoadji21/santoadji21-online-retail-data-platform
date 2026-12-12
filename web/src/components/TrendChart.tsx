@@ -25,7 +25,7 @@ interface Props {
   compareLastYear: boolean
   /** Total jendela (sudah terformat, mis. "£17,07M"); tidak ditampilkan bila kosong. */
   total?: string
-  /** Konteks ekspor (filter dan rentang data). Bila diberikan, tombol Ekspor tampil di header. */
+  /** Konteks ekspor (filter dan rentang data). Bila diberikan, tombol Export tampil di header. */
   exportCtx?: Omit<ExportContext, 'lang'>
   /** Hanya untuk tes: pemuat modul grafik. */
   loader?: Loader

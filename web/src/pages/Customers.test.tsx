@@ -37,14 +37,14 @@ const page = (lang: 'id' | 'en' = 'id') => renderWithProviders(<MemoryRouter><Cu
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useFiltersStore.getState().reset() })
 
 describe('halaman Pelanggan', () => {
-  it('tombol Ekspor ada di bagian pelanggan baru dan bagian retensi', async () => {
+  it('tombol Export ada di bagian pelanggan baru dan bagian retensi', async () => {
     api()
     page()
     await screen.findByTestId('acq-table')
-    const acq = within(screen.getByTestId('acq-section')).getByRole('button', { name: 'Ekspor tabel ini' })
+    const acq = within(screen.getByTestId('acq-section')).getByRole('button', { name: 'Export tabel ini' })
     await waitFor(() => expect(acq).toBeEnabled())
     const ret = await screen.findByTestId('ret-section')
-    await waitFor(() => expect(within(ret).getByRole('button', { name: 'Ekspor tabel ini' })).toBeEnabled())
+    await waitFor(() => expect(within(ret).getByRole('button', { name: 'Export tabel ini' })).toBeEnabled())
   })
   it('judul, catatan, dan total pelanggan baru dijumlahkan lintas periode dan negara (bukan returning)', async () => {
     api()

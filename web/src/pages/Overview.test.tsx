@@ -62,13 +62,13 @@ afterEach(() => {
 })
 
 describe('Overview', () => {
-  it('tombol Ekspor ada di kartu Revenue per Negara dan Produk Teratas, aktif bila ada data', async () => {
+  it('tombol Export ada di kartu Revenue per Negara dan Produk Teratas, aktif bila ada data', async () => {
     mockGraphql(ok)
     renderWithProviders(<Overview />)
     const country = (await screen.findByTestId('country-list')).closest('div[class]')!.parentElement as HTMLElement
-    await waitFor(() => expect(within(country).getByRole('button', { name: 'Ekspor tabel ini' })).toBeEnabled())
+    await waitFor(() => expect(within(country).getByRole('button', { name: 'Export tabel ini' })).toBeEnabled())
     const products = screen.getByTestId('products-header')
-    await waitFor(() => expect(within(products).getByRole('button', { name: 'Ekspor tabel ini' })).toBeEnabled())
+    await waitFor(() => expect(within(products).getByRole('button', { name: 'Export tabel ini' })).toBeEnabled())
   })
 
   it('menjelaskan arti periode parsial dan geseran 364 hari perbandingan tahun lalu', async () => {

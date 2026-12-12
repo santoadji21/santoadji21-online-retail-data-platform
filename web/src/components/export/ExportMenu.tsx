@@ -8,19 +8,17 @@ import { pdfBlob } from '../../lib/export/pdf'
 import type { ExportTable } from '../../lib/export/types'
 import { xlsxBlob } from '../../lib/export/xlsx'
 
-type Format = 'csv' | 'xlsx' | 'pdf' | 'pdfView'
-const FORMATS: readonly Format[] = ['csv', 'xlsx', 'pdf', 'pdfView']
+type Format = 'csv' | 'xlsx' | 'pdf'
+const FORMATS: readonly Format[] = ['csv', 'xlsx', 'pdf']
 
 interface Props {
   /** Membuat tabel saat dipilih (bukan saat render), supaya data terbaru yang diekspor. null = belum ada data. */
   getTable: () => ExportTable | null
   disabled?: boolean
-  /** Elemen yang ditangkap untuk "PDF (tampilan halaman)"; bawaan <main>. Kembalikan null untuk menyembunyikan pilihan ini. */
-  getSnapshotElement?: () => HTMLElement | null
 }
 
-/** Menu Ekspor: CSV, Excel, dan PDF. Pustaka Excel dan PDF baru dimuat saat dipilih. */
-export function ExportMenu({ getTable, disabled, getSnapshotElement = () => document.querySelector<HTMLElement>('main') }: Props) {
+/** Menu Export untuk satu tabel: CSV, Excel, dan PDF tabel. PDF seluruh halaman ada di tombol header (PageSnapshotButton). Pustaka Excel dan PDF baru dimuat saat dipilih. */
+export function ExportMenu({ getTable, disabled }: Props) {
   const t = useT()
   const lang = useLocale()
   const [busy, setBusy] = useState(false)
@@ -33,16 +31,8 @@ export function ExportMenu({ getTable, disabled, getSnapshotElement = () => docu
     setFailed(false)
     try {
       const labels = { page: (n: number, total: number) => t('export.pageOf', { n, total }) }
-      if (format === 'pdfView') {
-        const el = getSnapshotElement()
-        if (!el) throw new Error('elemen tampilan tidak ditemukan')
-        // snapdom (gambar halaman) dimuat dinamis; tidak masuk chunk utama.
-        const { snapshotPdfBlob } = await import('../../lib/export/snapshotPdf')
-        downloadBlob(await snapshotPdfBlob(el, { title: table.title, meta: table.meta, lang, labels }), `${table.filename}-tampilan.pdf`)
-        return
-      }
       const blob = format === 'csv' ? csvBlob(table) : format === 'xlsx' ? await xlsxBlob(table) : await pdfBlob(table, { lang, labels })
-      downloadBlob(blob, `${table.filename}.${format === 'pdf' ? 'pdf' : format}`)
+      downloadBlob(blob, `${table.filename}.${format}`)
     } catch {
       setFailed(true)
     } finally {

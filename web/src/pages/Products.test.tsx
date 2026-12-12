@@ -29,17 +29,17 @@ const calls = (fn: ReturnType<typeof api>, op: string) =>
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); useFiltersStore.getState().reset() })
 
 describe('halaman Produk', () => {
-  it('tombol Ekspor: aktif bila ada produk, nonaktif bila kosong', async () => {
+  it('tombol Export: aktif bila ada produk, nonaktif bila kosong', async () => {
     api()
     renderWithProviders(<Products />)
     await screen.findByRole('table', { name: 'Produk teratas' })
-    const btn = screen.getByRole('button', { name: 'Ekspor tabel ini' })
+    const btn = screen.getByRole('button', { name: 'Export tabel ini' })
     expect(btn).toBeEnabled()
     cleanup()
     api([])
     renderWithProviders(<Products />)
     await screen.findByTestId('products-empty')
-    expect(screen.getByRole('button', { name: 'Ekspor tabel ini' })).toBeDisabled()
+    expect(screen.getByRole('button', { name: 'Export tabel ini' })).toBeDisabled()
   })
   it('judul, catatan GBP, baris menurut urutan server, uang terformat, dan penanda Massal', async () => {
     api()

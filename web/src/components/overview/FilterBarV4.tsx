@@ -1,8 +1,9 @@
-import { Button, Flex } from '@chakra-ui/react'
+import { Box, Button, Flex } from '@chakra-ui/react'
 import { useShallow } from 'zustand/react/shallow'
 import { GRAINS, type Grain } from '../../lib/url'
 import { useT } from '../../i18n'
 import { useFiltersStore } from '../../state/filters'
+import { PageSnapshotButton } from '../../app/PageSnapshotButton'
 import { RetailDatePicker } from '../RetailDatePicker'
 import { CountryMenu } from './CountryMenu'
 import { CountryPills } from './CountryPills'
@@ -51,6 +52,7 @@ export function FilterBarV4({ min, max, countryOptions, onResetSegments }: Props
           {t('filters.reset')}
         </Button>
       </Flex>
+      <Box ml="auto"><PageSnapshotButton /></Box>
       <CountryPills selected={countries} onChange={(next) => set({ countries: next })} />
     </Flex>
   )

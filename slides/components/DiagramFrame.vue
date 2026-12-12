@@ -2,7 +2,8 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
 // Diagram interaktif dalam slide, dengan tombol untuk membukanya selebar layar (modal). Esc atau klik latar menutup.
-const props = withDefaults(defineProps<{ src: string; height?: number; scale?: number }>(), { height: 400, scale: 0.6 })
+const props = withDefaults(defineProps<{ src: string; height?: number; scale?: number; lang?: 'id' | 'en' }>(), { height: 400, scale: 0.6, lang: 'id' })
+const label = props.lang === 'en' ? { open: 'Fullscreen ⤢', close: 'Close ✕ (Esc)' } : { open: 'Layar penuh ⤢', close: 'Tutup ✕ (Esc)' }
 const open = ref(false)
 const onKey = (e: KeyboardEvent) => {
   if (open.value && e.key === 'Escape') {
@@ -17,11 +18,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey, true))
 <template>
   <div class="relative overflow-hidden rounded border" :style="{ height: props.height + 'px' }">
     <iframe :src="props.src" :style="{ width: (100 / props.scale).toFixed(2) + '%', height: Math.round(props.height / props.scale) + 'px', transform: 'scale(' + props.scale + ')', transformOrigin: 'top left', border: 0 }" />
-    <button class="df-btn" type="button" @click="open = true">Layar penuh ⤢</button>
+    <button class="df-btn" type="button" @click="open = true">{{ label.open }}</button>
   </div>
   <Teleport to="body">
     <div v-if="open" class="df-modal" role="dialog" aria-modal="true" @click.self="open = false">
-      <button class="df-close" type="button" @click="open = false">Tutup ✕ (Esc)</button>
+      <button class="df-close" type="button" @click="open = false">{{ label.close }}</button>
       <iframe :src="props.src" class="df-full" />
     </div>
   </Teleport>

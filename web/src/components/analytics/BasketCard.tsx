@@ -1,4 +1,5 @@
 import { Box, Button, chakra, Flex, Text } from '@chakra-ui/react'
+import { PageSnapshotButton } from '../../app/PageSnapshotButton'
 import { useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { useBasketPairsQuery, useKpisQuery } from '../../gql/hooks'
@@ -40,6 +41,7 @@ export function AnalyticsFilterRow() {
         </Button>
       )}
       <Text color="fg.muted">{t('analytics.bk.rangeNote')}</Text>
+      <Box ml="auto"><PageSnapshotButton /></Box>
     </Flex>
   )
 }

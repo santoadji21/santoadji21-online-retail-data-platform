@@ -1,6 +1,7 @@
-import { chakra, Flex, Heading, Text } from '@chakra-ui/react'
+import { Box, chakra, Flex, Heading, Text } from '@chakra-ui/react'
 import { useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { PageSnapshotButton } from '../app/PageSnapshotButton'
 import { StickyBar } from '../app/StickyBar'
 import { Segmented } from '../components/analytics/Segmented'
 import { ExportMenu } from '../components/export/ExportMenu'
@@ -71,6 +72,7 @@ export function Products() {
           )}
           <CountryMenu options={countryOptions} selected={countries} onChange={(next) => set({ countries: next })} />
           <Text color="fg.muted">{t('productsPage.dateNote')}</Text>
+          <Box ml="auto"><PageSnapshotButton /></Box>
         </Flex>
         <CountryPills selected={countries} onChange={(next) => set({ countries: next })} />
         </Flex>
