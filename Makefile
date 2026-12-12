@@ -20,7 +20,7 @@ else
 $(error RUNTIME harus docker atau local, bukan "$(RUNTIME)")
 endif
 
-.PHONY: data up down db-init db-bi-role migrate-medallion test test-integration test-discord simulate sim-up dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev mcp-run mcp-tunnel docs-gen catalog-gen local-api local-airflow-setup local-airflow local-airflow-test local-airflow-dag-test
+.PHONY: data up down db-init db-bi-role migrate-medallion test test-integration test-discord simulate sim-up dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev mcp-run mcp-tunnel mcp-tunnel-setup web-tunnel web-tunnel-setup docs-gen catalog-gen local-api local-airflow-setup local-airflow local-airflow-test local-airflow-dag-test
 
 # Siapkan data/online_retail_II.csv dari nol (idempotent: langkah yang keluarannya sudah ada dilewati).
 data:
@@ -193,8 +193,21 @@ mcp-run:
 
 # Konektor MCP untuk ChatGPT (developer mode): tunnel cloudflared publik + MCP TANPA auth di path rahasia.
 # Khusus demo; butuh `make bi-up` dan cloudflared. URL lengkap dicetak sekali di terminal, Ctrl-C menghentikan.
+# URL tetap (opsional): isi MCP_TUNNEL_HOSTNAME di .env lalu sekali `make mcp-tunnel-setup` (butuh `cloudflared tunnel login`).
 mcp-tunnel:
-	@MCP_PORT=$(MCP_PORT) BI_API_PORT=$(BI_API_PORT) MCP_ALLOWED_ORIGINS=$(MCP_ALLOWED_ORIGINS) MCP_ACCESS_LOG=$(MCP_ACCESS_LOG) ./scripts/mcp_tunnel.sh
+	@./scripts/mcp_tunnel.sh
+
+mcp-tunnel-setup:
+	@./scripts/mcp_tunnel_setup.sh
+
+# Dashboard React lewat Cloudflare named tunnel dengan URL tetap (WEB_TUNNEL_HOSTNAME di .env, mis. retail.catetin.ai).
+# Sekali: make web-tunnel-setup (butuh `cloudflared tunnel login`). Tiap demo: make local-api (atau bi-up), lalu make web-tunnel.
+web-tunnel:
+	@./scripts/web_tunnel.sh
+
+web-tunnel-setup:
+	@test -n "$(WEB_TUNNEL_HOSTNAME)" || { echo "isi WEB_TUNNEL_HOSTNAME di .env, mis. retail.catetin.ai"; exit 1; }
+	@./scripts/cf_tunnel_setup.sh $(or $(WEB_TUNNEL_NAME),retail-web) $(WEB_TUNNEL_HOSTNAME)
 
 # Bangkitkan katalog tool halaman /docs dari server MCP sungguhan (tools/list lewat stdio).
 docs-gen:
