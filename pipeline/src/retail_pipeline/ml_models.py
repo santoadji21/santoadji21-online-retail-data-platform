@@ -24,7 +24,7 @@ from sklearn.metrics import precision_score, recall_score, roc_auc_score, silhou
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from retail_pipeline.config import Settings
+from retail_pipeline.config import GOLD_SCHEMA, Settings
 
 log = logging.getLogger(__name__)
 
@@ -36,10 +36,11 @@ BAND_EDGES = (0.4, 0.7)  # LOW < 0.4 <= MEDIUM < 0.7 <= HIGH
 K_RANGE = range(3, 7)
 FEATURES = ("recency_days", "tenure_days", "orders", "revenue", "orders_90d", "revenue_90d", "avg_gap_days")
 
+# {schema} = gold (bawaan) atau gold_next saat pipeline membangun kandidat gold (write-audit-publish, PLAN 14.2).
 FEATURE_SQL = (
     "SELECT snapshot_date, is_scoring, customer_id, recency_days, tenure_days, orders, revenue::float8, "
     "orders_90d, revenue_90d::float8, avg_gap_days::float8, churned "
-    "FROM gold.customer_churn_features ORDER BY snapshot_date, customer_id"
+    "FROM {schema}.customer_churn_features ORDER BY snapshot_date, customer_id"
 )
 
 
@@ -52,10 +53,10 @@ class Features:
     churned: np.ndarray  # float; nan untuk potret skor
 
 
-def load_features(conn: psycopg.Connection) -> Features:
-    rows = conn.execute(FEATURE_SQL).fetchall()
+def load_features(conn: psycopg.Connection, schema: str = GOLD_SCHEMA) -> Features:
+    rows = conn.execute(FEATURE_SQL.format(schema=schema)).fetchall()
     if not rows:
-        raise ValueError("gold.customer_churn_features kosong; jalankan dbt build dulu")
+        raise ValueError(f"{schema}.customer_churn_features kosong; jalankan dbt build dulu")
     return Features(
         snapshot=[r[0] for r in rows],
         scoring=np.array([r[1] for r in rows], dtype=bool),
@@ -184,24 +185,25 @@ def cluster_customers(f: Features) -> dict:
     return {"k": int(k), "silhouette": round(sil, 6), "as_of": as_of, "summary": summary}
 
 
-def run_models(run_id: str, dsn: str | None = None) -> dict:
-    """Latih kedua model dari gold.customer_churn_features, tulis keluaran (DELETE+INSERT satu transaksi) dan metrik; kembalikan ringkasan agregat."""
+def run_models(run_id: str, dsn: str | None = None, schema: str = GOLD_SCHEMA) -> dict:
+    """Latih kedua model dari {schema}.customer_churn_features, tulis keluaran ke schema yang sama (DELETE+INSERT satu
+    transaksi) dan metrik ke ops.model_runs; kembalikan ringkasan agregat. Pipeline memakai schema gold_next."""
     with psycopg.connect(dsn or Settings.from_env().postgres_dsn) as conn:
-        f = load_features(conn)
+        f = load_features(conn, schema)
         churn = train_churn(f)
         clus = cluster_customers(f)
         with conn.transaction():
-            conn.execute("DELETE FROM gold.customer_churn_score")
+            conn.execute(f"DELETE FROM {schema}.customer_churn_score")
             with conn.cursor() as cur:
                 cur.executemany(
-                    "INSERT INTO gold.customer_churn_score (customer_id, snapshot_date, churn_probability, risk_band, model_run_id) "
+                    f"INSERT INTO {schema}.customer_churn_score (customer_id, snapshot_date, churn_probability, risk_band, model_run_id) "
                     "VALUES (%s, %s, %s, %s, %s)",
                     [(c, churn["as_of"], round(p, 6), band_of(p), run_id) for c, p in churn["scores"]],
                 )
-            conn.execute("DELETE FROM gold.customer_cluster_summary")
+            conn.execute(f"DELETE FROM {schema}.customer_cluster_summary")
             with conn.cursor() as cur:
                 cur.executemany(
-                    "INSERT INTO gold.customer_cluster_summary (model_run_id, cluster, label, customers, share_pct, avg_recency_days, "
+                    f"INSERT INTO {schema}.customer_cluster_summary (model_run_id, cluster, label, customers, share_pct, avg_recency_days, "
                     "avg_orders, avg_revenue, revenue_share_pct) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
                     [
                         (run_id, s["cluster"], s["label"], s["customers"], s["share_pct"], s["avg_recency_days"], s["avg_orders"], s["avg_revenue"], s["revenue_share_pct"])

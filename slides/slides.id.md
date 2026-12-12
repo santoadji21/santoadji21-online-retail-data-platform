@@ -549,12 +549,13 @@ Semua run nyata berstatus SUCCESS; status FAIL/RUNNING hanya ada di fixture tes.
 
 <div class="text-xs mt-1">
 
-Airflow 2.x menjalankan 9 task: `ingest_bronze` → `build_silver` → `validate_silver` → `load_silver_to_pg` → `build_gold` → `score_customers` → `validate_gold` → `reconcile` → `notify_run`. Alert Discord hanya memuat **angka agregat**, tidak pernah Customer ID.
+Airflow 2.x menjalankan 11 task: `ingest_bronze` → `build_silver` → `validate_silver` → `publish_silver` → `load_silver_to_pg` → `build_gold` → `score_customers` → `validate_gold` → `reconcile` → `publish_gold` → `notify_run`. Silver dan gold memakai **write-audit-publish**: data baru dibangun di staging dan baru dipublikasikan bila semua gerbang lulus, jadi run yang gagal tidak pernah sampai ke dashboard. Alert Discord hanya memuat **angka agregat**, tidak pernah Customer ID.
 
 </div>
 
 <div class="text-[11px] opacity-70 mt-1">
 Alert Discord: tes white-box (<code>make test</code>) dan black-box ke webhook asli (<code>make test-discord</code>, 2026-12-11: 7 dari 7). DAG penuh lewat <code>airflow dags test</code>: 9 dari 9 task SUCCESS, revenue 17.068.582,72. Lewat scheduler belum.
+Simulasi kegagalan (<code>make simulate</code>, 2026-12-12): 5 dari 5 skenario di sandbox terpisah dengan alert Discord <code>[SIM]</code> sungguhan: berkas bronze berubah, gold disabotase, baris kotor, dan tanggal di luar cakupan tertangkap di gerbang yang benar, dan data hidup tetap identik. Batas: 30 menit per task, 2 jam per run, gerbang tanpa retry, DAG dijeda sesudah 3 run gagal.
 </div>
 
 ---

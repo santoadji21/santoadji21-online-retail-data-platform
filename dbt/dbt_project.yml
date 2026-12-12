@@ -17,9 +17,11 @@ models:
     silver:
       +materialized: view
       +schema: silver
+    # Pipeline membangun kandidat ke gold_next (--vars '{gold_schema: gold_next}'), lalu publish_gold menukarnya
+    # menjadi gold (write-audit-publish, PLAN 14.2). make dbt-build manual tetap membangun langsung ke gold.
     gold:
       +materialized: table
-      +schema: gold
+      +schema: "{{ var('gold_schema', 'gold') }}"
 
 seeds:
   retail:

@@ -7,6 +7,7 @@ Referensi arsitektur awal: [sejal2117/online-retail-ii-pipeline](https://github.
 - **Arsitektur medallion**: zona `raw/`, `processed/`, `rejected/` dan schema `raw_lake`/`staging`/`marts` diganti **bronze / silver / gold** (bagian 2, 6, 8). Rename penuh, termasuk task Airflow, kontrak ODCS, field GraphQL/MCP, dan UI. Data lama dimigrasi sekali (`make migrate-medallion`).
 - **Alert Discord** (incoming webhook) menggantikan Telegram/Slack (bagian 14.1), dengan tes **white-box** (HTTP dimock) dan **black-box** (webhook sungguhan, pesan sukses/gagal/peringatan).
 - **Konektor MCP di ChatGPT**: tunnel HTTPS publik tanpa auth (khusus demo) plus tool `search`/`fetch` (bagian 13.4).
+- **Write-audit-publish (WAP) untuk silver dan gold** (2026-12-12): data baru ditulis ke staging (`silver_next/`, `quarantine_next/`, schema `gold_next`), diperiksa di sana, dan baru dipublikasikan bila semua gerbang lulus. Kegagalan apa pun membuat pengguna (dashboard, API, MCP) tetap melihat data terakhir yang lulus (bagian 14.2).
 - **Tabel bronze dan quarantine di Postgres** (2026-12-11): `bronze.sales_raw` (salinan CSV bronze, semua teks) dan `silver.quarantine` (baris ditolak + alasan), sehingga ketiga tier terlihat sebagai schema Postgres dan bisa ditelusuri dengan SQL. Berkas bronze di MinIO tetap sumber kebenaran (bagian 6).
 
 **Versi 2.** Perubahan dari versi 1:
@@ -398,8 +399,8 @@ ditolak 403; hanya data agregat (tanpa Customer ID). Tunnel dimatikan setelah de
 ## 14. Orkestrasi (Airflow)
 
 ```
-ingest_bronze >> build_silver >> validate_silver >> load_silver_to_pg
-  >> build_gold >> score_customers >> validate_gold >> reconcile >> notify_run
+ingest_bronze >> build_silver >> validate_silver >> publish_silver >> load_silver_to_pg
+  >> build_gold >> score_customers >> validate_gold >> reconcile >> publish_gold >> notify_run
 ```
 
 - `@daily`, `retries=2`, `retry_delay=5m`, `on_failure_callback`.
@@ -426,16 +427,17 @@ Teks dipotong sesuai batas Discord (judul 256, deskripsi 4096, field 1024, maks 
 
 | Peristiwa | Level | Isi |
 |---|---|---|
-| Task gagal setelah semua retry habis | ERROR (merah) | task, `ds`, ringkasan error, tautan log Airflow |
-| Kontrak ODCS dilanggar | ERROR (merah) | nama kontrak yang gagal |
+| Task gagal setelah semua retry habis | ERROR (merah) | task, `ds`, **Penyebab** (pesan spesifik), **Arti**, **Dampak** ke data hidup, **Tindakan** yang disarankan, tautan log Airflow |
+| Kontrak ODCS dilanggar | ERROR (merah) | kontrak yang gagal beserta nama aturan/cek yang gagal (dari `ops.contract_results`) |
 | Rekonsiliasi tidak cocok | ERROR (merah) | cek yang gagal, `expected` / `actual` / selisih |
-| Run sukses | INFO (hijau) | baris bronze / silver / quarantine, total revenue gold, durasi |
+| Run sukses | INFO (hijau) | baris bronze / silver / quarantine, total revenue gold, durasi, **kenapa sukses** (kontrak lulus, cek rekonsiliasi PASS, tes dbt) dan baris quarantine per alasan |
 | Run melewati batas durasi (SLA miss) | WARN (kuning) | task yang lambat |
 
 **Aturan desain:**
 - Dipanggil dari `on_failure_callback`/`sla_miss_callback` Airflow dan dari `run_all`. ERROR dikirim **sekali per run** (dedupe `run_id` + kind di `ops.alert_log`), bukan satu pesan per retry; bila `ops.alert_log` tak terbaca, alert tetap dikirim (fail-open).
 - Pengiriman tidak boleh menjatuhkan pipeline: timeout 5 detik, `send()` tidak pernah melempar. HTTP 429 dicoba ulang sekali bila `retry_after` <= 2 detik; selain itu FAILED dan dicatat.
 - Pesan tidak memuat data pelanggan (Customer ID, nilai baris); hanya angka agregat dan nama task/cek/kontrak.
+- Alert harus bisa dipahami tanpa membuka log: arti, dampak, dan tindakan per tahap ada di `notifier.FAILURE_GUIDE` (tes menjaga tiap tahap `run.STAGES` punya entri); kesalahan buatan kita sendiri (mis. bronze immutable, dbt gagal dengan nama model/tes) dilempar sebagai `StageFailed` agar penyebabnya terbawa, exception lain tetap hanya nama kelasnya.
 - URL webhook memuat token: hanya di `.env` / Airflow Connection sebagai `DISCORD_WEBHOOK_URL`, tidak pernah ditulis ke log (logging httpx dinaikkan ke WARNING, galat HTTP hanya nama kelasnya).
 - Setiap percobaan dicatat ke `ops.alert_log` (waktu, level, run_id, kind, kanal, status `SENT`/`FAILED`/`SKIPPED`/`DEDUPED`).
 
@@ -445,6 +447,72 @@ Teks dipotong sesuai batas Discord (judul 256, deskripsi 4096, field 1024, maks 
 |---|---|---|
 | White-box (offline, `make test`) | `pipeline/tests/test_notifier.py` | `httpx.MockTransport`: URL `?wait=true`, struktur embed dan warna per level, field ringkasan sukses, cek rekonsiliasi di deskripsi, 200/204 = SENT, 4xx/5xx/timeout = FAILED tanpa melempar, 429 dicoba ulang sekali (body `retry_after` atau header `Retry-After`), batas panjang Discord, dedupe, fail-open, `telegram`/`slack` lama ditolak, URL/token tidak pernah di log, tanpa Customer ID |
 | Black-box (webhook sungguhan, opt-in) | `pipeline/tests/test_discord_blackbox.py`, `make test-discord` (marker `discord`, butuh `DISCORD_WEBHOOK_URL`) | Lewat antarmuka publik (`run.run_all`, `notifier.send`), lalu pesan dibaca balik dari Discord (`GET webhook/messages/<id>`): (1) run sukses → hijau, (2) tahap gagal → merah, (3) kontrak silver dilanggar → merah, (4) rekonsiliasi tidak cocok → merah dengan selisih, (5) SLA terlewati → kuning, (6) webhook bertoken salah → FAILED tanpa melempar, (7) ERROR kedua di-dedupe. Judul diberi prefiks `[TEST] ` |
+
+### 14.2 Write-audit-publish (silver dan gold)
+
+**Masalah yang diselesaikan.** Sebelumnya gerbang `validate_gold` dan `reconcile` berjalan *sesudah* dbt menimpa `gold`,
+dan Parquet silver di MinIO ditimpa *sebelum* `validate_silver`. Run yang gagal di gerbang itu bisa meninggalkan data yang
+belum lulus pemeriksaan di tempat yang dibaca pengguna.
+
+**Pola.** *Write* ke staging, *audit* staging dengan gerbang yang sama, *publish* ke lokasi hidup hanya bila semua lulus.
+
+| Tier | Write (staging) | Audit | Publish | Gagal |
+|---|---|---|---|---|
+| Bronze | (tidak perlu: bronze adalah sumber apa adanya, immutable, hanya dicek integritasnya) | | | |
+| Silver | `build_silver` menulis `silver_next/sales/` dan `quarantine_next/sales/` (dikosongkan dulu tiap run) | `validate_silver`: kontrak `silver_sales` terhadap Parquet staging; rekonsiliasi bronze = silver + quarantine di `build_silver` | `publish_silver`: salin staging ke `silver/sales/` dan `quarantine/sales/`, hapus bulan hidup yang tidak ada di staging, verifikasi jumlah dan ukuran objek, lalu hapus staging | lake hidup dan `silver.sales` tetap data terakhir yang lulus; staging tersisa untuk diperiksa |
+| Gold | `build_gold`: dbt membangun seluruh gold ke schema **`gold_next`** (dibuat ulang tiap run, `--full-refresh`); `score_customers` menulis keluaran ML ke `gold_next` | `validate_gold` (24 kontrak) dan `reconcile` (18 cek) terhadap `gold_next` | `publish_gold`: satu transaksi Postgres: grant baca `bi_readonly` pada `gold_next`, `gold` -> `gold_prev`, `gold_next` -> `gold`, hapus `gold_prev` | `gold` tidak berubah; `gold_next` tersisa untuk diperiksa sampai run berikutnya |
+
+**Aturan dan konsekuensi.**
+- Swap schema bersifat atomik: pembaca melihat gold lama atau gold baru, tidak pernah setengah jadi. Grant `bi_readonly` diberikan
+  di transaksi yang sama, karena hak akses terikat ke schema (OID), bukan namanya.
+- `silver.sales` (Postgres) dimuat dari silver yang sudah dipublikasikan, jadi ikut terlindungi. View dbt `silver.stg_sales` dan seed
+  tetap dibangun langsung di `silver` (isinya ditentukan kode, bukan data run).
+- API memilih model churn/klaster yang skornya **ada di gold yang dipublikasikan** (bukan run terbaru di `ops.model_runs`), sehingga
+  run gagal sesudah `score_customers` tidak mengosongkan kartu churn/klaster.
+- `make dbt-build` (manual, alat pengembangan) tetap membangun langsung ke `gold`; jalur produksi (DAG dan `make run`) selalu lewat
+  `gold_next`.
+- Bukti wajib: run yang sengaja digagalkan di `reconcile` meninggalkan `gold` identik (checksum) dan dashboard tetap menampilkan
+  angka lama; run sukses berikutnya mempublikasikan dan menghapus staging.
+
+### 14.3 Batas kegagalan (tidak ada loop atau task menggantung)
+
+Retry sudah terbatas (2 kali), `max_active_runs=1`, `catchup=False`, dan alert ERROR dikirim sekali per run. Tambahan:
+
+| Batas | Nilai | Alasan |
+|---|---|---|
+| `execution_timeout` per task | 30 menit (run normal sekitar 2 menit) | task yang menggantung (mis. lock database) dihentikan dan dilaporkan gagal, bukan menunggu selamanya |
+| `dagrun_timeout` | 2 jam | satu DAG run tidak pernah berjalan tanpa batas |
+| `retries=0` untuk gerbang `validate_silver`, `validate_gold`, `reconcile` | | kegagalan gerbang deterministik; retry hanya membuang waktu. Task lain tetap 2 retry untuk masalah sementara |
+| `max_consecutive_failed_dag_runs` | 3 | sesudah 3 run gagal berturut-turut Airflow menjeda DAG sampai diperbaiki dan dinyalakan lagi, jadi kegagalan yang sama tidak berulang tiap hari |
+| timeout subprocess dbt (juga di `make run`) | 20 menit | jalur tanpa Airflow juga tidak bisa menggantung |
+
+### 14.4 Simulasi kegagalan dengan alert Discord sungguhan (`make simulate`)
+
+Uji black-box seluruh pipeline dengan data yang sengaja dirusak, tanpa menyentuh data asli.
+
+- **Sandbox terisolasi**: bucket `retail-lake-sim` dan database `retail_sim` (override `MINIO_BUCKET`, `POSTGRES_DB`, `POSTGRES_DSN`);
+  judul Discord berawalan `[SIM] `. Berkas sumber asli dan bronze asli tidak pernah diubah. Sandbox direset di awal tiap simulasi.
+- **Skenario** (CSV dibangkitkan dari CSV asli + baris sisipan, di `data/sim/`, tidak di-commit):
+
+| Skenario | Isi | Hasil yang diharapkan | Discord |
+|---|---|---|---|
+| `baseline` | CSV asli | SUCCESS, 1067371 = 776579 + 290792 | hijau |
+| `dirty_rows` | + baris batal, qty negatif, tanpa Customer ID, duplikat, tanggal tak terbaca, harga 0, kode non-produk | SUCCESS; quarantine naik tepat sejumlah sisipan per alasan | hijau |
+| `out_of_range` | + baris valid bertanggal 2013 | `validate_silver` gagal (`invoice_ts_in_coverage`); silver dan gold hidup tidak berubah | merah |
+| `changed_file` | CSV berbeda untuk `ingest_date` yang sudah dimuat | `ingest_bronze` gagal (bronze immutable) | merah |
+| `gold_sabotage` | `gold_next` dirusak +£1 sebelum `reconcile` (white-box) | `reconcile` gagal; gold hidup tidak berubah | merah |
+
+- **Verifikasi otomatis per skenario**: status run dan tahap yang gagal, angka quarantine per alasan, checksum gold dan jumlah
+  `silver.sales` sebelum/sesudah (harus sama bila gagal), dan pesan Discord dibaca balik (judul dan warna). Laporan akhir
+  PASS/FAIL per skenario; exit code bukan nol bila ada yang tidak sesuai harapan.
+- Unit test (white-box) menjaga pembangkit skenario: CSV asli tidak berubah, jumlah baris sisipan per alasan tepat.
+- **Urutan eksekusi** (tiap skenario memakai keadaan sandbox dari skenario sebelumnya): `baseline` (2011-12-09) ->
+  `changed_file` (2011-12-09, CSV lain) -> `gold_sabotage` (2011-12-09) -> `dirty_rows` (2011-12-10) -> `out_of_range`
+  (2011-12-11). `out_of_range` sengaja terakhir: bronze tanggal itu tetap tersimpan (bronze immutable, bukan gerbang),
+  sehingga run sesudahnya untuk tanggal lebih lama gagal di tes rekonsiliasi bronze.
+- **Implementasi**: `pipeline/src/retail_pipeline/simulate.py` (pembangkit, pagar sandbox yang menolak database bukan
+  `*_sim` atau bucket bukan `*-sim`, runner, laporan `data/sim/report.json`), `make simulate` (menyiapkan sandbox lewat
+  `make sim-up`, mereset, `db-init` ke sandbox, lalu menjalankan skenario), tes `pipeline/tests/test_simulate.py`.
 
 ## 15. Roadmap
 
@@ -484,6 +552,10 @@ Teks dipotong sesuai batas Discord (judul 256, deskripsi 4096, field 1024, maks 
 **Perubahan setelah fase 12 (2026-11-30, halaman lanjutan):** halaman Kalender (`/calendar`) dan Katalog Data (`/catalog`) di kelompok Data (fase 12 asli), serta halaman Pelanggan v1 (`/customers`, kelompok Jelajahi) di atas API yang sudah ada. Katalog Data dibangkitkan dari kontrak ODCS dan schema.yml dbt. Klaster pelanggan dan model churn BELUM dibuat dan memerlukan perubahan PLAN tersendiri (mart baru, tahap Python, query API, kontrak ODCS). Rancangan: `docs/superpowers/specs/2026-11-30-halaman-lanjutan-design.md`.
 
 **Perubahan setelah fase 12 (2026-11-30, klaster pelanggan dan model churn; dikerjakan sebelum kodenya):** tahap pipeline baru `score_customers` (Python, scikit-learn, seed tetap) berjalan sesudah `build_gold` dan sebelum `validate_gold`. Mart dbt baru `customer_churn_features` (fitur potret akhir bulan dan label churn 90 hari tanpa kebocoran masa depan; tes `recon_churn_features` wajib lulus). Keluaran: `marts.customer_churn_score` (probabilitas dan pita risiko per pelanggan; hanya agregat yang keluar lewat API), `marts.customer_cluster_summary` (K-Means atas recency/orders/revenue log-terstandar, k 3-6 dipilih silhouette), dan metrik di `ops.model_runs` (`sql/007_model_runs.sql`). Model churn regresi logistik dengan pemisahan menurut waktu (uji = 3 potret berlabel terakhir; potret latih dibuang bila jendela labelnya menyentuh periode uji); metrik (AUC, presisi, recall, base rate) ditampilkan apa adanya. Kontrak ODCS: `mart_customer_churn_features`, `mart_customer_churn_score`, `mart_customer_cluster_summary`. API: query `churnOverview` dan `customerClusters`; web: dua bagian di halaman Pelanggan. Keputusan "dilatih, bukan skor aturan" diambil controller (usulan; belum dijawab pemilik). Rancangan: `docs/superpowers/specs/2026-11-30-halaman-lanjutan-design.md` (Irisan B).
+
+**Perubahan versi 3, lanjutan (2026-12-12, sore):** batas kegagalan DAG (bagian 14.3) dan simulasi kegagalan `make simulate` dengan alert Discord sungguhan di sandbox terisolasi (bagian 14.4).
+
+**Perubahan versi 3, lanjutan (2026-12-12):** write-audit-publish untuk silver dan gold (bagian 14.2): task baru `publish_silver` dan `publish_gold` (DAG 11 task), staging `silver_next/`/`quarantine_next/` dan schema `gold_next`; API memilih run model yang skornya ada di gold yang dipublikasikan.
 
 **Perubahan versi 3, lanjutan (2026-12-11):** tabel `bronze.sales_raw` dan `silver.quarantine` (DDL `sql/009_bronze_quarantine.sql`), kontrak `bronze_sales_raw` dan `silver_quarantine`, tiga cek rekonsiliasi baru (`bronze_lake_to_db_rows`, `quarantine_lake_to_db_rows`, `bronze_to_silver_db_rows`), source dbt `bronze`/`silver.quarantine` dengan tes singular `recon_bronze_to_silver`. Tanpa task DAG baru: dimuat di `ingest_bronze` dan `load_silver_to_pg`. `bi_readonly` tetap hanya `gold` dan `ops`.
 

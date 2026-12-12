@@ -272,37 +272,173 @@ def safe_error(exc: BaseException | str | None) -> str:
     return type(exc).__name__
 
 
+# Arti kegagalan per tahap (PLAN 14.2-14.3): apa yang terjadi, dampaknya ke data hidup, dan tindakan yang disarankan.
+# Teks tetap ini melengkapi "Penyebab" (pesan StageFailed spesifik) supaya alert bisa dipahami tanpa membuka log.
+FAILURE_GUIDE: dict[str, tuple[str, str, str]] = {
+    "ingest_bronze": (
+        "Berkas sumber tidak bisa disimpan ke bronze: isinya berbeda dari snapshot yang sudah ada untuk ingest_date ini, "
+        "atau tabel bronze.sales_raw / kontrak bronze_sales_raw tidak cocok.",
+        "Tidak ada yang berubah: bronze, silver, dan gold hidup tetap versi terakhir.",
+        "Snapshot baru harus memakai ingest_date baru; bronze tidak boleh ditimpa. Bila berkas lama memang salah, selidiki sumbernya.",
+    ),
+    "build_silver": (
+        "Pembersihan gagal, atau jumlah baris/unit/revenue bronze tidak sama dengan silver + quarantine.",
+        "Hanya staging yang tersentuh; data hidup tidak berubah.",
+        "Periksa aturan clean dan alasan penolakan, lalu jalankan ulang.",
+    ),
+    "validate_silver": (
+        "Kandidat silver melanggar kontrak silver_sales.",
+        "Tidak dipublikasikan: silver dan gold hidup tetap versi terakhir yang lulus.",
+        "Lihat cek kontrak yang gagal; perbaiki data sumber atau aturan clean. Retry tidak membantu.",
+    ),
+    "publish_silver": (
+        "Staging silver/quarantine tidak bisa dipindahkan ke lokasi hidup di MinIO.",
+        "Silver hidup bisa sebagian; gold hidup tidak berubah.",
+        "Periksa MinIO lalu jalankan ulang (publish idempotent).",
+    ),
+    "load_silver_to_pg": (
+        "Parquet silver/quarantine tidak bisa dimuat ke Postgres, atau kontrak silver_quarantine gagal.",
+        "Silver di MinIO sudah baru; gold hidup belum berubah.",
+        "Periksa Postgres dan kontrak, lalu jalankan ulang (per bulan, idempotent).",
+    ),
+    "build_gold": (
+        "dbt gagal membangun kandidat gold_next, atau tes dbt (termasuk rekonsiliasi wajib) tidak lulus.",
+        "Gold hidup tidak berubah.",
+        "Lihat model/tes dbt yang gagal, perbaiki, lalu jalankan ulang.",
+    ),
+    "score_customers": (
+        "Pelatihan model klaster/churn gagal.",
+        "Gold hidup tidak berubah.",
+        "Periksa fitur churn (gold_next.customer_churn_features) dan jumlah data berlabel.",
+    ),
+    "validate_gold": (
+        "Kandidat gold_next melanggar kontrak ODCS gold.",
+        "Tidak dipublikasikan: gold hidup tetap versi terakhir yang lulus.",
+        "Lihat kontrak yang gagal; perbaiki model dbt, atau kontraknya (naikkan versi mayor bila breaking). Retry tidak membantu.",
+    ),
+    "reconcile": (
+        "Angka antar tahap tidak cocok (baris, unit, atau revenue).",
+        "Tidak dipublikasikan: gold hidup tetap versi terakhir yang lulus; gold_next disimpan untuk diselidiki.",
+        "Bandingkan expected/actual di bawah dengan gold_next. Retry tidak membantu.",
+    ),
+    "publish_gold": (
+        "Pertukaran gold_next menjadi gold gagal.",
+        "Transaksi dibatalkan: gold hidup tetap versi lama.",
+        "Periksa Postgres (lock, hak akses), lalu jalankan ulang.",
+    ),
+}
+MAX_LISTED = 8  # cek/kontrak yang ditulis di deskripsi; sisanya diringkas "+N lagi"
+
+
+class FailedContract(NamedTuple):
+    contract: str
+    checks: list[str]
+
+
+def load_failed_contracts(run_id: str) -> list[FailedContract]:
+    """Kontrak FAILED milik run_id beserta nama cek yang gagal (nama aturan, bukan isi data; lihat contracts.validate)."""
+    with psycopg.connect(os.environ["POSTGRES_DSN"], connect_timeout=5) as conn:
+        rows = conn.execute(
+            "SELECT contract, details FROM ops.contract_results WHERE run_id = %s AND status = 'FAILED' ORDER BY contract",
+            (run_id,),
+        ).fetchall()
+    out = []
+    for contract, details in rows:
+        details = details or {}
+        names = [
+            " / ".join(str(x) for x in (c.get("field"), c.get("name")) if x) for c in details.get("failed", [])
+        ]
+        if not names and details.get("error"):
+            names = [f"validasi tidak jalan: {details['error']}"]
+        out.append(FailedContract(contract, names))
+    return out
+
+
+def failure_context(run_id: str, task: str, error: object = None) -> dict:
+    """Bahan alert ERROR dari tabel ops (best-effort): error tersaring, cek rekonsiliasi, dan kontrak yang gagal."""
+    ctx: dict = {"error": error, "checks": [], "contracts": []}
+    try:
+        ctx["error"] = load_stage_error(run_id, task) or error
+        ctx["checks"] = load_failed_checks(run_id) if task == "reconcile" else []
+        ctx["contracts"] = load_failed_contracts(run_id)
+    except Exception as exc:  # noqa: BLE001 - DB tidak terjangkau: tetap kirim pesan dengan yang ada
+        log.warning("detail alert tidak bisa dibaca: %s", type(exc).__name__)
+    return ctx
+
+
 def format_error(
     task: str,
     ds: str,
     error: BaseException | str | None,
     log_url: str | None = None,
     checks: Iterable = (),
+    contracts: Iterable[FailedContract] = (),
 ) -> Alert:
-    fields = [("Task", task), ("ds", ds), ("Error", safe_error(error))]
+    meaning, impact, action = FAILURE_GUIDE.get(task, ("Tahap ini gagal.", "Lihat log.", "Lihat log lalu jalankan ulang."))
+    fields = [
+        ("Task", task),
+        ("ds", ds),
+        ("Penyebab", safe_error(error)),
+        ("Arti", meaning),
+        ("Dampak", impact),
+        ("Tindakan", action),
+    ]
     lines = []
     checks = list(checks)
     if checks:
-        lines.append("Cek gagal (expected / actual / selisih):")
-        for c in checks:
+        lines.append("**Cek rekonsiliasi gagal** (expected / actual / selisih):")
+        for c in checks[:MAX_LISTED]:
             lines.append(f"- {c.check_name}: {c.expected} / {c.actual} / {Decimal(c.actual) - Decimal(c.expected)}")
+        if len(checks) > MAX_LISTED:
+            lines.append(f"- +{len(checks) - MAX_LISTED} cek lagi")
+    contracts = list(contracts)
+    if contracts:
+        lines.append("**Kontrak gagal:**")
+        for fc in contracts[:MAX_LISTED]:
+            names = "; ".join(fc.checks[:MAX_LISTED]) or "tanpa rincian cek"
+            more = f" (+{len(fc.checks) - MAX_LISTED} lagi)" if len(fc.checks) > MAX_LISTED else ""
+            lines.append(f"- {fc.contract}: {names}{more}")
+        if len(contracts) > MAX_LISTED:
+            lines.append(f"- +{len(contracts) - MAX_LISTED} kontrak lagi")
     if log_url:
         fields.append(("Log", log_url))
     return Alert(title=f"Task gagal: {task}", fields=fields, description="\n".join(lines))
 
 
-def format_success(bronze: int, silver: int, quarantine: int, revenue: Decimal, duration_s: float) -> Alert:
+def format_success(
+    bronze: int,
+    silver: int,
+    quarantine: int,
+    revenue: Decimal,
+    duration_s: float,
+    contracts: tuple[int, int] | None = None,
+    dq_checks: tuple[int, int] | None = None,
+    dbt_tests: int | None = None,
+    reasons: dict[str, int] | None = None,
+) -> Alert:
+    """Ringkasan run sukses; bila tersedia, juga BUKTI kenapa sukses (gerbang yang lulus) dan alasan quarantine."""
     minutes, seconds = divmod(int(duration_s), 60)
-    return Alert(
-        title="Run sukses",
-        fields=[
-            ("Baris bronze", f"{bronze:,}"),
-            ("Baris silver", f"{silver:,}"),
-            ("Baris quarantine", f"{quarantine:,}"),
-            ("Total revenue (gold)", f"{Decimal(revenue):,.2f}"),
-            ("Durasi", f"{minutes}m {seconds:02d}s"),
-        ],
-    )
+    fields = [
+        ("Baris bronze", f"{bronze:,}"),
+        ("Baris silver", f"{silver:,}"),
+        ("Baris quarantine", f"{quarantine:,}"),
+        ("Total revenue (gold)", f"{Decimal(revenue):,.2f}"),
+        ("Durasi", f"{minutes}m {seconds:02d}s"),
+    ]
+    lines = []
+    gates = []
+    if contracts:
+        gates.append(f"kontrak ODCS {contracts[0]}/{contracts[1]} lulus")
+    if dq_checks:
+        gates.append(f"cek rekonsiliasi {dq_checks[0]}/{dq_checks[1]} PASS")
+    if dbt_tests is not None:
+        gates.append(f"{dbt_tests} tes dbt lulus")
+    if gates:
+        lines.append("**Kenapa sukses:** semua gerbang lulus (" + ", ".join(gates) + f"), bronze = silver + quarantine "
+                     f"({bronze:,} = {silver:,} + {quarantine:,}), lalu silver dan gold dipublikasikan.")
+    if reasons:
+        lines.append("**Baris quarantine per alasan:** " + ", ".join(f"{r} {n:,}" for r, n in sorted(reasons.items(), key=lambda x: -x[1])))
+    return Alert(title="Run sukses", fields=fields, description="\n".join(lines))
 
 
 def format_warn(task: str, detail: str) -> Alert:

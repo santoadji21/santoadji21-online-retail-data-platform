@@ -549,12 +549,13 @@ All real runs have status SUCCESS; FAIL/RUNNING statuses exist only in test fixt
 
 <div class="text-xs mt-1">
 
-Airflow 2.x runs 9 tasks: `ingest_bronze` → `build_silver` → `validate_silver` → `load_silver_to_pg` → `build_gold` → `score_customers` → `validate_gold` → `reconcile` → `notify_run`. Discord alerts carry **aggregate numbers only**, never a Customer ID.
+Airflow 2.x runs 11 tasks: `ingest_bronze` → `build_silver` → `validate_silver` → `publish_silver` → `load_silver_to_pg` → `build_gold` → `score_customers` → `validate_gold` → `reconcile` → `publish_gold` → `notify_run`. Silver and gold use **write-audit-publish**: new data is built in staging and published only when every gate passes, so a failed run never reaches the dashboard. Discord alerts carry **aggregate numbers only**, never a Customer ID.
 
 </div>
 
 <div class="text-[11px] opacity-70 mt-1">
 Discord alerts: white-box tests (<code>make test</code>) and a black-box test against the real webhook (<code>make test-discord</code>, 2026-12-11: 7 of 7). Full DAG via <code>airflow dags test</code>: 9 of 9 tasks SUCCESS, revenue 17,068,582.72. Not yet via the scheduler.
+Failure simulation (<code>make simulate</code>, 2026-12-12): 5 of 5 scenarios in an isolated sandbox with real <code>[SIM]</code> Discord alerts: changed bronze file, sabotaged gold, dirty rows, and out-of-range dates are each caught at the right gate, and live data stays identical. Limits: 30 min per task, 2 h per run, no retries on gates, DAG pauses after 3 failed runs.
 </div>
 
 ---

@@ -18,14 +18,20 @@ type modelRun struct {
 	metrics          map[string]json.RawMessage
 }
 
-// latestModelRun mengambil run terbaru (trained_at turun, lalu run_id turun) untuk model 'churn'
-// atau 'cluster'. Mengembalikan nil (tanpa galat) bila belum ada run.
+// latestModelRun mengambil run model 'churn' atau 'cluster' yang keluarannya ADA di gold yang dipublikasikan
+// (terbaru menurut trained_at lalu run_id bila ada beberapa). Bukan sekadar run terbaru di ops.model_runs: dengan
+// write-audit-publish (PLAN 14.2) score_customers mencatat run baru sebelum gold_next dipublikasikan, dan run yang gagal
+// di gerbang berikutnya tidak pernah sampai ke gold. Mengembalikan nil (tanpa galat) bila belum ada run terpublikasi.
 func (s *Store) latestModelRun(ctx context.Context, kind string) (*modelRun, error) {
 	const q = `
-SELECT run_id, algorithm, metrics
-FROM ops.model_runs
-WHERE model = $1
-ORDER BY trained_at DESC, run_id DESC
+SELECT m.run_id, m.algorithm, m.metrics
+FROM ops.model_runs m
+WHERE m.model = $1
+  AND m.run_id IN (
+    SELECT model_run_id FROM gold.customer_churn_score WHERE $1 = 'churn'
+    UNION
+    SELECT model_run_id FROM gold.customer_cluster_summary WHERE $1 = 'cluster')
+ORDER BY m.trained_at DESC, m.run_id DESC
 LIMIT 1`
 	var r modelRun
 	var raw []byte
