@@ -408,6 +408,54 @@ type ChurnOverview {
   scoredCustomers: Int!
   "Urut LOW, MEDIUM, HIGH; pita tanpa pelanggan tetap ada dengan 0."
   bands: [ChurnBand!]!
+  "Kurva ROC data uji pada grid FPR tetap (0..1); [] untuk run lama yang belum menyimpannya."
+  roc: [RocPoint!]!
+  "Matriks kebingungan data uji pada threshold; null untuk run lama."
+  confusion: ConfusionMatrix
+  "Kalibrasi data uji: rata-rata prediksi vs porsi churn sesungguhnya per bin probabilitas (bin kosong tidak ada); [] untuk run lama."
+  calibration: [CalibrationBin!]!
+  "Bobot regresi logistik per fitur (fitur log1p lalu distandarkan; positif = menaikkan peluang churn); [] untuk run lama."
+  featureWeights: [FeatureWeight!]!
+}
+
+type RocPoint {
+  "False positive rate (0..1)."
+  fpr: Float!
+  "True positive rate / recall (0..1)."
+  tpr: Float!
+}
+
+type ConfusionMatrix {
+  "Diprediksi churn dan memang churn."
+  truePositive: Int!
+  "Diprediksi churn tetapi tidak churn."
+  falsePositive: Int!
+  "Diprediksi tidak churn dan memang tidak churn."
+  trueNegative: Int!
+  "Diprediksi tidak churn tetapi churn."
+  falseNegative: Int!
+}
+
+type CalibrationBin {
+  lower: Float!
+  upper: Float!
+  "Rata-rata probabilitas prediksi di bin ini (0..1)."
+  predicted: Float!
+  "Porsi yang benar-benar churn di bin ini (0..1)."
+  actual: Float!
+  "Baris data uji (pelanggan x potret) di bin ini."
+  count: Int!
+}
+
+type FeatureWeight {
+  "Nama fitur (snake_case), diterjemahkan di UI."
+  feature: String!
+  weight: Float!
+}
+
+type SilhouetteScore {
+  k: Int!
+  silhouette: Float!
 }
 
 type CustomerCluster {
@@ -430,4 +478,6 @@ type CustomerClusters {
   asOf: Date!
   "Urut revenueSharePct turun."
   clusters: [CustomerCluster!]!
+  "Silhouette untuk tiap k yang dicoba (bukti pemilihan k); [] untuk run lama."
+  silhouetteByK: [SilhouetteScore!]!
 }

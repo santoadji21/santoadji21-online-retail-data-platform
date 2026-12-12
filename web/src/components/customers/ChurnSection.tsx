@@ -4,6 +4,7 @@ import type { MessageKey } from '../../i18n'
 import type { ChurnOverview } from '../../gql/ml'
 import { formatDecimal } from '../../lib/format'
 import { pct1 } from '../../lib/money'
+import { ChurnEvidence } from './MlEvidence'
 
 const NUM = { fontVariantNumeric: 'tabular-nums' } as const
 const TONE: Record<string, { bg: string; fg: string }> = {
@@ -59,6 +60,7 @@ export function ChurnSection({ data }: { data: ChurnOverview | null | undefined 
               </Box>
             ))}
           </Box>
+          <ChurnEvidence data={data} />
           <Text data-testid="churn-scored" fontSize="13px" color="fg.muted" style={NUM}>
             {t('customers.ch.scored', { n: n(data.scoredCustomers), asOf: data.asOf, train: n(data.trainRows), test: n(data.testRows), algo: data.algorithm })}
           </Text>

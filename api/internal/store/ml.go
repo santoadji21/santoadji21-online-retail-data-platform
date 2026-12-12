@@ -75,6 +75,48 @@ func (r *modelRun) date(key string) (time.Time, error) {
 	return t, nil
 }
 
+// optional membaca kunci JSON opsional ke dst. Kunci tidak ada = false tanpa galat (run lama sebelum grafik bukti
+// disimpan); kunci ada tetapi bentuknya salah = galat.
+func (r *modelRun) optional(key string, dst any) (bool, error) {
+	raw, ok := r.metrics[key]
+	if !ok || string(raw) == "null" {
+		return false, nil
+	}
+	if err := json.Unmarshal(raw, dst); err != nil {
+		return false, fmt.Errorf("metrics run %s: kunci %q tidak sesuai bentuknya", r.runID, key)
+	}
+	return true, nil
+}
+
+// churnEvidence mengisi grafik bukti model churn (ROC, matriks kebingungan, kalibrasi, bobot fitur) dari metrics.
+// Semua agregat atas data uji; run lama tanpa kunci ini menghasilkan daftar kosong dan confusion nil.
+func churnEvidence(run *modelRun, out *model.ChurnOverview) error {
+	out.Roc = []*model.RocPoint{}
+	out.Calibration = []*model.CalibrationBin{}
+	out.FeatureWeights = []*model.FeatureWeight{}
+	if _, err := run.optional("roc", &out.Roc); err != nil {
+		return err
+	}
+	if _, err := run.optional("calibration", &out.Calibration); err != nil {
+		return err
+	}
+	if _, err := run.optional("feature_weights", &out.FeatureWeights); err != nil {
+		return err
+	}
+	var cm struct{ TP, FP, TN, FN *int }
+	ok, err := run.optional("confusion", &cm)
+	if err != nil {
+		return err
+	}
+	if ok {
+		if cm.TP == nil || cm.FP == nil || cm.TN == nil || cm.FN == nil {
+			return fmt.Errorf("metrics run %s: confusion tidak lengkap", run.runID)
+		}
+		out.Confusion = &model.ConfusionMatrix{TruePositive: *cm.TP, FalsePositive: *cm.FP, TrueNegative: *cm.TN, FalseNegative: *cm.FN}
+	}
+	return nil
+}
+
 // ChurnOverview mengembalikan metrik run churn terbaru dan sebaran pelanggan per pita risiko.
 // nil (bukan galat) bila belum ada run. Hanya agregat: tidak ada Customer ID di keluaran.
 func (s *Store) ChurnOverview(ctx context.Context) (*model.ChurnOverview, error) {
@@ -110,6 +152,10 @@ func (s *Store) ChurnOverview(ctx context.Context) (*model.ChurnOverview, error)
 		if *f.dst, err = run.num(f.key); err != nil {
 			return nil, err
 		}
+	}
+
+	if err := churnEvidence(run, out); err != nil {
+		return nil, err
 	}
 
 	const q = `
@@ -164,6 +210,10 @@ func (s *Store) CustomerClusters(ctx context.Context) (*model.CustomerClusters, 
 		return nil, err
 	}
 	if out.AsOf, err = run.date("as_of"); err != nil {
+		return nil, err
+	}
+	out.SilhouetteByK = []*model.SilhouetteScore{}
+	if _, err := run.optional("silhouette_by_k", &out.SilhouetteByK); err != nil {
 		return nil, err
 	}
 

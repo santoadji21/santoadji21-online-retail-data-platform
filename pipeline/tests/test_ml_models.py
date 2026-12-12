@@ -69,3 +69,39 @@ def test_cluster_summary_consistency_and_determinism():
     assert abs(sum(c["revenue_share_pct"] for c in s) - 100) < 0.2
     assert [c["revenue_share_pct"] for c in s] == sorted((c["revenue_share_pct"] for c in s), reverse=True)
     assert -1 <= a["silhouette"] <= 1
+
+
+def test_churn_evidence_is_consistent_with_metrics():
+    m = ml.train_churn(_features())["metrics"]
+    roc = m["roc"]
+    assert len(roc) == ml.ROC_POINTS
+    assert roc[0] == {"fpr": 0.0, "tpr": 0.0} and roc[-1]["fpr"] == 1.0 and roc[-1]["tpr"] == 1.0
+    assert all(a["tpr"] <= b["tpr"] + 1e-9 for a, b in zip(roc, roc[1:]))  # kurva ROC tidak pernah turun
+    c = m["confusion"]
+    assert c["tp"] + c["fp"] + c["tn"] + c["fn"] == m["test_rows"]
+    assert m["precision"] == pytest.approx(c["tp"] / (c["tp"] + c["fp"]), abs=1e-6)
+    assert m["recall"] == pytest.approx(c["tp"] / (c["tp"] + c["fn"]), abs=1e-6)
+    assert m["base_rate"] == pytest.approx((c["tp"] + c["fn"]) / m["test_rows"], abs=1e-6)
+    cal = m["calibration"]
+    assert sum(b["count"] for b in cal) == m["test_rows"]
+    assert all(b["lower"] <= b["predicted"] <= b["upper"] and 0 <= b["actual"] <= 1 for b in cal)
+    assert [w["feature"] for w in m["feature_weights"]] == list(ml.FEATURES)
+
+
+def test_cluster_reports_silhouette_for_every_k_and_picks_the_best():
+    out = ml.cluster_customers(_features())
+    by_k = out["silhouette_by_k"]
+    assert [r["k"] for r in by_k] == list(ml.K_RANGE)
+    best = max(by_k, key=lambda r: r["silhouette"])
+    assert out["k"] == best["k"] and out["silhouette"] == best["silhouette"]
+
+
+def test_evidence_size_does_not_grow_with_customers():
+    """Bukti hanya agregat: ukurannya tetap, tidak per pelanggan (tidak mungkin memuat Customer ID per baris)."""
+    small = ml.train_churn(_features(per=60))["metrics"]
+    large = ml.train_churn(_features(per=240))["metrics"]
+    for m in (small, large):
+        assert len(m["roc"]) == ml.ROC_POINTS
+        assert len(m["calibration"]) <= ml.CALIBRATION_BINS
+        assert set(m["confusion"]) == {"tp", "fp", "tn", "fn"}
+        assert len(m["feature_weights"]) == len(ml.FEATURES)

@@ -15,17 +15,44 @@ export interface CustomerCluster {
   avgRevenue: string
   revenueSharePct: number
 }
+export interface SilhouetteScore {
+  k: number
+  silhouette: number
+}
 export interface CustomerClusters {
   runId: string
   k: number
   silhouette: number
   asOf: string
   clusters: CustomerCluster[]
+  /** [] untuk run lama yang belum menyimpan bukti. */
+  silhouetteByK: SilhouetteScore[]
 }
 export interface ChurnBand {
   band: 'LOW' | 'MEDIUM' | 'HIGH' | string
   customers: number
   avgProbability: number
+}
+export interface RocPoint {
+  fpr: number
+  tpr: number
+}
+export interface ConfusionMatrix {
+  truePositive: number
+  falsePositive: number
+  trueNegative: number
+  falseNegative: number
+}
+export interface CalibrationBin {
+  lower: number
+  upper: number
+  predicted: number
+  actual: number
+  count: number
+}
+export interface FeatureWeight {
+  feature: string
+  weight: number
 }
 export interface ChurnOverview {
   runId: string
@@ -43,6 +70,11 @@ export interface ChurnOverview {
   threshold: number
   scoredCustomers: number
   bands: ChurnBand[]
+  /** Bukti kualitas model (data uji); kosong/null untuk run lama. */
+  roc: RocPoint[]
+  confusion: ConfusionMatrix | null
+  calibration: CalibrationBin[]
+  featureWeights: FeatureWeight[]
 }
 
 const doc = <R,>(src: string) => parse(src) as unknown as TypedDocumentNode<R, Record<string, never>>
@@ -52,6 +84,7 @@ query CustomerClusters {
   customerClusters {
     runId k silhouette asOf
     clusters { cluster label customers sharePct avgRecencyDays avgOrders avgRevenue revenueSharePct }
+    silhouetteByK { k silhouette }
   }
 }`)
 
@@ -60,6 +93,10 @@ query ChurnOverview {
   churnOverview {
     runId algorithm asOf horizonDays trainUntil testFrom trainRows testRows baseRate auc precision recall threshold scoredCustomers
     bands { band customers avgProbability }
+    roc { fpr tpr }
+    confusion { truePositive falsePositive trueNegative falseNegative }
+    calibration { lower upper predicted actual count }
+    featureWeights { feature weight }
   }
 }`)
 

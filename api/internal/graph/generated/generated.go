@@ -79,6 +79,14 @@ type ComplexityRoot struct {
 		Pct    func(childComplexity int) int
 	}
 
+	CalibrationBin struct {
+		Actual    func(childComplexity int) int
+		Count     func(childComplexity int) int
+		Lower     func(childComplexity int) int
+		Predicted func(childComplexity int) int
+		Upper     func(childComplexity int) int
+	}
+
 	ChurnBand struct {
 		AvgProbability func(childComplexity int) int
 		Band           func(childComplexity int) int
@@ -91,9 +99,13 @@ type ComplexityRoot struct {
 		Auc             func(childComplexity int) int
 		Bands           func(childComplexity int) int
 		BaseRate        func(childComplexity int) int
+		Calibration     func(childComplexity int) int
+		Confusion       func(childComplexity int) int
+		FeatureWeights  func(childComplexity int) int
 		HorizonDays     func(childComplexity int) int
 		Precision       func(childComplexity int) int
 		Recall          func(childComplexity int) int
+		Roc             func(childComplexity int) int
 		RunID           func(childComplexity int) int
 		ScoredCustomers func(childComplexity int) int
 		TestFrom        func(childComplexity int) int
@@ -109,6 +121,13 @@ type ComplexityRoot struct {
 		Name       func(childComplexity int) int
 		PairOrders func(childComplexity int) int
 		StockCode  func(childComplexity int) int
+	}
+
+	ConfusionMatrix struct {
+		FalseNegative func(childComplexity int) int
+		FalsePositive func(childComplexity int) int
+		TrueNegative  func(childComplexity int) int
+		TruePositive  func(childComplexity int) int
 	}
 
 	CountryRetention struct {
@@ -148,11 +167,12 @@ type ComplexityRoot struct {
 	}
 
 	CustomerClusters struct {
-		AsOf       func(childComplexity int) int
-		Clusters   func(childComplexity int) int
-		K          func(childComplexity int) int
-		RunID      func(childComplexity int) int
-		Silhouette func(childComplexity int) int
+		AsOf          func(childComplexity int) int
+		Clusters      func(childComplexity int) int
+		K             func(childComplexity int) int
+		RunID         func(childComplexity int) int
+		Silhouette    func(childComplexity int) int
+		SilhouetteByK func(childComplexity int) int
 	}
 
 	DqResult struct {
@@ -161,6 +181,11 @@ type ComplexityRoot struct {
 		Expected  func(childComplexity int) int
 		RunID     func(childComplexity int) int
 		Status    func(childComplexity int) int
+	}
+
+	FeatureWeight struct {
+		Feature func(childComplexity int) int
+		Weight  func(childComplexity int) int
 	}
 
 	ForecastPoint struct {
@@ -292,6 +317,11 @@ type ComplexityRoot struct {
 		TotalRevenue   func(childComplexity int) int
 	}
 
+	RocPoint struct {
+		Fpr func(childComplexity int) int
+		Tpr func(childComplexity int) int
+	}
+
 	SegmentFlow struct {
 		Customers func(childComplexity int) int
 		From      func(childComplexity int) int
@@ -303,6 +333,11 @@ type ComplexityRoot struct {
 		FromLabel func(childComplexity int) int
 		Segments  func(childComplexity int) int
 		ToLabel   func(childComplexity int) int
+	}
+
+	SilhouetteScore struct {
+		K          func(childComplexity int) int
+		Silhouette func(childComplexity int) int
 	}
 
 	SnapshotInfo struct {
@@ -503,6 +538,37 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.BridgeEffect.Pct(childComplexity), true
 
+	case "CalibrationBin.actual":
+		if e.complexity.CalibrationBin.Actual == nil {
+			break
+		}
+
+		return e.complexity.CalibrationBin.Actual(childComplexity), true
+	case "CalibrationBin.count":
+		if e.complexity.CalibrationBin.Count == nil {
+			break
+		}
+
+		return e.complexity.CalibrationBin.Count(childComplexity), true
+	case "CalibrationBin.lower":
+		if e.complexity.CalibrationBin.Lower == nil {
+			break
+		}
+
+		return e.complexity.CalibrationBin.Lower(childComplexity), true
+	case "CalibrationBin.predicted":
+		if e.complexity.CalibrationBin.Predicted == nil {
+			break
+		}
+
+		return e.complexity.CalibrationBin.Predicted(childComplexity), true
+	case "CalibrationBin.upper":
+		if e.complexity.CalibrationBin.Upper == nil {
+			break
+		}
+
+		return e.complexity.CalibrationBin.Upper(childComplexity), true
+
 	case "ChurnBand.avgProbability":
 		if e.complexity.ChurnBand.AvgProbability == nil {
 			break
@@ -552,6 +618,24 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.ChurnOverview.BaseRate(childComplexity), true
+	case "ChurnOverview.calibration":
+		if e.complexity.ChurnOverview.Calibration == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.Calibration(childComplexity), true
+	case "ChurnOverview.confusion":
+		if e.complexity.ChurnOverview.Confusion == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.Confusion(childComplexity), true
+	case "ChurnOverview.featureWeights":
+		if e.complexity.ChurnOverview.FeatureWeights == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.FeatureWeights(childComplexity), true
 	case "ChurnOverview.horizonDays":
 		if e.complexity.ChurnOverview.HorizonDays == nil {
 			break
@@ -570,6 +654,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.ChurnOverview.Recall(childComplexity), true
+	case "ChurnOverview.roc":
+		if e.complexity.ChurnOverview.Roc == nil {
+			break
+		}
+
+		return e.complexity.ChurnOverview.Roc(childComplexity), true
 	case "ChurnOverview.runId":
 		if e.complexity.ChurnOverview.RunID == nil {
 			break
@@ -643,6 +733,31 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.Companion.StockCode(childComplexity), true
+
+	case "ConfusionMatrix.falseNegative":
+		if e.complexity.ConfusionMatrix.FalseNegative == nil {
+			break
+		}
+
+		return e.complexity.ConfusionMatrix.FalseNegative(childComplexity), true
+	case "ConfusionMatrix.falsePositive":
+		if e.complexity.ConfusionMatrix.FalsePositive == nil {
+			break
+		}
+
+		return e.complexity.ConfusionMatrix.FalsePositive(childComplexity), true
+	case "ConfusionMatrix.trueNegative":
+		if e.complexity.ConfusionMatrix.TrueNegative == nil {
+			break
+		}
+
+		return e.complexity.ConfusionMatrix.TrueNegative(childComplexity), true
+	case "ConfusionMatrix.truePositive":
+		if e.complexity.ConfusionMatrix.TruePositive == nil {
+			break
+		}
+
+		return e.complexity.ConfusionMatrix.TruePositive(childComplexity), true
 
 	case "CountryRetention.country":
 		if e.complexity.CountryRetention.Country == nil {
@@ -822,6 +937,12 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.CustomerClusters.Silhouette(childComplexity), true
+	case "CustomerClusters.silhouetteByK":
+		if e.complexity.CustomerClusters.SilhouetteByK == nil {
+			break
+		}
+
+		return e.complexity.CustomerClusters.SilhouetteByK(childComplexity), true
 
 	case "DqResult.actual":
 		if e.complexity.DqResult.Actual == nil {
@@ -853,6 +974,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.DqResult.Status(childComplexity), true
+
+	case "FeatureWeight.feature":
+		if e.complexity.FeatureWeight.Feature == nil {
+			break
+		}
+
+		return e.complexity.FeatureWeight.Feature(childComplexity), true
+	case "FeatureWeight.weight":
+		if e.complexity.FeatureWeight.Weight == nil {
+			break
+		}
+
+		return e.complexity.FeatureWeight.Weight(childComplexity), true
 
 	case "ForecastPoint.actual":
 		if e.complexity.ForecastPoint.Actual == nil {
@@ -1484,6 +1618,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 
 		return e.complexity.RfmSummary.TotalRevenue(childComplexity), true
 
+	case "RocPoint.fpr":
+		if e.complexity.RocPoint.Fpr == nil {
+			break
+		}
+
+		return e.complexity.RocPoint.Fpr(childComplexity), true
+	case "RocPoint.tpr":
+		if e.complexity.RocPoint.Tpr == nil {
+			break
+		}
+
+		return e.complexity.RocPoint.Tpr(childComplexity), true
+
 	case "SegmentFlow.customers":
 		if e.complexity.SegmentFlow.Customers == nil {
 			break
@@ -1527,6 +1674,19 @@ func (e *executableSchema) Complexity(ctx context.Context, typeName, field strin
 		}
 
 		return e.complexity.SegmentTransitions.ToLabel(childComplexity), true
+
+	case "SilhouetteScore.k":
+		if e.complexity.SilhouetteScore.K == nil {
+			break
+		}
+
+		return e.complexity.SilhouetteScore.K(childComplexity), true
+	case "SilhouetteScore.silhouette":
+		if e.complexity.SilhouetteScore.Silhouette == nil {
+			break
+		}
+
+		return e.complexity.SilhouetteScore.Silhouette(childComplexity), true
 
 	case "SnapshotInfo.retailQuarter":
 		if e.complexity.SnapshotInfo.RetailQuarter == nil {
@@ -2170,6 +2330,54 @@ type ChurnOverview {
   scoredCustomers: Int!
   "Urut LOW, MEDIUM, HIGH; pita tanpa pelanggan tetap ada dengan 0."
   bands: [ChurnBand!]!
+  "Kurva ROC data uji pada grid FPR tetap (0..1); [] untuk run lama yang belum menyimpannya."
+  roc: [RocPoint!]!
+  "Matriks kebingungan data uji pada threshold; null untuk run lama."
+  confusion: ConfusionMatrix
+  "Kalibrasi data uji: rata-rata prediksi vs porsi churn sesungguhnya per bin probabilitas (bin kosong tidak ada); [] untuk run lama."
+  calibration: [CalibrationBin!]!
+  "Bobot regresi logistik per fitur (fitur log1p lalu distandarkan; positif = menaikkan peluang churn); [] untuk run lama."
+  featureWeights: [FeatureWeight!]!
+}
+
+type RocPoint {
+  "False positive rate (0..1)."
+  fpr: Float!
+  "True positive rate / recall (0..1)."
+  tpr: Float!
+}
+
+type ConfusionMatrix {
+  "Diprediksi churn dan memang churn."
+  truePositive: Int!
+  "Diprediksi churn tetapi tidak churn."
+  falsePositive: Int!
+  "Diprediksi tidak churn dan memang tidak churn."
+  trueNegative: Int!
+  "Diprediksi tidak churn tetapi churn."
+  falseNegative: Int!
+}
+
+type CalibrationBin {
+  lower: Float!
+  upper: Float!
+  "Rata-rata probabilitas prediksi di bin ini (0..1)."
+  predicted: Float!
+  "Porsi yang benar-benar churn di bin ini (0..1)."
+  actual: Float!
+  "Baris data uji (pelanggan x potret) di bin ini."
+  count: Int!
+}
+
+type FeatureWeight {
+  "Nama fitur (snake_case), diterjemahkan di UI."
+  feature: String!
+  weight: Float!
+}
+
+type SilhouetteScore {
+  k: Int!
+  silhouette: Float!
 }
 
 type CustomerCluster {
@@ -2192,6 +2400,8 @@ type CustomerClusters {
   asOf: Date!
   "Urut revenueSharePct turun."
   clusters: [CustomerCluster!]!
+  "Silhouette untuk tiap k yang dicoba (bukti pemilihan k); [] untuk run lama."
+  silhouetteByK: [SilhouetteScore!]!
 }
 `, BuiltIn: false},
 }
@@ -3076,6 +3286,151 @@ func (ec *executionContext) fieldContext_BridgeEffect_pct(_ context.Context, fie
 	return fc, nil
 }
 
+func (ec *executionContext) _CalibrationBin_lower(ctx context.Context, field graphql.CollectedField, obj *model.CalibrationBin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CalibrationBin_lower,
+		func(ctx context.Context) (any, error) {
+			return obj.Lower, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CalibrationBin_lower(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CalibrationBin",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CalibrationBin_upper(ctx context.Context, field graphql.CollectedField, obj *model.CalibrationBin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CalibrationBin_upper,
+		func(ctx context.Context) (any, error) {
+			return obj.Upper, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CalibrationBin_upper(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CalibrationBin",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CalibrationBin_predicted(ctx context.Context, field graphql.CollectedField, obj *model.CalibrationBin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CalibrationBin_predicted,
+		func(ctx context.Context) (any, error) {
+			return obj.Predicted, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CalibrationBin_predicted(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CalibrationBin",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CalibrationBin_actual(ctx context.Context, field graphql.CollectedField, obj *model.CalibrationBin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CalibrationBin_actual,
+		func(ctx context.Context) (any, error) {
+			return obj.Actual, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CalibrationBin_actual(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CalibrationBin",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _CalibrationBin_count(ctx context.Context, field graphql.CollectedField, obj *model.CalibrationBin) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CalibrationBin_count,
+		func(ctx context.Context) (any, error) {
+			return obj.Count, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CalibrationBin_count(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CalibrationBin",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _ChurnBand_band(ctx context.Context, field graphql.CollectedField, obj *model.ChurnBand) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -3606,6 +3961,156 @@ func (ec *executionContext) fieldContext_ChurnOverview_bands(_ context.Context, 
 	return fc, nil
 }
 
+func (ec *executionContext) _ChurnOverview_roc(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_roc,
+		func(ctx context.Context) (any, error) {
+			return obj.Roc, nil
+		},
+		nil,
+		ec.marshalNRocPoint2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRocPointᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_roc(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "fpr":
+				return ec.fieldContext_RocPoint_fpr(ctx, field)
+			case "tpr":
+				return ec.fieldContext_RocPoint_tpr(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type RocPoint", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_confusion(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_confusion,
+		func(ctx context.Context) (any, error) {
+			return obj.Confusion, nil
+		},
+		nil,
+		ec.marshalOConfusionMatrix2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐConfusionMatrix,
+		true,
+		false,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_confusion(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "truePositive":
+				return ec.fieldContext_ConfusionMatrix_truePositive(ctx, field)
+			case "falsePositive":
+				return ec.fieldContext_ConfusionMatrix_falsePositive(ctx, field)
+			case "trueNegative":
+				return ec.fieldContext_ConfusionMatrix_trueNegative(ctx, field)
+			case "falseNegative":
+				return ec.fieldContext_ConfusionMatrix_falseNegative(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type ConfusionMatrix", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_calibration(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_calibration,
+		func(ctx context.Context) (any, error) {
+			return obj.Calibration, nil
+		},
+		nil,
+		ec.marshalNCalibrationBin2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCalibrationBinᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_calibration(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "lower":
+				return ec.fieldContext_CalibrationBin_lower(ctx, field)
+			case "upper":
+				return ec.fieldContext_CalibrationBin_upper(ctx, field)
+			case "predicted":
+				return ec.fieldContext_CalibrationBin_predicted(ctx, field)
+			case "actual":
+				return ec.fieldContext_CalibrationBin_actual(ctx, field)
+			case "count":
+				return ec.fieldContext_CalibrationBin_count(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type CalibrationBin", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ChurnOverview_featureWeights(ctx context.Context, field graphql.CollectedField, obj *model.ChurnOverview) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ChurnOverview_featureWeights,
+		func(ctx context.Context) (any, error) {
+			return obj.FeatureWeights, nil
+		},
+		nil,
+		ec.marshalNFeatureWeight2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐFeatureWeightᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ChurnOverview_featureWeights(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ChurnOverview",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "feature":
+				return ec.fieldContext_FeatureWeight_feature(ctx, field)
+			case "weight":
+				return ec.fieldContext_FeatureWeight_weight(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type FeatureWeight", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _Companion_stockCode(ctx context.Context, field graphql.CollectedField, obj *model.Companion) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -3746,6 +4251,122 @@ func (ec *executionContext) fieldContext_Companion_lift(_ context.Context, field
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ConfusionMatrix_truePositive(ctx context.Context, field graphql.CollectedField, obj *model.ConfusionMatrix) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ConfusionMatrix_truePositive,
+		func(ctx context.Context) (any, error) {
+			return obj.TruePositive, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ConfusionMatrix_truePositive(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ConfusionMatrix",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ConfusionMatrix_falsePositive(ctx context.Context, field graphql.CollectedField, obj *model.ConfusionMatrix) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ConfusionMatrix_falsePositive,
+		func(ctx context.Context) (any, error) {
+			return obj.FalsePositive, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ConfusionMatrix_falsePositive(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ConfusionMatrix",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ConfusionMatrix_trueNegative(ctx context.Context, field graphql.CollectedField, obj *model.ConfusionMatrix) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ConfusionMatrix_trueNegative,
+		func(ctx context.Context) (any, error) {
+			return obj.TrueNegative, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ConfusionMatrix_trueNegative(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ConfusionMatrix",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _ConfusionMatrix_falseNegative(ctx context.Context, field graphql.CollectedField, obj *model.ConfusionMatrix) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_ConfusionMatrix_falseNegative,
+		func(ctx context.Context) (any, error) {
+			return obj.FalseNegative, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_ConfusionMatrix_falseNegative(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "ConfusionMatrix",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
 		},
 	}
 	return fc, nil
@@ -4618,6 +5239,41 @@ func (ec *executionContext) fieldContext_CustomerClusters_clusters(_ context.Con
 	return fc, nil
 }
 
+func (ec *executionContext) _CustomerClusters_silhouetteByK(ctx context.Context, field graphql.CollectedField, obj *model.CustomerClusters) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_CustomerClusters_silhouetteByK,
+		func(ctx context.Context) (any, error) {
+			return obj.SilhouetteByK, nil
+		},
+		nil,
+		ec.marshalNSilhouetteScore2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSilhouetteScoreᚄ,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_CustomerClusters_silhouetteByK(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "CustomerClusters",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			switch field.Name {
+			case "k":
+				return ec.fieldContext_SilhouetteScore_k(ctx, field)
+			case "silhouette":
+				return ec.fieldContext_SilhouetteScore_silhouette(ctx, field)
+			}
+			return nil, fmt.Errorf("no field named %q was found under type SilhouetteScore", field.Name)
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _DqResult_runId(ctx context.Context, field graphql.CollectedField, obj *model.DqResult) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -4758,6 +5414,64 @@ func (ec *executionContext) fieldContext_DqResult_actual(_ context.Context, fiel
 		IsResolver: false,
 		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
 			return nil, errors.New("field of type Decimal does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _FeatureWeight_feature(ctx context.Context, field graphql.CollectedField, obj *model.FeatureWeight) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_FeatureWeight_feature,
+		func(ctx context.Context) (any, error) {
+			return obj.Feature, nil
+		},
+		nil,
+		ec.marshalNString2string,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_FeatureWeight_feature(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "FeatureWeight",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type String does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _FeatureWeight_weight(ctx context.Context, field graphql.CollectedField, obj *model.FeatureWeight) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_FeatureWeight_weight,
+		func(ctx context.Context) (any, error) {
+			return obj.Weight, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_FeatureWeight_weight(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "FeatureWeight",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
 		},
 	}
 	return fc, nil
@@ -7010,6 +7724,14 @@ func (ec *executionContext) fieldContext_Query_churnOverview(_ context.Context, 
 				return ec.fieldContext_ChurnOverview_scoredCustomers(ctx, field)
 			case "bands":
 				return ec.fieldContext_ChurnOverview_bands(ctx, field)
+			case "roc":
+				return ec.fieldContext_ChurnOverview_roc(ctx, field)
+			case "confusion":
+				return ec.fieldContext_ChurnOverview_confusion(ctx, field)
+			case "calibration":
+				return ec.fieldContext_ChurnOverview_calibration(ctx, field)
+			case "featureWeights":
+				return ec.fieldContext_ChurnOverview_featureWeights(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type ChurnOverview", field.Name)
 		},
@@ -7051,6 +7773,8 @@ func (ec *executionContext) fieldContext_Query_customerClusters(_ context.Contex
 				return ec.fieldContext_CustomerClusters_asOf(ctx, field)
 			case "clusters":
 				return ec.fieldContext_CustomerClusters_clusters(ctx, field)
+			case "silhouetteByK":
+				return ec.fieldContext_CustomerClusters_silhouetteByK(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type CustomerClusters", field.Name)
 		},
@@ -8056,6 +8780,64 @@ func (ec *executionContext) fieldContext_RfmSummary_totalRevenue(_ context.Conte
 	return fc, nil
 }
 
+func (ec *executionContext) _RocPoint_fpr(ctx context.Context, field graphql.CollectedField, obj *model.RocPoint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RocPoint_fpr,
+		func(ctx context.Context) (any, error) {
+			return obj.Fpr, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RocPoint_fpr(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RocPoint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _RocPoint_tpr(ctx context.Context, field graphql.CollectedField, obj *model.RocPoint) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_RocPoint_tpr,
+		func(ctx context.Context) (any, error) {
+			return obj.Tpr, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_RocPoint_tpr(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "RocPoint",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
 func (ec *executionContext) _SegmentFlow_from(ctx context.Context, field graphql.CollectedField, obj *model.SegmentFlow) (ret graphql.Marshaler) {
 	return graphql.ResolveField(
 		ctx,
@@ -8262,6 +9044,64 @@ func (ec *executionContext) fieldContext_SegmentTransitions_flows(_ context.Cont
 				return ec.fieldContext_SegmentFlow_customers(ctx, field)
 			}
 			return nil, fmt.Errorf("no field named %q was found under type SegmentFlow", field.Name)
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SilhouetteScore_k(ctx context.Context, field graphql.CollectedField, obj *model.SilhouetteScore) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_SilhouetteScore_k,
+		func(ctx context.Context) (any, error) {
+			return obj.K, nil
+		},
+		nil,
+		ec.marshalNInt2int,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_SilhouetteScore_k(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SilhouetteScore",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Int does not have child fields")
+		},
+	}
+	return fc, nil
+}
+
+func (ec *executionContext) _SilhouetteScore_silhouette(ctx context.Context, field graphql.CollectedField, obj *model.SilhouetteScore) (ret graphql.Marshaler) {
+	return graphql.ResolveField(
+		ctx,
+		ec.OperationContext,
+		field,
+		ec.fieldContext_SilhouetteScore_silhouette,
+		func(ctx context.Context) (any, error) {
+			return obj.Silhouette, nil
+		},
+		nil,
+		ec.marshalNFloat2float64,
+		true,
+		true,
+	)
+}
+
+func (ec *executionContext) fieldContext_SilhouetteScore_silhouette(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
+	fc = &graphql.FieldContext{
+		Object:     "SilhouetteScore",
+		Field:      field,
+		IsMethod:   false,
+		IsResolver: false,
+		Child: func(ctx context.Context, field graphql.CollectedField) (*graphql.FieldContext, error) {
+			return nil, errors.New("field of type Float does not have child fields")
 		},
 	}
 	return fc, nil
@@ -10693,6 +11533,65 @@ func (ec *executionContext) _BridgeEffect(ctx context.Context, sel ast.Selection
 	return out
 }
 
+var calibrationBinImplementors = []string{"CalibrationBin"}
+
+func (ec *executionContext) _CalibrationBin(ctx context.Context, sel ast.SelectionSet, obj *model.CalibrationBin) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, calibrationBinImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("CalibrationBin")
+		case "lower":
+			out.Values[i] = ec._CalibrationBin_lower(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "upper":
+			out.Values[i] = ec._CalibrationBin_upper(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "predicted":
+			out.Values[i] = ec._CalibrationBin_predicted(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "actual":
+			out.Values[i] = ec._CalibrationBin_actual(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "count":
+			out.Values[i] = ec._CalibrationBin_count(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var churnBandImplementors = []string{"ChurnBand"}
 
 func (ec *executionContext) _ChurnBand(ctx context.Context, sel ast.SelectionSet, obj *model.ChurnBand) graphql.Marshaler {
@@ -10828,6 +11727,23 @@ func (ec *executionContext) _ChurnOverview(ctx context.Context, sel ast.Selectio
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "roc":
+			out.Values[i] = ec._ChurnOverview_roc(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "confusion":
+			out.Values[i] = ec._ChurnOverview_confusion(ctx, field, obj)
+		case "calibration":
+			out.Values[i] = ec._ChurnOverview_calibration(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "featureWeights":
+			out.Values[i] = ec._ChurnOverview_featureWeights(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -10884,6 +11800,60 @@ func (ec *executionContext) _Companion(ctx context.Context, sel ast.SelectionSet
 			}
 		case "lift":
 			out.Values[i] = ec._Companion_lift(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var confusionMatrixImplementors = []string{"ConfusionMatrix"}
+
+func (ec *executionContext) _ConfusionMatrix(ctx context.Context, sel ast.SelectionSet, obj *model.ConfusionMatrix) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, confusionMatrixImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("ConfusionMatrix")
+		case "truePositive":
+			out.Values[i] = ec._ConfusionMatrix_truePositive(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "falsePositive":
+			out.Values[i] = ec._ConfusionMatrix_falsePositive(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "trueNegative":
+			out.Values[i] = ec._ConfusionMatrix_trueNegative(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "falseNegative":
+			out.Values[i] = ec._ConfusionMatrix_falseNegative(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -11199,6 +12169,11 @@ func (ec *executionContext) _CustomerClusters(ctx context.Context, sel ast.Selec
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
+		case "silhouetteByK":
+			out.Values[i] = ec._CustomerClusters_silhouetteByK(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -11252,6 +12227,50 @@ func (ec *executionContext) _DqResult(ctx context.Context, sel ast.SelectionSet,
 			out.Values[i] = ec._DqResult_expected(ctx, field, obj)
 		case "actual":
 			out.Values[i] = ec._DqResult_actual(ctx, field, obj)
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var featureWeightImplementors = []string{"FeatureWeight"}
+
+func (ec *executionContext) _FeatureWeight(ctx context.Context, sel ast.SelectionSet, obj *model.FeatureWeight) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, featureWeightImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("FeatureWeight")
+		case "feature":
+			out.Values[i] = ec._FeatureWeight_feature(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "weight":
+			out.Values[i] = ec._FeatureWeight_weight(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
 		default:
 			panic("unknown field " + strconv.Quote(field.Name))
 		}
@@ -12409,6 +13428,50 @@ func (ec *executionContext) _RfmSummary(ctx context.Context, sel ast.SelectionSe
 	return out
 }
 
+var rocPointImplementors = []string{"RocPoint"}
+
+func (ec *executionContext) _RocPoint(ctx context.Context, sel ast.SelectionSet, obj *model.RocPoint) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, rocPointImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("RocPoint")
+		case "fpr":
+			out.Values[i] = ec._RocPoint_fpr(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "tpr":
+			out.Values[i] = ec._RocPoint_tpr(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
 var segmentFlowImplementors = []string{"SegmentFlow"}
 
 func (ec *executionContext) _SegmentFlow(ctx context.Context, sel ast.SelectionSet, obj *model.SegmentFlow) graphql.Marshaler {
@@ -12486,6 +13549,50 @@ func (ec *executionContext) _SegmentTransitions(ctx context.Context, sel ast.Sel
 			}
 		case "flows":
 			out.Values[i] = ec._SegmentTransitions_flows(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		default:
+			panic("unknown field " + strconv.Quote(field.Name))
+		}
+	}
+	out.Dispatch(ctx)
+	if out.Invalids > 0 {
+		return graphql.Null
+	}
+
+	atomic.AddInt32(&ec.deferred, int32(len(deferred)))
+
+	for label, dfs := range deferred {
+		ec.processDeferredGroup(graphql.DeferredGroup{
+			Label:    label,
+			Path:     graphql.GetPath(ctx),
+			FieldSet: dfs,
+			Context:  ctx,
+		})
+	}
+
+	return out
+}
+
+var silhouetteScoreImplementors = []string{"SilhouetteScore"}
+
+func (ec *executionContext) _SilhouetteScore(ctx context.Context, sel ast.SelectionSet, obj *model.SilhouetteScore) graphql.Marshaler {
+	fields := graphql.CollectFields(ec.OperationContext, sel, silhouetteScoreImplementors)
+
+	out := graphql.NewFieldSet(fields)
+	deferred := make(map[string]*graphql.FieldSet)
+	for i, field := range fields {
+		switch field.Name {
+		case "__typename":
+			out.Values[i] = graphql.MarshalString("SilhouetteScore")
+		case "k":
+			out.Values[i] = ec._SilhouetteScore_k(ctx, field, obj)
+			if out.Values[i] == graphql.Null {
+				out.Invalids++
+			}
+		case "silhouette":
+			out.Values[i] = ec._SilhouetteScore_silhouette(ctx, field, obj)
 			if out.Values[i] == graphql.Null {
 				out.Invalids++
 			}
@@ -13250,6 +14357,60 @@ func (ec *executionContext) marshalNBridgeEffect2ᚖcapstoneᚋbiᚑapiᚋintern
 	return ec._BridgeEffect(ctx, sel, v)
 }
 
+func (ec *executionContext) marshalNCalibrationBin2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCalibrationBinᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.CalibrationBin) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNCalibrationBin2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCalibrationBin(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNCalibrationBin2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCalibrationBin(ctx context.Context, sel ast.SelectionSet, v *model.CalibrationBin) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._CalibrationBin(ctx, sel, v)
+}
+
 func (ec *executionContext) marshalNChurnBand2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐChurnBandᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.ChurnBand) graphql.Marshaler {
 	ret := make(graphql.Array, len(v))
 	var wg sync.WaitGroup
@@ -13658,6 +14819,60 @@ func (ec *executionContext) marshalNDqResult2ᚖcapstoneᚋbiᚑapiᚋinternal�
 		return graphql.Null
 	}
 	return ec._DqResult(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNFeatureWeight2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐFeatureWeightᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.FeatureWeight) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNFeatureWeight2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐFeatureWeight(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNFeatureWeight2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐFeatureWeight(ctx context.Context, sel ast.SelectionSet, v *model.FeatureWeight) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._FeatureWeight(ctx, sel, v)
 }
 
 func (ec *executionContext) unmarshalNFloat2float64(ctx context.Context, v any) (float64, error) {
@@ -14094,6 +15309,60 @@ func (ec *executionContext) marshalNRiskBand2capstoneᚋbiᚑapiᚋinternalᚋgr
 	return v
 }
 
+func (ec *executionContext) marshalNRocPoint2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRocPointᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.RocPoint) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNRocPoint2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRocPoint(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNRocPoint2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐRocPoint(ctx context.Context, sel ast.SelectionSet, v *model.RocPoint) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._RocPoint(ctx, sel, v)
+}
+
 func (ec *executionContext) unmarshalNSalesFilter2capstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSalesFilter(ctx context.Context, v any) (model.SalesFilter, error) {
 	res, err := ec.unmarshalInputSalesFilter(ctx, v)
 	return res, graphql.ErrorOnPath(ctx, err)
@@ -14165,6 +15434,60 @@ func (ec *executionContext) marshalNSegmentTransitions2ᚖcapstoneᚋbiᚑapiᚋ
 		return graphql.Null
 	}
 	return ec._SegmentTransitions(ctx, sel, v)
+}
+
+func (ec *executionContext) marshalNSilhouetteScore2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSilhouetteScoreᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.SilhouetteScore) graphql.Marshaler {
+	ret := make(graphql.Array, len(v))
+	var wg sync.WaitGroup
+	isLen1 := len(v) == 1
+	if !isLen1 {
+		wg.Add(len(v))
+	}
+	for i := range v {
+		i := i
+		fc := &graphql.FieldContext{
+			Index:  &i,
+			Result: &v[i],
+		}
+		ctx := graphql.WithFieldContext(ctx, fc)
+		f := func(i int) {
+			defer func() {
+				if r := recover(); r != nil {
+					ec.Error(ctx, ec.Recover(ctx, r))
+					ret = nil
+				}
+			}()
+			if !isLen1 {
+				defer wg.Done()
+			}
+			ret[i] = ec.marshalNSilhouetteScore2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSilhouetteScore(ctx, sel, v[i])
+		}
+		if isLen1 {
+			f(i)
+		} else {
+			go f(i)
+		}
+
+	}
+	wg.Wait()
+
+	for _, e := range ret {
+		if e == graphql.Null {
+			return graphql.Null
+		}
+	}
+
+	return ret
+}
+
+func (ec *executionContext) marshalNSilhouetteScore2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSilhouetteScore(ctx context.Context, sel ast.SelectionSet, v *model.SilhouetteScore) graphql.Marshaler {
+	if v == nil {
+		if !graphql.HasFieldError(ctx, graphql.GetFieldContext(ctx)) {
+			ec.Errorf(ctx, "the requested element is null which the schema does not allow")
+		}
+		return graphql.Null
+	}
+	return ec._SilhouetteScore(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalNSnapshotInfo2ᚕᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐSnapshotInfoᚄ(ctx context.Context, sel ast.SelectionSet, v []*model.SnapshotInfo) graphql.Marshaler {
@@ -14667,6 +15990,13 @@ func (ec *executionContext) marshalOComparisonSort2ᚖcapstoneᚋbiᚑapiᚋinte
 		return graphql.Null
 	}
 	return v
+}
+
+func (ec *executionContext) marshalOConfusionMatrix2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐConfusionMatrix(ctx context.Context, sel ast.SelectionSet, v *model.ConfusionMatrix) graphql.Marshaler {
+	if v == nil {
+		return graphql.Null
+	}
+	return ec._ConfusionMatrix(ctx, sel, v)
 }
 
 func (ec *executionContext) marshalOCustomerClusters2ᚖcapstoneᚋbiᚑapiᚋinternalᚋgraphᚋmodelᚐCustomerClusters(ctx context.Context, sel ast.SelectionSet, v *model.CustomerClusters) graphql.Marshaler {

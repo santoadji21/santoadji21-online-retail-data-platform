@@ -43,7 +43,13 @@ bucket `retail-lake-sim` (pagar menolak target bukan `*_sim`/`*-sim`), alert Dis
 baseline SUCCESS 1067371 = 776579 + 290792 (hijau); changed_file gagal di `ingest_bronze`; gold_sabotage gagal di `reconcile`
 (`gold_daily_sales_revenue`); dirty_rows SUCCESS dengan quarantine naik tepat 16 per alasan (1067387 = 776579 + 290808); out_of_range gagal di
 `validate_silver` (hanya `invoice_ts_in_coverage`); tiap skenario gagal: silver.sales, Parquet hidup, dan gold identik sebelum/sesudah;
-database dan bucket asli tidak tersentuh. Alert kini menjelaskan alasannya: ERROR memuat Penyebab, Arti, Dampak, Tindakan, kontrak/cek yang gagal (expected/actual); INFO memuat "Kenapa sukses" (kontrak 27/27, rekonsiliasi 18/18, 262 tes dbt) dan quarantine per alasan; `make simulate` memeriksa isi itu dari pesan Discord yang dibaca balik (5 dari 5). `make test` 148.
+database dan bucket asli tidak tersentuh. Alert kini menjelaskan alasannya: ERROR memuat Penyebab, Arti, Dampak, Tindakan, kontrak/cek yang gagal (expected/actual); INFO memuat "Kenapa sukses" (kontrak 27/27, rekonsiliasi 18/18, 262 tes dbt) dan quarantine per alasan; `make simulate` memeriksa isi itu dari pesan Discord yang dibaca balik (5 dari 5). `make test` 148. (9) **Grafik bukti ML** (2026-12-12, PLAN 14.5): halaman Pelanggan menampilkan kurva ROC, matriks kebingungan,
+kalibrasi, dan bobot fitur model churn, serta silhouette per k dan porsi pelanggan vs revenue klaster; data agregat dari
+`ops.model_runs.metrics` (kunci `roc`, `confusion`, `calibration`, `feature_weights`, `silhouette_by_k`). Terbukti pada
+`run-20261212T131639-4de1cf`: AUC 0,80024; TP 8050 / FP 2489 / TN 3382 / FN 1436 (presisi 0,764, recall 0,849, 15357 baris
+uji); kalibrasi tiap bin dalam sekitar 5 poin dari kenyataan; silhouette k=3..6 = 0,347 / 0,365 / 0,340 / 0,336.
+Python unit 152, `make api-test` hijau, web 993 tes. Catatan: `ALERT_CHANNEL=none make run` TIDAK mematikan alert
+(`.env` di-include Makefile menimpa env); pakai `make run ALERT_CHANNEL=none`.
 
 Paragraf status di bawah ini adalah catatan historis sebelum versi 3 dan memakai nama lama (`raw/`, `processed/`,
 `rejected/`, `raw_lake`, `marts`, Telegram/Slack).
