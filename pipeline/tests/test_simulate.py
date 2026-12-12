@@ -102,3 +102,8 @@ def test_scenario_order_keeps_out_of_range_last():
 
 def test_coverage_rule_description_comes_from_contract():
     assert simulate.coverage_rule_description().startswith("invoice_ts harus dalam cakupan data")
+
+
+def test_every_failing_scenario_has_an_expected_cause():
+    failing = {s.name for s in simulate.SCENARIOS if s.status == "FAILED"}
+    assert set(simulate.EXPECTED_CAUSE) == failing

@@ -43,7 +43,7 @@ bucket `retail-lake-sim` (pagar menolak target bukan `*_sim`/`*-sim`), alert Dis
 baseline SUCCESS 1067371 = 776579 + 290792 (hijau); changed_file gagal di `ingest_bronze`; gold_sabotage gagal di `reconcile`
 (`gold_daily_sales_revenue`); dirty_rows SUCCESS dengan quarantine naik tepat 16 per alasan (1067387 = 776579 + 290808); out_of_range gagal di
 `validate_silver` (hanya `invoice_ts_in_coverage`); tiap skenario gagal: silver.sales, Parquet hidup, dan gold identik sebelum/sesudah;
-database dan bucket asli tidak tersentuh. `make test` 129.
+database dan bucket asli tidak tersentuh. Alert kini menjelaskan alasannya: ERROR memuat Penyebab, Arti, Dampak, Tindakan, kontrak/cek yang gagal (expected/actual); INFO memuat "Kenapa sukses" (kontrak 27/27, rekonsiliasi 18/18, 262 tes dbt) dan quarantine per alasan; `make simulate` memeriksa isi itu dari pesan Discord yang dibaca balik (5 dari 5). `make test` 148.
 
 Paragraf status di bawah ini adalah catatan historis sebelum versi 3 dan memakai nama lama (`raw/`, `processed/`,
 `rejected/`, `raw_lake`, `marts`, Telegram/Slack).

@@ -355,7 +355,7 @@ def test_error_embed_lists_failed_checks(discord_env, alert_log, http):
     assert embed["title"] == "[ERROR] Task gagal: reconcile" and embed["color"] == notifier.COLORS["ERROR"]
     f = fields_of(embed)
     assert f["Task"] == "reconcile" and f["ds"] == "2011-12-09" and f["Log"] == "http://log"
-    assert f["Error"] == "StageFailed: rekonsiliasi gagal"
+    assert f["Penyebab"] == "StageFailed: rekonsiliasi gagal"
     assert "- silver_lake_to_db_revenue: 100.00 / 101.00 / 1.00" in embed["description"]
 
 
@@ -395,7 +395,7 @@ def test_error_dedupe_against_postgres_alert_log(monkeypatch, http):
 def test_error_text_from_run_log_is_used_verbatim():
     # Teks dari ops.pipeline_run_log sudah disaring run_stage (StageFailed agregat atau nama kelas).
     msg = str(notifier.format_error("build_gold", "2011-12-09", "StageFailed: dbt build gagal (exit 1)"))
-    assert "Error: StageFailed: dbt build gagal (exit 1)" in msg
+    assert "Penyebab: StageFailed: dbt build gagal (exit 1)" in msg
 
 
 @pytest.mark.integration
@@ -416,3 +416,93 @@ def test_load_stage_error_reads_latest_failed_row():
     finally:
         with psycopg.connect(dsn) as conn:
             conn.execute("DELETE FROM ops.pipeline_run_log WHERE run_id = %s", (rid,))
+
+
+# --- alasan sukses/gagal: alert harus bisa dipahami tanpa membuka log ---
+def test_error_explains_cause_meaning_impact_and_action(discord_env, alert_log, http):
+    contracts = [notifier.FailedContract("silver_sales", ["invoice_ts harus dalam cakupan data 2009-12-01 s/d 2011-12-09."])]
+    msg = notifier.format_error("validate_silver", "2011-12-11", "StageFailed: kontrak silver_sales gagal", contracts=contracts)
+    notifier.send("ERROR", "run-1", "validate_silver", msg)
+    embed = embed_of(http.requests[0])
+    f = fields_of(embed)
+    assert f["Penyebab"] == "StageFailed: kontrak silver_sales gagal"
+    assert "kontrak silver_sales" in f["Arti"]
+    assert "tidak berubah" in f["Dampak"] or "tetap" in f["Dampak"]
+    assert "Retry tidak membantu" in f["Tindakan"]
+    assert "**Kontrak gagal:**" in embed["description"]
+    assert "- silver_sales: invoice_ts harus dalam cakupan data" in embed["description"]
+
+
+@pytest.mark.parametrize("task", ["ingest_bronze", "build_silver", "validate_silver", "publish_silver", "load_silver_to_pg",
+                                  "build_gold", "score_customers", "validate_gold", "reconcile", "publish_gold"])
+def test_every_pipeline_task_has_a_failure_guide(task):
+    from retail_pipeline import run
+
+    assert task in dict(run.STAGES)
+    meaning, impact, action = notifier.FAILURE_GUIDE[task]
+    assert meaning and impact and action
+
+
+def test_failure_guide_covers_exactly_the_pipeline_stages():
+    from retail_pipeline import run
+
+    assert set(notifier.FAILURE_GUIDE) == {name for name, _ in run.STAGES}
+
+
+def test_unknown_task_still_gets_generic_guide():
+    f = dict(notifier.format_error("mystery", "2011-12-09", None).fields)
+    assert f["Penyebab"] == "tidak diketahui" and f["Arti"] and f["Tindakan"]
+
+
+def test_long_failure_lists_are_capped():
+    checks = [CheckResult(f"c{i}", "FAIL", Decimal(1), Decimal(2)) for i in range(20)]
+    contracts = [notifier.FailedContract(f"gold_{i}", ["x"]) for i in range(20)]
+    msg = notifier.format_error("reconcile", "2011-12-09", "StageFailed: x", checks=checks, contracts=contracts)
+    assert f"+{20 - notifier.MAX_LISTED} cek lagi" in msg.description
+    assert f"+{20 - notifier.MAX_LISTED} kontrak lagi" in msg.description
+
+
+def test_success_explains_why(discord_env, alert_log, http):
+    msg = notifier.format_success(
+        bronze=1067371, silver=776579, quarantine=290792, revenue=Decimal("17068582.72"), duration_s=150,
+        contracts=(27, 27), dq_checks=(18, 18), dbt_tests=190,
+        reasons={"missing_customer_id": 243007, "cancelled_invoice": 19494},
+    )
+    notifier.send("INFO", "run-1", "run_success", msg)
+    desc = embed_of(http.requests[0])["description"]
+    assert "**Kenapa sukses:**" in desc
+    assert "kontrak ODCS 27/27 lulus" in desc and "cek rekonsiliasi 18/18 PASS" in desc and "190 tes dbt lulus" in desc
+    assert "1,067,371 = 776,579 + 290,792" in desc
+    assert desc.index("missing_customer_id 243,007") < desc.index("cancelled_invoice 19,494")  # terbanyak dulu
+
+
+def test_failure_context_is_fail_open(monkeypatch):
+    def down(*a, **k):
+        raise psycopg.OperationalError("db down")
+
+    monkeypatch.setattr(notifier, "load_stage_error", down)
+    ctx = notifier.failure_context("run-1", "reconcile", "fallback")
+    assert ctx == {"error": "fallback", "checks": [], "contracts": []}
+
+
+@pytest.mark.integration
+def test_load_failed_contracts_reads_rule_names_only():
+    from psycopg.types.json import Jsonb
+
+    rid = f"test-contract-{uuid.uuid4().hex[:8]}"
+    dsn = Settings.from_env().postgres_dsn
+    details = {"failed": [{"name": "invoice_ts_in_coverage", "field": None, "result": "failed"},
+                          {"name": "required", "field": "price", "result": "failed"}]}
+    with psycopg.connect(dsn) as conn:
+        conn.execute(
+            "INSERT INTO ops.contract_results (run_id, contract, version, status, details) VALUES "
+            "(%s, 'silver_sales', '2.0.0', 'FAILED', %s), (%s, 'gold_x', '2.0.0', 'PASSED', '{}')",
+            (rid, Jsonb(details), rid),
+        )
+    try:
+        assert notifier.load_failed_contracts(rid) == [
+            notifier.FailedContract("silver_sales", ["invoice_ts_in_coverage", "price / required"])
+        ]
+    finally:
+        with psycopg.connect(dsn) as conn:
+            conn.execute("DELETE FROM ops.contract_results WHERE run_id = %s", (rid,))

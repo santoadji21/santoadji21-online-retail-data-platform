@@ -427,16 +427,17 @@ Teks dipotong sesuai batas Discord (judul 256, deskripsi 4096, field 1024, maks 
 
 | Peristiwa | Level | Isi |
 |---|---|---|
-| Task gagal setelah semua retry habis | ERROR (merah) | task, `ds`, ringkasan error, tautan log Airflow |
-| Kontrak ODCS dilanggar | ERROR (merah) | nama kontrak yang gagal |
+| Task gagal setelah semua retry habis | ERROR (merah) | task, `ds`, **Penyebab** (pesan spesifik), **Arti**, **Dampak** ke data hidup, **Tindakan** yang disarankan, tautan log Airflow |
+| Kontrak ODCS dilanggar | ERROR (merah) | kontrak yang gagal beserta nama aturan/cek yang gagal (dari `ops.contract_results`) |
 | Rekonsiliasi tidak cocok | ERROR (merah) | cek yang gagal, `expected` / `actual` / selisih |
-| Run sukses | INFO (hijau) | baris bronze / silver / quarantine, total revenue gold, durasi |
+| Run sukses | INFO (hijau) | baris bronze / silver / quarantine, total revenue gold, durasi, **kenapa sukses** (kontrak lulus, cek rekonsiliasi PASS, tes dbt) dan baris quarantine per alasan |
 | Run melewati batas durasi (SLA miss) | WARN (kuning) | task yang lambat |
 
 **Aturan desain:**
 - Dipanggil dari `on_failure_callback`/`sla_miss_callback` Airflow dan dari `run_all`. ERROR dikirim **sekali per run** (dedupe `run_id` + kind di `ops.alert_log`), bukan satu pesan per retry; bila `ops.alert_log` tak terbaca, alert tetap dikirim (fail-open).
 - Pengiriman tidak boleh menjatuhkan pipeline: timeout 5 detik, `send()` tidak pernah melempar. HTTP 429 dicoba ulang sekali bila `retry_after` <= 2 detik; selain itu FAILED dan dicatat.
 - Pesan tidak memuat data pelanggan (Customer ID, nilai baris); hanya angka agregat dan nama task/cek/kontrak.
+- Alert harus bisa dipahami tanpa membuka log: arti, dampak, dan tindakan per tahap ada di `notifier.FAILURE_GUIDE` (tes menjaga tiap tahap `run.STAGES` punya entri); kesalahan buatan kita sendiri (mis. bronze immutable, dbt gagal dengan nama model/tes) dilempar sebagai `StageFailed` agar penyebabnya terbawa, exception lain tetap hanya nama kelasnya.
 - URL webhook memuat token: hanya di `.env` / Airflow Connection sebagai `DISCORD_WEBHOOK_URL`, tidak pernah ditulis ke log (logging httpx dinaikkan ke WARNING, galat HTTP hanya nama kelasnya).
 - Setiap percobaan dicatat ke `ops.alert_log` (waktu, level, run_id, kind, kanal, status `SENT`/`FAILED`/`SKIPPED`/`DEDUPED`).
 

@@ -42,11 +42,11 @@ def extract_to_bronze(csv_path: Path, zip_path: Path, ingest_date: str) -> dict:
         if existing["csv_sha256"] == csv_sha:
             return {**result, "skipped": True}
         raise ValueError(
-            f"bronze/ immutable: {key} sudah ada dengan hash berbeda "
-            f"({existing['csv_sha256']} != {csv_sha})"
+            f"bronze/ immutable: ingest_date {ingest_date} sudah ada dengan isi berbeda "
+            f"(SHA-256 tersimpan {existing['csv_sha256'][:12]}, berkas baru {csv_sha[:12]})"
         )
     if storage.exists(key) and hashlib.sha256(storage.get_bytes(key)).hexdigest() != csv_sha:
-        raise ValueError(f"bronze/ immutable: {key} sudah ada dengan isi berbeda")
+        raise ValueError(f"bronze/ immutable: ingest_date {ingest_date} sudah ada dengan isi berbeda")
 
     if not storage.exists(key):
         storage.put_bytes(key, csv_path.read_bytes())

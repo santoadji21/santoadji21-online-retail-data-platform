@@ -14,6 +14,7 @@ def sent(monkeypatch):
     """Notifier dan ringkasan DB distub: tes unit tidak boleh menyentuh HTTP atau Postgres."""
     calls = []
     monkeypatch.setattr(run.notifier, "send", lambda *a: calls.append(a) or True)
+    monkeypatch.setattr(run.notifier, "failure_context", lambda rid, task, err: {"error": err, "checks": [], "contracts": []})
     monkeypatch.setattr(
         run, "run_summary", lambda rid: {"bronze": 3, "silver": 2, "quarantine": 1, "revenue": 0, "duration_s": 1.0}
     )
@@ -167,6 +168,7 @@ def test_run_summary_reads_ops_tables():
     assert (s["bronze"], s["silver"], s["quarantine"]) == (10, 8, 2)
     assert s["revenue"] == fact_rev
     assert 89 <= s["duration_s"] < 120
+    assert s["contracts"] is None and s["dq_checks"] is None and s["dbt_tests"] is None and s["reasons"] is None
 
 
 def test_stage_notify_falls_back_when_summary_fails(monkeypatch, sent):
@@ -247,3 +249,36 @@ def test_dbt_timeout_becomes_stage_failed(monkeypatch):
     monkeypatch.setattr(run.subprocess, "run", hang)
     with pytest.raises(run.StageFailed, match="melewati batas waktu"):
         run._dbt("build")
+
+
+def test_run_all_error_alert_carries_failed_contracts(monkeypatch, sent):
+    _quiet_run_log(monkeypatch)
+    failed = [run.notifier.FailedContract("silver_sales", ["invoice_ts harus dalam cakupan data"])]
+    monkeypatch.setattr(
+        run.notifier, "failure_context", lambda rid, task, err: {"error": "StageFailed: kontrak silver_sales gagal", "checks": [], "contracts": failed}
+    )
+
+    def gate(d, r):
+        raise run.StageFailed("kontrak silver_sales gagal")
+
+    monkeypatch.setattr(run, "STAGES", (("validate_silver", gate),))
+    assert run.run_all("2011-12-11", "rid") == "FAILED"
+    ((_, _, kind, msg),) = sent
+    assert kind == "validate_silver"
+    assert dict(msg.fields)["Penyebab"] == "StageFailed: kontrak silver_sales gagal"
+    assert "- silver_sales: invoice_ts harus dalam cakupan data" in msg.description
+
+
+def test_changed_bronze_file_reports_the_cause(monkeypatch):
+    def immutable(csv, zip_, d):
+        raise ValueError("bronze/ immutable: ingest_date 2011-12-09 sudah ada dengan isi berbeda")
+
+    monkeypatch.setattr(run.extract, "extract_to_bronze", immutable)
+    with pytest.raises(run.StageFailed, match="bronze/ immutable: ingest_date 2011-12-09"):
+        run.stage_extract("2011-12-09", "r")
+
+
+def test_dbt_failure_names_the_broken_nodes(monkeypatch, tmp_path):
+    _fake_dbt(monkeypatch, tmp_path, {**ALL_PASS, "not_null_fact_sales_revenue": "fail"}, returncode=1)
+    with pytest.raises(run.StageFailed, match="gagal: not_null_fact_sales_revenue"):
+        run.stage_dbt_build("d", "r")

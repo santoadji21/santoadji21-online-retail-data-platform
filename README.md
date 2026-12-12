@@ -149,7 +149,7 @@ Pipeline dijalankan utuh lima kali di **sandbox** terpisah (database `retail_sim
 | `dirty_rows` | + 16 baris kotor (tujuh alasan penolakan) | SUCCESS, quarantine naik tepat per alasan, pesan hijau |
 | `out_of_range` | + baris valid bertanggal 2013 | `validate_silver` gagal, silver dan gold hidup tidak berubah, pesan merah |
 
-Tiap skenario diperiksa otomatis (status, tahap gagal, angka, data hidup sebelum/sesudah, dan pesan Discord dibaca balik: judul dan warna). Laporan di `data/sim/report.json`; exit code bukan nol bila ada yang tidak sesuai.
+Tiap skenario diperiksa otomatis (status, tahap gagal, angka, data hidup sebelum/sesudah, dan pesan Discord dibaca balik: judul, warna, dan alasannya). Pesan gagal memuat **Penyebab**, **Arti**, **Dampak** ke data hidup, **Tindakan**, serta kontrak atau cek yang gagal; pesan sukses memuat **Kenapa sukses** (gerbang yang lulus) dan jumlah baris quarantine per alasan. Laporan di `data/sim/report.json`; exit code bukan nol bila ada yang tidak sesuai.
 
 ### Batas kegagalan
 

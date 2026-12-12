@@ -52,7 +52,10 @@ def stage_extract(ingest_date: str, run_id: str) -> dict:
     bila isinya berbeda, tahap gagal. Hal yang sama berlaku untuk tabel bronze.sales_raw, yang lalu diperiksa
     kontrak ODCS bronze_sales_raw.
     """
-    r = extract.extract_to_bronze(_csv_path(), _zip_path(), ingest_date)
+    try:
+        r = extract.extract_to_bronze(_csv_path(), _zip_path(), ingest_date)
+    except ValueError as exc:  # pesan buatan kita sendiri: tanggal dan potongan hash, tanpa data baris
+        raise StageFailed(str(exc)) from exc
     try:
         b = load.load_bronze(ingest_date)
     except ValueError as exc:  # pesan buatan kita sendiri: hanya tanggal dan jumlah baris
@@ -134,8 +137,11 @@ def stage_load(ingest_date: str, run_id: str) -> dict:
     Tiap bulan diganti utuh (DELETE + INSERT satu transaksi), jadi menjalankan ulang tidak menggandakan baris.
     silver.quarantine lalu diperiksa kontrak ODCS silver_quarantine.
     """
-    rows = load_all_months(run_id)
-    quarantine_rows = load_all_quarantine(run_id)
+    try:
+        rows = load_all_months(run_id)
+        quarantine_rows = load_all_quarantine(run_id)
+    except ValueError as exc:  # pesan buatan kita sendiri: bulan, nama kolom, jumlah baris
+        raise StageFailed(f"muat silver gagal: {exc}") from exc
     if not contracts.validate(REPO_ROOT / "contracts" / "silver_quarantine.odcs.yaml", run_id):
         raise StageFailed("kontrak silver_quarantine gagal")
     return {"months": len(lake_months()), "rows": rows, "quarantine_rows": quarantine_rows}
@@ -182,6 +188,11 @@ def stage_dbt_build(ingest_date: str, run_id: str) -> dict:
     not_passed = [t for t in REQUIRED_DBT_TESTS if t in by_name and by_name[t] != "pass"]
     if proc.returncode != 0:  # exit code dulu: compile error tidak boleh terbaca "tes tidak dijalankan"
         extra = f"; tes rekonsiliasi tidak lulus: {', '.join(not_passed)}" if not_passed else ""
+        # Nama model/tes yang gagal (nama node dbt, bukan isi data) supaya alert langsung menunjuk penyebabnya.
+        broken = sorted(name for name, status in by_name.items() if status in ("error", "fail"))
+        if broken and not not_passed:
+            more = f" (+{len(broken) - 5} lagi)" if len(broken) > 5 else ""
+            extra = f"; gagal: {', '.join(broken[:5])}{more}"
         raise StageFailed(f"dbt build gagal (exit {proc.returncode}): {counts}{extra}")
     missing = [t for t in REQUIRED_DBT_TESTS if t not in by_name]
     if missing:
@@ -289,7 +300,9 @@ def run_all(ingest_date: str, run_id: str) -> str:
     try:
         if status == "FAILED":
             stage = summary["failed_stage"]
-            notifier.send("ERROR", run_id, stage, notifier.format_error(stage, ingest_date, error))
+            ctx = notifier.failure_context(run_id, stage, error)
+            message = notifier.format_error(stage, ingest_date, ctx["error"], checks=ctx["checks"], contracts=ctx["contracts"])
+            notifier.send("ERROR", run_id, stage, message)
         else:
             stage_notify(ingest_date, run_id)
     except Exception:  # noqa: BLE001 - alert tidak boleh mengubah hasil run
@@ -298,7 +311,8 @@ def run_all(ingest_date: str, run_id: str) -> str:
 
 
 def run_summary(run_id: str) -> dict:
-    """Angka agregat untuk alert INFO: baris bronze/silver/quarantine tahap clean run ini, revenue gold.fact_sales, durasi run."""
+    """Angka agregat untuk alert INFO: baris bronze/silver/quarantine, revenue gold.fact_sales, durasi run, dan bukti gerbang
+    (kontrak lulus, cek rekonsiliasi PASS, tes dbt) plus jumlah baris quarantine per alasan."""
     with psycopg.connect(Settings.from_env().postgres_dsn) as conn:
         clean_details = conn.execute(
             "SELECT details FROM ops.pipeline_run_log WHERE run_id = %s AND task = 'build_silver' "
@@ -310,8 +324,26 @@ def run_summary(run_id: str) -> dict:
             "SELECT coalesce(extract(epoch FROM now() - min(started_at)), 0) FROM ops.pipeline_run_log WHERE run_id = %s",
             (run_id,),
         ).fetchone()
+        contracts = conn.execute(
+            "SELECT count(*) FILTER (WHERE status = 'PASSED'), count(*) FROM ops.contract_results WHERE run_id = %s",
+            (run_id,),
+        ).fetchone()
+        dq_checks = conn.execute(
+            "SELECT count(*) FILTER (WHERE status = 'PASS'), count(*) FROM ops.dq_results WHERE run_id = %s", (run_id,)
+        ).fetchone()
+        gold_details = conn.execute(
+            "SELECT details FROM ops.pipeline_run_log WHERE run_id = %s AND task = 'build_gold' AND status = 'SUCCESS' "
+            "ORDER BY finished_at DESC LIMIT 1",
+            (run_id,),
+        ).fetchone()
+        reasons = dict(conn.execute("SELECT reason, rows FROM ops.reject_reasons WHERE run_id = %s", (run_id,)).fetchall())
     d = clean_details[0] if clean_details else {}
+    g = gold_details[0] if gold_details else {}
     return {
+        "contracts": tuple(contracts) if contracts and contracts[1] else None,
+        "dq_checks": tuple(dq_checks) if dq_checks and dq_checks[1] else None,
+        "dbt_tests": int(g["tests"]) if "tests" in g else None,
+        "reasons": reasons or None,
         "bronze": int(d.get("bronze", 0)),
         "silver": int(d.get("silver", 0)),
         "quarantine": int(d.get("quarantine", 0)),

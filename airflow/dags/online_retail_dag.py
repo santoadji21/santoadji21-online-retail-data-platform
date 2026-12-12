@@ -69,14 +69,12 @@ def on_task_failure(context) -> None:
     """Alert ERROR setelah retry habis. Hanya nama task/cek dan angka agregat; tidak pernah melempar."""
     task_id = context["task_instance"].task_id
     run_id = pipeline_run_id(context["run_id"])
-    try:
-        # Exception asli tertinggal di subprocess venv; teks error yang sudah disaring ada di run_log.
-        error = notifier.load_stage_error(run_id, task_id) or context.get("exception")
-        checks = notifier.load_failed_checks(run_id) if task_id == "reconcile" else []
-    except Exception as exc:  # noqa: BLE001 - DB tidak terjangkau: tetap kirim pesan minimal
-        log.warning("detail alert tidak bisa dibaca: %s", type(exc).__name__)
-        error, checks = context.get("exception"), []
-    message = notifier.format_error(task_id, context["ds"], error, context["task_instance"].log_url, checks)
+    # Exception asli tertinggal di subprocess venv; teks error tersaring, cek rekonsiliasi, dan kontrak yang gagal dibaca
+    # dari tabel ops (best-effort: bila DB tidak terjangkau, pesan tetap dikirim dengan yang ada).
+    ctx = notifier.failure_context(run_id, task_id, context.get("exception"))
+    message = notifier.format_error(
+        task_id, context["ds"], ctx["error"], context["task_instance"].log_url, ctx["checks"], ctx["contracts"]
+    )
     notifier.send("ERROR", run_id, task_id, message)
 
 

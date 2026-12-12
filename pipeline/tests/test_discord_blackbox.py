@@ -118,7 +118,7 @@ def test_stage_failure_sends_red_error(alert_log, offline_run, monkeypatch):
     assert run.run_all("2011-12-09", rid) == "FAILED"
     embed = assert_delivered(alert_log, rid, "ERROR", "Task gagal: dbt_build")
     fields = {f["name"]: f["value"] for f in embed["fields"]}
-    assert fields["Error"] == "StageFailed: dbt build gagal (exit 1)"
+    assert fields["Penyebab"] == "StageFailed: dbt build gagal (exit 1)"
     assert fields["ds"] == "2011-12-09"
 
 
@@ -129,7 +129,7 @@ def test_contract_violation_sends_red_error(alert_log, offline_run, monkeypatch)
     monkeypatch.setattr(run, "STAGES", (("validate_contract_silver", run.stage_validate_silver),))
     assert run.run_all("2011-12-09", rid) == "FAILED"
     embed = assert_delivered(alert_log, rid, "ERROR", "Task gagal: validate_contract_silver")
-    assert "kontrak silver_sales gagal" in {f["name"]: f["value"] for f in embed["fields"]}["Error"]
+    assert "kontrak silver_sales gagal" in {f["name"]: f["value"] for f in embed["fields"]}["Penyebab"]
 
 
 # --- 4. gagal: rekonsiliasi tidak cocok, cek expected/actual/selisih ikut terkirim ---

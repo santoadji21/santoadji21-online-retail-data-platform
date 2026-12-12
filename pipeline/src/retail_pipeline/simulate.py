@@ -269,6 +269,14 @@ SCENARIOS = (
 )
 
 
+# Teks yang harus muncul di pesan Discord (field Penyebab atau deskripsi) untuk tiap skenario gagal.
+EXPECTED_CAUSE = {
+    "changed_file": "bronze/ immutable",
+    "gold_sabotage": "gold_daily_sales_revenue",
+    "out_of_range": "invoice_ts harus dalam cakupan data",
+}
+
+
 @dataclass
 class Result:
     scenario: str
@@ -365,6 +373,17 @@ def run_scenario(sc: Scenario, csv_path: Path, baseline_reasons: dict) -> Result
     res.check("Discord terkirim dan terbaca balik", msg is not None, f"id {message_id}" if message_id else "tidak ada id pesan")
     res.check("Discord judul", title.startswith(f"{prefix}[{sc.level}]"), title or "-")
     res.check("Discord warna", embed.get("color") == notifier.COLORS[sc.level], f"{embed.get('color')} (harap {notifier.COLORS[sc.level]})")
+    fields = {f.get("name"): f.get("value", "") for f in embed.get("fields", [])}
+    description = embed.get("description", "")
+    if sc.status == "FAILED":
+        cause = fields.get("Penyebab", "")
+        res.check("Discord menyebut penyebab", cause.startswith("StageFailed:") and EXPECTED_CAUSE[sc.name] in cause + description,
+                  cause or "-")
+        res.check("Discord menjelaskan arti, dampak, tindakan", all(fields.get(k) for k in ("Arti", "Dampak", "Tindakan")),
+                  fields.get("Dampak", "-"))
+    else:
+        res.check("Discord menjelaskan kenapa sukses", "Kenapa sukses" in description and "per alasan" in description,
+                  description.split("\n")[0][:160] or "-")
     res.facts = facts  # type: ignore[attr-defined]
     return res
 
