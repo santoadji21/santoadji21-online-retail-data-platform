@@ -4,8 +4,11 @@
   "type": "module",
   "scripts": {
     "dev": "slidev --port 25174 --open false",
+    "dev:id": "slidev slides.id.md --port 25175 --open false",
     "build": "slidev build",
-    "export": "slidev export --output retail-bi-slides.pdf"
+    "build:id": "slidev build slides.id.md --out dist-id",
+    "export": "slidev export --output retail-bi-slides.pdf",
+    "export:id": "slidev export slides.id.md --output retail-bi-slides.id.pdf"
   },
   "dependencies": {
     "@slidev/cli": "53.2.0",

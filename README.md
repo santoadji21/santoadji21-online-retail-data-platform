@@ -119,7 +119,8 @@ Untuk mencoba konektor di mesin sendiri tanpa token, jalankan dengan `MCP_AUTH=n
 Slide presentasi:
 
 ```bash
-cd slides && pnpm install && pnpm dev   # http://localhost:25174
+cd slides && pnpm install && pnpm dev      # English (default), http://localhost:25174
+pnpm dev:id                                # Indonesian version, http://localhost:25175
 ```
 
 ## Pengujian
