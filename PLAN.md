@@ -514,6 +514,24 @@ Uji black-box seluruh pipeline dengan data yang sengaja dirusak, tanpa menyentuh
   `*_sim` atau bucket bukan `*-sim`, runner, laporan `data/sim/report.json`), `make simulate` (menyiapkan sandbox lewat
   `make sim-up`, mereset, `db-init` ke sandbox, lalu menjalankan skenario), tes `pipeline/tests/test_simulate.py`.
 
+### 14.5 Grafik bukti model ML (halaman Pelanggan)
+
+Angka metrik saja (AUC, presisi, recall) sulit dipercaya saat presentasi; grafik memperlihatkan dari mana angka itu datang.
+Semua dihitung `score_customers` pada data UJI (model latih-saja) dan disimpan sebagai agregat di `ops.model_runs.metrics`
+(tanpa tabel atau kontrak baru, tanpa Customer ID; ukurannya tetap, tidak per pelanggan):
+
+| Model | Grafik | Kunci `metrics` | Yang dibuktikan |
+|---|---|---|---|
+| churn | Kurva ROC + diagonal acak | `roc` (TPR pada 51 titik FPR tetap) | AUC 0,80 jauh di atas menebak acak |
+| churn | Matriks kebingungan pada ambang | `confusion` (tp, fp, tn, fn) | asal presisi dan recall |
+| churn | Kalibrasi (10 bin) | `calibration` (lower, upper, predicted, actual, count) | probabilitas bisa dibaca sebagai peluang |
+| churn | Bobot fitur | `feature_weights` (koefisien regresi logistik, fitur log1p terstandar) | apa yang mendorong churn |
+| klaster | Silhouette per k | `silhouette_by_k` | kenapa k = 4 dipilih |
+| klaster | Porsi pelanggan vs porsi revenue | (dari `gold.customer_cluster_summary`) | klaster kecil bernilai besar |
+
+API: field `roc`, `confusion`, `calibration`, `featureWeights` di `ChurnOverview` dan `silhouetteByK` di `CustomerClusters`
+(run lama tanpa kunci itu: daftar kosong / null, UI menampilkan pesan "jalankan pipeline lagi").
+
 ## 15. Roadmap
 
 | Fase | Pekerjaan | Kriteria selesai |

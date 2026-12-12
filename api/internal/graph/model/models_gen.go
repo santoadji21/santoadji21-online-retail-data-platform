@@ -56,6 +56,17 @@ type BridgeEffect struct {
 	Pct float64 `json:"pct"`
 }
 
+type CalibrationBin struct {
+	Lower float64 `json:"lower"`
+	Upper float64 `json:"upper"`
+	// Rata-rata probabilitas prediksi di bin ini (0..1).
+	Predicted float64 `json:"predicted"`
+	// Porsi yang benar-benar churn di bin ini (0..1).
+	Actual float64 `json:"actual"`
+	// Baris data uji (pelanggan x potret) di bin ini.
+	Count int `json:"count"`
+}
+
 type ChurnBand struct {
 	Band      RiskBand `json:"band"`
 	Customers int      `json:"customers"`
@@ -84,6 +95,14 @@ type ChurnOverview struct {
 	ScoredCustomers int     `json:"scoredCustomers"`
 	// Urut LOW, MEDIUM, HIGH; pita tanpa pelanggan tetap ada dengan 0.
 	Bands []*ChurnBand `json:"bands"`
+	// Kurva ROC data uji pada grid FPR tetap (0..1); [] untuk run lama yang belum menyimpannya.
+	Roc []*RocPoint `json:"roc"`
+	// Matriks kebingungan data uji pada threshold; null untuk run lama.
+	Confusion *ConfusionMatrix `json:"confusion,omitempty"`
+	// Kalibrasi data uji: rata-rata prediksi vs porsi churn sesungguhnya per bin probabilitas (bin kosong tidak ada); [] untuk run lama.
+	Calibration []*CalibrationBin `json:"calibration"`
+	// Bobot regresi logistik per fitur (fitur log1p lalu distandarkan; positif = menaikkan peluang churn); [] untuk run lama.
+	FeatureWeights []*FeatureWeight `json:"featureWeights"`
 }
 
 type Companion struct {
@@ -92,6 +111,17 @@ type Companion struct {
 	PairOrders int     `json:"pairOrders"`
 	Confidence float64 `json:"confidence"`
 	Lift       float64 `json:"lift"`
+}
+
+type ConfusionMatrix struct {
+	// Diprediksi churn dan memang churn.
+	TruePositive int `json:"truePositive"`
+	// Diprediksi churn tetapi tidak churn.
+	FalsePositive int `json:"falsePositive"`
+	// Diprediksi tidak churn dan memang tidak churn.
+	TrueNegative int `json:"trueNegative"`
+	// Diprediksi tidak churn tetapi churn.
+	FalseNegative int `json:"falseNegative"`
 }
 
 // Retensi satu negara pelanggan (gold.country_retention); seluruh data, tanpa filter.
@@ -146,6 +176,8 @@ type CustomerClusters struct {
 	AsOf       time.Time `json:"asOf"`
 	// Urut revenueSharePct turun.
 	Clusters []*CustomerCluster `json:"clusters"`
+	// Silhouette untuk tiap k yang dicoba (bukti pemilihan k); [] untuk run lama.
+	SilhouetteByK []*SilhouetteScore `json:"silhouetteByK"`
 }
 
 type DqResult struct {
@@ -154,6 +186,12 @@ type DqResult struct {
 	Status    string  `json:"status"`
 	Expected  *string `json:"expected,omitempty"`
 	Actual    *string `json:"actual,omitempty"`
+}
+
+type FeatureWeight struct {
+	// Nama fitur (snake_case), diterjemahkan di UI.
+	Feature string  `json:"feature"`
+	Weight  float64 `json:"weight"`
 }
 
 type ForecastPoint struct {
@@ -291,6 +329,13 @@ type RfmSummary struct {
 	TotalRevenue   string        `json:"totalRevenue"`
 }
 
+type RocPoint struct {
+	// False positive rate (0..1).
+	Fpr float64 `json:"fpr"`
+	// True positive rate / recall (0..1).
+	Tpr float64 `json:"tpr"`
+}
+
 type SalesFilter struct {
 	From       *time.Time `json:"from,omitempty"`
 	To         *time.Time `json:"to,omitempty"`
@@ -312,6 +357,11 @@ type SegmentTransitions struct {
 	// Enam nama segmen (A-Z) lalu NEW_ENTRANT.
 	Segments []string       `json:"segments"`
 	Flows    []*SegmentFlow `json:"flows"`
+}
+
+type SilhouetteScore struct {
+	K          int     `json:"k"`
+	Silhouette float64 `json:"silhouette"`
 }
 
 type SnapshotInfo struct {

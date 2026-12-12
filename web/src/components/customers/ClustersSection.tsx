@@ -3,7 +3,9 @@ import { useLocale, useT } from '../../i18n'
 import type { MessageKey } from '../../i18n'
 import type { CustomerClusters } from '../../gql/ml'
 import { formatDecimal } from '../../lib/format'
+import { useCallback } from 'react'
 import { pct1 } from '../../lib/money'
+import { ClusterEvidence } from './MlEvidence'
 
 const NUM = { fontVariantNumeric: 'tabular-nums' } as const
 const KNOWN = ['high_value', 'loyal', 'at_risk', 'new', 'occasional', 'dormant']
@@ -14,7 +16,7 @@ export function ClustersSection({ data }: { data: CustomerClusters | null | unde
   const t = useT()
   const lang = useLocale()
   const n = (v: number | string, decimals = 0) => formatDecimal(String(v), { decimals, lang })
-  const label = (k: string) => (KNOWN.includes(k) ? t(`customers.cl.label.${k}` as MessageKey) : k)
+  const label = useCallback((k: string) => (KNOWN.includes(k) ? t(`customers.cl.label.${k}` as MessageKey) : k), [t])
   return (
     <Flex as="section" aria-labelledby="cust-cl-h" data-testid="clusters-section" direction="column" gap="3" minW="0">
       <div>
@@ -52,6 +54,7 @@ export function ClustersSection({ data }: { data: CustomerClusters | null | unde
               )
             })}
           </Box>
+          <ClusterEvidence data={data} label={label} />
         </>
       )}
     </Flex>

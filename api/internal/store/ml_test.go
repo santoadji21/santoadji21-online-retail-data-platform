@@ -314,3 +314,85 @@ func TestCustomerClustersNilWithoutRun(t *testing.T) {
 		t.Fatalf("tanpa run harus nil, dapat %+v", got)
 	}
 }
+
+// Grafik bukti churn (PLAN 14.5): nilai tepat dari jsonb; run lama tanpa kuncinya memberi daftar kosong, bukan galat.
+func TestChurnOverviewEvidence(t *testing.T) {
+	s := newStore(t)
+	admin := testdb.AdminPool(t)
+	n := time.Now().UnixNano()
+	row := []struct {
+		band string
+		p    float64
+	}{{"HIGH", 0.8}}
+
+	old := fmt.Sprintf("%schurn-ev-old-%d", testdb.FixturePrefix, n)
+	fixtureModelRun(t, admin, old, "churn", "logistic_regression", churnMetrics, 5)
+	fixtureScores(t, admin, old, int(n%1000000)*10, row)
+	got, err := s.ChurnOverview(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.RunID != old || len(got.Roc) != 0 || got.Confusion != nil || len(got.Calibration) != 0 || len(got.FeatureWeights) != 0 {
+		t.Fatalf("run lama harus tanpa bukti: %+v", got)
+	}
+	if got.Roc == nil || got.Calibration == nil || got.FeatureWeights == nil {
+		t.Fatal("daftar bukti harus [] (bukan null) agar sesuai skema non-null")
+	}
+
+	ev := churnMetrics[:len(churnMetrics)-1] + `,"roc":[{"fpr":0,"tpr":0},{"fpr":0.5,"tpr":0.8},{"fpr":1,"tpr":1}],
+ "confusion":{"tp":40,"fp":10,"tn":30,"fn":20},
+ "calibration":[{"lower":0.7,"upper":0.8,"predicted":0.75,"actual":0.72,"count":12}],
+ "feature_weights":[{"feature":"recency_days","weight":1.25},{"feature":"orders_90d","weight":-0.5}]}`
+	newer := fmt.Sprintf("%schurn-ev-new-%d", testdb.FixturePrefix, n)
+	fixtureModelRun(t, admin, newer, "churn", "logistic_regression", ev, 9)
+	fixtureScores(t, admin, newer, int(n%1000000)*10+5, row)
+	got, err = s.ChurnOverview(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.RunID != newer || len(got.Roc) != 3 || got.Roc[1].Fpr != 0.5 || got.Roc[1].Tpr != 0.8 {
+		t.Fatalf("roc: %+v", got.Roc)
+	}
+	if c := got.Confusion; c == nil || c.TruePositive != 40 || c.FalsePositive != 10 || c.TrueNegative != 30 || c.FalseNegative != 20 {
+		t.Fatalf("confusion: %+v", got.Confusion)
+	}
+	if b := got.Calibration; len(b) != 1 || b[0].Lower != 0.7 || b[0].Upper != 0.8 || b[0].Predicted != 0.75 || b[0].Actual != 0.72 || b[0].Count != 12 {
+		t.Fatalf("calibration: %+v", got.Calibration)
+	}
+	if w := got.FeatureWeights; len(w) != 2 || w[0].Feature != "recency_days" || w[0].Weight != 1.25 || w[1].Weight != -0.5 {
+		t.Fatalf("weights: %+v", got.FeatureWeights)
+	}
+}
+
+// Kunci bukti yang ada tetapi rusak adalah galat (bukan diam-diam kosong).
+func TestChurnOverviewMalformedEvidenceIsError(t *testing.T) {
+	s := newStore(t)
+	admin := testdb.AdminPool(t)
+	n := time.Now().UnixNano()
+	id := fmt.Sprintf("%schurn-bad-%d", testdb.FixturePrefix, n)
+	bad := churnMetrics[:len(churnMetrics)-1] + `,"confusion":{"tp":1,"fp":2}}`
+	fixtureModelRun(t, admin, id, "churn", "logistic_regression", bad, 9)
+	fixtureScores(t, admin, id, int(n%1000000)*10, []struct {
+		band string
+		p    float64
+	}{{"LOW", 0.1}})
+	if _, err := s.ChurnOverview(context.Background()); err == nil {
+		t.Fatal("confusion tidak lengkap harus galat")
+	}
+}
+
+func TestCustomerClustersSilhouetteByK(t *testing.T) {
+	s := newStore(t)
+	admin := testdb.AdminPool(t)
+	id := fmt.Sprintf("%sclu-k-%d", testdb.FixturePrefix, time.Now().UnixNano())
+	fixtureModelRun(t, admin, id, "cluster", "kmeans",
+		`{"k":4,"silhouette":0.37,"as_of":"2011-12-09","silhouette_by_k":[{"k":3,"silhouette":0.33},{"k":4,"silhouette":0.37},{"k":5,"silhouette":0.31}]}`, 9)
+	fixtureClusterRows(t, admin, id, [][]any{{0, "loyal", 2, 100.0, 1.0, 1.0, "2.00", 100.0}})
+	got, err := s.CustomerClusters(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got.SilhouetteByK) != 3 || got.SilhouetteByK[1].K != 4 || got.SilhouetteByK[1].Silhouette != 0.37 {
+		t.Fatalf("silhouetteByK: %+v", got.SilhouetteByK)
+	}
+}

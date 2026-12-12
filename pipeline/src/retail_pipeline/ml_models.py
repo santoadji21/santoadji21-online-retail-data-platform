@@ -20,7 +20,7 @@ import psycopg
 from psycopg.types.json import Jsonb
 from sklearn.cluster import KMeans
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import precision_score, recall_score, roc_auc_score, silhouette_score
+from sklearn.metrics import confusion_matrix, precision_score, recall_score, roc_auc_score, roc_curve, silhouette_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -74,6 +74,48 @@ def _model() -> object:
     return make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000, random_state=SEED))
 
 
+ROC_POINTS = 51  # titik kurva ROC yang disimpan (fpr 0, 0.02, ..., 1); cukup halus untuk grafik, tetap kecil di JSON
+CALIBRATION_BINS = 10
+
+
+def evidence(y_test: np.ndarray, proba: np.ndarray, model: object) -> dict:
+    """Bukti kualitas model untuk grafik dashboard (PLAN 14.5): hanya agregat atas data uji, tanpa baris pelanggan.
+
+    - roc: TPR pada grid FPR tetap (interpolasi kurva ROC), jadi ukurannya tidak bergantung jumlah baris uji.
+    - confusion: TP/FP/TN/FN pada THRESHOLD (dasar presisi dan recall).
+    - calibration: per bin probabilitas, rata-rata prediksi vs porsi churn sesungguhnya (bin kosong dilewati).
+    - feature_weights: koefisien regresi logistik per fitur (fitur log1p lalu distandarkan; tanda = arah pengaruh).
+    """
+    fpr, tpr, _ = roc_curve(y_test, proba)
+    grid = np.linspace(0, 1, ROC_POINTS)
+    roc_tpr = np.interp(grid, fpr, tpr)
+    roc_tpr[0] = 0.0
+    pred = (proba >= THRESHOLD).astype(int)
+    tn, fp, fn, tp = (int(v) for v in confusion_matrix(y_test, pred, labels=[0, 1]).ravel())
+    edges = np.linspace(0, 1, CALIBRATION_BINS + 1)
+    which = np.clip(np.digitize(proba, edges[1:-1]), 0, CALIBRATION_BINS - 1)
+    calibration = []
+    for b in range(CALIBRATION_BINS):
+        sel = which == b
+        if sel.any():
+            calibration.append(
+                {
+                    "lower": round(float(edges[b]), 2),
+                    "upper": round(float(edges[b + 1]), 2),
+                    "predicted": round(float(proba[sel].mean()), 6),
+                    "actual": round(float(y_test[sel].mean()), 6),
+                    "count": int(sel.sum()),
+                }
+            )
+    coef = model.named_steps["logisticregression"].coef_[0]
+    return {
+        "roc": [{"fpr": round(float(x), 4), "tpr": round(float(y), 6)} for x, y in zip(grid, roc_tpr, strict=True)],
+        "confusion": {"tp": tp, "fp": fp, "tn": tn, "fn": fn},
+        "calibration": calibration,
+        "feature_weights": [{"feature": name, "weight": round(float(w), 6)} for name, w in zip(FEATURES, coef, strict=True)],
+    }
+
+
 def train_churn(f: Features) -> dict:
     """Latih dan evaluasi (pemisahan menurut waktu), lalu beri skor potret terakhir dengan model yang dilatih ulang pada semua data berlabel."""
     labelled = ~f.scoring
@@ -113,6 +155,7 @@ def train_churn(f: Features) -> dict:
             "recall": round(float(recall_score(y_test, pred, zero_division=0)), 6),
             "threshold": THRESHOLD,
             "scored_customers": int(f.scoring.sum()),
+            **evidence(y_test, proba, m),
         },
         "scores": [(int(c), float(p)) for c, p in zip(f.customer_id[f.scoring], p_score, strict=True)],
         "as_of": as_of,
@@ -155,9 +198,11 @@ def cluster_customers(f: Features) -> dict:
     raw = np.expm1(f.x[idx][:, [0, 2, 3]])  # recency_days, orders, revenue dalam skala asli
     z = StandardScaler().fit_transform(f.x[idx][:, [0, 2, 3]])
     best = None
+    by_k = []  # bukti pemilihan k untuk grafik dashboard
     for k in K_RANGE:
         km = KMeans(n_clusters=k, n_init=10, random_state=SEED).fit(z)
         s = float(silhouette_score(z, km.labels_))
+        by_k.append({"k": k, "silhouette": round(s, 6)})
         if best is None or s > best[0] + 1e-12:
             best = (s, k, km.labels_)
     sil, k, labels = best
@@ -182,7 +227,7 @@ def cluster_customers(f: Features) -> dict:
             }
         )
     as_of = max(d for d, s in zip(f.snapshot, f.scoring, strict=True) if s)
-    return {"k": int(k), "silhouette": round(sil, 6), "as_of": as_of, "summary": summary}
+    return {"k": int(k), "silhouette": round(sil, 6), "as_of": as_of, "summary": summary, "silhouette_by_k": by_k}
 
 
 def run_models(run_id: str, dsn: str | None = None, schema: str = GOLD_SCHEMA) -> dict:
@@ -213,7 +258,8 @@ def run_models(run_id: str, dsn: str | None = None, schema: str = GOLD_SCHEMA) -
             for model, algo, params, metrics in (
                 ("churn", "logistic_regression", {"seed": SEED, "features": list(FEATURES), "bands": list(BAND_EDGES), "score_model": "refit_all_labelled"}, churn["metrics"]),
                 ("cluster", "kmeans", {"seed": SEED, "k_range": [K_RANGE.start, K_RANGE.stop - 1], "features": ["recency_days", "orders", "revenue"]},
-                 {"k": clus["k"], "silhouette": clus["silhouette"], "as_of": clus["as_of"].isoformat()}),
+                 {"k": clus["k"], "silhouette": clus["silhouette"], "as_of": clus["as_of"].isoformat(),
+                  "silhouette_by_k": clus["silhouette_by_k"]}),
             ):
                 conn.execute(
                     "INSERT INTO ops.model_runs (run_id, model, algorithm, params, metrics) VALUES (%s, %s, %s, %s, %s) "
