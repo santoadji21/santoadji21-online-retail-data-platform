@@ -70,6 +70,8 @@ export function OverviewDoc() {
 }
 
 const ENDPOINT = 'http://127.0.0.1:28091/mcp'
+// Demo publik (make mcp-tunnel): domain tetap + path rahasia dari .env. Nilai path sengaja tidak ditulis di dokumen.
+const ENDPOINT_PUBLIC = 'https://mcp-retail.catetin.ai<MCP_TUNNEL_PATH>'
 
 const LOCAL = `# .env: MCP_AUTH=none
 make up && make bi-up
@@ -128,7 +130,10 @@ export function ConnectDoc() {
       <H1>{t('docs.connectTitle')}</H1>
       <Lead>{t('docs.connectLead')}</Lead>
       <H2 icon={IconPlugConnected}>{t('docs.connectEndpointHeading')}</H2>
-      <MethodBar method="HTTP" value={ENDPOINT} />
+      <MethodBar method={t('docs.connectPublicLabel')} value={ENDPOINT_PUBLIC} />
+      <Box mt="2">
+        <MethodBar method={t('docs.connectLocalLabel')} value={ENDPOINT} />
+      </Box>
       <Text color="fg.muted" fontSize="14px" mt="2">{t('docs.connectEndpointNote')}</Text>
       <H2 icon={IconTerminal2} tone="string">{t('docs.connectClientHeading')}</H2>
       <CodeBlock

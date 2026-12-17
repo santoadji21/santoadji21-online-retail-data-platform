@@ -3,7 +3,7 @@ theme: dracula
 title: Online Retail Data Platform
 info: |
   Capstone Advanced Data Engineering, Group 1 DE Advanced.
-  Technical demo. The demo slides link to the app at http://127.0.0.1:25173 (start the server first).
+  Technical demo. The demo slides link to the app at https://retail.catetin.ai (start the server first).
 transition: slide-left
 mdc: true
 colorSchema: dark
@@ -53,8 +53,6 @@ hide: true
 ---
 
 # Background: three teams, one data source
-
-<div class="st-note">Illustrative scenario. The needs are derived from the dashboard pages that were built.</div>
 
 <div class="st-cards">
 <div class="st-card">
@@ -131,14 +129,17 @@ Of 1,067,371 rows, **290,792 (27.2%)** cannot be used as they are:
 Raw data becomes **analytics-ready** data, and every team reads from the same source.
 
 <div class="st-flow">
-<div class="st-step"><b>Collect</b><span>Raw CSV stored as is in <code>bronze</code> (1,067,371)</span></div>
-<div class="st-arrow">→</div>
-<div class="st-step"><b>Clean</b><span>Valid rows go to <code>silver</code> (776,579), the rest to <code>quarantine</code> (290,792) with one reason each</span></div>
-<div class="st-arrow">→</div>
-<div class="st-step"><b>Model</b><span>dbt builds <code>gold</code>: star schema and analytics marts, tested against contracts</span></div>
-<div class="st-arrow">→</div>
-<div class="st-step"><b>Serve</b><span>Web dashboard, export, and the MCP connector</span></div>
+<div class="st-step"><b>1 · Collect</b><span>Raw CSV stored as is in <code>bronze</code> with SHA-256 (1,067,371)</span></div>
+<div class="st-step"><b>2 · Clean</b><span>Valid rows go to <code>silver</code> (776,579), the rest to <code>quarantine</code> (290,792) with one reason each</span></div>
+<div class="st-step"><b>3 · Check</b><span><code>silver</code> is tested against the ODCS contract</span></div>
+<div class="st-step"><b>4 · Load</b><span>Parquet is loaded into PostgreSQL per month</span></div>
+<div class="st-step"><b>5 · Model</b><span>dbt builds <code>gold</code> (star schema, marts), then clusters and churn scores are computed</span></div>
+<div class="st-step"><b>6 · Check again</b><span>Marts are tested against contracts and numbers are reconciled across stages, then published only if every gate passes</span></div>
+<div class="st-step"><b>7 · Serve</b><span>GraphQL API feeds the web dashboard, the MCP connector serves AI agents</span></div>
+<div class="st-step"><b>8 · Monitor</b><span>Airflow runs every stage and the run summary is sent as an alert</span></div>
 </div>
+
+Every stage is idempotent: running it again produces the same data.
 
 <div class="st-out">
 <div><b>Finance</b> reads the same revenue in the database, API, web, and MCP: 17,068,582.72</div>
@@ -147,13 +148,13 @@ Raw data becomes **analytics-ready** data, and every team reads from the same so
 </div>
 
 <style>
-.st-flow { display: flex; align-items: stretch; gap: 8px; margin: 18px 0 16px; }
-.st-step { flex: 1; padding: 12px 14px; border-radius: 12px; background: rgba(189,147,249,.10); border: 1px solid rgba(189,147,249,.45); display: flex; flex-direction: column; gap: 6px; }
-.st-step b { font-size: 17px; color: #bd93f9; }
-.st-step span { font-size: 13px; line-height: 1.45; opacity: .9; }
+.st-flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 8px; }
+.st-step { padding: 8px 12px; border-radius: 12px; background: rgba(189,147,249,.10); border: 1px solid rgba(189,147,249,.45); display: flex; flex-direction: column; gap: 4px; }
+.st-step b { font-size: 15px; color: #bd93f9; }
+.st-step span { font-size: 12px; line-height: 1.4; opacity: .9; }
 .st-arrow { align-self: center; font-size: 24px; color: #bd93f9; }
-.st-out { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
-.st-out div { padding: 8px 14px; border-radius: 10px; background: rgba(80,250,123,.08); border: 1px solid rgba(80,250,123,.35); }
+.st-out { display: flex; flex-direction: column; gap: 5px; font-size: 13px; margin-top: 8px; }
+.st-out div { padding: 5px 14px; border-radius: 10px; background: rgba(80,250,123,.08); border: 1px solid rgba(80,250,123,.35); }
 </style>
 ---
 hide: true
@@ -553,10 +554,6 @@ Airflow 2.x runs 11 tasks: `ingest_bronze` → `build_silver` → `validate_silv
 
 </div>
 
-<div class="text-[11px] opacity-70 mt-1">
-Discord alerts: white-box tests (<code>make test</code>) and a black-box test against the real webhook (<code>make test-discord</code>, 2026-12-11: 7 of 7). Full DAG via <code>airflow dags test</code>: 9 of 9 tasks SUCCESS, revenue 17,068,582.72. Not yet via the scheduler.
-Failure simulation (<code>make simulate</code>, 2026-12-12): 5 of 5 scenarios in an isolated sandbox with real <code>[SIM]</code> Discord alerts: changed bronze file, sabotaged gold, dirty rows, and out-of-range dates are each caught at the right gate, and live data stays identical. Limits: 30 min per task, 2 h per run, no retries on gates, DAG pauses after 3 failed runs.
-</div>
 
 ---
 ---
@@ -603,16 +600,16 @@ Data notes: high churn in snapshots after October (Christmas seasonality); only 
 
 A **read-only** MCP server on top of the BI API, so AI agents can ask questions of the data.
 
-<div class="text-sm">Docs: <a href="http://127.0.0.1:25173/docs/mcp" target="_blank" rel="noopener">http://127.0.0.1:25173/docs/mcp ↗</a> · Connect: <a href="http://127.0.0.1:25173/docs/connect" target="_blank" rel="noopener">http://127.0.0.1:25173/docs/connect ↗</a></div>
+<div class="text-sm">Docs: <a href="https://retail.catetin.ai/docs/mcp" target="_blank" rel="noopener">https://retail.catetin.ai/docs/mcp ↗</a> · Connect: <a href="https://retail.catetin.ai/docs/connect" target="_blank" rel="noopener">https://retail.catetin.ai/docs/connect ↗</a></div>
 
 <v-clicks>
 
 - **25 tools** (KPI, trend, products, countries, RFM, retention, new customers, compare periods, reject reasons, data coverage, churn, clusters, `search`, `fetch`) + glossary resource + prompt
-- Transport: Streamable HTTP (`http://127.0.0.1:28091/mcp`) and stdio
+- Transport: Streamable HTTP (local `http://127.0.0.1:28091/mcp`, public demo `https://mcp-retail.catetin.ai`) and stdio
 - Security: bearer token from `.env`, Origin check, rate limit; `MCP_AUTH=none` only on loopback
 - Checks: `get_kpis` revenue = 17,068,582.72 = psql result; `get_churn_overview` and `get_customer_clusters` match psql (5,852 customers; LOW 1,551 / MEDIUM 1,880 / HIGH 2,421)
 - Clients: **Claude Code**, **Codex CLI**, and the **ChatGPT app**
-- ChatGPT via `make mcp-tunnel`: cloudflared, no auth, secret path, demo only; stateless server for protocol 2026-07-28
+- ChatGPT via `make mcp-tunnel` at `https://mcp-retail.catetin.ai`: Cloudflare named tunnel (fixed URL), no auth, secret path, demo only; stateless server for protocol 2026-07-28
 
 </v-clicks>
 
@@ -669,12 +666,12 @@ Live demo order (web and API servers already running):
 2. **Pipeline & DQ**: latest run, bronze vs silver vs quarantine, 18 data quality checks
 3. **Analytics**: market basket, seasonal forecast, YoY growth bridge
 4. **Customers**: new and returning customers, retention, clusters and churn
-5. **Products**: the Export button (CSV, Excel, table PDF) and Download PDF in the filter row, <code>http://127.0.0.1:25173/products</code>
+5. **Products**: the Export button (CSV, Excel, table PDF) and Download PDF in the filter row, <code>https://retail.catetin.ai/products</code>
 6. **MCP docs**: how to connect a client and the catalog of 25 tools
 
 </v-clicks>
 
-<div class="text-sm opacity-70 mt-4">All pages open from <code>http://127.0.0.1:25173</code>.</div>
+<div class="text-sm opacity-70 mt-4">All pages open from <code>https://retail.catetin.ai</code>.</div>
 
 ---
 hide: true
@@ -683,7 +680,7 @@ layout: default
 
 # Demo: Overview
 
-<div class="mt-4"><ul class="mb-6"><li>Retail calendar date filter (year and month pills)</li><li>KPIs with year-ago delta, trend, RFM segmentation</li><li>Revenue by country and a hexagon map</li><li>Switch dark/light theme and ID/EN language</li></ul><a href="http://127.0.0.1:25173/" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open the Overview dashboard ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/</div></div>
+<div class="mt-4"><ul class="mb-6"><li>Retail calendar date filter (year and month pills)</li><li>KPIs with year-ago delta, trend, RFM segmentation</li><li>Revenue by country and a hexagon map</li><li>Switch dark/light theme and ID/EN language</li></ul><a href="https://retail.catetin.ai/" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open the Overview dashboard ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/</div></div>
 
 
 <!--
@@ -697,7 +694,7 @@ layout: default
 
 # Demo: Pipeline & DQ
 
-<div class="mt-4"><ul class="mb-6"><li>Latest run: bronze 1,067,371, silver 776,579 (72.8%), quarantine 290,792 (27.2%)</li><li>Run history and 18 data quality checks</li><li>Score ring, Pass/Fail filter, check search</li></ul><a href="http://127.0.0.1:25173/pipeline" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open Pipeline & DQ ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/pipeline</div></div>
+<div class="mt-4"><ul class="mb-6"><li>Latest run: bronze 1,067,371, silver 776,579 (72.8%), quarantine 290,792 (27.2%)</li><li>Run history and 18 data quality checks</li><li>Score ring, Pass/Fail filter, check search</li></ul><a href="https://retail.catetin.ai/pipeline" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open Pipeline & DQ ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/pipeline</div></div>
 
 <!--
 Latest run, bronze vs silver vs quarantine (72.8% / 27.2%), run history, 18 DQ checks.
@@ -710,7 +707,7 @@ layout: default
 
 # Demo: Analytics
 
-<div class="mt-4"><ul class="mb-6"><li>Market basket (support, confidence, lift)</li><li>Rest-of-year forecast (seasonal ratio, not ML)</li><li>YoY growth bridge and RFM segment transitions</li></ul><a href="http://127.0.0.1:25173/analytics" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open Analytics ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/analytics</div></div>
+<div class="mt-4"><ul class="mb-6"><li>Market basket (support, confidence, lift)</li><li>Rest-of-year forecast (seasonal ratio, not ML)</li><li>YoY growth bridge and RFM segment transitions</li></ul><a href="https://retail.catetin.ai/analytics" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open Analytics ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/analytics</div></div>
 
 <div class="text-sm mt-2">
 
@@ -725,7 +722,7 @@ layout: default
 
 # Demo: Customers
 
-<div class="mt-4"><ul class="mb-6"><li>New vs returning customers per period</li><li>Retention by country</li><li>Customer clusters (k=4) and churn risk</li></ul><a href="http://127.0.0.1:25173/customers" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open the Customers page ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/customers</div></div>
+<div class="mt-4"><ul class="mb-6"><li>New vs returning customers per period</li><li>Retention by country</li><li>Customer clusters (k=4) and churn risk</li></ul><a href="https://retail.catetin.ai/customers" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open the Customers page ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/customers</div></div>
 
 ---
 hide: true
@@ -734,7 +731,7 @@ layout: default
 
 # Demo: MCP docs
 
-<div class="mt-4"><ul class="mb-6"><li>How to connect from Claude Code, Codex CLI, ChatGPT (tunnel), VS Code, Gemini CLI</li><li>Status table: which ones have been tried</li><li>Catalog of 25 tools and example JSON-RPC requests</li></ul><a href="http://127.0.0.1:25173/docs/connect" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open the MCP docs ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/docs/connect</div></div>
+<div class="mt-4"><ul class="mb-6"><li>How to connect from Claude Code, Codex CLI, ChatGPT (tunnel), VS Code, Gemini CLI</li><li>Status table: which ones have been tried</li><li>Catalog of 25 tools and example JSON-RPC requests</li></ul><a href="https://retail.catetin.ai/docs/connect" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open the MCP docs ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/docs/connect</div></div>
 
 ---
 hide: true
