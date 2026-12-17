@@ -72,6 +72,7 @@ describe('Docs', () => {
   it('sambungkan: alamat, tab token berisi header Authorization, tabel variabel', async () => {
     mount('/docs/connect')
     expect(screen.getByText('http://127.0.0.1:28091/mcp')).toBeInTheDocument()
+    expect(screen.getByText('https://mcp-retail.catetin.ai<MCP_TUNNEL_PATH>')).toBeInTheDocument()
     await userEvent.click(screen.getByRole('tab', { name: 'Dengan token' }))
     expect(screen.getAllByRole('tabpanel')[0].textContent).toContain('Authorization: Bearer $MCP_TOKEN')
     await userEvent.click(screen.getByRole('tab', { name: 'stdio' }))
@@ -98,8 +99,8 @@ describe('Docs', () => {
     const status = within(screen.getByRole('table', { name: 'Status per klien' }))
     expect(status.getAllByText('Sudah dicoba')).toHaveLength(2) // Claude Code dan Codex CLI
     expect(status.getAllByText('Belum dicoba')).toHaveLength(3)
-    expect(screen.getByRole('heading', { name: 'Klien web belum didukung' })).toBeInTheDocument()
-    expect(screen.getByText(/ChatGPT dan Claude\.ai butuh alamat HTTPS publik dan OAuth/)).toBeInTheDocument()
+    expect(screen.getByRole('heading', { name: 'ChatGPT lewat URL publik, khusus demo' })).toBeInTheDocument()
+    expect(screen.getAllByText(/https:\/\/mcp-retail\.catetin\.ai/).length).toBeGreaterThanOrEqual(1)
   })
 
   it('tombol salin menulis teks blok aktif ke clipboard dan memberi umpan balik', async () => {

@@ -122,7 +122,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
               items: [
                 'Klaster pelanggan dan model churn.',
                 'Alert Discord ke kanal tim: tes black-box siap (make test-discord) dan butuh URL webhook di .env.',
-                'Konektor MCP untuk ChatGPT memakai tunnel publik tanpa auth (khusus demo, make mcp-tunnel); belum punya OAuth dan belum dicoba dari Claude Desktop atau Claude.ai.',
+                'Konektor MCP untuk ChatGPT memakai tunnel publik tanpa auth di https://mcp-retail.catetin.ai dengan path rahasia (khusus demo, make mcp-tunnel); belum punya OAuth dan belum dicoba dari Claude Desktop atau Claude.ai.',
               ],
             },
           ],
@@ -374,7 +374,7 @@ export const ARTICLES: Record<Lang, Record<ArticleId, Article>> = {
               items: [
                 'Customer clustering and a churn model.',
                 'Discord alerts to the team channel: the black-box tests are ready (make test-discord) and need a webhook URL in .env.',
-                'The MCP connector for ChatGPT uses a public tunnel without auth (demo only, make mcp-tunnel); it has no OAuth yet and has not been tried from Claude Desktop or Claude.ai.',
+                'The MCP connector for ChatGPT uses a public tunnel without auth at https://mcp-retail.catetin.ai with a secret path (demo only, make mcp-tunnel); it has no OAuth yet and has not been tried from Claude Desktop or Claude.ai.',
               ],
             },
           ],

@@ -105,7 +105,8 @@ mengganti subskema boolean dengan `{}`, dan menjadikan ["null", X] menjadi X. Va
 skema asli; urutan argumen tetap (PropertyOrder). Dijaga `TestToolsListIsSimplifiedForChatGPT`.
 
 **URL tetap lewat Cloudflare named tunnel (opsional).** Quick tunnel memberi hostname acak tiap sesi, jadi URL konektor
-ChatGPT harus diisi ulang. Dengan domain di Cloudflare:
+ChatGPT harus diisi ulang. Dengan domain di Cloudflare (untuk demo proyek ini: `https://mcp-retail.catetin.ai`; alamat lengkap
+ditambah `MCP_TUNNEL_PATH` rahasia dari `.env`, yang tidak ditulis di dokumen ini):
 
 ```bash
 cloudflared tunnel login          # sekali, pilih zona domain (cert.pem di ~/.cloudflared)
