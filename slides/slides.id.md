@@ -3,7 +3,7 @@ theme: dracula
 title: Data Platform Penjualan Ritel Online
 info: |
   Capstone Advanced Data Engineering, Group 1 DE Advanced.
-  Demo teknis. Slide demo berisi tautan ke aplikasi di http://127.0.0.1:25173 (jalankan server dulu).
+  Demo teknis. Slide demo berisi tautan ke aplikasi di https://retail.catetin.ai (jalankan server dulu).
 transition: slide-left
 mdc: true
 colorSchema: dark
@@ -53,8 +53,6 @@ hide: true
 ---
 
 # Latar belakang: tiga tim, satu sumber data
-
-<div class="st-note">Skenario ilustrasi. Kebutuhannya diturunkan dari halaman dashboard yang dibangun.</div>
 
 <div class="st-cards">
 <div class="st-card">
@@ -131,14 +129,17 @@ Dari 1.067.371 baris, **290.792 (27,2%)** tidak bisa dipakai apa adanya:
 Data mentah diubah jadi data **siap analitik**, dan tiap tim membaca dari satu sumber yang sama.
 
 <div class="st-flow">
-<div class="st-step"><b>Kumpulkan</b><span>CSV mentah disimpan apa adanya di <code>bronze</code> (1.067.371)</span></div>
-<div class="st-arrow">→</div>
-<div class="st-step"><b>Bersihkan</b><span>Baris valid ke <code>silver</code> (776.579), sisanya ke <code>quarantine</code> (290.792) dengan satu alasan</span></div>
-<div class="st-arrow">→</div>
-<div class="st-step"><b>Modelkan</b><span>dbt membangun <code>gold</code>: star schema dan mart analitik, diuji terhadap kontrak</span></div>
-<div class="st-arrow">→</div>
-<div class="st-step"><b>Sajikan</b><span>Dashboard web, export, dan konektor MCP</span></div>
+<div class="st-step"><b>1 · Kumpulkan</b><span>CSV mentah disimpan apa adanya di <code>bronze</code> dengan SHA-256 (1.067.371)</span></div>
+<div class="st-step"><b>2 · Bersihkan</b><span>Baris valid ke <code>silver</code> (776.579), sisanya ke <code>quarantine</code> (290.792) dengan satu alasan</span></div>
+<div class="st-step"><b>3 · Periksa</b><span><code>silver</code> diuji terhadap kontrak ODCS</span></div>
+<div class="st-step"><b>4 · Muat</b><span>Parquet dimuat ke PostgreSQL per bulan</span></div>
+<div class="st-step"><b>5 · Modelkan</b><span>dbt membangun <code>gold</code> (star schema, mart), lalu klaster dan skor churn dihitung</span></div>
+<div class="st-step"><b>6 · Periksa lagi</b><span>Mart diuji terhadap kontrak dan angka antartahap dicocokkan, baru dipublikasikan bila semua gerbang lulus</span></div>
+<div class="st-step"><b>7 · Sajikan</b><span>API GraphQL melayani dashboard web, konektor MCP melayani agen AI</span></div>
+<div class="st-step"><b>8 · Pantau</b><span>Airflow menjalankan semua tahap dan ringkasan run dikirim sebagai alert</span></div>
 </div>
+
+Setiap tahap idempotent: menjalankannya ulang menghasilkan data yang sama.
 
 <div class="st-out">
 <div><b>Finance</b> membaca revenue yang sama di database, API, web, dan MCP: 17.068.582,72</div>
@@ -147,13 +148,13 @@ Data mentah diubah jadi data **siap analitik**, dan tiap tim membaca dari satu s
 </div>
 
 <style>
-.st-flow { display: flex; align-items: stretch; gap: 8px; margin: 18px 0 16px; }
-.st-step { flex: 1; padding: 12px 14px; border-radius: 12px; background: rgba(189,147,249,.10); border: 1px solid rgba(189,147,249,.45); display: flex; flex-direction: column; gap: 6px; }
-.st-step b { font-size: 17px; color: #bd93f9; }
-.st-step span { font-size: 13px; line-height: 1.45; opacity: .9; }
+.st-flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 8px; }
+.st-step { padding: 8px 12px; border-radius: 12px; background: rgba(189,147,249,.10); border: 1px solid rgba(189,147,249,.45); display: flex; flex-direction: column; gap: 4px; }
+.st-step b { font-size: 15px; color: #bd93f9; }
+.st-step span { font-size: 12px; line-height: 1.4; opacity: .9; }
 .st-arrow { align-self: center; font-size: 24px; color: #bd93f9; }
-.st-out { display: flex; flex-direction: column; gap: 8px; font-size: 14px; }
-.st-out div { padding: 8px 14px; border-radius: 10px; background: rgba(80,250,123,.08); border: 1px solid rgba(80,250,123,.35); }
+.st-out { display: flex; flex-direction: column; gap: 5px; font-size: 13px; margin-top: 8px; }
+.st-out div { padding: 5px 14px; border-radius: 10px; background: rgba(80,250,123,.08); border: 1px solid rgba(80,250,123,.35); }
 </style>
 ---
 hide: true
@@ -553,10 +554,6 @@ Airflow 2.x menjalankan 11 task: `ingest_bronze` → `build_silver` → `validat
 
 </div>
 
-<div class="text-[11px] opacity-70 mt-1">
-Alert Discord: tes white-box (<code>make test</code>) dan black-box ke webhook asli (<code>make test-discord</code>, 2026-12-11: 7 dari 7). DAG penuh lewat <code>airflow dags test</code>: 9 dari 9 task SUCCESS, revenue 17.068.582,72. Lewat scheduler belum.
-Simulasi kegagalan (<code>make simulate</code>, 2026-12-12): 5 dari 5 skenario di sandbox terpisah dengan alert Discord <code>[SIM]</code> sungguhan: berkas bronze berubah, gold disabotase, baris kotor, dan tanggal di luar cakupan tertangkap di gerbang yang benar, dan data hidup tetap identik. Batas: 30 menit per task, 2 jam per run, gerbang tanpa retry, DAG dijeda sesudah 3 run gagal.
-</div>
 
 ---
 ---
@@ -603,16 +600,16 @@ Catatan data: churn tinggi pada potret sesudah Oktober (musiman Natal); hanya du
 
 Server MCP **read-only** di atas API BI, agar agen AI bisa bertanya ke data.
 
-<div class="text-sm">Docs: <a href="http://127.0.0.1:25173/docs/mcp" target="_blank" rel="noopener">http://127.0.0.1:25173/docs/mcp ↗</a> · Sambungkan: <a href="http://127.0.0.1:25173/docs/connect" target="_blank" rel="noopener">http://127.0.0.1:25173/docs/connect ↗</a></div>
+<div class="text-sm">Docs: <a href="https://retail.catetin.ai/docs/mcp" target="_blank" rel="noopener">https://retail.catetin.ai/docs/mcp ↗</a> · Sambungkan: <a href="https://retail.catetin.ai/docs/connect" target="_blank" rel="noopener">https://retail.catetin.ai/docs/connect ↗</a></div>
 
 <v-clicks>
 
 - **25 tool** (KPI, tren, produk, negara, RFM, retensi, pelanggan baru, bandingkan periode, alasan reject, cakupan data, churn, klaster, `search`, `fetch`) + resource glossary + prompt
-- Transport: Streamable HTTP (`http://127.0.0.1:28091/mcp`) dan stdio
+- Transport: Streamable HTTP (lokal `http://127.0.0.1:28091/mcp`, demo publik `https://mcp-retail.catetin.ai`) dan stdio
 - Keamanan: bearer token dari `.env`, cek Origin, batas laju; `MCP_AUTH=none` hanya di loopback
 - Cek: `get_kpis` revenue = 17.068.582,72 = hasil psql; `get_churn_overview` dan `get_customer_clusters` cocok dengan psql (5.852 pelanggan; LOW 1.551 / MEDIUM 1.880 / HIGH 2.421)
 - Klien: **Claude Code**, **Codex CLI**, dan **aplikasi ChatGPT**
-- ChatGPT lewat `make mcp-tunnel`: cloudflared, tanpa auth, path rahasia, khusus demo; server stateless untuk protokol 2026-07-28
+- ChatGPT lewat `make mcp-tunnel` di `https://mcp-retail.catetin.ai`: Cloudflare named tunnel (URL tetap), tanpa auth, path rahasia, khusus demo; server stateless untuk protokol 2026-07-28
 
 </v-clicks>
 
@@ -669,12 +666,12 @@ Urutan demo langsung (server web dan API sudah menyala):
 2. **Pipeline & DQ**: run terbaru, bronze vs silver vs quarantine, 18 cek kualitas data
 3. **Analytics**: keranjang belanja, prakiraan musiman, jembatan pertumbuhan YoY
 4. **Pelanggan**: pelanggan baru dan returning, retensi, klaster dan churn
-5. **Produk**: tombol Export (CSV, Excel, PDF tabel) dan Download PDF di deretan filter, <code>http://127.0.0.1:25173/products</code>
+5. **Produk**: tombol Export (CSV, Excel, PDF tabel) dan Download PDF di deretan filter, <code>https://retail.catetin.ai/products</code>
 6. **Dokumentasi MCP**: cara menyambung klien dan katalog 25 tool
 
 </v-clicks>
 
-<div class="text-sm opacity-70 mt-4">Semua halaman dibuka dari <code>http://127.0.0.1:25173</code>.</div>
+<div class="text-sm opacity-70 mt-4">Semua halaman dibuka dari <code>https://retail.catetin.ai</code>.</div>
 
 ---
 hide: true
@@ -683,7 +680,7 @@ layout: default
 
 # Demo: Overview
 
-<div class="mt-4"><ul class="mb-6"><li>Filter tanggal kalender retail (pil tahun dan bulan)</li><li>KPI dengan delta tahun lalu, tren, segmentasi RFM</li><li>Revenue per negara dan peta heksagon</li><li>Ganti tema gelap/terang dan bahasa ID/EN</li></ul><a href="http://127.0.0.1:25173/" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka dashboard Overview ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/</div></div>
+<div class="mt-4"><ul class="mb-6"><li>Filter tanggal kalender retail (pil tahun dan bulan)</li><li>KPI dengan delta tahun lalu, tren, segmentasi RFM</li><li>Revenue per negara dan peta heksagon</li><li>Ganti tema gelap/terang dan bahasa ID/EN</li></ul><a href="https://retail.catetin.ai/" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka dashboard Overview ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/</div></div>
 
 
 <!--
@@ -697,7 +694,7 @@ layout: default
 
 # Demo: Pipeline & DQ
 
-<div class="mt-4"><ul class="mb-6"><li>Run terbaru: bronze 1.067.371, silver 776.579 (72,8%), quarantine 290.792 (27,2%)</li><li>Riwayat run dan 18 cek kualitas data</li><li>Cincin skor, filter Lulus/Gagal, pencarian cek</li></ul><a href="http://127.0.0.1:25173/pipeline" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka Pipeline & DQ ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/pipeline</div></div>
+<div class="mt-4"><ul class="mb-6"><li>Run terbaru: bronze 1.067.371, silver 776.579 (72,8%), quarantine 290.792 (27,2%)</li><li>Riwayat run dan 18 cek kualitas data</li><li>Cincin skor, filter Lulus/Gagal, pencarian cek</li></ul><a href="https://retail.catetin.ai/pipeline" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka Pipeline & DQ ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/pipeline</div></div>
 
 <!--
 Run terbaru, bronze vs silver vs quarantine (72,8% / 27,2%), riwayat run, 18 cek DQ.
@@ -710,7 +707,7 @@ layout: default
 
 # Demo: Analytics
 
-<div class="mt-4"><ul class="mb-6"><li>Keranjang belanja (support, confidence, lift)</li><li>Prakiraan sisa tahun (rasio musiman, bukan ML)</li><li>Jembatan pertumbuhan YoY dan transisi segmen RFM</li></ul><a href="http://127.0.0.1:25173/analytics" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka Analytics ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/analytics</div></div>
+<div class="mt-4"><ul class="mb-6"><li>Keranjang belanja (support, confidence, lift)</li><li>Prakiraan sisa tahun (rasio musiman, bukan ML)</li><li>Jembatan pertumbuhan YoY dan transisi segmen RFM</li></ul><a href="https://retail.catetin.ai/analytics" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka Analytics ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/analytics</div></div>
 
 <div class="text-sm mt-2">
 
@@ -725,7 +722,7 @@ layout: default
 
 # Demo: Pelanggan
 
-<div class="mt-4"><ul class="mb-6"><li>Pelanggan baru vs returning per periode</li><li>Retensi per negara</li><li>Klaster pelanggan (k=4) dan risiko churn</li></ul><a href="http://127.0.0.1:25173/customers" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka halaman Pelanggan ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/customers</div></div>
+<div class="mt-4"><ul class="mb-6"><li>Pelanggan baru vs returning per periode</li><li>Retensi per negara</li><li>Klaster pelanggan (k=4) dan risiko churn</li></ul><a href="https://retail.catetin.ai/customers" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka halaman Pelanggan ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/customers</div></div>
 
 ---
 hide: true
@@ -734,7 +731,7 @@ layout: default
 
 # Demo: dokumentasi MCP
 
-<div class="mt-4"><ul class="mb-6"><li>Cara menyambung dari Claude Code, Codex CLI, ChatGPT (tunnel), VS Code, Gemini CLI</li><li>Tabel status: mana yang sudah dicoba</li><li>Katalog 25 tool dan contoh permintaan JSON-RPC</li></ul><a href="http://127.0.0.1:25173/docs/connect" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka dokumentasi MCP ↗</a><div class="mt-2 text-xs opacity-60">http://127.0.0.1:25173/docs/connect</div></div>
+<div class="mt-4"><ul class="mb-6"><li>Cara menyambung dari Claude Code, Codex CLI, ChatGPT (tunnel), VS Code, Gemini CLI</li><li>Tabel status: mana yang sudah dicoba</li><li>Katalog 25 tool dan contoh permintaan JSON-RPC</li></ul><a href="https://retail.catetin.ai/docs/connect" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka dokumentasi MCP ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/docs/connect</div></div>
 
 ---
 hide: true
