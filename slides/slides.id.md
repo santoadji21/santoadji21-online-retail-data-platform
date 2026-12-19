@@ -141,6 +141,8 @@ Data mentah diubah jadi data **siap analitik**, dan tiap tim membaca dari satu s
 
 Setiap tahap idempotent: menjalankannya ulang menghasilkan data yang sama.
 
+<div class="text-xs opacity-70 -mt-2"><b>ETL atau ELT?</b> Hybrid: muat mentah ke bronze (EL), Python membersihkan sebelum silver (ETL), dbt memodelkan gold di PostgreSQL (ELT).</div>
+
 <div class="st-out">
 <div><b>Finance</b> membaca revenue yang sama di database, API, web, dan MCP: 17.068.582,72</div>
 <div><b>Produk</b> membaca produk teratas tanpa kode ongkir dan diskon</div>
@@ -324,12 +326,15 @@ layout: default
 <div class="text-sm opacity-60 mt-2">Diagram interaktif dibuat dengan Archify (sumber: diagrams/architecture).</div>
 
 ---
+hide: true
 ---
 
 # Alur data
 
 <DiagramFrame src="/diagrams/dataflow.html" :height="400" />
 
+---
+hide: true
 ---
 
 # Zona data dan rekonsiliasi
@@ -654,6 +659,7 @@ Run terbaru, bronze vs silver vs quarantine (72,8% / 27,2%), riwayat run, 18 cek
 
 ---
 layout: default
+hide: true
 ---
 
 # Demo: rekonsiliasi dan bukti kegagalan
@@ -685,6 +691,7 @@ layout: default
 <div class="mt-4"><ul class="mb-6"><li>Cara menyambung dari Claude Code, Codex CLI, ChatGPT (tunnel), VS Code, Gemini CLI</li><li>Tabel status: mana yang sudah dicoba</li><li>Katalog 25 tool dan contoh permintaan JSON-RPC</li></ul><a href="https://retail.catetin.ai/docs/connect" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka dokumentasi MCP ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/docs/connect</div></div>
 
 ---
+hide: true
 ---
 
 # Rekonsiliasi angka
