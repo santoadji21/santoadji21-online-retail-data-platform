@@ -12,7 +12,7 @@ layout: cover
 
 # Online Retail Data Platform
 
-From raw CSV to a BI dashboard, an MCP connector, and a churn model
+From raw CSV to a BI dashboard and an MCP connector
 
 <div class="mt-8 opacity-80">
 <b>Group 1 DE Advanced</b><br>
@@ -506,7 +506,8 @@ Data Catalog: 27 certified tables (1 bronze, 2 silver, 24 gold), 0 without a con
 <v-clicks>
 
 - **18 DQ checks** pass on the latest run, results in `ops.dq_results`
-- Reconciliation between stages: row counts and **total revenue** must match
+- **27 ODCS contracts** pass `datacontract` and **262 dbt tests** pass; a failing gate stops publishing
+- Reconciliation between stages (18 of 18 pass): row counts and **total revenue** must match
 - `gold.fact_sales` revenue = **17,068,582.72** = API revenue = web revenue
 - DQ results are shown on the Pipeline & DQ page, with a score ring and a Pass/Fail filter
 
@@ -558,41 +559,32 @@ Airflow 2.x runs 11 tasks: `ingest_bronze` → `build_silver` → `validate_silv
 ---
 ---
 
-# BI API: Go + GraphQL, read-only
+# Failure simulation: five scenarios, all proven
 
-<v-clicks>
+<div class="tech text-[14px]">
 
-- The Postgres role **`bi_readonly`** only reads schemas `gold` and `ops`
-- Query complexity limit: 150 `countrySummary` aliases are rejected with a generic error
-- Main queries: `kpis` (with YoY), `trend`, `topProducts`, `rfmSegments`, `newCustomers`, `countryRetention`, `churnOverview`, `customerClusters`
-- Numbers matched against psql to 4 decimals (YoY delta, bridge, basket, transitions)
-- `make api-test`: 348 PASS, 0 FAIL, 0 SKIP
-
-</v-clicks>
-
----
----
-
-# Customer clusters and the churn model
-
-Pipeline stage `score_customers` (scikit-learn 1.9.1, fixed seed, after `build_gold`).
-
-| | Model | Result |
+| Scenario | What we break | Result |
 |---|---|---|
-| Churn | Logistic regression on RFM features | AUC **0.800**, precision 0.764, recall 0.849 (threshold 0.5) |
-| Clusters | K-Means, k chosen by silhouette | k = 4, silhouette **0.365** |
+| baseline | nothing | SUCCESS, 1,067,371 = 776,579 + 290,792 |
+| changed_file | a bronze CSV with different content | fails at `ingest_bronze` |
+| dirty_rows | 16 deliberately bad rows | SUCCESS, they land in quarantine (1,067,387 = 776,579 + 290,808) |
+| out_of_range | invoice dates outside coverage | fails at `validate_silver` (only `invoice_ts_in_coverage`) |
+| gold_sabotage | +£1 in the staging schema `gold_next` | fails at `reconcile` (17,068,582.72 vs 17,068,583.72); `publish_gold` never runs |
+
+</div>
 
 <v-clicks>
 
-- Test = snapshot 2011-06-30..2011-08-31; training up to 2011-03-31 with a 90-day purge
-- 5,852 customers scored; re-running the stage (including in Airflow) gives identical numbers
-- Metrics are stored in `ops.model_runs`; the API returns only aggregates, **no Customer ID**
+- In every failing scenario `silver.sales`, the Parquet files, and `gold` are **identical before and after**
+- Runs in a sandbox (`retail_sim`, bucket `retail-lake-sim`); the real database and bucket are untouched
+- A real `[SIM]` Discord alert states cause, meaning, impact, and action; `make simulate` checks that text read back from Discord
 
 </v-clicks>
 
-<div v-click class="text-sm opacity-70 mt-2">
-Data notes: high churn in snapshots after October (Christmas seasonality); only two years of data; a probability is not a certainty; cluster labels come from rules over the averages.
-</div>
+<style>
+.tech td, .tech th { padding: 3px 10px !important; }
+</style>
+
 
 ---
 
@@ -617,56 +609,17 @@ A **read-only** MCP server on top of the BI API, so AI agents can ask questions 
 layout: default
 ---
 
-# Data export: CSV, Excel, PDF
-
-The **Export** and **Download PDF** buttons on the Products, Countries, Customers, Pipeline & DQ, Overview, and Data Catalog pages.
-
-<div class="tech text-[15px]">
-
-| Format | Content |
-|---|---|
-| CSV | UTF-8 with BOM |
-| Excel (xlsx) | Sheets `Data` and `Info`; number cells typed as numbers, money formatted as £ |
-| Table PDF | A table from the card data |
-| Page view PDF | The whole page as an image (`snapdom` + jsPDF) |
-
-</div>
-
-<v-clicks>
-
-- Files are built **in the browser**; libraries are loaded dynamically on use and are not in the main chunk
-- **Customer ID is never exported**
-- Matches the database: Products CSV 50 rows (revenue 3,357,164.09), Countries CSV 41 rows (revenue 17,068,582.72 = `fact_sales`)
-
-</v-clicks>
-
-<style>
-.tech td, .tech th { padding: 3px 10px !important; }
-</style>
-
-
----
-layout: default
----
-
-# Why is there an export button?
-
-<img src="/img/meme-excel.jpg" alt="Meme: a Data Engineer with a $200K modern data stack, while the C-Level asks: can you send it in Excel?" class="h-[400px] mx-auto mt-2 rounded" />
----
-layout: default
----
-
 # Demo session
 
-Live demo order (web and API servers already running):
+Live demo order (web and API servers and Airflow already running):
 
 <v-clicks>
 
-1. **Overview**: retail date filter, KPIs, trend, RFM segmentation, country map
-2. **Pipeline & DQ**: latest run, bronze vs silver vs quarantine, 18 data quality checks
-3. **Analytics**: market basket, seasonal forecast, YoY growth bridge
-4. **Customers**: new and returning customers, retention, clusters and churn
-5. **Products**: the Export button (CSV, Excel, table PDF) and Download PDF in the filter row, <code>https://retail.catetin.ai/products</code>
+1. **Pipeline & DQ**: latest run, bronze vs silver vs quarantine, 18 data quality checks
+2. **Reconciliation in the database**: `bronze = silver + quarantine` and revenue 17,068,582.72, straight from psql
+3. **Failure proof**: the five `make simulate` scenarios and the sabotage that stops `publish_gold`
+4. **Airflow**: the 11-task DAG and its run status
+5. **The result**: the Overview dashboard that the pipeline feeds, <code>https://retail.catetin.ai</code>
 6. **MCP docs**: how to connect a client and the catalog of 25 tools
 
 </v-clicks>
@@ -688,7 +641,6 @@ Show: the retail date filter (year and month pills), KPIs with year-ago delta, t
 -->
 
 ---
-hide: true
 layout: default
 ---
 
@@ -701,28 +653,27 @@ Latest run, bronze vs silver vs quarantine (72.8% / 27.2%), run history, 18 DQ c
 -->
 
 ---
-hide: true
 layout: default
 ---
 
-# Demo: Analytics
+# Demo: reconciliation and failure proof
 
-<div class="mt-4"><ul class="mb-6"><li>Market basket (support, confidence, lift)</li><li>Rest-of-year forecast (seasonal ratio, not ML)</li><li>YoY growth bridge and RFM segment transitions</li></ul><a href="https://retail.catetin.ai/analytics" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open Analytics ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/analytics</div></div>
+Run in psql on the live database:
 
-<div class="text-sm mt-2">
+```sql
+select (select count(*) from bronze.sales_raw)  as bronze,
+       (select count(*) from silver.sales)      as silver,
+       (select count(*) from silver.quarantine) as quarantine,
+       (select sum(revenue) from gold.fact_sales) as revenue;
+-- 1067371 = 776579 + 290792, revenue 17068582.72
+```
 
-**Rest-of-year forecast**: seasonal ratio from **one base year** (retail year 2010), not an ML model; shown as an estimate with a wide band.
+<v-clicks>
 
-</div>
+- Failure proof: the `make simulate` table on the "Failure simulation" slide (sandbox, 5 of 5 scenarios)
+- `gold_sabotage`: `reconcile` fails and `publish_gold` never runs, so the dashboard keeps the last published run
 
----
-hide: true
-layout: default
----
-
-# Demo: Customers
-
-<div class="mt-4"><ul class="mb-6"><li>New vs returning customers per period</li><li>Retention by country</li><li>Customer clusters (k=4) and churn risk</li></ul><a href="https://retail.catetin.ai/customers" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open the Customers page ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/customers</div></div>
+</v-clicks>
 
 ---
 hide: true
@@ -734,7 +685,6 @@ layout: default
 <div class="mt-4"><ul class="mb-6"><li>How to connect from Claude Code, Codex CLI, ChatGPT (tunnel), VS Code, Gemini CLI</li><li>Status table: which ones have been tried</li><li>Catalog of 25 tools and example JSON-RPC requests</li></ul><a href="https://retail.catetin.ai/docs/connect" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open the MCP docs ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/docs/connect</div></div>
 
 ---
-hide: true
 ---
 
 # Number reconciliation
@@ -744,9 +694,8 @@ hide: true
 - Revenue **17,068,582.72**: `gold.fact_sales` = API = web = MCP
 - `bronze = silver + quarantine` (also inside the database) and 18 DQ checks PASS
 - Idempotent: two identical runs; the ML stage gives identical numbers when repeated
-- Tests: Go `make api-test` 348 PASS; web 980 tests pass; Python unit 112 pass (1 skipped: the real Discord test, opt-in)
+- Tests: Go `make api-test` 348 PASS; web 993 tests pass; Python unit 152 pass (the real Discord test is opt-in)
 - 27 ODCS contracts pass `datacontract` on real data
-- Export: the CSV revenue total for Countries = 17,068,582.72
 
 </v-clicks>
 
@@ -759,10 +708,7 @@ hide: true
 <v-clicks>
 
 - Data covers only 2009-12-01 to 2011-12-09; partial periods are **flagged** in tables and the UI
-- Forecast = seasonal ratio from one base year, not ML
-- Churn: two years of data, Christmas seasonality, a probability is not a certainty
 - The DAG has not been run via the scheduler (only `airflow dags test`)
-- Export files have not been opened in real Excel and PDF viewers; the page PDF is an image and has only been tested in Chromium
 
 </v-clicks>
 

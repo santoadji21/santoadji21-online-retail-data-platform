@@ -2,3 +2,5 @@ node_modules/
 dist/
 *.pdf
 dist-id/
+!slides-en.pdf
+!slides-id.pdf

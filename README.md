@@ -121,6 +121,7 @@ make local-airflow-test     # tes DAG
   pipeline, lewat `PIPELINE_PYTHON`). Traceback `No module named 'pendulum'` di log task adalah probe Airflow ke venv
   pipeline dan tidak menggagalkan task.
 - `make down` di mode lokal tidak menghentikan Postgres/MinIO (dikelola di luar proyek).
+- `make reset` menghapus container dan volume Docker (database dan lake hilang; `data/` dan `.env` tetap) setelah bertanya konfirmasi; `make reset YES=1` tanpa bertanya. Sesudahnya `make up` lalu `make run`. Di mode lokal tidak melakukan apa pun.
 
 Login Airflow dapat diganti lewat `AIRFLOW_ADMIN_USER` dan `AIRFLOW_ADMIN_PASSWORD` di `.env`. Jika kosong, dipakai airflow / airflow. UI hanya terbuka di `127.0.0.1`.
 

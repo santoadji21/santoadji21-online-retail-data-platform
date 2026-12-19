@@ -12,7 +12,7 @@ layout: cover
 
 # Data Platform Penjualan Ritel Online
 
-Dari CSV mentah sampai dashboard BI, konektor MCP, dan model churn
+Dari CSV mentah sampai dashboard BI dan konektor MCP
 
 <div class="mt-8 opacity-80">
 <b>Group 1 DE Advanced</b><br>
@@ -506,7 +506,8 @@ Katalog Data: 27 tabel bersertifikat (1 bronze, 2 silver, 24 gold), 0 tanpa kont
 <v-clicks>
 
 - **18 cek DQ** lulus pada run terbaru, hasilnya di `ops.dq_results`
-- Rekonsiliasi antar tahap: jumlah baris dan **total revenue** harus cocok
+- **27 kontrak ODCS** lulus `datacontract` dan **262 tes dbt** lulus; gerbang yang gagal menghentikan publikasi
+- Rekonsiliasi antar tahap (18 dari 18 lulus): jumlah baris dan **total revenue** harus cocok
 - Revenue `gold.fact_sales` = **17.068.582,72** = revenue API = revenue di web
 - Hasil DQ tampil di halaman Pipeline & DQ, dengan cincin skor dan filter Lulus/Gagal
 
@@ -558,41 +559,32 @@ Airflow 2.x menjalankan 11 task: `ingest_bronze` → `build_silver` → `validat
 ---
 ---
 
-# API BI: Go + GraphQL, read-only
+# Simulasi kegagalan: lima skenario, semuanya terbukti
 
-<v-clicks>
+<div class="tech text-[14px]">
 
-- Role Postgres **`bi_readonly`** hanya membaca schema `gold` dan `ops`
-- Batas kompleksitas query: 150 alias `countrySummary` ditolak dengan galat generik
-- Query utama: `kpis` (dengan YoY), `trend`, `topProducts`, `rfmSegments`, `newCustomers`, `countryRetention`, `churnOverview`, `customerClusters`
-- Angka dicocokkan dengan psql sampai 4 desimal (delta YoY, jembatan, keranjang, transisi)
-- `make api-test`: 348 PASS, 0 FAIL, 0 SKIP
-
-</v-clicks>
-
----
----
-
-# Klaster pelanggan dan model churn
-
-Tahap pipeline `score_customers` (scikit-learn 1.9.1, seed tetap, setelah `build_gold`).
-
-| | Model | Hasil |
+| Skenario | Yang dirusak | Hasil |
 |---|---|---|
-| Churn | Regresi logistik atas fitur RFM | AUC **0,800**, presisi 0,764, recall 0,849 (ambang 0,5) |
-| Klaster | K-Means, k dipilih silhouette | k = 4, silhouette **0,365** |
+| baseline | tidak ada | SUCCESS, 1.067.371 = 776.579 + 290.792 |
+| changed_file | CSV bronze dengan isi berbeda | gagal di `ingest_bronze` |
+| dirty_rows | 16 baris kotor yang sengaja dimasukkan | SUCCESS, masuk quarantine (1.067.387 = 776.579 + 290.808) |
+| out_of_range | tanggal faktur di luar cakupan | gagal di `validate_silver` (hanya `invoice_ts_in_coverage`) |
+| gold_sabotage | +£1 di schema staging `gold_next` | gagal di `reconcile` (17.068.582,72 vs 17.068.583,72); `publish_gold` tidak pernah jalan |
+
+</div>
 
 <v-clicks>
 
-- Uji = potret 2011-06-30..2011-08-31; latih sampai 2011-03-31 dengan purge 90 hari
-- 5.852 pelanggan diskor; menjalankan ulang tahap (termasuk di Airflow) memberi angka identik
-- Metrik disimpan di `ops.model_runs`; API hanya mengembalikan agregat, **tanpa Customer ID**
+- Pada setiap skenario yang gagal, `silver.sales`, berkas Parquet, dan `gold` **identik sebelum dan sesudah**
+- Berjalan di sandbox (`retail_sim`, bucket `retail-lake-sim`); database dan bucket asli tidak tersentuh
+- Alert Discord `[SIM]` sungguhan menyebut penyebab, arti, dampak, dan tindakan; `make simulate` memeriksa teks itu dari pesan yang dibaca balik dari Discord
 
 </v-clicks>
 
-<div v-click class="text-sm opacity-70 mt-2">
-Catatan data: churn tinggi pada potret sesudah Oktober (musiman Natal); hanya dua tahun data; probabilitas bukan kepastian; label klaster dari aturan atas rata-rata.
-</div>
+<style>
+.tech td, .tech th { padding: 3px 10px !important; }
+</style>
+
 
 ---
 
@@ -617,56 +609,17 @@ Server MCP **read-only** di atas API BI, agar agen AI bisa bertanya ke data.
 layout: default
 ---
 
-# Export data: CSV, Excel, PDF
-
-Tombol **Export** dan **Download PDF** di halaman Produk, Negara, Pelanggan, Pipeline & DQ, Overview, dan Katalog Data.
-
-<div class="tech text-[15px]">
-
-| Format | Isi |
-|---|---|
-| CSV | UTF-8 dengan BOM |
-| Excel (xlsx) | Sheet `Data` dan `Info`; sel angka bertipe angka, uang berformat £ |
-| PDF tabel | Tabel dari data kartu |
-| PDF tampilan halaman | Seluruh isi halaman sebagai gambar (`snapdom` + jsPDF) |
-
-</div>
-
-<v-clicks>
-
-- Berkas dibuat **di browser**; pustaka dimuat dinamis saat dipakai, tidak ada di chunk utama
-- **Customer ID tidak pernah di-export**
-- Cocok dengan database: CSV Produk 50 baris (revenue 3.357.164,09), CSV Negara 41 baris (revenue 17.068.582,72 = `fact_sales`)
-
-</v-clicks>
-
-<style>
-.tech td, .tech th { padding: 3px 10px !important; }
-</style>
-
-
----
-layout: default
----
-
-# Kenapa ada tombol export?
-
-<img src="/img/meme-excel.jpg" alt="Meme: Data Engineer dengan modern data stack senilai 200 ribu dolar, sedangkan C-Level bertanya: bisa kirim dalam Excel?" class="h-[400px] mx-auto mt-2 rounded" />
----
-layout: default
----
-
 # Sesi demo
 
-Urutan demo langsung (server web dan API sudah menyala):
+Urutan demo langsung (server web, API, dan Airflow sudah menyala):
 
 <v-clicks>
 
-1. **Overview**: filter tanggal retail, KPI, tren, segmentasi RFM, peta negara
-2. **Pipeline & DQ**: run terbaru, bronze vs silver vs quarantine, 18 cek kualitas data
-3. **Analytics**: keranjang belanja, prakiraan musiman, jembatan pertumbuhan YoY
-4. **Pelanggan**: pelanggan baru dan returning, retensi, klaster dan churn
-5. **Produk**: tombol Export (CSV, Excel, PDF tabel) dan Download PDF di deretan filter, <code>https://retail.catetin.ai/products</code>
+1. **Pipeline & DQ**: run terbaru, bronze vs silver vs quarantine, 18 cek kualitas data
+2. **Rekonsiliasi di database**: `bronze = silver + quarantine` dan revenue 17.068.582,72, langsung dari psql
+3. **Bukti kegagalan**: lima skenario `make simulate` dan sabotase yang menghentikan `publish_gold`
+4. **Airflow**: DAG 11 task dan status run
+5. **Hasilnya**: dashboard Overview yang diberi data oleh pipeline, <code>https://retail.catetin.ai</code>
 6. **Dokumentasi MCP**: cara menyambung klien dan katalog 25 tool
 
 </v-clicks>
@@ -688,7 +641,6 @@ Tunjukkan: filter tanggal retail (pil tahun dan bulan), KPI dengan delta tahun l
 -->
 
 ---
-hide: true
 layout: default
 ---
 
@@ -701,28 +653,27 @@ Run terbaru, bronze vs silver vs quarantine (72,8% / 27,2%), riwayat run, 18 cek
 -->
 
 ---
-hide: true
 layout: default
 ---
 
-# Demo: Analytics
+# Demo: rekonsiliasi dan bukti kegagalan
 
-<div class="mt-4"><ul class="mb-6"><li>Keranjang belanja (support, confidence, lift)</li><li>Prakiraan sisa tahun (rasio musiman, bukan ML)</li><li>Jembatan pertumbuhan YoY dan transisi segmen RFM</li></ul><a href="https://retail.catetin.ai/analytics" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka Analytics ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/analytics</div></div>
+Jalankan di psql pada database hidup:
 
-<div class="text-sm mt-2">
+```sql
+select (select count(*) from bronze.sales_raw)  as bronze,
+       (select count(*) from silver.sales)      as silver,
+       (select count(*) from silver.quarantine) as quarantine,
+       (select sum(revenue) from gold.fact_sales) as revenue;
+-- 1067371 = 776579 + 290792, revenue 17068582.72
+```
 
-**Prakiraan sisa tahun**: rasio musiman dari **satu tahun basis** (TR 2010), bukan model ML; ditampilkan sebagai perkiraan dengan pita lebar.
+<v-clicks>
 
-</div>
+- Bukti kegagalan: tabel `make simulate` di slide "Simulasi kegagalan" (sandbox, 5 dari 5 skenario)
+- `gold_sabotage`: `reconcile` gagal dan `publish_gold` tidak pernah jalan, jadi dashboard tetap memakai run terpublikasi terakhir
 
----
-hide: true
-layout: default
----
-
-# Demo: Pelanggan
-
-<div class="mt-4"><ul class="mb-6"><li>Pelanggan baru vs returning per periode</li><li>Retensi per negara</li><li>Klaster pelanggan (k=4) dan risiko churn</li></ul><a href="https://retail.catetin.ai/customers" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka halaman Pelanggan ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/customers</div></div>
+</v-clicks>
 
 ---
 hide: true
@@ -734,7 +685,6 @@ layout: default
 <div class="mt-4"><ul class="mb-6"><li>Cara menyambung dari Claude Code, Codex CLI, ChatGPT (tunnel), VS Code, Gemini CLI</li><li>Tabel status: mana yang sudah dicoba</li><li>Katalog 25 tool dan contoh permintaan JSON-RPC</li></ul><a href="https://retail.catetin.ai/docs/connect" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Buka dokumentasi MCP ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/docs/connect</div></div>
 
 ---
-hide: true
 ---
 
 # Rekonsiliasi angka
@@ -744,9 +694,8 @@ hide: true
 - Revenue **17.068.582,72**: `gold.fact_sales` = API = web = MCP
 - `bronze = silver + quarantine` (juga di dalam database) dan 18 cek DQ PASS
 - Idempotent: dua run identik; tahap ML memberi angka identik saat diulang
-- Tes: Go `make api-test` 348 PASS; web 980 tes lulus; Python unit 112 lulus (1 dilewati: tes Discord sungguhan, opt-in)
+- Tes: Go `make api-test` 348 PASS; web 993 tes lulus; Python unit 152 lulus (tes Discord sungguhan bersifat opt-in)
 - 27 kontrak ODCS lulus `datacontract` pada data asli
-- Export: jumlah revenue CSV Negara = 17.068.582,72
 
 </v-clicks>
 
@@ -759,10 +708,7 @@ hide: true
 <v-clicks>
 
 - Data hanya 2009-12-01 s/d 2011-12-09; periode parsial **ditandai** di tabel dan UI
-- Prakiraan = rasio musiman satu tahun basis, bukan ML
-- Churn: dua tahun data, musiman Natal, probabilitas bukan kepastian
 - DAG belum dijalankan lewat scheduler (hanya `airflow dags test`)
-- Berkas export belum dibuka di Excel dan penampil PDF sungguhan; PDF halaman berupa gambar dan baru diuji di Chromium
 
 </v-clicks>
 
