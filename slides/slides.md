@@ -141,6 +141,8 @@ Raw data becomes **analytics-ready** data, and every team reads from the same so
 
 Every stage is idempotent: running it again produces the same data.
 
+<div class="text-xs opacity-70 -mt-2"><b>ETL or ELT?</b> Hybrid: raw load to bronze (EL), Python cleans before silver (ETL), dbt models gold in PostgreSQL (ELT).</div>
+
 <div class="st-out">
 <div><b>Finance</b> reads the same revenue in the database, API, web, and MCP: 17,068,582.72</div>
 <div><b>Product</b> reads top products without shipping and discount codes</div>
@@ -324,12 +326,15 @@ layout: default
 <div class="text-sm opacity-60 mt-2">Interactive diagram made with Archify (source: diagrams/architecture).</div>
 
 ---
+hide: true
 ---
 
 # Data flow
 
 <DiagramFrame src="/diagrams/dataflow.html" :height="400" lang="en" />
 
+---
+hide: true
 ---
 
 # Data zones and reconciliation
@@ -654,6 +659,7 @@ Latest run, bronze vs silver vs quarantine (72.8% / 27.2%), run history, 18 DQ c
 
 ---
 layout: default
+hide: true
 ---
 
 # Demo: reconciliation and failure proof
@@ -685,6 +691,7 @@ layout: default
 <div class="mt-4"><ul class="mb-6"><li>How to connect from Claude Code, Codex CLI, ChatGPT (tunnel), VS Code, Gemini CLI</li><li>Status table: which ones have been tried</li><li>Catalog of 25 tools and example JSON-RPC requests</li></ul><a href="https://retail.catetin.ai/docs/connect" target="_blank" rel="noopener" class="inline-block px-5 py-2.5 rounded-full font-semibold" style="background:#bd93f9;color:#282a36 !important;text-decoration:none">Open the MCP docs ↗</a><div class="mt-2 text-xs opacity-60">https://retail.catetin.ai/docs/connect</div></div>
 
 ---
+hide: true
 ---
 
 # Number reconciliation
