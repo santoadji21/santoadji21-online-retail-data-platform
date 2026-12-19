@@ -20,7 +20,7 @@ else
 $(error RUNTIME harus docker atau local, bukan "$(RUNTIME)")
 endif
 
-.PHONY: data up down db-init db-bi-role migrate-medallion test test-integration test-discord simulate sim-up dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev mcp-run mcp-tunnel mcp-tunnel-setup web-tunnel web-tunnel-setup docs-gen catalog-gen local-api local-airflow-setup local-airflow local-airflow-test local-airflow-dag-test
+.PHONY: data up down reset db-init db-bi-role migrate-medallion test test-integration test-discord simulate sim-up dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev mcp-run mcp-tunnel mcp-tunnel-setup web-tunnel web-tunnel-setup docs-gen catalog-gen local-api local-airflow-setup local-airflow local-airflow-test local-airflow-dag-test
 
 # Siapkan data/online_retail_II.csv dari nol (idempotent: langkah yang keluarannya sudah ada dilewati).
 data:
@@ -49,6 +49,20 @@ ifeq ($(RUNTIME),local)
 	@echo "RUNTIME=local: Postgres dan MinIO lokal dikelola di luar proyek ini (Postgres.app, LaunchAgent); tidak dihentikan."
 else
 	docker compose down
+endif
+
+# Mulai dari nol: hapus container DAN volume (data Postgres dan MinIO hilang). Berkas di data/ dan .env tidak disentuh.
+# Sesudahnya: make up, lalu make run. Lewati pertanyaan dengan make reset YES=1.
+reset:
+ifeq ($(RUNTIME),local)
+	@echo "RUNTIME=local: Postgres dan MinIO dikelola di luar proyek ini; tidak ada yang direset. Hapus isinya sendiri bila perlu."
+else
+	@if [ "$(YES)" != "1" ]; then \
+		printf "Ini MENGHAPUS semua volume Docker proyek (database dan lake). Lanjut? [y/N] "; read a; \
+		case "$$a" in y|Y|yes) ;; *) echo "Dibatalkan."; exit 1;; esac; \
+	fi
+	docker compose --profile bi --profile airflow down -v --remove-orphans
+	@echo "Selesai. Jalankan: make up && make run"
 endif
 
 # Idempotent: terapkan semua sql/*.sql ke Postgres yang sudah berjalan.
