@@ -27,6 +27,8 @@ export AIRFLOW__WEBSERVER__WEB_SERVER_PORT="${AIRFLOW_PORT:-28088}"
 export AIRFLOW__WEBSERVER__BASE_URL="http://localhost:${AIRFLOW_PORT:-28088}"
 export PROJECT_ROOT="$ROOT"
 export PYTHONPATH="$ROOT/pipeline/src${PYTHONPATH:+:$PYTHONPATH}"
+# macOS: setproctitle crash (SIGSEGV) di proses hasil fork; pakai pengganti tanpa aksi (lihat airflow/macos_shims/setproctitle.py).
+[ "$(uname -s)" = "Darwin" ] && export PYTHONPATH="$ROOT/airflow/macos_shims:$PYTHONPATH"
 export PIPELINE_PYTHON="$ROOT/pipeline/.venv/bin/python"
 # macOS: tanpa dua variabel ini, proses anak hasil fork (task) bisa crash di objc / pencarian proxy sistem.
 export OBJC_DISABLE_INITIALIZE_FORK_SAFETY=YES
