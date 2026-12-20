@@ -22,8 +22,13 @@ CONFIG="$(dirname "$LOG")/${NAME}.yml"
   echo "  - hostname: ${HOST}"
   [ -n "$PATH_REGEX" ] && echo "    path: ${PATH_REGEX}"
   echo "    service: ${SERVICE}"
-  echo "    originRequest:"
-  echo "      httpHostHeader: localhost"
+  # Bawaan: Host = localhost (proteksi DNS-rebinding MCP, cek host Vite). KEEP_HOST=1 meneruskan Host asli: konsol MinIO
+  # menolak WebSocket bila Origin (hostname publik) tidak sama dengan Host ("Failed to fetch"), dan form login Airflow
+  # menolak POST bila Referer tidak sama dengan Host ("The referrer does not match the host").
+  if [ "${KEEP_HOST:-}" != "1" ]; then
+    echo "    originRequest:"
+    echo "      httpHostHeader: localhost"
+  fi
   echo "  - service: http_status:404"
 } >"$CONFIG"
 chmod 600 "$CONFIG"

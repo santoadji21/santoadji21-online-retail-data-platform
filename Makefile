@@ -20,7 +20,7 @@ else
 $(error RUNTIME harus docker atau local, bukan "$(RUNTIME)")
 endif
 
-.PHONY: data up down reset db-init db-bi-role migrate-medallion test test-integration test-discord simulate sim-up dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev mcp-run mcp-tunnel mcp-tunnel-setup web-tunnel web-tunnel-setup docs-gen catalog-gen local-api local-airflow-setup local-airflow local-airflow-test local-airflow-dag-test
+.PHONY: data up down reset db-init db-bi-role migrate-medallion test test-integration test-discord simulate sim-up dbt-build run airflow-build airflow-up airflow-test airflow-dag-test api-test api-gen web-test bi-up bi-down web-dev mcp-run mcp-tunnel mcp-tunnel-setup web-tunnel web-tunnel-setup airflow-tunnel airflow-tunnel-setup minio-tunnel minio-tunnel-setup docs-gen catalog-gen local-api local-airflow-setup local-airflow local-airflow-test local-airflow-dag-test
 
 # Siapkan data/online_retail_II.csv dari nol (idempotent: langkah yang keluarannya sudah ada dilewati).
 data:
@@ -222,6 +222,33 @@ web-tunnel:
 web-tunnel-setup:
 	@test -n "$(WEB_TUNNEL_HOSTNAME)" || { echo "isi WEB_TUNNEL_HOSTNAME di .env, mis. retail.catetin.ai"; exit 1; }
 	@./scripts/cf_tunnel_setup.sh $(or $(WEB_TUNNEL_NAME),retail-web) $(WEB_TUNNEL_HOSTNAME)
+
+# UI Airflow dan konsol MinIO lewat named tunnel (KHUSUS DEMO, tanpa Cloudflare Access: login UI-nya terbuka untuk publik).
+# Sekali: make airflow-tunnel-setup / make minio-tunnel-setup. Tiap demo: layanannya jalan dulu, lalu make airflow-tunnel / minio-tunnel.
+# Port konsol MinIO: MINIO_TUNNEL_PORT; bawaan RUNTIME=local = --console-address di LaunchAgent MinIO (9002 bila tak terbaca),
+# RUNTIME=docker = MINIO_CONSOLE_PORT.
+MINIO_PLIST_PATH = $(or $(MINIO_PLIST),$(HOME)/Library/LaunchAgents/com.local.minio.plist)
+ifeq ($(RUNTIME),local)
+MINIO_TUNNEL_PORT ?= $(or $(shell /usr/libexec/PlistBuddy -c 'Print :ProgramArguments' "$(MINIO_PLIST_PATH)" 2>/dev/null | awk '/--console-address/{getline; sub(/.*:/,""); print; exit}'),9002)
+else
+MINIO_TUNNEL_PORT ?= $(or $(MINIO_CONSOLE_PORT),19001)
+endif
+
+airflow-tunnel-setup:
+	@test -n "$(AIRFLOW_TUNNEL_HOSTNAME)" || { echo "isi AIRFLOW_TUNNEL_HOSTNAME di .env, mis. airflow-retail.catetin.ai"; exit 1; }
+	@./scripts/cf_tunnel_setup.sh $(or $(AIRFLOW_TUNNEL_NAME),retail-airflow) $(AIRFLOW_TUNNEL_HOSTNAME)
+
+airflow-tunnel:
+	@test -n "$(AIRFLOW_TUNNEL_HOSTNAME)" || { echo "isi AIRFLOW_TUNNEL_HOSTNAME di .env"; exit 1; }
+	@KEEP_HOST=1 ./scripts/ui_tunnel.sh $(or $(AIRFLOW_TUNNEL_NAME),retail-airflow) $(AIRFLOW_TUNNEL_HOSTNAME) $(or $(AIRFLOW_PORT),28088) "Airflow UI"
+
+minio-tunnel-setup:
+	@test -n "$(MINIO_TUNNEL_HOSTNAME)" || { echo "isi MINIO_TUNNEL_HOSTNAME di .env, mis. minio-retail.catetin.ai"; exit 1; }
+	@./scripts/cf_tunnel_setup.sh $(or $(MINIO_TUNNEL_NAME),retail-minio) $(MINIO_TUNNEL_HOSTNAME)
+
+minio-tunnel:
+	@test -n "$(MINIO_TUNNEL_HOSTNAME)" || { echo "isi MINIO_TUNNEL_HOSTNAME di .env"; exit 1; }
+	@KEEP_HOST=1 ./scripts/ui_tunnel.sh $(or $(MINIO_TUNNEL_NAME),retail-minio) $(MINIO_TUNNEL_HOSTNAME) $(MINIO_TUNNEL_PORT) "Konsol MinIO"
 
 # Bangkitkan katalog tool halaman /docs dari server MCP sungguhan (tools/list lewat stdio).
 docs-gen:
