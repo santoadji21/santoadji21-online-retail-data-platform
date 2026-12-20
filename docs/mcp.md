@@ -128,9 +128,14 @@ Access → Applications → Self-hosted, hostname dashboard, policy Allow untuk 
 siapa pun yang tahu URL bisa membuka dashboard selama tunnel hidup. Hostname MCP tidak bisa dilindungi Access (ChatGPT
 tidak bisa login Access), jadi tetap memakai path rahasia.
 
+**UI Airflow dan konsol MinIO lewat tunnel (opsional, khusus demo).** `make airflow-tunnel-setup` / `make minio-tunnel-setup`
+sekali (`AIRFLOW_TUNNEL_HOSTNAME`, `MINIO_TUNNEL_HOSTNAME`), lalu `make airflow-tunnel` / `make minio-tunnel`
+(`scripts/ui_tunnel.sh`). Tanpa Cloudflare Access: halaman login terbuka untuk publik selama tunnel hidup, jadi
+`AIRFLOW_ADMIN_PASSWORD` harus kuat (bukan `airflow`) dan konsol MinIO dilindungi password akun MinIO-nya sendiri.
+
 **Membongkar tunnel sesudah demo.** Hentikan `make mcp-tunnel` dan `make web-tunnel` (Ctrl-C), lalu
-`cloudflared tunnel delete -f retail-mcp` dan `cloudflared tunnel delete -f retail-web`. Perintah itu tidak menghapus DNS:
-hapus juga CNAME hostname MCP dan dashboard di Cloudflare → DNS, lalu kosongkan `MCP_TUNNEL_HOSTNAME`, `MCP_TUNNEL_PATH`, dan
+`cloudflared tunnel delete -f` untuk `retail-mcp`, `retail-web`, `retail-airflow`, dan `retail-minio`. Perintah itu tidak menghapus DNS:
+hapus juga CNAME keempat hostname di Cloudflare → DNS, lalu kosongkan `MCP_TUNNEL_HOSTNAME`, `MCP_TUNNEL_PATH`, dan
 `WEB_TUNNEL_HOSTNAME` di `.env` (`make mcp-tunnel` kembali ke quick tunnel acak).
 
 **Diagnosis klien:** `MCP_ACCESS_LOG=1 make mcp-tunnel` mencatat satu baris per permintaan (metode, status, Origin, Accept,

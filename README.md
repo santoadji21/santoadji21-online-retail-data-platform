@@ -85,6 +85,8 @@ URL publik tetap lewat Cloudflare named tunnel (opsional, domain di Cloudflare; 
 cloudflared tunnel login                     # sekali
 make mcp-tunnel-setup && make mcp-tunnel     # MCP untuk ChatGPT di MCP_TUNNEL_HOSTNAME (URL sama tiap sesi)
 make web-tunnel-setup && make web-tunnel     # dashboard di WEB_TUNNEL_HOSTNAME; lindungi dengan Cloudflare Access
+make airflow-tunnel-setup && make airflow-tunnel  # UI Airflow di AIRFLOW_TUNNEL_HOSTNAME (demo; login publik, pakai password kuat)
+make minio-tunnel-setup && make minio-tunnel      # konsol MinIO di MINIO_TUNNEL_HOSTNAME (demo; login publik)
 ```
 
 Role `bi_readonly` dibuat oleh `make up` jika `BI_DB_PASSWORD` terisi. Jika kosong, isi dulu lalu jalankan `make db-bi-role`.
