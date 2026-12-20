@@ -20,10 +20,10 @@ LOG_DIR="$(mktemp -d)"
 trap 'kill ${WEB_PID:-} ${TUN_PID:-} 2>/dev/null || true; rm -rf "$LOG_DIR"' EXIT INT TERM
 
 echo "build dashboard (VITE_API_URL=/query)..."
-(cd "$ROOT/web" && VITE_API_URL=/query npm run build >"$LOG_DIR/build.log" 2>&1) \
+(cd "$ROOT/web" && VITE_API_URL=/query pnpm build >"$LOG_DIR/build.log" 2>&1) \
   || { tail -30 "$LOG_DIR/build.log" >&2; exit 1; }
 
-(cd "$ROOT/web" && BI_API_PORT="$BI_API_PORT" exec npx vite preview --port "$PORT" --strictPort) >"$LOG_DIR/web.log" 2>&1 &
+(cd "$ROOT/web" && BI_API_PORT="$BI_API_PORT" exec pnpm exec vite preview --port "$PORT" --strictPort) >"$LOG_DIR/web.log" 2>&1 &
 WEB_PID=$!
 for _ in $(seq 1 30); do
   curl -fsS -o /dev/null "http://127.0.0.1:${PORT}/" 2>/dev/null && break

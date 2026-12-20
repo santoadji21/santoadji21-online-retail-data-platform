@@ -59,7 +59,7 @@ Rencana lengkap ada di [`PLAN.md`](PLAN.md). Catatan status dan angka hasil veri
 
 ## Prasyarat
 
-Docker (atau, tanpa Docker: PostgreSQL lokal dengan `psql`, MinIO lokal, dan `mc`; lihat "Tanpa Docker"), `make`, [`uv`](https://docs.astral.sh/uv/), Go, Node.js dengan npm, `cloudflared` (hanya untuk `make mcp-tunnel` dan `make web-tunnel`), dan pnpm (hanya untuk slide).
+Docker (atau, tanpa Docker: PostgreSQL lokal dengan `psql`, MinIO lokal, dan `mc`; lihat "Tanpa Docker"), `make`, [`uv`](https://docs.astral.sh/uv/), Go, Node.js dengan pnpm (`web/` dan `slides/`; `corepack enable` memasang versi dari `packageManager`), `cloudflared` (hanya untuk `make mcp-tunnel` dan `make web-tunnel`), dan pnpm (hanya untuk slide).
 
 Salin `.env.example` menjadi `.env`, lalu isi kredensialnya. Berkas `.env` dan folder `data/` tidak boleh di-commit.
 
@@ -76,6 +76,7 @@ Dashboard dan API:
 
 ```bash
 make bi-up     # API GraphQL di http://127.0.0.1:28090
+(cd web && pnpm install)   # sekali; web memakai pnpm, bukan npm
 make web-dev   # web di http://localhost:25173
 ```
 

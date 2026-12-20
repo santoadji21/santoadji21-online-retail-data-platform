@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { defineMessages } from './core'
 
-/** Tes tingkat tipe: diperiksa oleh `tsc` (npm run typecheck); baris `@ts-expect-error` gagal bila galat kompilasi hilang. */
+/** Tes tingkat tipe: diperiksa oleh `tsc` (pnpm typecheck); baris `@ts-expect-error` gagal bila galat kompilasi hilang. */
 describe('defineMessages (tipe)', () => {
   it('kunci identik diterima', () => {
     const m = defineMessages({ id: { a: 'a' }, en: { a: 'a' } })
