@@ -1,0 +1,5 @@
+# Paket yang boleh menjalankan skrip install (pnpm 10 memblokir skrip install secara bawaan).
+# core-js: skrip postinstall-nya hanya pesan donasi; fsevents: watcher berkas macOS untuk Vite dev server.
+allowBuilds:
+  core-js: true
+  fsevents: true

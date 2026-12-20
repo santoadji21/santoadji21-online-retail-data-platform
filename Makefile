@@ -162,7 +162,7 @@ api-gen:
 	cd api && GOTOOLCHAIN=go1.25.5 go tool gqlgen generate
 
 web-test:
-	cd web && npm test
+	cd web && pnpm test
 
 # API BI di container (profile "bi"). Web dev server jalan di host: make web-dev (http://localhost:$(BI_WEB_PORT)).
 # RUNTIME=local: pakai make local-api (jalan di depan, Ctrl-C untuk berhenti).
@@ -199,7 +199,7 @@ local-airflow-dag-test:
 	./scripts/local_airflow.sh dag-test $(or $(INGEST_DATE),2011-12-09)
 
 web-dev:
-	cd web && npm run dev
+	cd web && pnpm dev
 
 # Konektor MCP (HTTP, butuh MCP_TOKEN di .env).
 mcp-run:

@@ -3,7 +3,7 @@ import type { CountrySummaryQuery, KpisQuery, RfmSegmentsQuery, TopProductsQuery
 import type { RfmSegmentRow, RfmSummaryData } from '../components/overview/rfmTypes'
 import type { CountryRow, KpisData, KpiYoyData, ProductRow } from '../components/overview/overviewTypes'
 
-// Pemeriksaan statis (dijalankan `npm run typecheck`): tipe hasil codegen harus dapat
+// Pemeriksaan statis (dijalankan `pnpm typecheck`): tipe hasil codegen harus dapat
 // ditugaskan ke interface prop lokal komponen.
 type Assert<_T extends true> = never
 type Ok<A, B> = [A] extends [B] ? true : false
